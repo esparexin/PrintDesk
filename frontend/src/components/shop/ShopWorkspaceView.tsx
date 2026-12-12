@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import type { AuthSessionResponse } from '@printdesk/contracts';
 import { useShopWorkspace } from '../../hooks/useShopWorkspace';
+import { LoadingState } from '../ui/LoadingState';
+import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { MemberManager } from './MemberManager';
 import { ShopOnboardingForm } from './ShopOnboardingForm';
@@ -18,7 +20,7 @@ export interface ShopWorkspaceViewProps {
 }
 
 /**
- * Orchestrates authenticated operator shop onboarding, settings, QR access, and team membership.
+ * Orchestrates operator shop onboarding, role-aware summary, QR access, settings, and team view.
  */
 export function ShopWorkspaceView({
   session,
@@ -64,11 +66,27 @@ export function ShopWorkspaceView({
               onCancel={() => setShowNewShopForm(false)}
             />
           )}
-          {workspace.loadingDetail && (
-            <p className="text-sm text-[var(--color-text-secondary)]">Loading shop details...</p>
-          )}
+          {workspace.loadingDetail && <LoadingState message="Loading shop details..." />}
           {workspace.shopDetail && (
             <>
+              <Panel as="div" className="flex flex-wrap items-baseline justify-between gap-3 py-4">
+                <div>
+                  <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+                    {workspace.shopDetail.name}
+                  </h1>
+                  <p className="text-xs text-[var(--color-text-secondary)]">
+                    Storefront:{' '}
+                    <span className="font-mono text-[var(--color-text-primary)]">
+                      /s/{workspace.shopDetail.slug}
+                    </span>{' '}
+                    · {workspace.shopDetail.isActive ? 'Active' : 'Paused'}
+                  </p>
+                </div>
+                <span className="text-xs font-medium text-[var(--color-text-secondary)]">
+                  Signed in as {workspace.shopDetail.myRole}
+                </span>
+              </Panel>
+
               <ShopQrCard shop={workspace.shopDetail} />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ShopSettingsPanel

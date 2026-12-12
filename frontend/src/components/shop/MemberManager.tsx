@@ -1,15 +1,11 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import {
-  AddShopMemberSchema,
-  USER_ROLES,
-  type AddShopMemberInput,
-  type ShopMemberDto,
-  type UserRole,
-} from '@printdesk/contracts';
+import { useState } from 'react';
+import type { AddShopMemberInput, ShopMemberDto, UserRole } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
-import { FormField } from '../ui/FormField';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Panel } from '../ui/Panel';
+import { MemberInviteForm } from './MemberInviteForm';
 
 export interface MemberManagerProps {
   members: ShopMemberDto[];
@@ -20,7 +16,7 @@ export interface MemberManagerProps {
 }
 
 /**
- * Displays shop operators and owners in an accessible table with owner-only management controls.
+ * Displays shop team access in an accessible table with confirmation before removing members.
  */
 export function MemberManager({
   members,
@@ -29,28 +25,17 @@ export function MemberManager({
   onAddMember,
   onRemoveMember,
 }: MemberManagerProps) {
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState<UserRole>('OPERATOR');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<ShopMemberDto | null>(null);
   const isOwner = myRole === 'OWNER';
 
-  async function handleInvite(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const parsed = AddShopMemberSchema.safeParse({ email, role });
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? 'Enter a valid email');
-      return;
-    }
-    setFormError(null);
-    const added = await onAddMember(parsed.data);
-    if (added) {
-      setEmail('');
-      setRole('OPERATOR');
-    }
+  async function handleConfirmRemoval() {
+    if (!pendingRemoval) return;
+    await onRemoveMember(pendingRemoval.memberId);
+    setPendingRemoval(null);
   }
 
   return (
-    <section className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-6">
+    <Panel>
       <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Team access</h2>
 
       <div className="mt-4 overflow-x-auto">
@@ -81,7 +66,7 @@ export function MemberManager({
                     <Button
                       variant="danger"
                       disabled={busy}
-                      onClick={() => void onRemoveMember(member.memberId)}
+                      onClick={() => setPendingRemoval(member)}
                     >
                       Remove
                     </Button>
@@ -93,49 +78,21 @@ export function MemberManager({
         </table>
       </div>
 
-      {isOwner && (
-        <form
-          onSubmit={(e) => void handleInvite(e)}
-          className="mt-5 flex flex-col gap-4 border-t border-[var(--color-border-subtle)] pt-5 sm:flex-row sm:items-end"
-          noValidate
-        >
-          <div className="flex-1">
-            <FormField
-              id="member-email-input"
-              label="Grant access by email"
-              type="email"
-              placeholder="operator@printshop.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              error={formError}
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="member-role-select"
-              className="text-sm font-medium text-[var(--color-text-primary)]"
-            >
-              Role
-            </label>
-            <select
-              id="member-role-select"
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className="min-h-11 rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
-            >
-              {USER_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button type="submit" disabled={busy}>
-            Add member
-          </Button>
-        </form>
-      )}
-    </section>
+      {isOwner && <MemberInviteForm busy={busy} onAddMember={onAddMember} />}
+
+      <ConfirmDialog
+        open={pendingRemoval !== null}
+        title="Remove team member?"
+        description={
+          pendingRemoval
+            ? `Remove ${pendingRemoval.email} (${pendingRemoval.role}) from this shop? Their active workspace access will end immediately.`
+            : ''
+        }
+        confirmLabel="Remove access"
+        busy={busy}
+        onConfirm={() => void handleConfirmRemoval()}
+        onClose={() => setPendingRemoval(null)}
+      />
+    </Panel>
   );
 }

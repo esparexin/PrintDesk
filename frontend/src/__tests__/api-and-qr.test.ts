@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_ROUTES,
+  CreateShopSchema,
+  RequestOtpSchema,
   SESSION_POLICY,
   buildPublicShopUrl,
   type AuthSessionResponse,
 } from '@printdesk/contracts';
+import { getPublicShop } from '../lib/api/shops';
+import { validateWithSchema } from '../lib/validation';
 import { logoutSession, verifyOtp } from '../lib/api/auth';
 import { createShop } from '../lib/api/shops';
 import { ApiClientError, getClientCsrfToken, setClientCsrfToken } from '../lib/apiClient';
@@ -67,5 +71,30 @@ describe('frontend api client and local QR generation', () => {
     expect(dataUrl.startsWith('data:image/png;base64,')).toBe(true);
     expect(svg).toContain('<svg');
     expect(svg).toContain('</svg>');
+  });
+
+  it('maps non-JSON 404 API responses clearly without proxy fallback and validates field errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>Not Found</html>', { status: 404 })),
+    );
+
+    await expect(getPublicShop('demo')).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+    });
+
+    const emailCheck = validateWithSchema(RequestOtpSchema, { email: 'not-an-email' });
+    expect(emailCheck.success).toBe(false);
+    if (!emailCheck.success) {
+      expect(emailCheck.fieldErrors['email']).toBeTruthy();
+    }
+
+    const shopCheck = validateWithSchema(CreateShopSchema, { name: 'A', slug: 'BAD SLUG' });
+    expect(shopCheck.success).toBe(false);
+    if (!shopCheck.success) {
+      expect(shopCheck.fieldErrors['name']).toBeTruthy();
+      expect(shopCheck.fieldErrors['slug']).toBeTruthy();
+    }
   });
 });

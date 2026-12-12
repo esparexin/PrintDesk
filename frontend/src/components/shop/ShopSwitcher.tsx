@@ -2,6 +2,8 @@
 
 import type { MembershipSummaryDto } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { Panel } from '../ui/Panel';
+import { SelectField } from '../ui/SelectField';
 
 export interface ShopSwitcherProps {
   memberships: MembershipSummaryDto[];
@@ -22,30 +24,22 @@ export function ShopSwitcher({
   showNewShopForm,
 }: ShopSwitcherProps) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
-      <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-        <label
-          htmlFor="active-shop-select"
-          className="text-sm font-medium text-[var(--color-text-primary)]"
-        >
-          Active shop workspace
-        </label>
-        <select
+    <Panel as="div" className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-5">
+      <div className="min-w-[220px] flex-1">
+        <SelectField
           id="active-shop-select"
+          label="Active shop workspace"
           value={activeShopId ?? ''}
           onChange={(e) => onSelectShop(e.target.value)}
-          className="min-h-11 rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
-        >
-          {memberships.map((m) => (
-            <option key={m.shopId} value={m.shopId}>
-              {m.shopName} ({m.role})
-            </option>
-          ))}
-        </select>
+          options={memberships.map((m) => ({
+            value: m.shopId,
+            label: `${m.shopName} (${m.role})`,
+          }))}
+        />
       </div>
       <Button variant="secondary" onClick={onToggleNewShop}>
         {showNewShopForm ? 'Close new shop form' : 'Register another shop'}
       </Button>
-    </div>
+    </Panel>
   );
 }

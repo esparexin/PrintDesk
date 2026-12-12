@@ -1,9 +1,11 @@
 'use client';
 
-import type { FormEvent } from 'react';
+import { useRef, type FormEvent } from 'react';
 import { OTP_POLICY } from '@printdesk/contracts';
+import type { OtpActionOutcome } from '../../hooks/useOtpLogin';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
+import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 
 export interface LoginOtpFormProps {
@@ -14,30 +16,41 @@ export interface LoginOtpFormProps {
   step: 'email' | 'code';
   cooldownSeconds: number;
   submitting: boolean;
+  emailError: string | null;
+  codeError: string | null;
   error: string | null;
   info: string | null;
-  onSendCode: () => void;
-  onVerifyCode: () => void;
-  onResend: () => void;
+  onSendCode: () => Promise<OtpActionOutcome>;
+  onVerifyCode: () => Promise<OtpActionOutcome>;
+  onResend: () => Promise<OtpActionOutcome>;
   onChangeEmail: () => void;
 }
 
 /**
- * Two-step operator email OTP login form following accessible single-field OTP standards.
+ * Two-step operator email OTP login form with field-level errors and invalid-input focus.
  */
 export function LoginOtpForm(props: LoginOtpFormProps) {
-  function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
+  const emailRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    props.onSendCode();
+    const outcome = await props.onSendCode();
+    if (outcome === 'field_error') {
+      emailRef.current?.focus();
+    }
   }
 
-  function handleCodeSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleCodeSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    props.onVerifyCode();
+    const outcome = await props.onVerifyCode();
+    if (outcome === 'field_error') {
+      codeRef.current?.focus();
+    }
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-6">
+    <Panel className="mx-auto w-full max-w-md">
       <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
         Operator sign in
       </h1>
@@ -51,8 +64,13 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
       </div>
 
       {props.step === 'email' ? (
-        <form onSubmit={handleEmailSubmit} className="mt-5 flex flex-col gap-4" noValidate>
+        <form
+          onSubmit={(e) => void handleEmailSubmit(e)}
+          className="mt-5 flex flex-col gap-4"
+          noValidate
+        >
           <FormField
+            ref={emailRef}
             id="operator-email"
             label="Work email"
             type="email"
@@ -61,6 +79,7 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
             placeholder="owner@printshop.in"
             value={props.email}
             onChange={(e) => props.onEmailChange(e.target.value)}
+            error={props.emailError}
             required
           />
           <Button type="submit" disabled={props.submitting}>
@@ -68,19 +87,26 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
           </Button>
         </form>
       ) : (
-        <form onSubmit={handleCodeSubmit} className="mt-5 flex flex-col gap-4" noValidate>
+        <form
+          onSubmit={(e) => void handleCodeSubmit(e)}
+          className="mt-5 flex flex-col gap-4"
+          noValidate
+        >
           <FormField
+            ref={codeRef}
             id="operator-otp"
             label="Verification code"
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="\\d{6}"
+            pattern="\d{6}"
             maxLength={OTP_POLICY.length}
             hint={`Expires in ${OTP_POLICY.expiryMinutes} minutes. Maximum ${OTP_POLICY.maxAttempts} attempts.`}
             placeholder="123456"
+            className="tabular-nums tracking-[0.2em]"
             value={props.code}
             onChange={(e) => props.onCodeChange(e.target.value)}
+            error={props.codeError}
             required
           />
           <Button type="submit" disabled={props.submitting}>
@@ -90,7 +116,7 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
             <Button
               variant="secondary"
               disabled={props.submitting || props.cooldownSeconds > 0}
-              onClick={props.onResend}
+              onClick={() => void props.onResend()}
             >
               {props.cooldownSeconds > 0 ? `Resend in ${props.cooldownSeconds}s` : 'Resend code'}
             </Button>
@@ -100,6 +126,6 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
           </div>
         </form>
       )}
-    </div>
+    </Panel>
   );
 }
