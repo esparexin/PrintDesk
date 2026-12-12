@@ -21,6 +21,7 @@ export const NON_INDEXABLE_ROUTE_PREFIXES = [
   '/register',
   '/dashboard',
   '/s/',
+  '/track/',
   '/api/',
 ] as const;
 
