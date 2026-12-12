@@ -1,43 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { getAuthSession } from '../../lib/api/auth';
-import { isApiConfigured } from '../../lib/apiClient';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { LinkButton } from '../ui/Button';
 
-export function useOptionalAuthState(): boolean {
-  const [authenticated, setAuthenticated] = useState(false);
-
-  useEffect(() => {
-    if (!isApiConfigured()) {
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const session = await getAuthSession();
-        if (!cancelled && session.authenticated) {
-          setAuthenticated(true);
-        }
-      } catch {
-        // Keep public navigation functional if API session check is unavailable.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return authenticated;
+export interface HeaderAuthActionsProps {
+  authenticated: boolean;
 }
 
 /**
  * Renders Login / Register Free on desktop marketing header, switching to Open Dashboard when signed in.
  */
-export function HeaderAuthActions() {
-  const authenticated = useOptionalAuthState();
-
+export function HeaderAuthActions({ authenticated }: HeaderAuthActionsProps) {
   if (authenticated) {
     return (
       <LinkButton href={AUTH_NAV_ROUTES.dashboard} variant="primary">

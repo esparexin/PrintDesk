@@ -63,7 +63,6 @@ export default function DashboardPage() {
       <ShopWorkspaceView
         session={auth.session}
         authError={auth.error}
-        onRefreshSession={auth.refreshSession}
         onSwitchShop={auth.switchShop}
       />
     </AppShell>

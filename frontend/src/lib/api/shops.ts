@@ -24,8 +24,14 @@ export function createShop(input: CreateShopInput): Promise<ShopDetailDto> {
   });
 }
 
-export function getShopDetail(shopId: string): Promise<ShopDetailDto> {
-  return apiRequest<ShopDetailDto>(buildShopPath(SHOP_ROUTES.detail, { shopId }));
+export function getShopDetail(
+  shopId: string,
+  options?: { signal?: AbortSignal },
+): Promise<ShopDetailDto> {
+  return apiRequest<ShopDetailDto>(buildShopPath(SHOP_ROUTES.detail, { shopId }), {
+    signal: options?.signal,
+    dedupeContext: shopId,
+  });
 }
 
 export function updateShop(shopId: string, input: UpdateShopInput): Promise<ShopDetailDto> {
@@ -48,6 +54,12 @@ export function removeShopMember(shopId: string, memberId: string): Promise<Shop
   });
 }
 
-export function getPublicShop(shopSlug: string): Promise<PublicShopDto> {
-  return apiRequest<PublicShopDto>(buildShopPath(SHOP_ROUTES.publicBySlug, { shopSlug }));
+export function getPublicShop(
+  shopSlug: string,
+  options?: { signal?: AbortSignal },
+): Promise<PublicShopDto> {
+  return apiRequest<PublicShopDto>(buildShopPath(SHOP_ROUTES.publicBySlug, { shopSlug }), {
+    signal: options?.signal,
+    dedupeContext: `public-shop:${shopSlug}`,
+  });
 }

@@ -5,14 +5,16 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AUTH_NAV_ROUTES, PRIMARY_MARKETING_NAV } from '../../lib/site/navigation';
 import { Button, LinkButton } from '../ui/Button';
-import { useOptionalAuthState } from './HeaderAuthActions';
+
+export interface MobileNavDrawerProps {
+  authenticated: boolean;
+}
 
 /**
  * Accessible mobile/tablet navigation drawer with Escape, backdrop close, scroll lock, and focus return.
  */
-export function MobileNavDrawer() {
+export function MobileNavDrawer({ authenticated }: MobileNavDrawerProps) {
   const [open, setOpen] = useState(false);
-  const authenticated = useOptionalAuthState();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
