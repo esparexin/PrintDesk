@@ -1,7 +1,16 @@
 import { Router } from 'express';
 import { ORDER_ROUTES } from '@printdesk/contracts';
+import { createOperatorOrderController } from '../controllers/operatorOrder.controller.js';
 import { createOrderController } from '../controllers/order.controller.js';
+import {
+  createRequireAuthMiddleware,
+  createRequireCsrfMiddleware,
+  createRequireShopMembershipMiddleware,
+} from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
+import type { AuthService } from '../services/auth.service.js';
+import type { OperatorOrderService } from '../services/operatorOrder.service.js';
+import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
 import type { OrderService } from '../services/order.service.js';
 
 export interface OrderRateLimitOptions {
@@ -9,6 +18,9 @@ export interface OrderRateLimitOptions {
   initMaxRequests?: number;
   createMaxRequests?: number;
   trackMaxRequests?: number;
+  authService?: AuthService | undefined;
+  operatorOrderService?: OperatorOrderService | undefined;
+  eventsBroker?: OrderEventsBroker | undefined;
 }
 
 const DEFAULT_WINDOW_MS = 60_000;
@@ -17,37 +29,62 @@ const DEFAULT_CREATE_MAX = 60;
 const DEFAULT_TRACK_MAX = 120;
 
 /**
- * Mounts public customer upload initialization, order creation, and private tracking routes.
+ * Mounts public customer upload/tracking routes and authenticated operator order management routes.
  */
 export function createOrderRouter(
   orderService: OrderService,
-  rateLimits: OrderRateLimitOptions = {},
+  options: OrderRateLimitOptions = {},
 ): Router {
   const router = Router();
   const controller = createOrderController(orderService);
-  const windowMs = rateLimits.windowMs ?? DEFAULT_WINDOW_MS;
+  const windowMs = options.windowMs ?? DEFAULT_WINDOW_MS;
 
   const initLimiter = createRateLimiter({
     keyPrefix: 'customer-upload-init',
     windowMs,
-    maxRequests: rateLimits.initMaxRequests ?? DEFAULT_INIT_MAX,
+    maxRequests: options.initMaxRequests ?? DEFAULT_INIT_MAX,
   });
-
   const createLimiter = createRateLimiter({
     keyPrefix: 'customer-order-create',
     windowMs,
-    maxRequests: rateLimits.createMaxRequests ?? DEFAULT_CREATE_MAX,
+    maxRequests: options.createMaxRequests ?? DEFAULT_CREATE_MAX,
   });
-
   const trackLimiter = createRateLimiter({
     keyPrefix: 'customer-order-track',
     windowMs,
-    maxRequests: rateLimits.trackMaxRequests ?? DEFAULT_TRACK_MAX,
+    maxRequests: options.trackMaxRequests ?? DEFAULT_TRACK_MAX,
   });
 
   router.post(ORDER_ROUTES.initUpload, initLimiter, controller.initUpload);
   router.post(ORDER_ROUTES.createOrder, createLimiter, controller.createOrder);
   router.get(ORDER_ROUTES.trackOrder, trackLimiter, controller.trackOrder);
+
+  if (options.authService && options.operatorOrderService) {
+    const requireAuth = createRequireAuthMiddleware(options.authService);
+    const requireCsrf = createRequireCsrfMiddleware(options.authService);
+    const requireMember = createRequireShopMembershipMiddleware();
+    const opController = createOperatorOrderController(
+      options.operatorOrderService,
+      options.eventsBroker,
+    );
+
+    router.get(ORDER_ROUTES.orderEventsSse, requireAuth, requireMember, opController.streamEvents);
+    router.get(ORDER_ROUTES.listOrders, requireAuth, requireMember, opController.listOrders);
+    router.get(ORDER_ROUTES.orderDetail, requireAuth, requireMember, opController.getOrderDetail);
+    router.get(
+      ORDER_ROUTES.orderFileStream,
+      requireAuth,
+      requireMember,
+      opController.streamOrderFile,
+    );
+    router.patch(
+      ORDER_ROUTES.updateOrderStatus,
+      requireAuth,
+      requireCsrf,
+      requireMember,
+      opController.updateOrderStatus,
+    );
+  }
 
   return router;
 }

@@ -5,6 +5,7 @@ import {
   ShopSlugSchema,
   type CreateOrderResponse,
   type InitUploadSessionResponse,
+  type OperatorOrderSseEvent,
   type PublicOrderTrackingDto,
 } from '@printdesk/contracts';
 import {
@@ -33,6 +34,7 @@ import {
   buildUploadSessionFingerprint,
   issuePresignedUploadGrants,
 } from './uploadGrants.js';
+import { toOperatorOrderSummaryDto } from './operatorOrder.service.js';
 
 export interface OrderServiceDeps {
   shopRepos: Pick<ShopRepositories, 'findShopBySlug' | 'findShopById'>;
@@ -41,6 +43,7 @@ export interface OrderServiceDeps {
   uploadsEnabled: boolean;
   trackingTokenSecret: string;
   maxActiveSessionsPerShop?: number;
+  onOrderEvent?: (event: OperatorOrderSseEvent) => void;
   now?: () => Date;
 }
 
@@ -183,6 +186,12 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
           secret.cipherText,
           now,
         );
+
+        deps.onOrderEvent?.({
+          type: 'order.created',
+          shopId: shop.id,
+          order: toOperatorOrderSummaryDto(createdOrder.order, createdOrder.files.length),
+        });
 
         return {
           orderNumber: createdOrder.order.orderNumber,
