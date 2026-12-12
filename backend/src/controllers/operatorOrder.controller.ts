@@ -5,16 +5,9 @@ import type { OperatorOrderSseEvent } from '@printdesk/contracts';
 import type { OperatorOrderService } from '../services/operatorOrder.service.js';
 import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
 import { getAuthenticatedState } from '../middleware/auth.js';
-import { asyncHandler, readRouteParam } from './http.js';
+import { applyPrivateNoStoreHeaders, asyncHandler, readRouteParam } from './http.js';
 
 const SSE_PING_INTERVAL_MS = 25_000;
-
-function applyPrivateNoStoreHeaders(res: Response): void {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-}
 
 function buildInlineContentDisposition(originalFilename: string): string {
   const asciiFallback = originalFilename.replace(/["\\\r\n\0]/g, '_').replace(/[^\x20-\x7e]/g, '_');

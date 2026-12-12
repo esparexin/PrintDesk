@@ -10,10 +10,12 @@ import {
   createOperatorOrderService,
   createOrderEventsBroker,
   createOrderService,
+  createSavedLayoutService,
   createShopService,
 } from '../services/index.js';
 import { createHarnessAuthService } from './authHarness.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
+import { createInMemorySavedLayoutRepo } from './inMemoryLayoutRepo.js';
 import { createInMemoryOrderStore } from './inMemoryOrderRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
 
@@ -21,6 +23,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
   const authStore = createInMemoryAuthStore();
   const shopRepos = createInMemoryShopRepo(authStore);
   const orderStore = createInMemoryOrderStore();
+  const layoutRepo = createInMemorySavedLayoutRepo();
   const sentOtps: Array<{ email: string; code: string }> = [];
   const sseEvents: OperatorOrderSseEvent[] = [];
   let nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
@@ -87,12 +90,18 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
     onOrderEvent: (event) => eventsBroker.publish(event),
     now: () => new Date(nowMs),
   });
+  const savedLayoutService = createSavedLayoutService({
+    orders: orderStore.persistence.orders,
+    layouts: layoutRepo,
+    now: () => new Date(nowMs),
+  });
 
   const app = createApp({
     authService,
     shopService,
     orderService,
     operatorOrderService,
+    savedLayoutService,
     orderEventsBroker: eventsBroker,
   });
 

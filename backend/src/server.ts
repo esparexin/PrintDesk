@@ -22,11 +22,13 @@ import {
   createOperatorOrderService,
   createOrderEventsBroker,
   createOrderService,
+  createSavedLayoutService,
   createShopService,
   type AuthService,
   type OperatorOrderService,
   type OrderEventsBroker,
   type OrderService,
+  type SavedLayoutService,
   type ShopService,
 } from './services/index.js';
 
@@ -42,6 +44,7 @@ export interface BackendServerDeps {
   shopService?: ShopService;
   orderService?: OrderService;
   operatorOrderService?: OperatorOrderService;
+  savedLayoutService?: SavedLayoutService;
   orderEventsBroker?: OrderEventsBroker;
 }
 
@@ -53,6 +56,7 @@ function createProductionServices(
   shopService: ShopService;
   orderService: OrderService;
   operatorOrderService: OperatorOrderService;
+  savedLayoutService: SavedLayoutService;
   orderEventsBroker: OrderEventsBroker;
 } {
   const authEnv = parseAuthEnv(rawEnv);
@@ -89,7 +93,18 @@ function createProductionServices(
     storage,
     onOrderEvent: (event) => orderEventsBroker.publish(event),
   });
-  return { authService, shopService, orderService, operatorOrderService, orderEventsBroker };
+  const savedLayoutService = createSavedLayoutService({
+    orders: orderPersistence.orders,
+    layouts: orderPersistence.layouts,
+  });
+  return {
+    authService,
+    shopService,
+    orderService,
+    operatorOrderService,
+    savedLayoutService,
+    orderEventsBroker,
+  };
 }
 
 /**
@@ -112,6 +127,7 @@ export async function startBackendServer(
           shopService: resolvedDeps.shopService,
           orderService: resolvedDeps.orderService,
           operatorOrderService: resolvedDeps.operatorOrderService,
+          savedLayoutService: resolvedDeps.savedLayoutService,
           orderEventsBroker: resolvedDeps.orderEventsBroker,
         }
       : createProductionServices(env, rawEnv);
