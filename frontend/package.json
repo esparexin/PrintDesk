@@ -12,12 +12,14 @@
   "dependencies": {
     "@printdesk/contracts": "*",
     "next": "16.5.1",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
+    "@types/qrcode": "1.5.6",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "postcss": "8.5.35",
