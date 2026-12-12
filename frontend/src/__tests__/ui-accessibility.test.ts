@@ -6,6 +6,7 @@ import { LoginOtpForm } from '../components/auth/LoginOtpForm';
 import { MemberManager } from '../components/shop/MemberManager';
 import { ShopQrCard } from '../components/shop/ShopQrCard';
 import { ShopSettingsPanel } from '../components/shop/ShopSettingsPanel';
+import { ShopSwitcher } from '../components/shop/ShopSwitcher';
 import { AppShell } from '../components/ui/AppShell';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { FormField } from '../components/ui/FormField';
@@ -187,5 +188,26 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
     expect(qrHtml).toContain('/s/sunrise-print');
     expect(qrHtml).toContain('Download PNG');
     expect(qrHtml).toContain('Download SVG');
+
+    const switcherHtml = renderToStaticMarkup(
+      createElement(ShopSwitcher, {
+        memberships: [
+          {
+            shopId: 'shop_1',
+            shopName: 'Sunrise Print',
+            shopSlug: 'sunrise-print',
+            shopActive: true,
+            role: 'OWNER',
+          },
+        ],
+        activeShopId: 'shop_1',
+        detail: SAMPLE_SHOP,
+        activeTab: 'orders',
+        onSelectShop: noop,
+        onSelectTab: noop,
+      }),
+    );
+    expect(switcherHtml.match(/Sunrise Print/g)).toHaveLength(1);
+    expect(switcherHtml).not.toContain('Register another shop');
   });
 });
