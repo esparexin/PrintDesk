@@ -6,6 +6,7 @@ export const READINESS_ROUTE_PATH = '/health/ready' as const;
 export const BASE_ERROR_CODES = [
   'VALIDATION_ERROR',
   'NOT_FOUND',
+  'CONFLICT',
   'UNAUTHORIZED',
   'FORBIDDEN',
   'RATE_LIMITED',

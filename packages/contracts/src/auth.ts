@@ -1,0 +1,81 @@
+import { z } from 'zod';
+
+export const USER_ROLES = ['OWNER', 'OPERATOR'] as const;
+export const UserRoleSchema = z.enum(USER_ROLES);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const OTP_POLICY = {
+  length: 6,
+  expiryMinutes: 10,
+  maxAttempts: 5,
+  resendCooldownSeconds: 60,
+} as const;
+
+export const SESSION_POLICY = {
+  ttlDays: 7,
+  cookieName: 'printdesk_session',
+  csrfHeaderName: 'x-csrf-token',
+} as const;
+
+export const AUTH_ROUTES = {
+  requestOtp: '/api/v1/auth/otp/request',
+  verifyOtp: '/api/v1/auth/otp/verify',
+  logout: '/api/v1/auth/logout',
+  me: '/api/v1/auth/me',
+  selectShop: '/api/v1/auth/session/shop',
+} as const;
+
+export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+
+export const OtpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'OTP must be a 6-digit code');
+
+export const RequestOtpSchema = z.object({
+  email: EmailSchema,
+});
+export type RequestOtpInput = z.infer<typeof RequestOtpSchema>;
+
+export const RequestOtpResponseSchema = z.object({
+  accepted: z.literal(true),
+  expiresInSeconds: z.number().int().positive(),
+  resendCooldownSeconds: z.number().int().positive(),
+});
+export type RequestOtpResponse = z.infer<typeof RequestOtpResponseSchema>;
+
+export const VerifyOtpSchema = z.object({
+  email: EmailSchema,
+  code: OtpCodeSchema,
+});
+export type VerifyOtpInput = z.infer<typeof VerifyOtpSchema>;
+
+export const AuthUserDtoSchema = z.object({
+  id: z.string().min(1),
+  email: EmailSchema,
+  name: z.string().min(1).nullable(),
+});
+export type AuthUserDto = z.infer<typeof AuthUserDtoSchema>;
+
+export const MembershipSummaryDtoSchema = z.object({
+  shopId: z.string().min(1),
+  shopName: z.string().min(1),
+  shopSlug: z.string().min(1),
+  shopActive: z.boolean(),
+  role: UserRoleSchema,
+});
+export type MembershipSummaryDto = z.infer<typeof MembershipSummaryDtoSchema>;
+
+export const AuthSessionResponseSchema = z.object({
+  authenticated: z.boolean(),
+  user: AuthUserDtoSchema.nullable(),
+  activeShopId: z.string().min(1).nullable(),
+  memberships: z.array(MembershipSummaryDtoSchema),
+  csrfToken: z.string().min(1).nullable(),
+});
+export type AuthSessionResponse = z.infer<typeof AuthSessionResponseSchema>;
+
+export const SelectShopSchema = z.object({
+  shopId: z.string().trim().min(1),
+});
+export type SelectShopInput = z.infer<typeof SelectShopSchema>;
