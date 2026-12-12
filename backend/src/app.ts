@@ -5,8 +5,10 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { createSecurityMiddleware } from './middleware/security.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createHealthRouter } from './routes/health.js';
+import { createOrderRouter, type OrderRateLimitOptions } from './routes/order.routes.js';
 import { createShopRouter } from './routes/shop.routes.js';
 import type { AuthService } from './services/auth.service.js';
+import type { OrderService } from './services/order.service.js';
 import type { ShopService } from './services/shop.service.js';
 
 export interface CreateAppOptions {
@@ -15,6 +17,8 @@ export interface CreateAppOptions {
   logger?: Logger;
   authService?: AuthService;
   shopService?: ShopService;
+  orderService?: OrderService;
+  orderRateLimits?: OrderRateLimitOptions;
 }
 
 /**
@@ -36,6 +40,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   }
   if (options.authService && options.shopService) {
     app.use(createShopRouter(options.authService, options.shopService));
+  }
+  if (options.orderService) {
+    app.use(createOrderRouter(options.orderService, options.orderRateLimits));
   }
 
   app.use(notFoundHandler);
