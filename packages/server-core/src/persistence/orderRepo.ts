@@ -1,4 +1,4 @@
-import { formatShopOrderNumber } from '@printdesk/contracts';
+import { createPaginationMeta, formatShopOrderNumber } from '@printdesk/contracts';
 import { Types } from 'mongoose';
 import { createConflictError } from '../errors.js';
 import {
@@ -205,12 +205,7 @@ export function createMongoOrderRepository(): OrderRepository {
           ...mapOrderRecord(doc),
           filesCount: counts.get(doc._id.toString()) ?? 0,
         })),
-        pagination: {
-          page: query.page,
-          limit: query.limit,
-          total,
-          totalPages: total === 0 ? 0 : Math.ceil(total / query.limit),
-        },
+        pagination: createPaginationMeta(query.page, query.limit, total),
       };
     },
 

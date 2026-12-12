@@ -47,6 +47,7 @@ const orderFileSchema = new Schema<OrderFileDocument>(
 
 orderFileSchema.index({ assetId: 1 }, { unique: true });
 orderFileSchema.index({ shopId: 1, orderId: 1, createdAt: 1 });
+orderFileSchema.index({ shopId: 1, updatedAt: -1 });
 orderFileSchema.index({ scanStatus: 1, createdAt: 1 });
 orderFileSchema.index({ scanStatus: 1, nextScanRetryAt: 1, scanLeaseUntil: 1 });
 

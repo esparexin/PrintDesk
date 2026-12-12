@@ -10,9 +10,33 @@ import {
 import type { OrderRepository } from './orderInterfaces.js';
 import { mapOrderEvent, mapOrderFile, mapOrderRecord } from './orderMappers.js';
 
+interface UpdatedSinceQuery<TDoc> {
+  find(filter: { shopId: Types.ObjectId; updatedAt: { $gt: Date } }): {
+    sort(spec: { updatedAt: 1; _id: 1 }): {
+      limit(count: number): { lean<TResult = TDoc[]>(): Promise<TResult> };
+    };
+  };
+}
+
+async function findShopUpdatedSince<TDoc>(
+  model: UpdatedSinceQuery<TDoc>,
+  shopId: string,
+  since: Date,
+  limit: number,
+): Promise<TDoc[]> {
+  if (!Types.ObjectId.isValid(shopId)) return [];
+  return model
+    .find({ shopId: new Types.ObjectId(shopId), updatedAt: { $gt: since } })
+    .sort({ updatedAt: 1, _id: 1 })
+    .limit(limit)
+    .lean<TDoc[]>();
+}
+
 export const mongoOrderEventAndScanMethods: Pick<
   OrderRepository,
   | 'transitionOrderStatusScoped'
+  | 'listUpdatedOrdersSince'
+  | 'listUpdatedOrderFilesSince'
   | 'listOrderEventsScoped'
   | 'listPendingScanFiles'
   | 'claimPendingScanFileAtomically'
@@ -25,14 +49,20 @@ export const mongoOrderEventAndScanMethods: Pick<
     }
     const shopObjectId = new Types.ObjectId(input.shopId);
     const orderObjectId = new Types.ObjectId(input.orderId);
-    const current = await OrderModel.findOne({
+    const updateFilter: Record<string, unknown> = {
       _id: orderObjectId,
       shopId: shopObjectId,
-    }).lean<OrderDocument | null>();
+    };
+    if (input.allowedFromStatuses) {
+      if (input.allowedFromStatuses.length === 0) return null;
+      updateFilter['status'] = { $in: [...input.allowedFromStatuses] };
+    }
+
+    const current = await OrderModel.findOne(updateFilter).lean<OrderDocument | null>();
     if (!current) return null;
 
     const updated = await OrderModel.findOneAndUpdate(
-      { _id: orderObjectId, shopId: shopObjectId },
+      { _id: orderObjectId, shopId: shopObjectId, status: current.status },
       { $set: { status: input.toStatus } },
       { returnDocument: 'after' },
     ).lean<OrderDocument | null>();
@@ -48,6 +78,31 @@ export const mongoOrderEventAndScanMethods: Pick<
     });
 
     return mapOrderRecord(updated);
+  },
+
+  async listUpdatedOrdersSince(shopId, since, limit) {
+    const docs = await findShopUpdatedSince<OrderDocument>(OrderModel, shopId, since, limit);
+    if (docs.length === 0) return [];
+    const orderIds = docs.map((d) => d._id);
+    const countRows = await OrderFileModel.aggregate<{ _id: Types.ObjectId; count: number }>([
+      { $match: { orderId: { $in: orderIds } } },
+      { $group: { _id: '$orderId', count: { $sum: 1 } } },
+    ]);
+    const counts = new Map(countRows.map((row) => [row._id.toString(), row.count]));
+    return docs.map((doc) => ({
+      ...mapOrderRecord(doc),
+      filesCount: counts.get(doc._id.toString()) ?? 0,
+    }));
+  },
+
+  async listUpdatedOrderFilesSince(shopId, since, limit) {
+    const docs = await findShopUpdatedSince<OrderFileDocument>(
+      OrderFileModel,
+      shopId,
+      since,
+      limit,
+    );
+    return docs.map(mapOrderFile);
   },
 
   async listOrderEventsScoped(shopId, orderId) {

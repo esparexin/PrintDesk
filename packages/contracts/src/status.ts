@@ -10,6 +10,27 @@ export const OrderStatusSchema = z.enum(ORDER_STATUSES);
 export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 
 /**
+ * Valid contextual operator pickup transitions (forward lifecycle without altering expiry).
+ */
+export const ALLOWED_ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  RECEIVED: ['IN_PROGRESS', 'READY_FOR_PICKUP'],
+  IN_PROGRESS: ['READY_FOR_PICKUP'],
+  READY_FOR_PICKUP: ['COLLECTED'],
+  COLLECTED: [],
+};
+
+export function isValidOrderStatusTransition(
+  fromStatus: OrderStatus,
+  toStatus: OrderStatus,
+): boolean {
+  return ALLOWED_ORDER_STATUS_TRANSITIONS[fromStatus].includes(toStatus);
+}
+
+export function getNextOrderStatusTransitions(currentStatus: OrderStatus): readonly OrderStatus[] {
+  return ALLOWED_ORDER_STATUS_TRANSITIONS[currentStatus];
+}
+
+/**
  * Approved saved-layout print statuses.
  */
 export const LAYOUT_PRINT_STATUSES = ['PENDING_PRINT', 'PRINTED'] as const;

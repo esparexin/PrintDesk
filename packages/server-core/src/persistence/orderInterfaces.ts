@@ -197,9 +197,20 @@ export interface OrderRepository {
     shopId: string;
     orderId: string;
     toStatus: OrderStatus;
+    allowedFromStatuses?: readonly OrderStatus[];
     actorType: OrderEventActor;
     actorUserId?: string | null;
   }): Promise<OrderRecord | null>;
+  listUpdatedOrdersSince(
+    shopId: string,
+    since: Date,
+    limit: number,
+  ): Promise<Array<OrderRecord & { filesCount: number }>>;
+  listUpdatedOrderFilesSince(
+    shopId: string,
+    since: Date,
+    limit: number,
+  ): Promise<OrderFileRecord[]>;
   listOrderEventsScoped(shopId: string, orderId: string): Promise<OrderEventRecord[]>;
   listPendingScanFiles(limit: number): Promise<OrderFileRecord[]>;
   claimPendingScanFileAtomically(input: {

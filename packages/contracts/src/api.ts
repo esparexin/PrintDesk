@@ -38,6 +38,16 @@ export const PaginationMetaSchema = z.object({
 });
 export type PaginationMeta = z.infer<typeof PaginationMetaSchema>;
 
+/** Builds consistent pagination metadata from page, limit, and total count. */
+export function createPaginationMeta(page: number, limit: number, total: number): PaginationMeta {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+  };
+}
+
 /**
  * Creates a typed paginated API response schema for a given item schema.
  */

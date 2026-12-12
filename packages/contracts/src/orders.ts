@@ -207,3 +207,35 @@ export const UpdateOrderStatusSchema = z.object({
   status: OrderStatusSchema,
 });
 export type UpdateOrderStatusInput = z.infer<typeof UpdateOrderStatusSchema>;
+
+export const ORDER_SSE_EVENT_NAMES = [
+  'connected',
+  'order.created',
+  'order.updated',
+  'order.file_updated',
+] as const;
+
+export const OperatorOrderSseEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('connected'),
+    shopId: z.string().min(1),
+    timestamp: z.iso.datetime(),
+  }),
+  z.object({
+    type: z.literal('order.created'),
+    shopId: z.string().min(1),
+    order: OperatorOrderSummaryDtoSchema,
+  }),
+  z.object({
+    type: z.literal('order.updated'),
+    shopId: z.string().min(1),
+    order: OperatorOrderSummaryDtoSchema,
+  }),
+  z.object({
+    type: z.literal('order.file_updated'),
+    shopId: z.string().min(1),
+    orderId: z.string().min(1),
+    file: OperatorOrderFileDtoSchema,
+  }),
+]);
+export type OperatorOrderSseEvent = z.infer<typeof OperatorOrderSseEventSchema>;
