@@ -4,23 +4,26 @@ import { useCallback, useEffect, useState } from 'react';
 import { RequestOtpSchema, VerifyOtpSchema, type AuthSessionResponse } from '@printdesk/contracts';
 import { requestOtp, verifyOtp } from '../lib/api/auth';
 import { toUiErrorMessage } from '../lib/apiClient';
+import { validateWithSchema } from '../lib/validation';
+
+export type OtpActionOutcome = 'ok' | 'field_error' | 'api_error';
 
 /**
- * Coordinates two-step email OTP login with cooldown countdown and shared validation.
+ * Coordinates two-step email OTP login with field-level validation and cooldown state.
  */
 export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => void) {
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [email, setEmailState] = useState('');
+  const [code, setCodeState] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
-    if (cooldownSeconds <= 0) {
-      return;
-    }
+    if (cooldownSeconds <= 0) return;
     const timer = window.setTimeout(() => {
       setCooldownSeconds((prev) => Math.max(0, prev - 1));
     }, 1000);
@@ -29,41 +32,69 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
     };
   }, [cooldownSeconds]);
 
-  const sendCode = useCallback(async () => {
-    const parsed = RequestOtpSchema.safeParse({ email });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Enter a valid email address.');
-      return;
+  const setEmail = useCallback((value: string) => {
+    setEmailState(value);
+    setEmailError(null);
+    setError(null);
+  }, []);
+
+  const setCode = useCallback((value: string) => {
+    setCodeState(value);
+    setCodeError(null);
+    setError(null);
+  }, []);
+
+  const sendCode = useCallback(async (): Promise<OtpActionOutcome> => {
+    const validated = validateWithSchema(
+      RequestOtpSchema,
+      { email },
+      'Enter a valid work email address.',
+    );
+    if (!validated.success) {
+      setEmailError(validated.fieldErrors['email'] ?? validated.message);
+      setError(null);
+      return 'field_error';
     }
 
     setSubmitting(true);
+    setEmailError(null);
     setError(null);
     try {
-      const response = await requestOtp(parsed.data);
+      const response = await requestOtp(validated.data);
       setStep('code');
       setCooldownSeconds(response.resendCooldownSeconds);
-      setInfo(`Verification code sent to ${parsed.data.email}.`);
+      setInfo(`Verification code sent to ${validated.data.email}.`);
+      return 'ok';
     } catch (err) {
       setError(toUiErrorMessage(err, 'Unable to send verification code.'));
+      return 'api_error';
     } finally {
       setSubmitting(false);
     }
   }, [email]);
 
-  const verifyCode = useCallback(async () => {
-    const parsed = VerifyOtpSchema.safeParse({ email, code });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Enter the 6-digit verification code.');
-      return;
+  const verifyCode = useCallback(async (): Promise<OtpActionOutcome> => {
+    const validated = validateWithSchema(
+      VerifyOtpSchema,
+      { email, code },
+      'Enter the 6-digit verification code.',
+    );
+    if (!validated.success) {
+      setCodeError(validated.fieldErrors['code'] ?? validated.message);
+      setError(null);
+      return 'field_error';
     }
 
     setSubmitting(true);
+    setCodeError(null);
     setError(null);
     try {
-      const session = await verifyOtp(parsed.data);
+      const session = await verifyOtp(validated.data);
       onAuthenticated(session);
+      return 'ok';
     } catch (err) {
       setError(toUiErrorMessage(err, 'Verification failed.'));
+      return 'api_error';
     } finally {
       setSubmitting(false);
     }
@@ -71,7 +102,8 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
 
   const changeEmail = useCallback(() => {
     setStep('email');
-    setCode('');
+    setCodeState('');
+    setCodeError(null);
     setError(null);
     setInfo(null);
   }, []);
@@ -84,6 +116,8 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
     step,
     cooldownSeconds,
     submitting,
+    emailError,
+    codeError,
     error,
     info,
     sendCode,

@@ -1,0 +1,164 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { ShopDetailDto } from '@printdesk/contracts';
+import { LoginOtpForm } from '../components/auth/LoginOtpForm';
+import { MemberManager } from '../components/shop/MemberManager';
+import { ShopQrCard } from '../components/shop/ShopQrCard';
+import { ShopSettingsPanel } from '../components/shop/ShopSettingsPanel';
+import { AppShell } from '../components/ui/AppShell';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { FormField } from '../components/ui/FormField';
+import { SelectField } from '../components/ui/SelectField';
+
+const noop = () => undefined;
+const asyncOk = async () => 'ok' as const;
+
+const SAMPLE_SHOP: ShopDetailDto = {
+  id: 'shop_1',
+  name: 'Sunrise Print',
+  slug: 'sunrise-print',
+  isActive: true,
+  myRole: 'OWNER',
+  members: [
+    {
+      memberId: 'mem_1',
+      userId: 'user_1',
+      email: 'owner@sunrise.test',
+      name: null,
+      role: 'OWNER',
+      joinedAt: '2026-12-12T00:00:00.000Z',
+    },
+  ],
+  createdAt: '2026-12-12T00:00:00.000Z',
+};
+
+describe('phase 04B accessible UI primitives and role-gated views', () => {
+  it('enforces 44px brand target, 16px mobile inputs, and aria-invalid error wiring', () => {
+    const shellHtml = renderToStaticMarkup(
+      createElement(AppShell, { userEmail: 'owner@sunrise.test', onLogout: noop }, 'Body'),
+    );
+    expect(shellHtml).toContain('min-h-11');
+    expect(shellHtml).toContain('owner@sunrise.test');
+    expect(shellHtml).toContain('Sign out');
+
+    const fieldHtml = renderToStaticMarkup(
+      createElement(FormField, {
+        id: 'email-field',
+        label: 'Work email',
+        hint: 'Enter your email',
+        error: 'Invalid email',
+      }),
+    );
+    expect(fieldHtml).toContain('min-h-11');
+    expect(fieldHtml).toContain('text-base');
+    expect(fieldHtml).toContain('aria-invalid="true"');
+    expect(fieldHtml).toContain('aria-describedby="email-field-hint email-field-error"');
+    expect(fieldHtml).toContain('role="alert"');
+
+    const selectHtml = renderToStaticMarkup(
+      createElement(SelectField, {
+        id: 'role-field',
+        label: 'Role',
+        options: [{ value: 'OWNER', label: 'OWNER' }],
+      }),
+    );
+    expect(selectHtml).toContain('min-h-11');
+    expect(selectHtml).toContain('text-base');
+  });
+
+  it('renders OTP field-level validation and accessible one-time-code input attributes', () => {
+    const emailStepHtml = renderToStaticMarkup(
+      createElement(LoginOtpForm, {
+        email: '',
+        onEmailChange: noop,
+        code: '',
+        onCodeChange: noop,
+        step: 'email',
+        cooldownSeconds: 0,
+        submitting: false,
+        emailError: 'Valid email required',
+        codeError: null,
+        error: null,
+        info: null,
+        onSendCode: asyncOk,
+        onVerifyCode: asyncOk,
+        onResend: asyncOk,
+        onChangeEmail: noop,
+      }),
+    );
+    expect(emailStepHtml).toContain('aria-invalid="true"');
+    expect(emailStepHtml).toContain('Valid email required');
+
+    const codeStepHtml = renderToStaticMarkup(
+      createElement(LoginOtpForm, {
+        email: 'owner@sunrise.test',
+        onEmailChange: noop,
+        code: '',
+        onCodeChange: noop,
+        step: 'code',
+        cooldownSeconds: 45,
+        submitting: false,
+        emailError: null,
+        codeError: null,
+        error: null,
+        info: 'Code sent',
+        onSendCode: asyncOk,
+        onVerifyCode: asyncOk,
+        onResend: asyncOk,
+        onChangeEmail: noop,
+      }),
+    );
+    expect(codeStepHtml).toContain('autoComplete="one-time-code"');
+    expect(codeStepHtml).toContain('inputMode="numeric"');
+    expect(codeStepHtml).toContain('Resend in 45s');
+  });
+
+  it('renders owner vs operator controls, native confirm dialog, and QR URL safely', () => {
+    const ownerSettings = renderToStaticMarkup(
+      createElement(ShopSettingsPanel, { shop: SAMPLE_SHOP, busy: false, onSave: vi.fn() }),
+    );
+    expect(ownerSettings).toContain('Save changes');
+    expect(ownerSettings).toContain('sunrise-print');
+
+    const operatorSettings = renderToStaticMarkup(
+      createElement(ShopSettingsPanel, {
+        shop: { ...SAMPLE_SHOP, myRole: 'OPERATOR' },
+        busy: false,
+        onSave: vi.fn(),
+      }),
+    );
+    expect(operatorSettings).not.toContain('Save changes');
+    expect(operatorSettings).toContain('Operator view only');
+
+    const memberHtml = renderToStaticMarkup(
+      createElement(MemberManager, {
+        members: SAMPLE_SHOP.members,
+        myRole: 'OWNER',
+        busy: false,
+        onAddMember: async () => true,
+        onRemoveMember: vi.fn(),
+      }),
+    );
+    expect(memberHtml).toContain('<caption class="sr-only">Shop team members</caption>');
+    expect(memberHtml).toContain('<dialog');
+    expect(memberHtml).toContain('Remove team member?');
+
+    const dialogHtml = renderToStaticMarkup(
+      createElement(ConfirmDialog, {
+        open: false,
+        title: 'Confirm removal',
+        description: 'Remove user?',
+        confirmLabel: 'Confirm',
+        onConfirm: noop,
+        onClose: noop,
+      }),
+    );
+    expect(dialogHtml).toContain('aria-labelledby');
+
+    const qrHtml = renderToStaticMarkup(createElement(ShopQrCard, { shop: SAMPLE_SHOP }));
+    expect(qrHtml).toContain('/s/sunrise-print');
+    expect(qrHtml).toContain('Download PNG');
+    expect(qrHtml).toContain('Download SVG');
+  });
+});
