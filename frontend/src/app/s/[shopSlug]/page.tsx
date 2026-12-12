@@ -13,7 +13,7 @@ export default function PublicShopPage() {
   const { shop, loading, error, retry } = usePublicShop(shopSlug);
 
   return (
-    <AppShell>
+    <AppShell footerVariant="customer">
       <div className="mx-auto w-full max-w-lg">
         {loading && <LoadingState message="Loading print shop counter..." />}
         {!loading && error && (

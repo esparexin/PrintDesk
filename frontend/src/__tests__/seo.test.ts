@@ -128,6 +128,11 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(headerHtml).toContain('/branding/header.svg');
     expect(headerHtml.match(/>Register Free</g)).toHaveLength(2);
     expect(footerHtml).toContain('/branding/logo.svg');
+    expect(footerHtml).toContain('Powered by');
+    expect(footerHtml).toContain('href="https://palnadu.dev"');
+    expect(footerHtml).toContain('rel="noopener noreferrer"');
+    expect(footerHtml).toContain('referrerPolicy="no-referrer"');
+    expect(footerHtml).toContain('data-brand-footer="marketing"');
     expect(footerHtml).not.toMatch(/\/(contact|privacy|terms)/);
 
     for (const PageComponent of [HomePage, FeaturesPage, HowItWorksPage, AboutPage, FaqPage]) {

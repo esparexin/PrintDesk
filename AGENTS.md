@@ -60,6 +60,8 @@ Manual review remains required for semantic correctness, business-logic complian
 - Avoid generic repetitive cards, unnecessary badges/pills/icons/emojis, excessive headings/descriptions, and repeated information.
 - Lazy-load heavy editor libraries; never load operator editor bundles on customer upload pages.
 - Maintain three independent presentation layouts (Public Marketing Website, Customer QR Storefront, Authenticated Operator/Editor Workspace); never show marketing navigation inside storefronts, dashboards, or editors.
+- Render centralized PrintDesk branding and `Powered by Palnadu.dev` attribution (`https://palnadu.dev` with `rel="noopener noreferrer"` and `referrerPolicy="no-referrer"`) across all application interfaces—marketing (`marketing`), customer storefront/confirmation/tracking (`customer`), auth, operator dashboard, shop/staff management, printing workspace, and future photo editor (`workspace`, compact bar inside existing workspace chrome without shrinking editing canvas or overlapping `StickyActionFooter`/keyboard controls)—via `frontend/src/lib/branding.ts` and `BrandAttributionFooter` only, with zero duplicate components, hardcoded attribution strings, or extra network requests/scripts.
+- Strictly exclude all branding and watermarks from customer outputs: printed documents, original uploaded files, exported PDFs, printed photos, and generated passport photo sheets. Never apply watermarks to customer content.
 
 ## 5. Permanent SEO, AEO, GEO & Indexing Rules
 

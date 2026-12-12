@@ -13,7 +13,7 @@ export default function CustomerOrderTrackingPage() {
   const { order, loading, refreshing, error, nowMs, refresh } = useOrderTracking(trackingToken);
 
   return (
-    <AppShell>
+    <AppShell footerVariant="customer">
       <div className="mx-auto w-full max-w-lg">
         {loading && <LoadingState message="Loading your print order status..." />}
         {!loading && error && (

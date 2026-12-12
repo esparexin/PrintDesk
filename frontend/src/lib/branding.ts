@@ -1,5 +1,5 @@
 /**
- * Authoritative local static branding asset paths and intrinsic dimensions.
+ * Authoritative local static branding asset paths, intrinsic dimensions, and attribution config.
  * Public delivery avoids exposing private S3 bucket credentials or requiring public S3 ACLs.
  */
 export const BRANDING_ASSETS = {
@@ -17,3 +17,12 @@ export const BRANDING_METRICS = {
   mark: { width: 96, height: 96, alt: 'PrintDesk' },
   social: { width: 512, height: 512, alt: 'PrintDesk brand mark' },
 } as const;
+
+export const BRANDING_ATTRIBUTION = {
+  productName: 'PrintDesk',
+  poweredByPrefix: 'Powered by',
+  publisherName: 'Palnadu.dev',
+  publisherUrl: 'https://palnadu.dev',
+} as const;
+
+export type BrandFooterVariant = 'marketing' | 'customer' | 'workspace';

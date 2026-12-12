@@ -2,21 +2,29 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BRANDING_ASSETS, BRANDING_METRICS } from '../../lib/branding';
+import { BrandAttributionFooter } from './BrandAttributionFooter';
 import { Button } from './Button';
 
 export interface AppShellProps {
   title?: string;
   userEmail?: string | null;
   onLogout?: () => void;
+  footerVariant?: 'customer' | 'workspace';
   children?: ReactNode;
 }
 
 /**
- * Shared Studio workspace shell preserving 44px touch targets without marketing chrome.
+ * Shared Studio workspace shell preserving 44px touch targets and unified branding footer.
  */
-export function AppShell({ title = 'PrintDesk', userEmail, onLogout, children }: AppShellProps) {
+export function AppShell({
+  title = 'PrintDesk',
+  userEmail,
+  onLogout,
+  footerVariant = 'workspace',
+  children,
+}: AppShellProps) {
   return (
-    <div className="min-h-screen bg-[var(--color-canvas)]">
+    <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
       <header className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
           <Link
@@ -48,7 +56,8 @@ export function AppShell({ title = 'PrintDesk', userEmail, onLogout, children }:
           )}
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <BrandAttributionFooter variant={footerVariant} />
     </div>
   );
 }
