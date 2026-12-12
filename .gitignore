@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment files (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Testing and coverage
+coverage/
+.nyc_output/
+.jscpd/
+
+# Logs and caches
+*.log
+npm-debug.log*
+.eslintcache
+
+# Platform and hosting
+.DS_Store
+.vercel/
