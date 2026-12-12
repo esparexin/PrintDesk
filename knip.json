@@ -5,6 +5,7 @@
       "entry": ["scripts/*.mjs"]
     },
     "packages/contracts": {},
+    "packages/server-core": {},
     "frontend": {
       "entry": ["src/app/globals.css"]
     },

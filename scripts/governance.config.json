@@ -20,5 +20,6 @@
     "eslint.config.mjs"
   ],
   "contractsAllowedExternalImports": ["zod"],
+  "serverCoreAllowedExternalImports": ["@printdesk/contracts", "cloudinary", "mongoose", "zod"],
   "appWorkspaces": ["frontend", "backend", "worker"]
 }
