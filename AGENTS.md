@@ -59,8 +59,16 @@ Manual review remains required for semantic correctness, business-logic complian
 - Prevent horizontal overflow, overlapping elements, and misalignment.
 - Avoid generic repetitive cards, unnecessary badges/pills/icons/emojis, excessive headings/descriptions, and repeated information.
 - Lazy-load heavy editor libraries; never load operator editor bundles on customer upload pages.
+- Maintain three independent presentation layouts (Public Marketing Website, Customer QR Storefront, Authenticated Operator/Editor Workspace); never show marketing navigation inside storefronts, dashboards, or editors.
 
-## 5. Git Workflow & Verification
+## 5. Permanent SEO, AEO, GEO & Indexing Rules
+
+- Centralize SEO metadata, canonical origins, public route registry, FAQ/AEO content, sitemap generation, robots directives, and structured data inside `frontend/src/lib/seo/` and `frontend/src/lib/site/`.
+- Use `NEXT_PUBLIC_APP_URL` (`https://printdesk.palnadu.dev` in production) solely for public canonicals, sitemaps, and metadata; never expose backend API origins as canonicals or fabricate ratings, pricing, addresses, contacts, or `lastmod` timestamps.
+- Enable indexing strictly on eligible published public pages in production (`/` and published informational routes). Default `/login`, `/register`, `/dashboard`, `/s/{shopSlug}`, uploads, tracking tokens, editors, print previews, APIs, and preview/dev deployments to `noindex`.
+- Never expose customer names, filenames, document contents, order metadata, tracking tokens, or signed URLs in metadata, sitemaps, structured data, or analytics.
+
+## 6. Git Workflow & Verification
 
 - **One Task = One Branch = One Pull Request.**
 - Use Conventional Commits and Conventional PR titles.

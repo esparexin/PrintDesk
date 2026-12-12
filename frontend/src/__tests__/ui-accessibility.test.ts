@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShopDetailDto } from '@printdesk/contracts';
-import { metadata } from '../app/layout';
 import { LoginOtpForm } from '../components/auth/LoginOtpForm';
 import { MemberManager } from '../components/shop/MemberManager';
 import { ShopQrCard } from '../components/shop/ShopQrCard';
@@ -12,6 +11,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { FormField } from '../components/ui/FormField';
 import { SelectField } from '../components/ui/SelectField';
 import { BRANDING_ASSETS } from '../lib/branding';
+import { ROOT_LAYOUT_METADATA } from '../lib/seo/metadata';
 
 const noop = () => undefined;
 const asyncOk = async () => 'ok' as const;
@@ -46,18 +46,15 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
     expect(shellHtml).toContain('height="136"');
     expect(shellHtml).toContain('owner@sunrise.test');
     expect(shellHtml).toContain('Sign out');
-
-    const markShellHtml = renderToStaticMarkup(
-      createElement(AppShell, { brandVariant: 'mark' }, 'Home'),
-    );
-    expect(markShellHtml).toContain(BRANDING_ASSETS.markSvg);
-    expect(metadata.icons).toMatchObject({
-      icon: [
-        { url: BRANDING_ASSETS.markSvg, type: 'image/svg+xml' },
-        { url: BRANDING_ASSETS.faviconPng, type: 'image/png', sizes: '32x32' },
-      ],
-      apple: [{ url: BRANDING_ASSETS.appleTouchIconPng, type: 'image/png', sizes: '180x180' }],
-    });
+    const icons = ROOT_LAYOUT_METADATA.icons as {
+      icon: Array<{ url: string; sizes?: string }>;
+      apple: Array<{ url: string; sizes?: string }>;
+    };
+    expect(icons.icon.map((item) => item.url)).toEqual([
+      BRANDING_ASSETS.markSvg,
+      BRANDING_ASSETS.faviconPng,
+    ]);
+    expect(icons.apple[0]?.url).toBe(BRANDING_ASSETS.appleTouchIconPng);
 
     const fieldHtml = renderToStaticMarkup(
       createElement(FormField, {

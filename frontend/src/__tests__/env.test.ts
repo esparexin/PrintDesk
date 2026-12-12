@@ -6,12 +6,12 @@ describe('frontend public env', () => {
     expect(getPublicFrontendEnv({})).toEqual({});
     expect(
       getPublicFrontendEnv({
-        NEXT_PUBLIC_APP_URL: 'https://printdesk.vercel.app',
-        NEXT_PUBLIC_API_BASE_URL: 'https://api.printdesk.onrender.com',
+        NEXT_PUBLIC_APP_URL: 'https://printdesk.palnadu.dev/',
+        NEXT_PUBLIC_API_BASE_URL: 'https://apipd.palnadu.dev/api/v1/',
       }),
     ).toEqual({
-      appUrl: 'https://printdesk.vercel.app',
-      apiBaseUrl: 'https://api.printdesk.onrender.com',
+      appUrl: 'https://printdesk.palnadu.dev',
+      apiBaseUrl: 'https://apipd.palnadu.dev',
     });
   });
 
