@@ -1,4 +1,8 @@
-import { formatShopOrderNumber, type OrderStatus } from '@printdesk/contracts';
+import {
+  createPaginationMeta,
+  formatShopOrderNumber,
+  type OrderStatus,
+} from '@printdesk/contracts';
 import {
   createConflictError,
   type CleanupJobRecord,
@@ -10,8 +14,12 @@ import {
 import { createInMemoryUploadRepo } from './inMemoryUploadRepo.js';
 
 interface InternalOrderEntry {
-  order: OrderRecord & { trackingTokenHash: string; uploadSessionId: string | null };
-  files: OrderFileRecord[];
+  order: OrderRecord & {
+    trackingTokenHash: string;
+    uploadSessionId: string | null;
+    updatedAt: Date;
+  };
+  files: Array<OrderFileRecord & { updatedAt?: Date }>;
 }
 
 export interface InMemoryOrderStore {
@@ -51,13 +59,18 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
         throw createConflictError('Duplicate order submission');
       }
       const orderId = nextId();
-      const order: OrderRecord & { trackingTokenHash: string; uploadSessionId: string | null } = {
+      const order: OrderRecord & {
+        trackingTokenHash: string;
+        uploadSessionId: string | null;
+        updatedAt: Date;
+      } = {
         ...input,
         id: orderId,
         uploadSessionId: input.uploadSessionId ?? null,
         status: 'RECEIVED',
         storageCleanupStatus: 'NONE',
         createdAt: input.uploadCompletedAt,
+        updatedAt: input.uploadCompletedAt,
       };
       const files: OrderFileRecord[] = input.files.map((file) => ({
         ...file,
@@ -117,17 +130,60 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
       return entry?.files.find((f) => f.id === fileId) ?? null;
     },
 
-    async listOrdersByShop() {
-      return { items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } };
+    async listOrdersByShop(shopId, query) {
+      const needle = query.q?.trim().toLowerCase() ?? '';
+      const filtered = orders
+        .filter((entry) => {
+          if (entry.order.shopId !== shopId) return false;
+          if (query.status && entry.order.status !== query.status) return false;
+          if (!needle) return true;
+          return (
+            entry.order.orderNumber.toLowerCase().includes(needle) ||
+            entry.order.customerName.toLowerCase().includes(needle)
+          );
+        })
+        .sort((a, b) => b.order.createdAt.getTime() - a.order.createdAt.getTime());
+      const total = filtered.length;
+      const offset = (query.page - 1) * query.limit;
+      const paged = filtered.slice(offset, offset + query.limit);
+      return {
+        items: paged.map((entry) => ({ ...entry.order, filesCount: entry.files.length })),
+        pagination: createPaginationMeta(query.page, query.limit, total),
+      };
     },
 
-    async transitionOrderStatusScoped({ shopId, orderId, toStatus }) {
+    async transitionOrderStatusScoped({ shopId, orderId, toStatus, allowedFromStatuses }) {
       const entry = orders.find(
         (item) => item.order.shopId === shopId && item.order.id === orderId,
       );
       if (!entry) return null;
+      if (allowedFromStatuses && !allowedFromStatuses.includes(entry.order.status)) return null;
       entry.order.status = toStatus as OrderStatus;
+      entry.order.updatedAt = new Date();
       return { ...entry.order };
+    },
+
+    async listUpdatedOrdersSince(shopId, since, limit) {
+      return orders
+        .filter((entry) => entry.order.shopId === shopId && entry.order.updatedAt > since)
+        .sort((a, b) => a.order.updatedAt.getTime() - b.order.updatedAt.getTime())
+        .slice(0, limit)
+        .map((entry) => ({ ...entry.order, filesCount: entry.files.length }));
+    },
+
+    async listUpdatedOrderFilesSince(shopId, since, limit) {
+      const matched: Array<OrderFileRecord & { updatedAt?: Date }> = [];
+      for (const entry of orders) {
+        if (entry.order.shopId !== shopId) continue;
+        for (const f of entry.files) {
+          if ((f.updatedAt ?? f.createdAt) > since) matched.push(f);
+        }
+      }
+      return matched
+        .sort(
+          (a, b) => (a.updatedAt ?? a.createdAt).getTime() - (b.updatedAt ?? b.createdAt).getTime(),
+        )
+        .slice(0, limit);
     },
 
     async listOrderEventsScoped() {

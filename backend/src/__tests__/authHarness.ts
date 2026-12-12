@@ -6,6 +6,35 @@ import { invokeApp } from './httpHelper.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
 
+export function createHarnessAuthService(input: {
+  repos: ReturnType<typeof createInMemoryAuthStore>['authRepos'];
+  shopRepos: ReturnType<typeof createInMemoryShopRepo>;
+  sentOtps: Array<{ email: string; code: string }>;
+  getNowMs: () => number;
+  cookieOverrides?: {
+    cookieSecure: boolean;
+    cookieSameSite: 'lax' | 'strict' | 'none';
+  };
+}) {
+  return createAuthService({
+    repos: input.repos,
+    shopRepos: input.shopRepos,
+    sendOtpEmail: async ({ email, code }) => {
+      input.sentOtps.push({ email, code });
+    },
+    config: {
+      sessionSecret: 'test_secret_with_more_than_thirty_two_characters',
+      sessionTtlDays: 7,
+      otpExpiryMinutes: 10,
+      otpMaxAttempts: 5,
+      otpResendCooldownSeconds: 60,
+      cookieSecure: input.cookieOverrides?.cookieSecure ?? false,
+      cookieSameSite: input.cookieOverrides?.cookieSameSite ?? 'lax',
+    },
+    now: () => new Date(input.getNowMs()),
+  });
+}
+
 export function createTestHarness(cookieOverrides?: {
   cookieSecure: boolean;
   cookieSameSite: 'lax' | 'strict' | 'none';
@@ -25,22 +54,12 @@ export function createTestHarness(cookieOverrides?: {
     return rec;
   };
 
-  const authService = createAuthService({
+  const authService = createHarnessAuthService({
     repos: store.authRepos,
     shopRepos,
-    sendOtpEmail: async ({ email, code }) => {
-      sentOtps.push({ email, code });
-    },
-    config: {
-      sessionSecret: 'test_secret_with_more_than_thirty_two_characters',
-      sessionTtlDays: 7,
-      otpExpiryMinutes: 10,
-      otpMaxAttempts: 5,
-      otpResendCooldownSeconds: 60,
-      cookieSecure: cookieOverrides?.cookieSecure ?? false,
-      cookieSameSite: cookieOverrides?.cookieSameSite ?? 'lax',
-    },
-    now: () => new Date(nowMs),
+    sentOtps,
+    getNowMs: () => nowMs,
+    cookieOverrides,
   });
 
   const shopService = createShopService({ shopRepos, authRepos: store.authRepos });

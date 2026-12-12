@@ -1,0 +1,151 @@
+import { Readable } from 'node:stream';
+import type { OperatorOrderSseEvent } from '@printdesk/contracts';
+import {
+  createNotFoundError,
+  hashOpaqueToken,
+  type OrderStorageAdapter,
+} from '@printdesk/server-core';
+import { createApp } from '../app.js';
+import {
+  createOperatorOrderService,
+  createOrderEventsBroker,
+  createOrderService,
+  createShopService,
+} from '../services/index.js';
+import { createHarnessAuthService } from './authHarness.js';
+import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
+import { createInMemoryOrderStore } from './inMemoryOrderRepo.js';
+import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
+
+export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
+  const authStore = createInMemoryAuthStore();
+  const shopRepos = createInMemoryShopRepo(authStore);
+  const orderStore = createInMemoryOrderStore();
+  const sentOtps: Array<{ email: string; code: string }> = [];
+  const sseEvents: OperatorOrderSseEvent[] = [];
+  let nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
+
+  const rootPrefix = 'printdesk/development';
+  const storedBytes = new Map<string, { bytes: Buffer; mime: string }>();
+  const storage: Pick<OrderStorageAdapter, 'rootPrefix' | 'openAuthenticatedAssetStream'> = {
+    rootPrefix,
+    async openAuthenticatedAssetStream({ key, range }) {
+      const entry = storedBytes.get(key);
+      if (!entry) throw createNotFoundError('Asset missing');
+      if (range) {
+        const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+        const start = Number(match?.[1] ?? 0);
+        const end = match?.[2] ? Number(match[2]) : entry.bytes.length - 1;
+        const slice = entry.bytes.subarray(start, end + 1);
+        return {
+          body: Readable.from([slice]),
+          statusCode: 206,
+          contentType: entry.mime,
+          contentLength: slice.length,
+          contentRange: `bytes ${start}-${end}/${entry.bytes.length}`,
+          acceptRanges: 'bytes',
+        };
+      }
+      return {
+        body: Readable.from([entry.bytes]),
+        statusCode: 200,
+        contentType: entry.mime,
+        contentLength: entry.bytes.length,
+        contentRange: null,
+        acceptRanges: 'bytes',
+      };
+    },
+  };
+
+  const eventsBroker = createOrderEventsBroker({
+    orders: orderStore.persistence.orders,
+    pollIntervalMs: options?.pollIntervalMs ?? 0,
+    now: () => new Date(nowMs),
+  });
+  const authService = createHarnessAuthService({
+    repos: authStore.authRepos,
+    shopRepos,
+    sentOtps,
+    getNowMs: () => nowMs,
+  });
+  const shopService = createShopService({ shopRepos, authRepos: authStore.authRepos });
+  const operatorOrderService = createOperatorOrderService({
+    orders: orderStore.persistence.orders,
+    storage: storage as OrderStorageAdapter,
+    onOrderEvent: (event) => {
+      sseEvents.push(event);
+      eventsBroker.publish(event);
+    },
+    now: () => new Date(nowMs),
+  });
+  const orderService = createOrderService({
+    shopRepos,
+    orderPersistence: orderStore.persistence,
+    storage: storage as OrderStorageAdapter,
+    uploadsEnabled: true,
+    trackingTokenSecret: 'test_tracking_secret_with_more_than_32_characters',
+    onOrderEvent: (event) => eventsBroker.publish(event),
+    now: () => new Date(nowMs),
+  });
+
+  const app = createApp({
+    authService,
+    shopService,
+    orderService,
+    operatorOrderService,
+    orderEventsBroker: eventsBroker,
+  });
+
+  return {
+    app,
+    sentOtps,
+    orderStore,
+    eventsBroker,
+    sseEvents,
+    storedBytes,
+    rootPrefix,
+    advanceMs: (ms: number) => {
+      nowMs += ms;
+    },
+    seedOrder(input: {
+      shopId: string;
+      orderNumber: string;
+      customerName: string;
+      rawToken?: string;
+      instructions?: string;
+      completedAtMs?: number;
+      files?: Array<{
+        assetId: string;
+        filename: string;
+        ext: 'jpg' | 'pdf';
+        mime: 'image/jpeg' | 'application/pdf';
+        size: number;
+      }>;
+    }) {
+      const ts = new Date(input.completedAtMs ?? nowMs);
+      return orderStore.persistence.orders.createOrderWithFiles({
+        shopId: input.shopId,
+        orderNumber: input.orderNumber,
+        customerName: input.customerName,
+        printInstructions: input.instructions ?? '',
+        trackingTokenHash: hashOpaqueToken(
+          input.rawToken ?? `${input.orderNumber}_${'x'.repeat(35)}`,
+        ),
+        retentionHours: 24,
+        uploadCompletedAt: ts,
+        expiresAt: new Date(ts.getTime() + 24 * 3600_000),
+        files: (input.files ?? []).map((f, idx) => ({
+          assetId: f.assetId,
+          uploadId: `u_${idx + 1}`,
+          originalFilename: f.filename,
+          extension: f.ext,
+          mimeType: f.mime,
+          sizeBytes: f.size,
+          stagingKey: `st/${f.assetId}`,
+          eTag: `e_${idx}`,
+          versionId: `v_${idx}`,
+        })),
+      });
+    },
+  };
+}
