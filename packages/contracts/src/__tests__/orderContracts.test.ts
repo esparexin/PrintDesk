@@ -9,12 +9,16 @@ import {
   formatShopOrderNumber,
   InitUploadSessionSchema,
   ORDER_ROUTES,
+  ORDER_SSE_EVENT_NAMES,
   OperatorOrderFileDtoSchema,
+  OperatorOrderSseEventSchema,
   PublicOrderFileDtoSchema,
   PublicOrderTrackingDtoSchema,
   TARGET_V1_FILE_EXTENSIONS,
   UPLOAD_SESSION_STATUSES,
+  getNextOrderStatusTransitions,
   isExtensionMatchingMimeType,
+  isValidOrderStatusTransition,
 } from '../index.js';
 
 function makeFile(index: number, overrides: Record<string, unknown> = {}) {
@@ -177,5 +181,20 @@ describe('Phase 06B order, upload, and tracking contracts', () => {
         files: [makeFile(1, { originalFilename: 'doc.pdf', mimeType: 'image/jpeg' })],
       }).success,
     ).toBe(false);
+
+    expect(isValidOrderStatusTransition('RECEIVED', 'IN_PROGRESS')).toBe(true);
+    expect(isValidOrderStatusTransition('RECEIVED', 'READY_FOR_PICKUP')).toBe(true);
+    expect(isValidOrderStatusTransition('RECEIVED', 'COLLECTED')).toBe(false);
+    expect(isValidOrderStatusTransition('COLLECTED', 'RECEIVED')).toBe(false);
+    expect(getNextOrderStatusTransitions('READY_FOR_PICKUP')).toEqual(['COLLECTED']);
+
+    expect(ORDER_SSE_EVENT_NAMES).toContain('order.created');
+    expect(
+      OperatorOrderSseEventSchema.parse({
+        type: 'connected',
+        shopId: 'shop_1',
+        timestamp: '2026-12-12T10:00:00.000Z',
+      }).type,
+    ).toBe('connected');
   });
 });

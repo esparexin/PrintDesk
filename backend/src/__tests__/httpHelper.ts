@@ -7,6 +7,7 @@ export interface InvokeAppResult {
   status: number;
   headers: http.OutgoingHttpHeaders;
   setCookieHeader: string;
+  rawBody: () => Buffer;
   json: <T = unknown>() => T;
 }
 
@@ -74,6 +75,7 @@ export async function invokeApp(
     status: res.statusCode,
     headers: outHeaders,
     setCookieHeader,
+    rawBody: () => Buffer.concat(chunks),
     json: <T = unknown>() => JSON.parse(Buffer.concat(chunks).toString('utf8')) as T,
   };
 }

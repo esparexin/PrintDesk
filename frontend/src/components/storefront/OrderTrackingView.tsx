@@ -4,11 +4,11 @@ import { ORDER_STATUSES, type PublicOrderTrackingDto } from '@printdesk/contract
 import {
   FILE_SCAN_LABELS,
   ORDER_STATUS_INFO,
-  formatFileSize,
   formatLocalDateTime,
   formatRemainingCountdown,
 } from '../../lib/orderFormatting';
 import { Button, LinkButton } from '../ui/Button';
+import { FileMetaSummary } from '../ui/FileMetaSummary';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 
@@ -101,26 +101,18 @@ export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: Order
               key={file.id}
               className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm"
             >
-              <div className="min-w-0">
-                <p className="truncate font-medium text-[var(--color-text-primary)]">
-                  {file.originalFilename}
-                </p>
-                <p className="text-xs text-[var(--color-text-secondary)]">
-                  <span className="tabular-nums">{formatFileSize(file.sizeBytes)}</span>
-                  {' · '}
-                  <span
-                    className={
-                      file.scanStatus === 'INFECTED' || file.scanStatus === 'FAILED'
-                        ? 'font-medium text-[var(--color-danger)]'
-                        : file.scanStatus === 'CLEAN'
-                          ? 'text-[var(--color-success)]'
-                          : undefined
-                    }
-                  >
-                    {FILE_SCAN_LABELS[file.scanStatus]}
-                  </span>
-                </p>
-              </div>
+              <FileMetaSummary
+                filename={file.originalFilename}
+                sizeBytes={file.sizeBytes}
+                statusLabel={FILE_SCAN_LABELS[file.scanStatus]}
+                statusToneClassName={
+                  file.scanStatus === 'INFECTED' || file.scanStatus === 'FAILED'
+                    ? 'font-medium text-[var(--color-danger)]'
+                    : file.scanStatus === 'CLEAN'
+                      ? 'text-[var(--color-success)]'
+                      : undefined
+                }
+              />
             </li>
           ))}
         </ul>

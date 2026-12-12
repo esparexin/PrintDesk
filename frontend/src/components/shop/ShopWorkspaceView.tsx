@@ -7,6 +7,7 @@ import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { MemberManager } from './MemberManager';
+import { OperatorOrdersWorkspace } from './OperatorOrdersWorkspace';
 import { ShopOnboardingForm } from './ShopOnboardingForm';
 import { ShopQrCard } from './ShopQrCard';
 import { ShopSettingsPanel } from './ShopSettingsPanel';
@@ -18,22 +19,21 @@ export interface ShopWorkspaceViewProps {
   onSwitchShop: (shopId: string) => Promise<void>;
 }
 
-/**
- * Orchestrates operator shop onboarding, role-aware summary, QR access, settings, and team view.
- */
+/** Orchestrates shop switching, primary Print Requests queue, QR access, settings, and team. */
 export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWorkspaceViewProps) {
   const [showNewShopForm, setShowNewShopForm] = useState(false);
+  const [activeTab, setActiveTab] = useState<'orders' | 'shop'>('orders');
   const workspace = useShopWorkspace(session.activeShopId);
-  const memberships = session.memberships;
+  const detail = workspace.shopDetail;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {(authError || workspace.error) && (
         <StatusBanner tone="error" message={(authError ?? workspace.error) as string} />
       )}
       {workspace.notice && <StatusBanner tone="success" message={workspace.notice} />}
 
-      {memberships.length === 0 ? (
+      {session.memberships.length === 0 ? (
         <ShopOnboardingForm
           title="Set up your print shop"
           busy={workspace.busy}
@@ -42,7 +42,7 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
       ) : (
         <>
           <ShopSwitcher
-            memberships={memberships}
+            memberships={session.memberships}
             activeShopId={session.activeShopId}
             onSelectShop={(shopId) => void onSwitchShop(shopId)}
             onToggleNewShop={() => setShowNewShopForm((prev) => !prev)}
@@ -61,42 +61,63 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
             />
           )}
           {workspace.loadingDetail && <LoadingState message="Loading shop details..." />}
-          {workspace.shopDetail && (
+          {detail && (
             <>
-              <Panel as="div" className="flex flex-wrap items-baseline justify-between gap-3 py-4">
+              <Panel as="div" className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                 <div>
                   <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-                    {workspace.shopDetail.name}
+                    {detail.name}
                   </h1>
                   <p className="text-xs text-[var(--color-text-secondary)]">
                     Storefront:{' '}
                     <span className="font-mono text-[var(--color-text-primary)]">
-                      /s/{workspace.shopDetail.slug}
+                      /s/{detail.slug}
                     </span>{' '}
-                    · {workspace.shopDetail.isActive ? 'Active' : 'Paused'}
+                    · {detail.isActive ? 'Active' : 'Paused'} · Role: {detail.myRole}
                   </p>
                 </div>
-                <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-                  Signed in as {workspace.shopDetail.myRole}
-                </span>
+                <div role="tablist" aria-label="Workspace sections" className="flex gap-2">
+                  {(['orders', 'shop'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === tab}
+                      onClick={() => setActiveTab(tab)}
+                      className={`min-h-11 cursor-pointer rounded-[var(--radius-md)] border px-3.5 py-2 text-sm font-medium transition-colors ${
+                        activeTab === tab
+                          ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-accent-foreground)]'
+                          : 'border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)]'
+                      }`}
+                    >
+                      {tab === 'orders' ? 'Print Requests' : 'Shop & QR'}
+                    </button>
+                  ))}
+                </div>
               </Panel>
 
-              <ShopQrCard shop={workspace.shopDetail} />
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <ShopSettingsPanel
-                  key={`${workspace.shopDetail.id}:${workspace.shopDetail.name}:${String(workspace.shopDetail.isActive)}`}
-                  shop={workspace.shopDetail}
-                  busy={workspace.busy}
-                  onSave={workspace.saveShopSettings}
-                />
-                <MemberManager
-                  members={workspace.shopDetail.members}
-                  myRole={workspace.shopDetail.myRole}
-                  busy={workspace.busy}
-                  onAddMember={workspace.inviteMember}
-                  onRemoveMember={workspace.removeMember}
-                />
-              </div>
+              {activeTab === 'orders' ? (
+                <OperatorOrdersWorkspace key={detail.id} shopId={detail.id} />
+              ) : (
+                <>
+                  <ShopQrCard shop={detail} />
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <ShopSettingsPanel
+                      key={`${detail.id}:${detail.name}:${String(detail.isActive)}`}
+                      shop={detail}
+                      busy={workspace.busy}
+                      onSave={workspace.saveShopSettings}
+                    />
+                    <MemberManager
+                      members={detail.members}
+                      myRole={detail.myRole}
+                      busy={workspace.busy}
+                      onAddMember={workspace.inviteMember}
+                      onRemoveMember={workspace.removeMember}
+                    />
+                  </div>
+                </>
+              )}
             </>
           )}
         </>

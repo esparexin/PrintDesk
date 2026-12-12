@@ -19,9 +19,13 @@ import { createApp } from './app.js';
 import { createMongoAuthRepositories, createMongoShopRepositories } from './repositories/index.js';
 import {
   createAuthService,
+  createOperatorOrderService,
+  createOrderEventsBroker,
   createOrderService,
   createShopService,
   type AuthService,
+  type OperatorOrderService,
+  type OrderEventsBroker,
   type OrderService,
   type ShopService,
 } from './services/index.js';
@@ -37,6 +41,8 @@ export interface BackendServerDeps {
   authService?: AuthService;
   shopService?: ShopService;
   orderService?: OrderService;
+  operatorOrderService?: OperatorOrderService;
+  orderEventsBroker?: OrderEventsBroker;
 }
 
 function createProductionServices(
@@ -46,14 +52,16 @@ function createProductionServices(
   authService: AuthService;
   shopService: ShopService;
   orderService: OrderService;
+  operatorOrderService: OperatorOrderService;
+  orderEventsBroker: OrderEventsBroker;
 } {
   const authEnv = parseAuthEnv(rawEnv);
-  const msg91Env = parseMsg91Env(rawEnv);
-  const msg91Client = createMsg91EmailClient(msg91Env);
+  const msg91Client = createMsg91EmailClient(parseMsg91Env(rawEnv));
   const authRepos = createMongoAuthRepositories();
   const shopRepos = createMongoShopRepositories();
   const orderPersistence = createMongoOrderPersistence();
   const storage = env.customerUploadsEnabled ? createS3StorageAdapter(parseS3Env(rawEnv)) : null;
+  const orderEventsBroker = createOrderEventsBroker({ orders: orderPersistence.orders });
 
   const authService = createAuthService({
     repos: authRepos,
@@ -61,10 +69,7 @@ function createProductionServices(
     sendOtpEmail: async ({ email, code, expiryMinutes }) => {
       await msg91Client.sendTemplateEmail({
         toEmail: email,
-        variables: {
-          otp: code,
-          expiryMinutes: String(expiryMinutes),
-        },
+        variables: { otp: code, expiryMinutes: String(expiryMinutes) },
       });
     },
     config: authEnv,
@@ -77,8 +82,14 @@ function createProductionServices(
     storage,
     uploadsEnabled: env.customerUploadsEnabled,
     trackingTokenSecret: authEnv.sessionSecret,
+    onOrderEvent: (event) => orderEventsBroker.publish(event),
   });
-  return { authService, shopService, orderService };
+  const operatorOrderService = createOperatorOrderService({
+    orders: orderPersistence.orders,
+    storage,
+    onOrderEvent: (event) => orderEventsBroker.publish(event),
+  });
+  return { authService, shopService, orderService, operatorOrderService, orderEventsBroker };
 }
 
 /**
@@ -89,9 +100,7 @@ export async function startBackendServer(
   registerSignals = true,
   deps: BackendServerDeps | MongoLifecycle = defaultMongoLifecycle,
 ): Promise<RunningBackendServer> {
-  if (rawEnv === undefined) {
-    loadRootEnv();
-  }
+  if (rawEnv === undefined) loadRootEnv();
   const env = parseBackendEnv(rawEnv);
   const logger = createLogger('backend', env.logLevel);
   const resolvedDeps: BackendServerDeps = 'connect' in deps ? { mongoLifecycle: deps } : deps;
@@ -102,6 +111,8 @@ export async function startBackendServer(
           authService: resolvedDeps.authService,
           shopService: resolvedDeps.shopService,
           orderService: resolvedDeps.orderService,
+          operatorOrderService: resolvedDeps.operatorOrderService,
+          orderEventsBroker: resolvedDeps.orderEventsBroker,
         }
       : createProductionServices(env, rawEnv);
 
@@ -116,9 +127,7 @@ export async function startBackendServer(
     allowedOrigins: env.frontendOrigins,
     trustProxy: env.trustProxy,
     logger,
-    authService: services.authService,
-    shopService: services.shopService,
-    orderService: services.orderService,
+    ...services,
   });
 
   const server = await new Promise<Server>((resolve, reject) => {
@@ -134,6 +143,7 @@ export async function startBackendServer(
     logger,
     registerSignals,
     onShutdown: async () => {
+      services.orderEventsBroker?.closeAll();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
       });

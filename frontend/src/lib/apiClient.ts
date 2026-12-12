@@ -1,39 +1,28 @@
-import { ApiErrorSchema, SESSION_POLICY, type ErrorCode } from '@printdesk/contracts';
+import { SESSION_POLICY } from '@printdesk/contracts';
+import {
+  ApiClientError,
+  classifyApiErrorKind,
+  isRequestAbortedError,
+  parseApiResponse,
+  toUiErrorMessage,
+  type UiErrorKind,
+} from './apiErrors';
 import { getPublicFrontendEnv } from './env';
 import { createInFlightTracker } from './requestDedupe';
+
+export {
+  ApiClientError,
+  classifyApiErrorKind,
+  isRequestAbortedError,
+  toUiErrorMessage,
+  type UiErrorKind,
+};
 
 let activeCsrfToken: string | null = null;
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 const tracker = createInFlightTracker();
 const fetchImplIds = new WeakMap<typeof fetch, number>();
 let nextFetchImplId = 1;
-
-export type ApiClientErrorCode =
-  ErrorCode | 'NETWORK_ERROR' | 'ABORTED' | 'TIMEOUT' | 'OFFLINE' | 'EXPIRED';
-
-/**
- * Typed HTTP client error mapped from backend ApiError contracts.
- */
-export class ApiClientError extends Error {
-  readonly statusCode: number;
-  readonly code: ApiClientErrorCode;
-
-  constructor(statusCode: number, code: ApiClientErrorCode, message: string) {
-    super(message);
-    this.name = 'ApiClientError';
-    this.statusCode = statusCode;
-    this.code = code;
-  }
-}
-
-export function isRequestAbortedError(error: unknown): boolean {
-  return error instanceof ApiClientError && error.code === 'ABORTED';
-}
-
-export function toUiErrorMessage(error: unknown, fallback = 'Unexpected error occurred.'): string {
-  if (error instanceof ApiClientError || error instanceof Error) return error.message;
-  return fallback;
-}
 
 export function setClientCsrfToken(token: string | null): void {
   activeCsrfToken = token;
@@ -47,7 +36,7 @@ export function isApiConfigured(): boolean {
   return Boolean(getPublicFrontendEnv().apiBaseUrl);
 }
 
-function buildApiUrl(path: string): string {
+export function buildApiUrl(path: string): string {
   const { apiBaseUrl } = getPublicFrontendEnv();
   return apiBaseUrl ? `${apiBaseUrl.replace(/\/+$/, '')}${path}` : path;
 }
@@ -69,47 +58,6 @@ export interface ApiRequestOptions {
   timeoutMs?: number | undefined;
   dedupe?: boolean | undefined;
   dedupeContext?: string | undefined;
-}
-
-function isNavigatorOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
-const HTTP_STATUS_FALLBACKS: Record<number, { code: ApiClientErrorCode; message: string }> = {
-  401: { code: 'UNAUTHORIZED', message: 'Your session is not authorized for this action.' },
-  403: { code: 'FORBIDDEN', message: 'Access to this request is restricted.' },
-  404: { code: 'NOT_FOUND', message: 'Requested PrintDesk resource was not found.' },
-  410: { code: 'EXPIRED', message: 'This link or upload session has expired.' },
-  503: {
-    code: 'SERVICE_UNAVAILABLE',
-    message: 'PrintDesk service is temporarily unavailable. Please try again.',
-  },
-};
-
-async function parseApiResponse<T>(response: Response): Promise<T> {
-  let parsedBody: unknown;
-  try {
-    parsedBody = await response.json();
-  } catch {
-    parsedBody = null;
-  }
-  if (!response.ok) {
-    const apiError = ApiErrorSchema.safeParse(parsedBody);
-    if (apiError.success) {
-      const code = response.status === 410 ? 'EXPIRED' : apiError.data.code;
-      throw new ApiClientError(response.status, code, apiError.data.message);
-    }
-    const mapped = HTTP_STATUS_FALLBACKS[response.status];
-    if (mapped) {
-      throw new ApiClientError(response.status, mapped.code, mapped.message);
-    }
-    throw new ApiClientError(
-      response.status,
-      'INTERNAL_ERROR',
-      'Request failed. Please try again.',
-    );
-  }
-  return parsedBody as T;
 }
 
 async function executeRawRequest<T>(
@@ -167,7 +115,7 @@ async function executeRawRequest<T>(
     if (externallyAborted || (error instanceof Error && error.name === 'AbortError')) {
       throw new ApiClientError(0, 'ABORTED', 'Request cancelled');
     }
-    if (isNavigatorOffline()) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new ApiClientError(
         0,
         'OFFLINE',
@@ -185,9 +133,7 @@ async function executeRawRequest<T>(
   }
 }
 
-/**
- * Executes a credentialed JSON request with timeout, cancellation, and safe in-flight GET dedupe.
- */
+/** Executes a credentialed JSON request with timeout, cancellation, and safe in-flight GET dedupe. */
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const fetchFn = options.fetchImpl ?? fetch;
@@ -219,9 +165,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   return executeRawRequest<T>(url, requestInit, fetchFn, options.signal, timeoutMs);
 }
 
-/**
- * Replaces :param segments inside shared route templates with URL-encoded identifiers.
- */
+/** Replaces :param segments inside shared route templates with URL-encoded identifiers. */
 export function interpolateRoutePath(template: string, params: Record<string, string>): string {
   let resolved = template;
   for (const [key, value] of Object.entries(params)) {

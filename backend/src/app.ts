@@ -8,6 +8,8 @@ import { createHealthRouter } from './routes/health.js';
 import { createOrderRouter, type OrderRateLimitOptions } from './routes/order.routes.js';
 import { createShopRouter } from './routes/shop.routes.js';
 import type { AuthService } from './services/auth.service.js';
+import type { OperatorOrderService } from './services/operatorOrder.service.js';
+import type { OrderEventsBroker } from './services/orderEventsBroker.js';
 import type { OrderService } from './services/order.service.js';
 import type { ShopService } from './services/shop.service.js';
 
@@ -18,6 +20,8 @@ export interface CreateAppOptions {
   authService?: AuthService;
   shopService?: ShopService;
   orderService?: OrderService;
+  operatorOrderService?: OperatorOrderService | undefined;
+  orderEventsBroker?: OrderEventsBroker | undefined;
   orderRateLimits?: OrderRateLimitOptions;
 }
 
@@ -42,7 +46,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
     app.use(createShopRouter(options.authService, options.shopService));
   }
   if (options.orderService) {
-    app.use(createOrderRouter(options.orderService, options.orderRateLimits));
+    app.use(
+      createOrderRouter(options.orderService, {
+        ...options.orderRateLimits,
+        authService: options.authService,
+        operatorOrderService: options.operatorOrderService,
+        eventsBroker: options.orderEventsBroker,
+      }),
+    );
   }
 
   app.use(notFoundHandler);

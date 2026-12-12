@@ -52,6 +52,7 @@ orderSchema.index({ shopId: 1, orderNumber: 1 }, { unique: true });
 orderSchema.index({ trackingTokenHash: 1 }, { unique: true });
 orderSchema.index({ uploadSessionId: 1 }, { unique: true, sparse: true });
 orderSchema.index({ shopId: 1, createdAt: -1 });
+orderSchema.index({ shopId: 1, updatedAt: -1 });
 orderSchema.index({ shopId: 1, status: 1, createdAt: -1 });
 orderSchema.index({ storageCleanupStatus: 1, expiresAt: 1 });
 
