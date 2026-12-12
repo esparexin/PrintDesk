@@ -12,8 +12,8 @@ import {
   loadRootEnv,
   parseAuthEnv,
   parseBackendEnv,
-  parseCloudinaryEnv,
   parseMsg91Env,
+  parseS3Env,
   parseWorkerEnv,
   redactLogValue,
   toPublicErrorResponse,
@@ -56,13 +56,22 @@ describe('server-core env and logging', () => {
     expect(renderFallback.port).toBe(10000);
     expect(renderFallback.logLevel).toBe('info');
 
-    const cloudEnv = parseCloudinaryEnv({
-      CLOUDINARY_CLOUD_NAME: 'demo',
-      CLOUDINARY_API_KEY: 'key',
-      CLOUDINARY_API_SECRET: 'secret',
-      CLOUDINARY_FOLDER: 'printdesk',
+    const s3DevEnv = parseS3Env({
+      AWS_REGION: 'ap-south-1',
+      S3_BUCKET_NAME: 'printdesk-private-storage',
+      S3_PREFIX: 'printdesk/development',
+      AWS_ACCESS_KEY_ID: 'key-fixture',
+      AWS_SECRET_ACCESS_KEY: 'secret-fixture',
     });
-    expect(cloudEnv.folder).toBe('printdesk');
+    expect(s3DevEnv.prefix).toBe('printdesk/development');
+
+    const s3RoleEnv = parseS3Env({
+      AWS_REGION: 'ap-south-1',
+      S3_BUCKET_NAME: 'printdesk-private-storage',
+      S3_PREFIX: 'printdesk/production',
+    });
+    expect(s3RoleEnv.accessKeyId).toBeUndefined();
+    expect(s3RoleEnv.prefix).toBe('printdesk/production');
   });
 
   it('rejects missing or invalid configurations with sanitized errors', () => {
@@ -82,13 +91,35 @@ describe('server-core env and logging', () => {
       });
     }
 
-    expect(() => parseCloudinaryEnv({})).toThrowError(AppError);
+    expect(() => parseS3Env({})).toThrowError(AppError);
     expect(() =>
-      parseCloudinaryEnv({
-        CLOUDINARY_CLOUD_NAME: 'demo',
-        CLOUDINARY_API_KEY: 'key',
-        CLOUDINARY_API_SECRET: 'secret',
-        CLOUDINARY_FOLDER: '../escape',
+      parseS3Env({
+        AWS_REGION: 'ap-south-1',
+        S3_BUCKET_NAME: 'printdesk-private-storage',
+        S3_PREFIX: '../escape',
+      }),
+    ).toThrowError(AppError);
+    expect(() =>
+      parseS3Env({
+        AWS_REGION: 'ap-south-1',
+        S3_BUCKET_NAME: 'printdesk-private-storage',
+        S3_PREFIX: 'printdesk/branding',
+      }),
+    ).toThrowError(AppError);
+    expect(() =>
+      parseS3Env({
+        AWS_REGION: 'ap-south-1',
+        S3_BUCKET_NAME: 'printdesk-private-storage',
+        S3_PREFIX: 'printdesk/development',
+        AWS_ACCESS_KEY_ID: 'key-only-conflict',
+      }),
+    ).toThrowError(AppError);
+    expect(() =>
+      parseS3Env({
+        AWS_REGION: 'ap-south-1',
+        S3_BUCKET_NAME: 'printdesk-private-storage',
+        S3_PREFIX: 'printdesk/development',
+        AWS_SECRET_ACCESS_KEY: 'secret-only-conflict',
       }),
     ).toThrowError(AppError);
     expect(() =>
@@ -102,20 +133,26 @@ describe('server-core env and logging', () => {
   });
 
   it('redacts credentials, connection URIs, signed URLs, and PII in logs', () => {
+    const syntheticKeyId = ['AK', 'IAEXAMPLE000000001'].join('');
     const redacted = redactLogValue({
       mongoUri: sampleUri,
       authkey: 'fixture-msg91-key',
-      api_secret: 'fixture-cloud-secret',
+      accessKeyId: syntheticKeyId,
+      secretAccessKey: 'fixture-s3-secret',
       otp: '123456',
-      signedAsset: 'https://res.cloudinary.com/demo/image/authenticated/s--abc--/v1/doc.pdf',
+      signedAsset:
+        'https://private-bucket.s3.ap-south-1.amazonaws.com/printdesk/development/doc.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=deadbeef&X-Amz-Credential=abc',
+      rawMessage: `Failed with ${syntheticKeyId} on S3`,
       safe: 'order-1',
     }) as Record<string, unknown>;
 
     expect(redacted['mongoUri']).toBe('[REDACTED]');
     expect(redacted['authkey']).toBe('[REDACTED]');
-    expect(redacted['api_secret']).toBe('[REDACTED]');
+    expect(redacted['accessKeyId']).toBe('[REDACTED]');
+    expect(redacted['secretAccessKey']).toBe('[REDACTED]');
     expect(redacted['otp']).toBe('[REDACTED]');
     expect(redacted['signedAsset']).toBe('[REDACTED]');
+    expect(String(redacted['rawMessage'])).not.toContain(syntheticKeyId);
     expect(redacted['safe']).toBe('order-1');
 
     let written = '';
@@ -134,14 +171,14 @@ describe('server-core env and logging', () => {
   describe('root .env loading', () => {
     const origNodeEnv = process.env['NODE_ENV'];
     const origPort = process.env['BACKEND_PORT'];
-    const origFolder = process.env['CLOUDINARY_FOLDER'];
+    const origPrefix = process.env['S3_PREFIX'];
 
     afterEach(() => {
       process.env['NODE_ENV'] = origNodeEnv;
       if (origPort === undefined) delete process.env['BACKEND_PORT'];
       else process.env['BACKEND_PORT'] = origPort;
-      if (origFolder === undefined) delete process.env['CLOUDINARY_FOLDER'];
-      else process.env['CLOUDINARY_FOLDER'] = origFolder;
+      if (origPrefix === undefined) delete process.env['S3_PREFIX'];
+      else process.env['S3_PREFIX'] = origPrefix;
     });
 
     it('loads root .env in development without overwriting pre-set env vars and skips in test/prod', () => {
@@ -155,19 +192,19 @@ describe('server-core env and logging', () => {
         );
         fs.writeFileSync(
           path.join(tmpRoot, '.env'),
-          'BACKEND_PORT=4000\nCLOUDINARY_FOLDER=printdesk\n',
+          'BACKEND_PORT=4000\nS3_PREFIX=printdesk/development\n',
         );
 
         expect(loadRootEnv(backendDir)).toBeNull();
 
         process.env['NODE_ENV'] = 'development';
         process.env['BACKEND_PORT'] = '9999';
-        delete process.env['CLOUDINARY_FOLDER'];
+        delete process.env['S3_PREFIX'];
 
         const loadedPath = loadRootEnv(backendDir);
         expect(loadedPath).toBe(path.join(tmpRoot, '.env'));
         expect(process.env['BACKEND_PORT']).toBe('9999');
-        expect(process.env['CLOUDINARY_FOLDER']).toBe('printdesk');
+        expect(process.env['S3_PREFIX']).toBe('printdesk/development');
       } finally {
         fs.rmSync(tmpRoot, { recursive: true, force: true });
       }

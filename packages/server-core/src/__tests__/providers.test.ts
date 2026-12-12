@@ -1,17 +1,8 @@
 import mongoose from 'mongoose';
-import { v2 as cloudinary } from 'cloudinary';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  AppError,
-  assertAssetAccessAllowed,
-  buildOrderAssetPublicId,
-  connectMongo,
-  createCloudinaryAdapter,
-  createMsg91EmailClient,
-  disconnectMongo,
-} from '../index.js';
+import { connectMongo, createMsg91EmailClient, disconnectMongo } from '../index.js';
 
-describe('server-core mongo, cloudinary, and msg91 adapters', () => {
+describe('server-core mongo and msg91 adapters', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -51,100 +42,6 @@ describe('server-core mongo, cloudinary, and msg91 adapters', () => {
         maxRetries: 0,
       }),
     ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', statusCode: 503 });
-  });
-
-  it('enforces authenticated Cloudinary streaming, expiry lock, and deletion invalidation', async () => {
-    const adapter = createCloudinaryAdapter({
-      cloudName: 'demo-cloud',
-      apiKey: 'demo-key',
-      apiSecret: 'demo-secret',
-      folder: 'printdesk_test',
-    });
-
-    const signed = adapter.prepareSignedUploadParams({
-      shopId: 'shop_1',
-      orderId: 'order_1',
-      stage: 'originals',
-      assetId: 'asset_1',
-      originalFilename: 'photo|passport.jpg',
-      resourceType: 'image',
-      timestampSec: 1700000000,
-    });
-    expect(signed.type).toBe('authenticated');
-    expect(signed.publicId).toBe(
-      buildOrderAssetPublicId('printdesk_test', 'shop_1', 'order_1', 'originals', 'asset_1'),
-    );
-    expect(signed.context).toBe('original_filename=photo_passport.jpg');
-
-    expect(() =>
-      adapter.prepareSignedUploadParams({
-        shopId: 'shop_1',
-        orderId: 'order_1',
-        stage: 'originals',
-        assetId: 'asset_2',
-        originalFilename: '   ',
-        resourceType: 'image',
-      }),
-    ).toThrowError(AppError);
-
-    const now = new Date('2026-12-12T10:00:00.000Z');
-    const expired = new Date('2026-12-12T09:59:59.000Z');
-    expect(() => assertAssetAccessAllowed(expired, now)).toThrowError(AppError);
-
-    const futureExpiry = new Date('2026-12-12T11:00:00.000Z');
-    const streamFetch = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response('pdf-bytes', {
-        status: 200,
-        headers: { 'content-type': 'application/pdf', 'content-length': '9' },
-      }),
-    );
-
-    const streamResult = await adapter.fetchAuthenticatedAssetStream({
-      publicId: signed.publicId,
-      resourceType: 'image',
-      format: 'pdf',
-      expiresAt: futureExpiry,
-      now,
-      fetchImpl: streamFetch,
-    });
-    expect(streamResult.contentType).toBe('application/pdf');
-    expect(streamFetch).toHaveBeenCalledTimes(1);
-
-    const crossSecondNow = new Date('2026-12-12T10:00:00.900Z');
-    const crossSecondExpiry = new Date('2026-12-12T10:00:01.200Z');
-    await adapter.fetchAuthenticatedAssetStream({
-      publicId: signed.publicId,
-      resourceType: 'image',
-      format: 'pdf',
-      expiresAt: crossSecondExpiry,
-      now: crossSecondNow,
-      fetchImpl: streamFetch,
-    });
-    const issuedUrl = new URL(String(streamFetch.mock.calls[1]?.[0]));
-    const issuedExpSec = Number(issuedUrl.searchParams.get('expires_at'));
-    expect(issuedExpSec).toBe(Math.floor(crossSecondExpiry.getTime() / 1000));
-    expect(issuedExpSec * 1000).toBeLessThanOrEqual(crossSecondExpiry.getTime());
-    expect(issuedExpSec).toBeGreaterThan(Math.floor(crossSecondNow.getTime() / 1000));
-
-    await expect(
-      adapter.fetchAuthenticatedAssetStream({
-        publicId: signed.publicId,
-        resourceType: 'image',
-        format: 'pdf',
-        expiresAt: new Date('2026-12-12T10:00:00.900Z'),
-        now: new Date('2026-12-12T10:00:00.100Z'),
-        fetchImpl: streamFetch,
-      }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
-
-    const destroySpy = vi.spyOn(cloudinary.uploader, 'destroy').mockResolvedValue({ result: 'ok' });
-    const del = await adapter.deleteAuthenticatedAsset(signed.publicId, 'image');
-    expect(del.result).toBe('ok');
-    expect(destroySpy).toHaveBeenCalledWith(signed.publicId, {
-      resource_type: 'image',
-      type: 'authenticated',
-      invalidate: true,
-    });
   });
 
   it('handles MSG91 Email API v5 delivery, rate limits, timeouts, and auth failures', async () => {

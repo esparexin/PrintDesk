@@ -38,3 +38,28 @@ export const DEFERRED_FILE_FORMAT_GROUPS = [
   'archives',
   'executables_and_active_content',
 ] as const;
+
+/**
+ * Permanent order asset stage buckets under shop/order storage paths.
+ * Temporary unverified customer uploads stay in a separate staging path before scan promotion.
+ */
+export const ORDER_ASSET_STAGES = ['originals', 'previews', 'additional', 'outputs'] as const;
+export const OrderAssetStageSchema = z.enum(ORDER_ASSET_STAGES);
+export type OrderAssetStage = z.infer<typeof OrderAssetStageSchema>;
+
+/**
+ * Malware and validation status gating operator asset access.
+ */
+export const ASSET_SCAN_STATUSES = ['PENDING_SCAN', 'CLEAN', 'INFECTED', 'FAILED'] as const;
+export const AssetScanStatusSchema = z.enum(ASSET_SCAN_STATUSES);
+export type AssetScanStatus = z.infer<typeof AssetScanStatusSchema>;
+
+/**
+ * Provider-independent upload sizing and presigned grant window constraints.
+ */
+export const FILE_UPLOAD_POLICY = {
+  minBytes: 1,
+  maxFileSizeBytes: 50 * 1024 * 1024,
+  defaultPresignedUploadTtlSeconds: 120,
+  maxPresignedUploadTtlSeconds: 300,
+} as const;

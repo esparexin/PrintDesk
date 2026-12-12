@@ -1,38 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { OTP_POLICY, SESSION_POLICY } from '@printdesk/contracts';
-import { z } from 'zod';
-import { AppError } from './errors.js';
+import { OTP_POLICY } from '@printdesk/contracts';
+import type { z } from 'zod';
+import {
+  AuthEnvSchema,
+  BackendEnvSchema,
+  configError,
+  Msg91EnvSchema,
+  S3EnvSchema,
+  WorkerEnvSchema,
+} from './envSchemas.js';
 import type { LogLevel } from './logger.js';
-
-const NodeEnvSchema = z.enum(['development', 'test', 'production']).default('development');
-const LogLevelSchema = z.enum(['debug', 'info', 'warn', 'error']).default('info');
-const NonEmptyStringSchema = z.string().trim().min(1);
-const MongoUriSchema = z
-  .string()
-  .trim()
-  .refine((val) => /^mongodb(?:\+srv)?:\/\/.+/.test(val), {
-    message: 'must start with mongodb:// or mongodb+srv://',
-  });
-const CloudinaryFolderSchema = z
-  .string()
-  .trim()
-  .regex(/^[a-zA-Z0-9_-]{1,64}(?:\/[a-zA-Z0-9_-]{1,64})*$/, {
-    message: 'must be a valid Cloudinary folder path',
-  });
-const BooleanFlagSchema = z
-  .enum(['true', 'false', '1', '0'])
-  .default('false')
-  .transform((val) => val === 'true' || val === '1');
-
-function configError(message: string): AppError {
-  return new AppError({
-    code: 'INTERNAL_ERROR',
-    statusCode: 500,
-    message,
-    publicMessage: 'Server configuration error',
-  });
-}
 
 function optionalTrimmed(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -84,37 +62,6 @@ function parseSchema<T extends z.ZodType>(
   throw configError(`Invalid ${scope} environment configuration for: ${fields.join(', ')}`);
 }
 
-function parseOrigins(raw: string): string[] {
-  const origins = raw
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
-  for (const origin of origins) {
-    let parsed: URL;
-    try {
-      parsed = new URL(origin);
-    } catch {
-      throw configError('Invalid FRONTEND_ORIGIN URL entry');
-    }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw configError('FRONTEND_ORIGIN must use http or https protocol');
-    }
-  }
-  return origins;
-}
-
-const BackendEnvSchema = z.object({
-  NODE_ENV: NodeEnvSchema,
-  LOG_LEVEL: LogLevelSchema,
-  BACKEND_PORT: z.coerce.number().int().min(1).max(65535),
-  FRONTEND_ORIGIN: NonEmptyStringSchema.transform(parseOrigins).refine((arr) => arr.length > 0, {
-    message: 'must contain at least one origin',
-  }),
-  TRUST_PROXY: BooleanFlagSchema,
-  MONGODB_URI: MongoUriSchema,
-  MONGODB_DB_NAME: NonEmptyStringSchema,
-});
-
 export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env) {
   const normalized = {
     ...normalizeOptionalFields(raw, ['NODE_ENV', 'LOG_LEVEL', 'TRUST_PROXY']),
@@ -132,15 +79,6 @@ export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env) {
   };
 }
 export type BackendEnv = ReturnType<typeof parseBackendEnv>;
-
-const WorkerEnvSchema = z.object({
-  NODE_ENV: NodeEnvSchema,
-  LOG_LEVEL: LogLevelSchema,
-  MONGODB_URI: MongoUriSchema,
-  MONGODB_DB_NAME: NonEmptyStringSchema,
-  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(2),
-  WORKER_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(300000).default(5000),
-});
 
 export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env) {
   const n = normalizeOptionalFields(raw, [
@@ -161,31 +99,18 @@ export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env) {
 }
 export type WorkerEnv = ReturnType<typeof parseWorkerEnv>;
 
-const CloudinaryEnvSchema = z.object({
-  CLOUDINARY_CLOUD_NAME: NonEmptyStringSchema,
-  CLOUDINARY_API_KEY: NonEmptyStringSchema,
-  CLOUDINARY_API_SECRET: NonEmptyStringSchema,
-  CLOUDINARY_FOLDER: CloudinaryFolderSchema,
-});
-
-export function parseCloudinaryEnv(raw: NodeJS.ProcessEnv = process.env) {
-  const p = parseSchema(CloudinaryEnvSchema, raw, 'cloudinary');
+export function parseS3Env(raw: NodeJS.ProcessEnv = process.env) {
+  const n = normalizeOptionalFields(raw, ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']);
+  const p = parseSchema(S3EnvSchema, n, 's3');
   return {
-    cloudName: p.CLOUDINARY_CLOUD_NAME,
-    apiKey: p.CLOUDINARY_API_KEY,
-    apiSecret: p.CLOUDINARY_API_SECRET,
-    folder: p.CLOUDINARY_FOLDER,
+    region: p.AWS_REGION,
+    bucketName: p.S3_BUCKET_NAME,
+    prefix: p.S3_PREFIX,
+    accessKeyId: p.AWS_ACCESS_KEY_ID,
+    secretAccessKey: p.AWS_SECRET_ACCESS_KEY,
   };
 }
-export type CloudinaryEnv = ReturnType<typeof parseCloudinaryEnv>;
-
-const Msg91EnvSchema = z.object({
-  MSG91_AUTH_KEY: NonEmptyStringSchema,
-  MSG91_EMAIL_TEMPLATE_ID: NonEmptyStringSchema,
-  MSG91_SENDER_EMAIL: z.email(),
-  MSG91_EMAIL_DOMAIN: NonEmptyStringSchema,
-  MSG91_SENDER_NAME: NonEmptyStringSchema.default('PrintDesk'),
-});
+export type S3Env = ReturnType<typeof parseS3Env>;
 
 export function parseMsg91Env(raw: NodeJS.ProcessEnv = process.env) {
   const p = parseSchema(
@@ -202,21 +127,6 @@ export function parseMsg91Env(raw: NodeJS.ProcessEnv = process.env) {
   };
 }
 export type Msg91Env = ReturnType<typeof parseMsg91Env>;
-
-const AuthEnvSchema = z.object({
-  NODE_ENV: NodeEnvSchema,
-  SESSION_SECRET: z.string().trim().min(32),
-  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(SESSION_POLICY.ttlDays),
-  OTP_EXPIRY_MINUTES: z.coerce.number().int().min(1).max(30).default(OTP_POLICY.expiryMinutes),
-  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(OTP_POLICY.maxAttempts),
-  OTP_RESEND_COOLDOWN_SECONDS: z.coerce
-    .number()
-    .int()
-    .min(15)
-    .max(300)
-    .default(OTP_POLICY.resendCooldownSeconds),
-  COOKIE_SAME_SITE: z.enum(['lax', 'none']).optional(),
-});
 
 export function parseAuthEnv(raw: NodeJS.ProcessEnv = process.env) {
   const n = normalizeOptionalFields(raw, [

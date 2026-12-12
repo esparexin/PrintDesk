@@ -8,14 +8,15 @@ const LOG_WEIGHTS: Record<LogLevel, number> = {
 };
 
 const SENSITIVE_KEY_PATTERN =
-  /(secret|token|password|passwd|authkey|api[_-]?key|cookie|authorization|uri|otp|filename|email|phone)/i;
+  /(secret|token|password|passwd|authkey|api[_-]?key|access[_-]?key|cookie|authorization|uri|otp|filename|email|phone)/i;
 
 const SENSITIVE_STRING_PATTERNS = [
   /mongodb(?:\+srv)?:\/\/[^\s'"]+/gi,
   /Bearer\s+[A-Za-z0-9._-]+/gi,
   /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g,
-  /[?&](?:s|signature|auth_token|token)=[^&\s]+/gi,
-  /https?:\/\/res\.cloudinary\.com\/[^\s'"]+/gi,
+  /[?&](?:s|signature|auth_token|token|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|X-Amz-Algorithm|X-Amz-Date|X-Amz-SignedHeaders)=[^&\s]+/gi,
+  /https?:\/\/(?:[a-z0-9.-]+\.)?s3(?:[.-][a-z0-9-]+)*\.amazonaws\.com[^\s'"]*/gi,
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
 ];
 
 function sanitizeString(value: string): string {
