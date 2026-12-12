@@ -17,7 +17,13 @@ export const LAYOUT_PRINT_STATUSES = ['PENDING_PRINT', 'PRINTED'] as const;
 export const LayoutPrintStatusSchema = z.enum(LAYOUT_PRINT_STATUSES);
 export type LayoutPrintStatus = z.infer<typeof LayoutPrintStatusSchema>;
 
-export const UPLOAD_SESSION_STATUSES = ['INITIATED', 'COMPLETED', 'EXPIRED', 'ABANDONED'] as const;
+export const UPLOAD_SESSION_STATUSES = [
+  'INITIATED',
+  'COMMITTING',
+  'COMPLETED',
+  'EXPIRED',
+  'ABANDONED',
+] as const;
 export const UploadSessionStatusSchema = z.enum(UPLOAD_SESSION_STATUSES);
 export type UploadSessionStatus = z.infer<typeof UploadSessionStatusSchema>;
 
