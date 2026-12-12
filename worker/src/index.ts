@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HealthResponseSchema, type HealthResponse } from '@printdesk/contracts';
 import {
+  createGuardDutyS3Inspector,
   createLogger,
   createMongoOrderPersistence,
   createS3StorageAdapter,
@@ -9,6 +10,7 @@ import {
   defaultMongoLifecycle,
   loadRootEnv,
   parseOptionalS3Env,
+  parseS3Env,
   parseWorkerEnv,
   type Logger,
   type MongoLifecycle,
@@ -16,7 +18,11 @@ import {
   type OrderStorageAdapter,
 } from '@printdesk/server-core';
 import { startWorkerLoop, type SweepSummary, runWorkerSweep } from './runner.js';
-import { createUnconfiguredMalwareScanner, type MalwareScanner } from './scanner.js';
+import {
+  createGuardDutyMalwareScanner,
+  createUnconfiguredMalwareScanner,
+  type MalwareScanner,
+} from './scanner.js';
 
 export * from './cleanupProcessor.js';
 export * from './runner.js';
@@ -79,7 +85,11 @@ export async function startWorker(
       : s3Env
         ? createS3StorageAdapter(s3Env)
         : null;
-  const scanner = resolved.scanner ?? createUnconfiguredMalwareScanner();
+  const scanner =
+    resolved.scanner ??
+    (env.malwareScannerProvider === 'guardduty_s3'
+      ? createGuardDutyMalwareScanner(createGuardDutyS3Inspector(s3Env ?? parseS3Env(rawEnv)))
+      : createUnconfiguredMalwareScanner());
   const persistence = resolved.persistence ?? createMongoOrderPersistence();
 
   const scanEnabled = env.customerUploadsEnabled && scanner.providerName !== 'unconfigured';
