@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'PrintDesk',
-  description: 'Browser-based printing platform foundation',
+  description: 'Browser-based printing studio for local print shops',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

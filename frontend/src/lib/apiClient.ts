@@ -75,7 +75,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   try {
     response = await fetchFn(buildApiUrl(path), requestInit);
   } catch {
-    throw new ApiClientError(0, 'NETWORK_ERROR', 'Unable to reach the server. Please try again.');
+    throw new ApiClientError(
+      0,
+      'NETWORK_ERROR',
+      'Unable to reach the PrintDesk API server. Check your connection and NEXT_PUBLIC_API_BASE_URL setting.',
+    );
   }
 
   let parsedBody: unknown;
@@ -89,6 +93,13 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     const apiError = ApiErrorSchema.safeParse(parsedBody);
     if (apiError.success) {
       throw new ApiClientError(response.status, apiError.data.code, apiError.data.message);
+    }
+    if (response.status === 404) {
+      throw new ApiClientError(
+        404,
+        'NOT_FOUND',
+        'Requested endpoint or record was not found. Check NEXT_PUBLIC_API_BASE_URL if running locally.',
+      );
     }
     throw new ApiClientError(
       response.status,

@@ -1,20 +1,22 @@
-import type { InputHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, Ref } from 'react';
 
 export interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
   label: string;
   hint?: string;
   error?: string | null;
+  ref?: Ref<HTMLInputElement>;
 }
 
 /**
- * Accessible form input primitive with explicit label, hint, and error associations.
+ * Accessible form input primitive with 16px mobile font sizing, hint, and error associations.
  */
 export function FormField({
   id,
   label,
   hint,
   error,
+  ref,
   className = '',
   ...inputProps
 }: FormFieldProps) {
@@ -28,10 +30,11 @@ export function FormField({
         {label}
       </label>
       <input
+        ref={ref}
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`min-h-11 w-full rounded-md border bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] ${
+        className={`min-h-11 w-full rounded-[var(--radius-md)] border bg-[var(--color-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] sm:text-sm ${
           error ? 'border-[var(--color-danger)]' : 'border-[var(--color-border-strong)]'
         } ${className}`}
         {...inputProps}
