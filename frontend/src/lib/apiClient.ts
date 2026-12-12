@@ -8,7 +8,8 @@ const tracker = createInFlightTracker();
 const fetchImplIds = new WeakMap<typeof fetch, number>();
 let nextFetchImplId = 1;
 
-export type ApiClientErrorCode = ErrorCode | 'NETWORK_ERROR' | 'ABORTED' | 'TIMEOUT';
+export type ApiClientErrorCode =
+  ErrorCode | 'NETWORK_ERROR' | 'ABORTED' | 'TIMEOUT' | 'OFFLINE' | 'EXPIRED';
 
 /**
  * Typed HTTP client error mapped from backend ApiError contracts.
@@ -70,6 +71,21 @@ export interface ApiRequestOptions {
   dedupeContext?: string | undefined;
 }
 
+function isNavigatorOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+const HTTP_STATUS_FALLBACKS: Record<number, { code: ApiClientErrorCode; message: string }> = {
+  401: { code: 'UNAUTHORIZED', message: 'Your session is not authorized for this action.' },
+  403: { code: 'FORBIDDEN', message: 'Access to this request is restricted.' },
+  404: { code: 'NOT_FOUND', message: 'Requested PrintDesk resource was not found.' },
+  410: { code: 'EXPIRED', message: 'This link or upload session has expired.' },
+  503: {
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'PrintDesk service is temporarily unavailable. Please try again.',
+  },
+};
+
 async function parseApiResponse<T>(response: Response): Promise<T> {
   let parsedBody: unknown;
   try {
@@ -80,14 +96,12 @@ async function parseApiResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const apiError = ApiErrorSchema.safeParse(parsedBody);
     if (apiError.success) {
-      throw new ApiClientError(response.status, apiError.data.code, apiError.data.message);
+      const code = response.status === 410 ? 'EXPIRED' : apiError.data.code;
+      throw new ApiClientError(response.status, code, apiError.data.message);
     }
-    if (response.status === 404) {
-      throw new ApiClientError(
-        404,
-        'NOT_FOUND',
-        'Account service is currently unreachable. Please try again later.',
-      );
+    const mapped = HTTP_STATUS_FALLBACKS[response.status];
+    if (mapped) {
+      throw new ApiClientError(response.status, mapped.code, mapped.message);
     }
     throw new ApiClientError(
       response.status,
@@ -152,6 +166,13 @@ async function executeRawRequest<T>(
     if (timedOut) throw new ApiClientError(0, 'TIMEOUT', 'Request timed out. Please try again.');
     if (externallyAborted || (error instanceof Error && error.name === 'AbortError')) {
       throw new ApiClientError(0, 'ABORTED', 'Request cancelled');
+    }
+    if (isNavigatorOffline()) {
+      throw new ApiClientError(
+        0,
+        'OFFLINE',
+        'You are offline. Check your internet connection and try again.',
+      );
     }
     throw new ApiClientError(
       0,

@@ -10,12 +10,16 @@ import { canPreviewFileThumbnail, validateCandidateFileSelection } from './order
 export type QueueFileStatus = 'ready' | 'uploading' | 'uploaded' | 'failed';
 
 export type CustomerOrderPhase =
-  | 'idle'
+  | 'empty'
+  | 'selecting'
+  | 'ready'
+  | 'validating'
   | 'initializing'
   | 'uploading'
   | 'creating_order'
   | 'partial_failure'
   | 'error'
+  | 'cancelled'
   | 'success';
 
 export interface CustomerOrderFormFields {
@@ -49,7 +53,8 @@ export interface UploadQueueItem {
   isPdf: boolean;
   previewUrl: string | null;
   status: QueueFileStatus;
-  progressPercent: number;
+  uploadedBytes: number;
+  progressPercent: number | null;
   errorMessage: string | null;
 }
 
@@ -85,6 +90,7 @@ export function createUploadQueueItems(
       isPdf: mimeType === 'application/pdf',
       previewUrl: canPreview ? URL.createObjectURL(file) : null,
       status: 'ready',
+      uploadedBytes: 0,
       progressPercent: 0,
       errorMessage: null,
     };
@@ -166,4 +172,12 @@ export function removeQueueItemById(
   const target = current.find((item) => item.clientFileId === clientFileId);
   if (target) revokeUploadQueueUrls([target]);
   return current.filter((item) => item.clientFileId !== clientFileId);
+}
+
+export function patchQueueItem(
+  current: readonly UploadQueueItem[],
+  clientFileId: string,
+  patch: Partial<UploadQueueItem>,
+): UploadQueueItem[] {
+  return current.map((item) => (item.clientFileId === clientFileId ? { ...item, ...patch } : item));
 }

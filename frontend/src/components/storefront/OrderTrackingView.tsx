@@ -27,6 +27,7 @@ export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: Order
   const currentStepIdx = ORDER_STATUSES.indexOf(order.status);
   const countdown = formatRemainingCountdown(order.expiresAt, nowMs);
   const isExpired = countdown === 'Expired';
+  const hasPendingScan = order.files.some((file) => file.scanStatus === 'PENDING_SCAN');
 
   return (
     <Panel className="flex flex-col gap-5">
@@ -72,7 +73,9 @@ export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: Order
         message={
           isExpired
             ? `Files expired on ${formatLocalDateTime(order.expiresAt)} and are removed automatically.`
-            : `Files auto-delete in ${countdown} (${formatLocalDateTime(order.expiresAt)}).`
+            : hasPendingScan
+              ? `Request received. Files are queued for security verification and auto-delete in ${countdown} (${formatLocalDateTime(order.expiresAt)}).`
+              : `Files auto-delete in ${countdown} (${formatLocalDateTime(order.expiresAt)}).`
         }
       />
 
