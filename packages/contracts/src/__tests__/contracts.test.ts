@@ -11,6 +11,8 @@ import {
   ORDER_STATUSES,
   OrderStatusSchema,
   PaginationQuerySchema,
+  READINESS_ROUTE_PATH,
+  ReadinessResponseSchema,
   TARGET_V1_FILE_EXTENSIONS,
   TargetV1FileExtensionSchema,
 } from '../index.js';
@@ -63,5 +65,21 @@ describe('PrintDesk shared contracts', () => {
         timestamp: '2026-12-12T03:15:00.000Z',
       }).service,
     ).toBe('backend');
+
+    expect(READINESS_ROUTE_PATH).toBe('/health/ready');
+    expect(
+      ReadinessResponseSchema.parse({
+        status: 'ready',
+        service: 'backend',
+        timestamp: '2026-12-12T03:15:00.000Z',
+        checks: { database: 'up' },
+      }).checks.database,
+    ).toBe('up');
+    expect(() =>
+      ApiErrorSchema.parse({
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Database unavailable',
+      }),
+    ).not.toThrow();
   });
 });
