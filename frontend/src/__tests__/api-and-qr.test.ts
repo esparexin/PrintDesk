@@ -79,10 +79,12 @@ describe('frontend api client and local QR generation', () => {
       vi.fn(async () => new Response('<html>Not Found</html>', { status: 404 })),
     );
 
-    await expect(getPublicShop('demo')).rejects.toMatchObject({
+    const err = await getPublicShop('demo').catch((reason: unknown) => reason);
+    expect(err).toMatchObject({
       statusCode: 404,
       code: 'NOT_FOUND',
     });
+    expect((err as Error).message).not.toMatch(/NEXT_PUBLIC_/);
 
     const emailCheck = validateWithSchema(RequestOtpSchema, { email: 'not-an-email' });
     expect(emailCheck.success).toBe(false);

@@ -19,13 +19,22 @@ const OptionalHttpUrlSchema = z
   );
 
 const PublicFrontendEnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).optional(),
   NEXT_PUBLIC_APP_URL: OptionalHttpUrlSchema,
   NEXT_PUBLIC_API_BASE_URL: OptionalHttpUrlSchema,
 });
 
 export interface PublicFrontendEnv {
+  nodeEnv?: 'development' | 'test' | 'production';
   appUrl?: string;
   apiBaseUrl?: string;
+}
+
+/**
+ * Normalizes API base origin and strips any redundant /api/v1 suffix so route constants compose cleanly.
+ */
+function normalizeApiBaseUrl(rawUrl: string): string {
+  return rawUrl.replace(/\/+$/, '').replace(/\/api\/v1$/, '');
 }
 
 /**
@@ -33,6 +42,7 @@ export interface PublicFrontendEnv {
  */
 export function getPublicFrontendEnv(
   raw: Record<string, string | undefined> = {
+    NODE_ENV: process.env['NODE_ENV'],
     NEXT_PUBLIC_APP_URL: process.env['NEXT_PUBLIC_APP_URL'],
     NEXT_PUBLIC_API_BASE_URL: process.env['NEXT_PUBLIC_API_BASE_URL'],
   },
@@ -43,7 +53,12 @@ export function getPublicFrontendEnv(
     throw new Error(`Invalid public frontend environment configuration: ${fields.join(', ')}`);
   }
   const out: PublicFrontendEnv = {};
-  if (result.data.NEXT_PUBLIC_APP_URL) out.appUrl = result.data.NEXT_PUBLIC_APP_URL;
-  if (result.data.NEXT_PUBLIC_API_BASE_URL) out.apiBaseUrl = result.data.NEXT_PUBLIC_API_BASE_URL;
+  if (result.data.NODE_ENV) out.nodeEnv = result.data.NODE_ENV;
+  if (result.data.NEXT_PUBLIC_APP_URL) {
+    out.appUrl = result.data.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '');
+  }
+  if (result.data.NEXT_PUBLIC_API_BASE_URL) {
+    out.apiBaseUrl = normalizeApiBaseUrl(result.data.NEXT_PUBLIC_API_BASE_URL);
+  }
   return out;
 }

@@ -1,23 +1,20 @@
-import type { Metadata } from 'next';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { BRANDING_ASSETS } from '../lib/branding';
+import { SITE_CONFIG } from '../lib/seo/config';
+import { ROOT_LAYOUT_METADATA } from '../lib/seo/metadata';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: 'PrintDesk',
-  description: 'Browser-based printing studio for local print shops',
-  icons: {
-    icon: [
-      { url: BRANDING_ASSETS.markSvg, type: 'image/svg+xml' },
-      { url: BRANDING_ASSETS.faviconPng, type: 'image/png', sizes: '32x32' },
-    ],
-    apple: [{ url: BRANDING_ASSETS.appleTouchIconPng, type: 'image/png', sizes: '180x180' }],
-  },
-};
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-sans',
+});
+
+export const metadata = ROOT_LAYOUT_METADATA;
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang={SITE_CONFIG.defaultLanguage} className={plusJakartaSans.variable}>
       <body>{children}</body>
     </html>
   );

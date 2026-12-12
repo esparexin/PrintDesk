@@ -9,6 +9,8 @@ import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 
 export interface LoginOtpFormProps {
+  heading?: string;
+  subtitle?: string;
   email: string;
   onEmailChange: (value: string) => void;
   code: string;
@@ -52,10 +54,11 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
   return (
     <Panel className="mx-auto w-full max-w-md">
       <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-        Operator sign in
+        {props.heading ?? 'Operator sign in'}
       </h1>
       <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-        Enter your work email to receive a {OTP_POLICY.length}-digit verification code.
+        {props.subtitle ??
+          `Enter your work email to receive a ${OTP_POLICY.length}-digit verification code.`}
       </p>
 
       <div className="mt-4 flex flex-col gap-3">
