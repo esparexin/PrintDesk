@@ -5,6 +5,7 @@ import {
   assertOrderDeletionPrefix,
   buildOrderAssetKey,
   buildOrderRootPrefix,
+  buildTemporaryUploadKey,
   createS3StorageAdapter,
 } from '../index.js';
 
@@ -112,6 +113,26 @@ describe('server-core version-aware and idempotent S3 deletion', () => {
     expect(() =>
       assertOrderDeletionPrefix('printdesk/development', 'printdesk/development/shops/shop_1/'),
     ).toThrowError(AppError);
+
+    // Separated temporary staging object is purged safely via deleteOrderAsset
+    const stagingKey = buildTemporaryUploadKey('printdesk/development', 'shop_1', 'stg_1', 'up_1');
+    let stagingPurged = false;
+    const stagingAdapter = makeAdapter(
+      vi.fn(async (cmd: unknown) => {
+        if (cmd instanceof ListObjectVersionsCommand) {
+          return stagingPurged
+            ? { IsTruncated: false, Versions: [], DeleteMarkers: [] }
+            : { IsTruncated: false, Versions: [{ Key: stagingKey, VersionId: 'vs-1' }] };
+        }
+        stagingPurged = true;
+        return { Errors: [] };
+      }),
+    );
+    expect(await stagingAdapter.deleteOrderAsset({ key: stagingKey })).toEqual({
+      deletedCount: 1,
+      verifiedEmpty: true,
+    });
+
     await expect(
       leftoverAdapter.deleteOrderAsset({
         key: 'printdesk/development/shops/shop_1/branding/logo.svg',

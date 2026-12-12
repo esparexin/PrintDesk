@@ -3,7 +3,6 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
-  S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { FILE_UPLOAD_POLICY } from '@printdesk/contracts';
@@ -15,7 +14,7 @@ import {
   createValidationError,
 } from './errors.js';
 import { deleteOrderAssetVersionAware, deleteOrderPrefixVersionAware } from './s3Deletion.js';
-import { inspectOrderAssetHead, readStagingByteHeader } from './s3Inspection.js';
+import { createS3Client, inspectOrderAssetHead, readStagingByteHeader } from './s3Inspection.js';
 import {
   assertAssetAccessAllowed,
   assertAssetScanClean,
@@ -23,6 +22,7 @@ import {
   assertSafeS3Prefix,
   buildOrderAssetKey,
   buildTemporaryUploadKey,
+  extractTemporaryUploadOrderId,
   mapS3ProviderFailure,
   matchesProviderError,
   normalizeETag,
@@ -37,16 +37,6 @@ import type {
 } from './s3Types.js';
 
 const BYTE_RANGE_PATTERN = /^bytes=\d+-\d*$|^bytes=-\d+$/;
-
-function createS3Client(env: S3Env, injected?: S3Client): S3Client {
-  if (injected) return injected;
-  return new S3Client({
-    region: env.region,
-    ...(env.accessKeyId && env.secretAccessKey
-      ? { credentials: { accessKeyId: env.accessKeyId, secretAccessKey: env.secretAccessKey } }
-      : {}),
-  });
-}
 
 export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {}) {
   const rootPrefix = assertSafeS3Prefix(env.prefix);
@@ -115,17 +105,17 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
       throw createValidationError('Scanned object ETag is required for promotion');
     }
     const stagingOrderSegment = input.stagingKey
-      ? (input.stagingKey.split('/').slice(-3, -2)[0] ?? '')
+      ? extractTemporaryUploadOrderId(rootPrefix, input.shopId, input.stagingKey, input.uploadId)
       : input.orderId;
+    if (!stagingOrderSegment) {
+      throw createValidationError('Staged asset key does not match expected shop upload path');
+    }
     const stagingKey = buildTemporaryUploadKey(
       rootPrefix,
       input.shopId,
       stagingOrderSegment,
       input.uploadId,
     );
-    if (input.stagingKey && input.stagingKey !== stagingKey) {
-      throw createValidationError('Staged asset key does not match expected shop upload path');
-    }
     const targetKey = buildOrderAssetKey(
       rootPrefix,
       input.shopId,
@@ -159,6 +149,7 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
           CopySourceIfMatch: expectedETag,
           Key: targetKey,
           IfNoneMatch: '*',
+          TaggingDirective: 'REPLACE',
         }),
       );
       let stagingDeleted = false;

@@ -91,6 +91,7 @@ export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env) {
     'NODE_ENV',
     'LOG_LEVEL',
     'CUSTOMER_UPLOADS_ENABLED',
+    'MALWARE_SCANNER_PROVIDER',
     'WORKER_CONCURRENCY',
     'WORKER_POLL_INTERVAL_MS',
   ]);
@@ -99,6 +100,7 @@ export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env) {
     nodeEnv: p.NODE_ENV,
     logLevel: p.LOG_LEVEL as LogLevel,
     customerUploadsEnabled: p.CUSTOMER_UPLOADS_ENABLED,
+    malwareScannerProvider: p.MALWARE_SCANNER_PROVIDER,
     mongoUri: p.MONGODB_URI,
     mongoDbName: p.MONGODB_DB_NAME,
     concurrency: p.WORKER_CONCURRENCY,

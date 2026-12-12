@@ -1,6 +1,6 @@
 import {
   buildOrderAssetKey,
-  buildOrderRootPrefix,
+  buildTemporaryUploadKey,
   createConflictError,
   createForbiddenError,
   type OrderFileRecord,
@@ -48,7 +48,7 @@ export function createWorkerTestHarness(options?: {
       }
       const sourceKey =
         input.stagingKey ??
-        `${buildOrderRootPrefix(rootPrefix, input.shopId, input.orderId)}/staging/${input.uploadId}`;
+        buildTemporaryUploadKey(rootPrefix, input.shopId, input.orderId, input.uploadId);
       const existing = s3Objects.get(sourceKey);
       if (
         !existing ||
@@ -138,7 +138,7 @@ export function createWorkerTestHarness(options?: {
     }
     const uploadId = `up_${nextId()}`;
     const assetId = `as_${nextId()}`;
-    const stagingKey = `${rootPrefix}/shops/${shopId}/orders/stg_${orderId}/staging/${uploadId}`;
+    const stagingKey = buildTemporaryUploadKey(rootPrefix, shopId, `stg_${orderId}`, uploadId);
     const eTag = spec.eTag ?? `etag-${assetId}`;
     const versionId = spec.versionId === undefined ? `ver-${assetId}` : spec.versionId;
     if (spec.putInS3 !== false) s3Objects.set(stagingKey, { eTag, versionId, size: 2048 });

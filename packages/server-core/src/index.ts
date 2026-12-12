@@ -1,6 +1,7 @@
 export * from './crypto.js';
 export * from './env.js';
 export * from './errors.js';
+export * from './guardDuty.js';
 export * from './lifecycle.js';
 export * from './logger.js';
 export * from './mongo.js';

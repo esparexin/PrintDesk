@@ -1,4 +1,7 @@
 import type { SupportedUploadMimeType, TargetV1FileExtension } from '@printdesk/contracts';
+import type { GuardDutyS3Inspector, MalwareScanVerdict } from '@printdesk/server-core';
+
+export type { MalwareScanVerdict } from '@printdesk/server-core';
 
 export interface ScanStagedObjectInput {
   shopId: string;
@@ -12,13 +15,6 @@ export interface ScanStagedObjectInput {
   extension: TargetV1FileExtension;
   sizeBytes: number;
 }
-
-export type MalwareScanVerdict =
-  | { status: 'CLEAN' }
-  | { status: 'INFECTED'; reason: string }
-  | { status: 'UNSUPPORTED'; reason: string }
-  | { status: 'INCONCLUSIVE'; reason: string }
-  | { status: 'RETRYABLE_ERROR'; reason: string };
 
 export interface MalwareScanner {
   readonly providerName: string;
@@ -37,6 +33,22 @@ export function createUnconfiguredMalwareScanner(): MalwareScanner {
         status: 'RETRYABLE_ERROR',
         reason: 'Malware scanner provider is not configured yet',
       };
+    },
+  };
+}
+
+/**
+ * GuardDuty S3 malware scanner adapter reading version-bound S3 scan tags via server-core.
+ */
+export function createGuardDutyMalwareScanner(inspector: GuardDutyS3Inspector): MalwareScanner {
+  return {
+    providerName: 'guardduty_s3',
+    async scanStagedObject(input) {
+      return inspector.inspectStagingScanTag({
+        stagingKey: input.stagingKey,
+        eTag: input.eTag,
+        versionId: input.versionId,
+      });
     },
   };
 }

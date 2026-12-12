@@ -1,3 +1,4 @@
+import { buildStagingRootPrefix, buildTemporaryUploadKey } from '@printdesk/server-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   processExpiredUploadSessions,
@@ -74,6 +75,12 @@ describe('Phase 06D expiry cleanup, isolation, partial retries, and worker shutd
     h.setFailPrefixDelete(false);
     h.advanceMs(6_000);
     expect(await processNextDueCleanupJob(deps)).toBe(true);
+    expect(expiredItem.stagingKey.startsWith(`${buildStagingRootPrefix(h.rootPrefix)}/`)).toBe(
+      true,
+    );
+    expect(`${prefix1}/originals/a1`.startsWith(`${buildStagingRootPrefix(h.rootPrefix)}/`)).toBe(
+      false,
+    );
     expect(h.cleanupJobs[0]?.status).toBe('COMPLETED');
     expect(h.cleanupJobs[0]?.verifiedEmpty).toBe(true);
     expect(h.orders.find((o) => o.id === 'ord_exp')?.storageCleanupStatus).toBe('VERIFIED');
@@ -110,7 +117,7 @@ describe('Phase 06D expiry cleanup, isolation, partial retries, and worker shutd
     expect(h.s3Objects.has(expiredItem.stagingKey)).toBe(true);
 
     // Abandoned session cleanup keeps session open on partial delete failure until verified empty
-    const staleKey = `${h.rootPrefix}/shops/shop_1/orders/stg_aband/staging/up_1`;
+    const staleKey = buildTemporaryUploadKey(h.rootPrefix, 'shop_1', 'stg_aband', 'up_1');
     h.s3Objects.set(staleKey, { eTag: 'e-ab', versionId: null, size: 120 });
     h.sessions.push({
       id: 'sess_abandoned_1',

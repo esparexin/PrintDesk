@@ -1,12 +1,24 @@
-import { GetObjectCommand, HeadObjectCommand, type S3Client } from '@aws-sdk/client-s3';
-import { createNotFoundError, createValidationError } from './errors.js';
+import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import type { S3Env } from './env.js';
+import { createNotFoundError } from './errors.js';
 import {
   assertOrderStorageKey,
+  assertStagingStorageKey,
   mapS3ProviderFailure,
   matchesProviderError,
   normalizeETag,
 } from './s3Keys.js';
 import type { HeadOrderAssetResult } from './s3Types.js';
+
+export function createS3Client(env: S3Env, injected?: S3Client): S3Client {
+  if (injected) return injected;
+  return new S3Client({
+    region: env.region,
+    ...(env.accessKeyId && env.secretAccessKey
+      ? { credentials: { accessKeyId: env.accessKeyId, secretAccessKey: env.secretAccessKey } }
+      : {}),
+  });
+}
 
 export async function inspectOrderAssetHead(
   client: S3Client,
@@ -41,10 +53,7 @@ export async function readStagingByteHeader(
   key: string,
   maxBytes = 64,
 ): Promise<Uint8Array> {
-  assertOrderStorageKey(rootPrefix, key, true);
-  if (!key.includes('/staging/')) {
-    throw createValidationError('Header inspection requires a temporary staging key');
-  }
+  assertStagingStorageKey(rootPrefix, key);
   const capped = Math.max(1, Math.min(maxBytes, 512));
   try {
     const res = await client.send(

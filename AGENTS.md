@@ -81,6 +81,9 @@ Manual review remains required for semantic correctness, business-logic complian
 - Treat `REQUIREMENTS.md`, `ARCHITECTURE.md`, `AGENTS.md`, Git history, and merged PRs as authoritative context.
 - Before starting any phase: inspect only relevant deltas against the latest baseline; classify completed, pending, deferred, and superseded scope; reuse existing contracts and infrastructure; verify frontend, backend, worker, and database compatibility; maintain single authoritative owners; preserve the full customer-to-operator workflow; track deferred decisions; never repeat verified work or reintroduce superseded requirements (such as PDF editing or Cloudinary) or re-ask granted approvals.
 - Update existing docs only where real gaps exist; never create duplicate tracking files.
+- Proceed directly with authorized implementation using targeted inspection without creating separate audit, planning, or review phases, stopping between routine steps, or repeating settled architecture/provider explanations.
+- Resolve routine corrections inside the active task branch and PR rather than opening separate PRs; run targeted checks during edits and `npm run verify` cleanly before PR completion without redundant builds or CI reruns.
+- Ask only for genuinely unresolved business decisions, execute implementation through CI verification continuously, and merge only when explicitly authorized.
 - Before closing any phase, report completed scope, verification evidence, remaining gaps, deferred decisions, and the next dependent phase.
 
 ## 8. Frontend Request Lifecycle & Optimization
@@ -90,3 +93,12 @@ Manual review remains required for semantic correctness, business-logic complian
 - Never run uncontrolled polling, timer-triggered API calls for local countdowns, or per-keystroke network requests.
 - Guard mutations against duplicate concurrent submissions, cancel obsolete reads via `AbortSignal` without surfacing abort errors, and reuse authoritative mutation responses instead of unconditional full refreshes.
 - Deduplicate only equivalent safe in-flight `GET` requests keyed by auth/shop context; never cache private customer files, signed URLs, tracking tokens, or auth secrets, and always preserve server-side authorization and idempotency.
+
+## 9. Application Performance, UI States & Validation
+
+- Optimize page speed and responsive layout stability across mobile and desktop viewports; lazy-load heavy operator/editor bundles only where needed, and avoid unnecessary mount/rerender requests.
+- Use centralized UI primitives for loading, empty, processing, success, partial-success, and failure states rather than bespoke ad-hoc indicators.
+- Validate inputs with shared Zod schemas (`packages/contracts`) on the client for accessible field-level errors while keeping backend/service validation authoritative.
+- Handle network errors, timeouts, and retry recovery cleanly; preserve valid form input after failures, prevent duplicate concurrent submissions, and support partial upload recovery on failures.
+- Present clear, sanitized customer-facing messages without leaking stack traces, storage keys, credentials, or internal configuration details.
+- Cover state transitions, field validation, partial-failure/retry recovery, duplicate submission guards, and sanitization with applicable automated regression tests.

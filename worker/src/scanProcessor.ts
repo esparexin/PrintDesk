@@ -94,6 +94,14 @@ export async function processNextPendingScanFile(deps: ScanProcessorDeps): Promi
         sizeBytes: file.sizeBytes,
       });
     } catch (scanErr) {
+      if (
+        scanErr instanceof AppError &&
+        (scanErr.code === 'CONFLICT' ||
+          scanErr.code === 'FORBIDDEN' ||
+          scanErr.code === 'VALIDATION_ERROR')
+      ) {
+        throw scanErr;
+      }
       verdict = {
         status: 'RETRYABLE_ERROR',
         reason: sanitizeFailureReason(scanErr, 'Malware scan request failed'),
@@ -154,7 +162,10 @@ export async function processNextPendingScanFile(deps: ScanProcessorDeps): Promi
     await scheduleRetryAndPurgeIfExhausted(deps, file, claimToken, verdict.reason);
     return true;
   } catch (error) {
-    if (error instanceof AppError && (error.code === 'CONFLICT' || error.code === 'FORBIDDEN')) {
+    if (
+      error instanceof AppError &&
+      (error.code === 'CONFLICT' || error.code === 'FORBIDDEN' || error.code === 'VALIDATION_ERROR')
+    ) {
       await failFileAndDeleteStaging(deps, file, 'FAILED', error.publicMessage, claimToken);
       return true;
     }
