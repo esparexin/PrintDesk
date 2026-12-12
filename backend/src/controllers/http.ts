@@ -18,3 +18,13 @@ export function readRouteParam(req: Request, key: string): string {
   const value = req.params[key];
   return typeof value === 'string' ? value : '';
 }
+
+/**
+ * Sets strict no-store cache headers and content-sniffing protections on private endpoints.
+ */
+export function applyPrivateNoStoreHeaders(res: Response): void {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+}

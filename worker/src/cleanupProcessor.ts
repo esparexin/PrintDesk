@@ -8,7 +8,8 @@ import {
 } from '@printdesk/server-core';
 
 export interface CleanupProcessorDeps {
-  persistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
+  persistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'> &
+    Partial<Pick<MongoOrderPersistence, 'layouts'>>;
   storage: OrderStorageAdapter;
   logger: Logger;
   leaseMs?: number | undefined;
@@ -102,6 +103,7 @@ export async function processNextDueCleanupJob(deps: CleanupProcessorDeps): Prom
       throw new Error('Order prefix deletion verification failed');
     }
 
+    await deps.persistence.layouts?.deleteByOrderScoped(job.shopId, job.orderId);
     await deps.persistence.cleanup.markCleanupVerified(job.id, job.orderId, getNow(), claimToken);
     return true;
   } catch (error) {

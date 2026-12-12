@@ -1,7 +1,8 @@
 import { Router } from 'express';
-import { ORDER_ROUTES } from '@printdesk/contracts';
+import { LAYOUT_ROUTES, ORDER_ROUTES } from '@printdesk/contracts';
 import { createOperatorOrderController } from '../controllers/operatorOrder.controller.js';
 import { createOrderController } from '../controllers/order.controller.js';
+import { createSavedLayoutController } from '../controllers/savedLayout.controller.js';
 import {
   createRequireAuthMiddleware,
   createRequireCsrfMiddleware,
@@ -12,6 +13,7 @@ import type { AuthService } from '../services/auth.service.js';
 import type { OperatorOrderService } from '../services/operatorOrder.service.js';
 import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
 import type { OrderService } from '../services/order.service.js';
+import type { SavedLayoutService } from '../services/savedLayout.service.js';
 
 export interface OrderRateLimitOptions {
   windowMs?: number;
@@ -20,6 +22,7 @@ export interface OrderRateLimitOptions {
   trackMaxRequests?: number;
   authService?: AuthService | undefined;
   operatorOrderService?: OperatorOrderService | undefined;
+  savedLayoutService?: SavedLayoutService | undefined;
   eventsBroker?: OrderEventsBroker | undefined;
 }
 
@@ -84,6 +87,40 @@ export function createOrderRouter(
       requireMember,
       opController.updateOrderStatus,
     );
+
+    if (options.savedLayoutService) {
+      const layoutCtrl = createSavedLayoutController(options.savedLayoutService);
+      router.get(LAYOUT_ROUTES.listLayouts, requireAuth, requireMember, layoutCtrl.listLayouts);
+      router.post(
+        LAYOUT_ROUTES.createLayout,
+        requireAuth,
+        requireCsrf,
+        requireMember,
+        layoutCtrl.createLayout,
+      );
+      router.get(LAYOUT_ROUTES.getLayout, requireAuth, requireMember, layoutCtrl.getLayout);
+      router.patch(
+        LAYOUT_ROUTES.updateLayout,
+        requireAuth,
+        requireCsrf,
+        requireMember,
+        layoutCtrl.updateLayout,
+      );
+      router.patch(
+        LAYOUT_ROUTES.updateLayoutStatus,
+        requireAuth,
+        requireCsrf,
+        requireMember,
+        layoutCtrl.updateLayoutStatus,
+      );
+      router.delete(
+        LAYOUT_ROUTES.deleteLayout,
+        requireAuth,
+        requireCsrf,
+        requireMember,
+        layoutCtrl.deleteLayout,
+      );
+    }
   }
 
   return router;

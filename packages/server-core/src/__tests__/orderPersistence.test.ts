@@ -5,6 +5,7 @@ import {
   OrderEventModel,
   OrderFileModel,
   OrderModel,
+  SavedLayoutModel,
   ShopCounterModel,
   UploadSessionModel,
 } from '../index.js';
@@ -95,6 +96,18 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
     expect(cleanupIdx).toContainEqual({
       fields: { status: 1, nextRetryAt: 1 },
       unique: false,
+      ttl: undefined,
+    });
+
+    const layoutIdx = indexSummary(SavedLayoutModel);
+    expect(layoutIdx).toContainEqual({
+      fields: { shopId: 1, orderId: 1, updatedAt: -1 },
+      unique: false,
+      ttl: undefined,
+    });
+    expect(layoutIdx).toContainEqual({
+      fields: { shopId: 1, orderId: 1, name: 1 },
+      unique: true,
       ttl: undefined,
     });
   });

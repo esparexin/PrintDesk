@@ -11,6 +11,7 @@ import type { AuthService } from './services/auth.service.js';
 import type { OperatorOrderService } from './services/operatorOrder.service.js';
 import type { OrderEventsBroker } from './services/orderEventsBroker.js';
 import type { OrderService } from './services/order.service.js';
+import type { SavedLayoutService } from './services/savedLayout.service.js';
 import type { ShopService } from './services/shop.service.js';
 
 export interface CreateAppOptions {
@@ -21,6 +22,7 @@ export interface CreateAppOptions {
   shopService?: ShopService;
   orderService?: OrderService;
   operatorOrderService?: OperatorOrderService | undefined;
+  savedLayoutService?: SavedLayoutService | undefined;
   orderEventsBroker?: OrderEventsBroker | undefined;
   orderRateLimits?: OrderRateLimitOptions;
 }
@@ -51,6 +53,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         ...options.orderRateLimits,
         authService: options.authService,
         operatorOrderService: options.operatorOrderService,
+        savedLayoutService: options.savedLayoutService,
         eventsBroker: options.orderEventsBroker,
       }),
     );
