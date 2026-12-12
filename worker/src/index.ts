@@ -5,6 +5,7 @@ import {
   createLogger,
   createShutdownHandler,
   defaultMongoLifecycle,
+  loadRootEnv,
   parseWorkerEnv,
   type Logger,
   type MongoLifecycle,
@@ -30,10 +31,13 @@ export function getWorkerStatus(): HealthResponse {
  * Initializes shared server infrastructure for the worker without fake polling loops.
  */
 export async function startWorker(
-  rawEnv: NodeJS.ProcessEnv = process.env,
+  rawEnv?: NodeJS.ProcessEnv,
   registerSignals = true,
   mongoLifecycle: MongoLifecycle = defaultMongoLifecycle,
 ): Promise<RunningWorker> {
+  if (rawEnv === undefined) {
+    loadRootEnv();
+  }
   const env = parseWorkerEnv(rawEnv);
   const logger = createLogger('worker', env.logLevel);
 

@@ -35,7 +35,7 @@ npm ci
 
 ## Environment Configuration
 
-Copy `.env.example` to local `.env` files per service when running live integrations. Never commit `.env` files or expose server secrets (`MONGODB_URI`, `CLOUDINARY_*`, `MSG91_*`, `SESSION_SECRET`) to `NEXT_PUBLIC_*` variables. Live credentials are not required for `npm run build`, `npm run test`, or `npm run verify`.
+Copy `.env.example` to a Git-ignored root `.env` file when running local integrations (`backend` and `worker` auto-load root `.env` in `NODE_ENV=development` without overriding existing environment variables). Never commit `.env` files or expose server secrets (`MONGODB_URI`, `CLOUDINARY_*`, `MSG91_*`, `SESSION_SECRET`) to `NEXT_PUBLIC_*` variables. Live credentials are not required for `npm run build`, `npm run test`, or `npm run verify`.
 
 ## Contribution Workflow
 

@@ -10,6 +10,7 @@ export type OrderAssetStage = 'originals' | 'previews' | 'additional' | 'outputs
 export type CloudinaryResourceType = 'image' | 'raw';
 
 const SAFE_SEGMENT = /^[a-zA-Z0-9_-]{1,64}$/;
+const SAFE_FOLDER_PATH = /^[a-zA-Z0-9_-]{1,64}(?:\/[a-zA-Z0-9_-]{1,64})*$/;
 
 function assertSegment(value: string, label: string): string {
   if (!SAFE_SEGMENT.test(value)) {
@@ -18,25 +19,35 @@ function assertSegment(value: string, label: string): string {
   return value;
 }
 
-export function buildShopBrandingPrefix(shopId: string): string {
-  return `printdesk/shops/${assertSegment(shopId, 'shopId')}/branding`;
+function assertFolderPath(value: string): string {
+  const trimmed = value.trim();
+  if (!SAFE_FOLDER_PATH.test(trimmed)) {
+    throw createValidationError('Invalid Cloudinary root folder');
+  }
+  return trimmed;
+}
+
+export function buildShopBrandingPrefix(rootFolder: string, shopId: string): string {
+  return `${assertFolderPath(rootFolder)}/shops/${assertSegment(shopId, 'shopId')}/branding`;
 }
 
 export function buildOrderAssetFolder(
+  rootFolder: string,
   shopId: string,
   orderId: string,
   stage: OrderAssetStage,
 ): string {
-  return `printdesk/shops/${assertSegment(shopId, 'shopId')}/orders/${assertSegment(orderId, 'orderId')}/${stage}`;
+  return `${assertFolderPath(rootFolder)}/shops/${assertSegment(shopId, 'shopId')}/orders/${assertSegment(orderId, 'orderId')}/${stage}`;
 }
 
 export function buildOrderAssetPublicId(
+  rootFolder: string,
   shopId: string,
   orderId: string,
   stage: OrderAssetStage,
   assetId: string,
 ): string {
-  return `${buildOrderAssetFolder(shopId, orderId, stage)}/${assertSegment(assetId, 'assetId')}`;
+  return `${buildOrderAssetFolder(rootFolder, shopId, orderId, stage)}/${assertSegment(assetId, 'assetId')}`;
 }
 
 /**
@@ -101,6 +112,7 @@ export interface AuthenticatedAssetStream {
 }
 
 export function createCloudinaryAdapter(env: CloudinaryEnv) {
+  const rootFolder = assertFolderPath(env.folder);
   cloudinary.config({
     cloud_name: env.cloudName,
     api_key: env.apiKey,
@@ -111,6 +123,7 @@ export function createCloudinaryAdapter(env: CloudinaryEnv) {
   function prepareSignedUploadParams(input: SignedUploadInput): SignedUploadParams {
     const timestamp = input.timestampSec ?? Math.floor(Date.now() / 1000);
     const publicId = buildOrderAssetPublicId(
+      rootFolder,
       input.shopId,
       input.orderId,
       input.stage,
@@ -207,6 +220,7 @@ export function createCloudinaryAdapter(env: CloudinaryEnv) {
   }
 
   return {
+    rootFolder,
     prepareSignedUploadParams,
     fetchAuthenticatedAssetStream,
     deleteAuthenticatedAsset,

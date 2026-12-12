@@ -3,6 +3,7 @@ import {
   createLogger,
   createShutdownHandler,
   defaultMongoLifecycle,
+  loadRootEnv,
   parseBackendEnv,
   type Logger,
   type MongoLifecycle,
@@ -19,10 +20,13 @@ export interface RunningBackendServer {
  * Executes the predictable backend startup sequence and registers graceful shutdown hooks.
  */
 export async function startBackendServer(
-  rawEnv: NodeJS.ProcessEnv = process.env,
+  rawEnv?: NodeJS.ProcessEnv,
   registerSignals = true,
   mongoLifecycle: MongoLifecycle = defaultMongoLifecycle,
 ): Promise<RunningBackendServer> {
+  if (rawEnv === undefined) {
+    loadRootEnv();
+  }
   const env = parseBackendEnv(rawEnv);
   const logger = createLogger('backend', env.logLevel);
 

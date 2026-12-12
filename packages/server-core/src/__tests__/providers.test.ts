@@ -58,6 +58,7 @@ describe('server-core mongo, cloudinary, and msg91 adapters', () => {
       cloudName: 'demo-cloud',
       apiKey: 'demo-key',
       apiSecret: 'demo-secret',
+      folder: 'printdesk_test',
     });
 
     const signed = adapter.prepareSignedUploadParams({
@@ -71,7 +72,7 @@ describe('server-core mongo, cloudinary, and msg91 adapters', () => {
     });
     expect(signed.type).toBe('authenticated');
     expect(signed.publicId).toBe(
-      buildOrderAssetPublicId('shop_1', 'order_1', 'originals', 'asset_1'),
+      buildOrderAssetPublicId('printdesk_test', 'shop_1', 'order_1', 'originals', 'asset_1'),
     );
     expect(signed.context).toBe('original_filename=photo_passport.jpg');
 
