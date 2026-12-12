@@ -3,18 +3,25 @@ import type { WorkflowStep } from '../../lib/site/workflowData';
 export interface WorkflowStepsSectionProps {
   steps: readonly WorkflowStep[];
   showDetails?: boolean;
+  compact?: boolean;
 }
 
 /**
- * Displays the 5-step QR-to-print lifecycle while clearly marking live versus upcoming steps.
+ * Displays the 5-step QR-to-print lifecycle while clearly marking core versus upcoming steps.
  */
-export function WorkflowStepsSection({ steps, showDetails = false }: WorkflowStepsSectionProps) {
+export function WorkflowStepsSection({
+  steps,
+  showDetails = false,
+  compact = false,
+}: WorkflowStepsSectionProps) {
   return (
     <ol className="divide-y divide-[var(--color-border-subtle)] border-y border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
       {steps.map((step) => (
         <li
           key={step.number}
-          className="grid grid-cols-1 gap-2 px-4 py-5 sm:grid-cols-[3rem_1fr_auto] sm:items-start sm:gap-4 sm:px-6"
+          className={`grid grid-cols-1 gap-1.5 px-4 sm:grid-cols-[2.5rem_1fr_auto] sm:items-start sm:gap-4 sm:px-6 ${
+            compact ? 'py-3' : 'py-5'
+          }`}
         >
           <span className="tabular-nums text-sm font-semibold text-[var(--color-accent)]">
             0{step.number}

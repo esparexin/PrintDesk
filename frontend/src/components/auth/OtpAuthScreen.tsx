@@ -19,7 +19,7 @@ export interface OtpAuthScreenProps {
  */
 export function OtpAuthScreen({ heading, subtitle }: OtpAuthScreenProps) {
   const router = useRouter();
-  const { session, loading } = useAuthSession();
+  const { session, loading, error: sessionError } = useAuthSession();
   const otp = useOtpLogin(() => {
     router.push(AUTH_NAV_ROUTES.dashboard);
   });
@@ -49,7 +49,7 @@ export function OtpAuthScreen({ heading, subtitle }: OtpAuthScreenProps) {
           submitting={otp.submitting}
           emailError={otp.emailError}
           codeError={otp.codeError}
-          error={otp.error}
+          error={otp.error ?? sessionError}
           info={otp.info}
           onSendCode={otp.sendCode}
           onVerifyCode={otp.verifyCode}

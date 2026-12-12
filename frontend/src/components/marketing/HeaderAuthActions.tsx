@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getAuthSession } from '../../lib/api/auth';
-import { getPublicFrontendEnv } from '../../lib/env';
+import { isApiConfigured } from '../../lib/apiClient';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { LinkButton } from '../ui/Button';
 
@@ -10,8 +10,7 @@ export function useOptionalAuthState(): boolean {
   const [authenticated, setAuthenticated] = useState(false);
 
   useEffect(() => {
-    const { apiBaseUrl } = getPublicFrontendEnv();
-    if (!apiBaseUrl) {
+    if (!isApiConfigured()) {
       return;
     }
     let cancelled = false;
@@ -48,11 +47,11 @@ export function HeaderAuthActions() {
   }
 
   return (
-    <div className="flex items-center gap-2.5">
-      <LinkButton href={AUTH_NAV_ROUTES.login} variant="secondary">
+    <div className="flex items-center gap-2">
+      <LinkButton href={AUTH_NAV_ROUTES.login} variant="secondary" className="px-3.5 text-sm">
         Login
       </LinkButton>
-      <LinkButton href={AUTH_NAV_ROUTES.register} variant="primary">
+      <LinkButton href={AUTH_NAV_ROUTES.register} variant="primary" className="px-3.5 text-sm">
         Register Free
       </LinkButton>
     </div>

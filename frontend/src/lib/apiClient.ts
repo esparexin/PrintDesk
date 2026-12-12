@@ -33,6 +33,10 @@ export function getClientCsrfToken(): string | null {
   return activeCsrfToken;
 }
 
+export function isApiConfigured(): boolean {
+  return Boolean(getPublicFrontendEnv().apiBaseUrl);
+}
+
 function buildApiUrl(path: string): string {
   const { apiBaseUrl } = getPublicFrontendEnv();
   if (!apiBaseUrl) {
@@ -78,7 +82,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     throw new ApiClientError(
       0,
       'NETWORK_ERROR',
-      'Unable to reach the PrintDesk API server. Check your connection and NEXT_PUBLIC_API_BASE_URL setting.',
+      'Unable to connect to the PrintDesk service right now. Please check your connection and try again.',
     );
   }
 
@@ -98,7 +102,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       throw new ApiClientError(
         404,
         'NOT_FOUND',
-        'Requested endpoint or record was not found. Check NEXT_PUBLIC_API_BASE_URL if running locally.',
+        'Account service is currently unreachable. Please try again later.',
       );
     }
     throw new ApiClientError(

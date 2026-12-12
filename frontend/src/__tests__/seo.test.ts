@@ -122,7 +122,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     const headerHtml = renderToStaticMarkup(createElement(MarketingHeader));
     const footerHtml = renderToStaticMarkup(createElement(MarketingFooter));
     expect(headerHtml).toContain('/branding/header.svg');
-    expect(headerHtml).toContain('/branding/mark.svg');
+    expect(headerHtml.match(/>Register Free</g)).toHaveLength(2);
     expect(footerHtml).toContain('/branding/logo.svg');
     expect(footerHtml).not.toMatch(/\/(contact|privacy|terms)/);
 

@@ -14,7 +14,7 @@ export function FinalCtaSection({
   description = 'Create your print shop account with quick email verification and set up your permanent counter QR code.',
 }: FinalCtaSectionProps) {
   return (
-    <section className="rounded-[var(--radius-lg)] bg-[#101828] px-6 py-10 text-white sm:px-10 sm:py-12">
+    <section className="rounded-[var(--radius-lg)] bg-[#101828] px-5 py-7 text-white sm:px-10 sm:py-10">
       <div className="mx-auto flex max-w-2xl flex-col items-start gap-4 sm:items-center sm:text-center">
         <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{heading}</h2>
         <p className="text-sm text-[#D0D5DD] sm:text-base">{description}</p>

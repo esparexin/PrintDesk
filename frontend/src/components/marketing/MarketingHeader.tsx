@@ -11,21 +11,12 @@ import { MobileNavDrawer } from './MobileNavDrawer';
 export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
         <Link
           href="/"
           aria-label="PrintDesk Home"
           className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-md)] px-1"
         >
-          <Image
-            src={BRANDING_ASSETS.markSvg}
-            alt={BRANDING_METRICS.mark.alt}
-            width={BRANDING_METRICS.mark.width}
-            height={BRANDING_METRICS.mark.height}
-            unoptimized
-            priority
-            className="h-8 w-8 sm:hidden"
-          />
           <Image
             src={BRANDING_ASSETS.headerSvg}
             alt={BRANDING_METRICS.header.alt}
@@ -33,7 +24,7 @@ export function MarketingHeader() {
             height={BRANDING_METRICS.header.height}
             unoptimized
             priority
-            className="hidden h-8 w-auto sm:block"
+            className="h-6 w-auto sm:h-8"
           />
         </Link>
 
@@ -49,11 +40,12 @@ export function MarketingHeader() {
           ))}
         </nav>
 
-        <div className="hidden shrink-0 lg:block">
-          <HeaderAuthActions />
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="hidden sm:block">
+            <HeaderAuthActions />
+          </div>
+          <MobileNavDrawer />
         </div>
-
-        <MobileNavDrawer />
       </div>
     </header>
   );

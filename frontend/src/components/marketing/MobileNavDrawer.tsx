@@ -48,7 +48,7 @@ export function MobileNavDrawer() {
       <LinkButton
         href={authenticated ? AUTH_NAV_ROUTES.dashboard : AUTH_NAV_ROUTES.register}
         variant="primary"
-        className="px-3 text-xs sm:px-4 sm:text-sm"
+        className="px-2.5 text-xs sm:hidden"
       >
         {authenticated ? 'Dashboard' : 'Register Free'}
       </LinkButton>
@@ -112,26 +112,13 @@ export function MobileNavDrawer() {
                 ))}
               </ul>
 
-              <div className="mt-6 flex flex-col gap-3 border-t border-[var(--color-border-subtle)] pt-5">
-                {authenticated ? (
-                  <LinkButton href={AUTH_NAV_ROUTES.dashboard} variant="primary" className="w-full">
-                    Open Dashboard
+              {!authenticated && (
+                <div className="mt-5 border-t border-[var(--color-border-subtle)] pt-4 sm:hidden">
+                  <LinkButton href={AUTH_NAV_ROUTES.login} variant="secondary" className="w-full">
+                    Login
                   </LinkButton>
-                ) : (
-                  <>
-                    <LinkButton href={AUTH_NAV_ROUTES.login} variant="secondary" className="w-full">
-                      Login
-                    </LinkButton>
-                    <LinkButton
-                      href={AUTH_NAV_ROUTES.register}
-                      variant="primary"
-                      className="w-full"
-                    >
-                      Register Free
-                    </LinkButton>
-                  </>
-                )}
-              </div>
+                </div>
+              )}
             </nav>
           </div>,
           document.body,

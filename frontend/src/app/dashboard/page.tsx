@@ -2,7 +2,7 @@
 
 import { ShopWorkspaceView } from '../../components/shop/ShopWorkspaceView';
 import { AppShell } from '../../components/ui/AppShell';
-import { LinkButton } from '../../components/ui/Button';
+import { Button, LinkButton } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { Panel } from '../../components/ui/Panel';
 import { useAuthSession } from '../../hooks/useAuthSession';
@@ -14,6 +14,26 @@ export default function DashboardPage() {
     return (
       <AppShell>
         <LoadingState message="Loading operator workspace..." />
+      </AppShell>
+    );
+  }
+
+  if (auth.backendUnavailable && !auth.session) {
+    return (
+      <AppShell>
+        <Panel className="mx-auto flex max-w-md flex-col gap-4">
+          <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
+            Account service unavailable
+          </h1>
+          <p className="text-sm text-[var(--color-text-secondary)]">
+            {auth.error ?? 'Account service is temporarily unavailable. Please try again shortly.'}
+          </p>
+          <div>
+            <Button onClick={() => void auth.refreshSession()} variant="secondary">
+              Try again
+            </Button>
+          </div>
+        </Panel>
       </AppShell>
     );
   }
