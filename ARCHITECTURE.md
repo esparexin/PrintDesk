@@ -2,43 +2,40 @@
 
 ## 1. Repository Structure (Implemented vs Planned)
 
-### Implemented (Phase 01 Foundation)
+### Implemented (Phase 01–02)
 
-- `packages/contracts` (`@printdesk/contracts`): Browser-safe shared Zod schemas, inferred TypeScript types, error codes, status enums, pagination contracts, and format/expiry constants.
-- `frontend` (`@printdesk/frontend`): Minimal Next.js App Router + React + TypeScript strict + Tailwind CSS v4 shell.
-- `backend` (`@printdesk/backend`): Minimal Node.js + Express 5 + TypeScript strict service exposing `/health`.
-- `worker` (`@printdesk/worker`): Minimal Node.js + TypeScript strict runtime status module.
+- `packages/contracts` (`@printdesk/contracts`): Browser-safe authoritative owner for shared API route paths, HTTP methods, request/response DTOs, Zod schemas, inferred TypeScript types, error codes, status enums, pagination contracts, shared validation/business rules, and format/expiry constants.
+- `packages/server-core` (`@printdesk/server-core`): Server-only shared infrastructure consumed exclusively by `backend` and `worker` — centralized Zod env parsing, redacting JSON logger, `AppError` mapping, Mongoose connection pool manager, Cloudinary authenticated-streaming/deletion adapter, and MSG91 Email API v5 delivery adapter.
+- `frontend` (`@printdesk/frontend`): Next.js App Router + Tailwind CSS v4 shell with centralized public `NEXT_PUBLIC_*` env validation (`src/lib/env.ts`) and centralized design tokens (`src/app/globals.css`), API clients, hooks, UI components, forms, tables, dialogs, and navigation as features are added.
+- `backend` (`@printdesk/backend`): Express 5 API service with centralized routes, controllers, services, repositories, middleware, and database access (`Helmet`, allowlist CORS, request correlation IDs, centralized error mapping, `/health`, `/health/ready`, graceful shutdown).
+- `worker` (`@printdesk/worker`): Background worker runtime lifecycle sharing `@printdesk/server-core` for env validation, logging, and MongoDB Atlas connection/disconnection.
 - `scripts/` & `.github/`: Automated governance (`check-line-budget.sh`, `check-ssot.mjs`, `check-hygiene.mjs`), DangerJS (`dangerfile.ts`), and CI workflow (`.github/workflows/ci.yml`).
 
 ### Planned (Future Phases — Not Yet Implemented)
 
-- `packages/editor-core`: Pure browser-safe image/PDF editing state, non-destructive transform commands, layout arrangement math, and undo/redo history (consumed by operator editor only).
+- `packages/editor-core`: Pure browser-safe image/PDF editing state, non-destructive transform commands, layout arrangement math, and undo/redo history (operator editor only).
 - `packages/print-engine`: Pure physical-dimension scaling, multi-photo sheet imposition, cutting-guide geometry, and `pdf-lib` composition helpers.
-- Application modules in `frontend` (storefront, operator dashboard, Konva/PDF.js editors), `backend` (auth, orders, SSE, Cloudinary/MongoDB/MSG91 adapters), and `worker` (malware scan, expiry cleanup, retries).
+- Application modules: operator auth/OTP verification, shops/orders/layouts Mongoose models, customer storefront uploads, SSE live order stream, Konva/PDF.js editors, and worker malware/expiry jobs.
 
 ## 2. Dependency Boundaries
 
-- `packages/contracts` may import only `zod` and relative modules. It must remain free of Node built-ins, database drivers, Express, React, and Next.js.
-- `frontend`, `backend`, and `worker` depend on `@printdesk/contracts` and must never import from one another directly.
-- Planned `editor-core` and `print-engine` packages will remain browser-compatible and lazy-loaded strictly inside operator editor routes, never in customer upload pages.
+- `packages/contracts` may import only `zod` and relative modules.
+- `packages/server-core` may import only `@printdesk/contracts`, `zod`, `mongoose`, `cloudinary`, and Node built-ins (`node:*`). `frontend` and `packages/contracts` must never import `@printdesk/server-core`.
+- `packages/editor-core` and `packages/print-engine` (when implemented) must remain browser-safe and may import only `@printdesk/contracts`, relative modules, and approved pure calculation/rendering dependencies; they must never import `@printdesk/server-core`, app workspaces, `express`, `mongoose`, `cloudinary`, or `node:*`.
+- `frontend`, `backend`, and `worker` depend on `@printdesk/contracts` (and `backend`/`worker` on `@printdesk/server-core`) and must never import from one another directly.
+- `frontend` must never import provider SDKs (`cloudinary`, `mongoose`) or call raw `fetch`/scattered API URLs outside its centralized API client; `backend` and `worker` must access Cloudinary only via `@printdesk/server-core`.
+- Direct `process.env` reads are restricted exclusively to `packages/server-core/src/env.ts` and `frontend/src/lib/env.ts`.
 
-## 3. Layering & Ownership
+## 3. Layering & Future Data Ownership
 
 - **Frontend**: `Page -> Component -> Hook -> API Client -> Shared Contracts`
 - **Backend**: `Route -> Validation -> Controller -> Service -> Repository -> Model`
 - **Worker**: `Job -> Service -> Repository / Storage Adapter`
+- **Future MongoDB Collections**: `backend` owns `Shops`, `Users`, `Memberships`, `Sessions`, `OtpVerifications`, `PrintEvents`, `OrderEvents`, `AuditLogs`; `backend` + `worker` share `Orders`, `OrderFiles`, `SavedLayouts`, `CleanupJobs`.
 
-## 4. Storage, Auth, File Lifecycle & Security Boundaries (Planned)
+## 4. Storage, Auth, File Lifecycle & Security Boundaries
 
-- **Metadata**: MongoDB Atlas via Mongoose (`backend` and `worker` only).
-- **File Storage**: Authenticated Cloudinary assets (`backend` generates server-authorized access/upload policies; `worker` verifies deletion of originals, derived assets, previews, and caches).
-- **Authentication**: MSG91 email OTP for shop operators with server-side shop membership authorization; unguessable private order tracking tokens for customers without accounts.
-- **File Lifecycle**: Malware scan before operator access; single immutable expiry timestamp per order (default 24 hours from upload completion); editing/printing/saving never resets expiry; access, saves, prints, and active editors lock at expiry; worker deletes assets with retry and deletion verification (MongoDB TTL is never the sole enforcement mechanism).
-- **Environment & Secrets**: Server secrets (`MONGODB_URI`, `CLOUDINARY_*`, `MSG91_*`, `SESSION_SECRET`) reside only in backend/worker environments and are never exposed to `NEXT_PUBLIC_*` frontend bundles.
-
-## 5. Deployment Responsibilities (Planned)
-
-- **Vercel**: Hosts `frontend` (Next.js App Router).
-- **Render Web Service**: Hosts `backend` (Express 5 API + SSE).
-- **Render Background Worker**: Hosts `worker` (malware scanning, expiry enforcement, cleanup retries).
-- **Runtime Baseline**: Node.js 24 LTS pinned via `.node-version`, `.nvmrc`, and `package.json` `engines`.
+- **MongoDB Atlas**: Single Mongoose connection pool per process (`autoIndex: false` in production, explicit `MONGODB_DB_NAME`, graceful disconnect).
+- **Cloudinary**: Authenticated assets (`type: 'authenticated'`) under `printdesk/shops/{shopId}/orders/{orderId}/{originals|previews|additional|outputs}/`. Delivery uses **authenticated backend streaming only** after verifying authorization and immutable `expiresAt` — no public customer URLs. Sanitized Cloudinary `context` filename metadata is non-authoritative; exact original filenames (with extensions) must be preserved in future order metadata. Account setup still required: enable PDF/ZIP delivery in Cloudinary Security settings.
+- **MSG91**: Application-managed OTP delivery via MSG91 Email API v5 (`POST /api/v5/email/send`); OTP generation/hashing/verification deferred to Phase 03. Account setup still required: domain SPF/DKIM/MX verification and OTP email template.
+- **Deployment Targets**: Vercel (`frontend`), Render Web Service (`backend`, Node 24 LTS, health `/health` or `/health/ready`), Render Background Worker (`worker`, Node 24 LTS).

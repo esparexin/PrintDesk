@@ -1,0 +1,88 @@
+import { ApiErrorSchema, type ApiError, type ErrorCode } from '@printdesk/contracts';
+
+export interface AppErrorOptions {
+  code: ErrorCode;
+  statusCode: number;
+  message: string;
+  publicMessage?: string;
+  cause?: unknown;
+}
+
+/**
+ * Centralized operational error separating internal diagnostics from safe public API output.
+ */
+export class AppError extends Error {
+  readonly code: ErrorCode;
+  readonly statusCode: number;
+  readonly publicMessage: string;
+
+  constructor(options: AppErrorOptions) {
+    super(options.message, options.cause !== undefined ? { cause: options.cause } : undefined);
+    this.name = 'AppError';
+    this.code = options.code;
+    this.statusCode = options.statusCode;
+    this.publicMessage = options.publicMessage ?? options.message;
+  }
+}
+
+export function createValidationError(message: string, cause?: unknown): AppError {
+  return new AppError({
+    code: 'VALIDATION_ERROR',
+    statusCode: 400,
+    message,
+    cause,
+  });
+}
+
+export function createForbiddenError(message: string): AppError {
+  return new AppError({
+    code: 'FORBIDDEN',
+    statusCode: 403,
+    message,
+  });
+}
+
+export function createServiceUnavailableError(
+  message: string,
+  publicMessage = 'Service temporarily unavailable',
+  cause?: unknown,
+): AppError {
+  return new AppError({
+    code: 'SERVICE_UNAVAILABLE',
+    statusCode: 503,
+    message,
+    publicMessage,
+    cause,
+  });
+}
+
+export function createRateLimitedError(
+  message: string,
+  publicMessage = 'Too many requests; please try again shortly',
+  cause?: unknown,
+): AppError {
+  return new AppError({
+    code: 'RATE_LIMITED',
+    statusCode: 429,
+    message,
+    publicMessage,
+    cause,
+  });
+}
+
+/**
+ * Maps any thrown value into a sanitized HTTP status and shared ApiError payload.
+ */
+export function toPublicErrorResponse(
+  error: unknown,
+  requestId?: string,
+): { statusCode: number; body: ApiError } {
+  const statusCode = error instanceof AppError ? error.statusCode : 500;
+  const code: ErrorCode = error instanceof AppError ? error.code : 'INTERNAL_ERROR';
+  const message =
+    error instanceof AppError ? error.publicMessage : 'An unexpected internal error occurred';
+
+  const body = ApiErrorSchema.parse(requestId ? { code, message, requestId } : { code, message });
+
+  return { statusCode, body };
+}

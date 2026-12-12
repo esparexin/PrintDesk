@@ -1,12 +1,15 @@
 import { z } from 'zod';
 
 export const HEALTH_ROUTE_PATH = '/health' as const;
+export const READINESS_ROUTE_PATH = '/health/ready' as const;
 
 export const BASE_ERROR_CODES = [
   'VALIDATION_ERROR',
   'NOT_FOUND',
   'UNAUTHORIZED',
   'FORBIDDEN',
+  'RATE_LIMITED',
+  'SERVICE_UNAVAILABLE',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -53,3 +56,16 @@ export const HealthResponseSchema = z.object({
   timestamp: z.iso.datetime(),
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export const DependencyStateSchema = z.enum(['up', 'down']);
+export type DependencyState = z.infer<typeof DependencyStateSchema>;
+
+export const ReadinessResponseSchema = z.object({
+  status: z.enum(['ready', 'not_ready']),
+  service: ServiceNameSchema,
+  timestamp: z.iso.datetime(),
+  checks: z.object({
+    database: DependencyStateSchema,
+  }),
+});
+export type ReadinessResponse = z.infer<typeof ReadinessResponseSchema>;

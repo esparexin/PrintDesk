@@ -59,7 +59,43 @@ export default tseslint.config(
     },
   },
   {
-    files: ['frontend/**/*.{ts,tsx}', 'backend/**/*.ts', 'worker/**/*.ts'],
+    files: ['packages/server-core/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@printdesk/frontend',
+            '@printdesk/backend',
+            '@printdesk/worker',
+            '@printdesk/server-core',
+            'express',
+            'react',
+            'next',
+            'next/*',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['frontend/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@printdesk/frontend',
+            '@printdesk/backend',
+            '@printdesk/worker',
+            '@printdesk/server-core',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['backend/**/*.ts', 'worker/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

@@ -22,29 +22,50 @@ function extractImports(content) {
   return imports;
 }
 
-const allowedContractImports = new Set(config.contractsAllowedExternalImports);
-const contractsFiles = walkMatchingFiles(
-  path.join(rootDir, 'packages/contracts/src'),
-  excludedDirs,
-  isCodeFile,
-);
+function normalizePkgName(spec) {
+  return spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
+}
 
-for (const file of contractsFiles) {
-  const rel = path.relative(rootDir, file);
-  const content = fs.readFileSync(file, 'utf8');
-  const isTest = rel.includes('__tests__') || /\.(test|spec)\./.test(rel);
-  for (const spec of extractImports(content)) {
-    if (spec.startsWith('./') || spec.startsWith('../')) continue;
-    const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
-    if (isTest && pkg === 'vitest') continue;
-    if (!allowedContractImports.has(pkg)) {
-      errors.push(`packages/contracts forbidden import "${spec}" in ${rel}`);
+function checkPackageBoundaries(dirRel, allowedExternal, label) {
+  const allowed = new Set(allowedExternal);
+  for (const file of walkMatchingFiles(path.join(rootDir, dirRel), excludedDirs, isCodeFile)) {
+    const rel = path.relative(rootDir, file);
+    const content = fs.readFileSync(file, 'utf8');
+    const isTest = rel.includes('__tests__') || /\.(test|spec)\./.test(rel);
+    for (const spec of extractImports(content)) {
+      if (spec.startsWith('./') || spec.startsWith('../')) {
+        if (
+          spec.includes('/server-core') ||
+          spec.includes('/frontend') ||
+          spec.includes('/backend')
+        ) {
+          errors.push(`${label} forbidden relative import "${spec}" in ${rel}`);
+        }
+        continue;
+      }
+      const pkg = normalizePkgName(spec);
+      if (isTest && pkg === 'vitest') continue;
+      if (label === 'packages/server-core' && spec.startsWith('node:')) continue;
+      if (!allowed.has(pkg)) {
+        errors.push(`${label} forbidden import "${spec}" in ${rel}`);
+      }
     }
   }
 }
 
+checkPackageBoundaries(
+  'packages/contracts/src',
+  config.contractsAllowedExternalImports,
+  'packages/contracts',
+);
+checkPackageBoundaries(
+  'packages/server-core/src',
+  config.serverCoreAllowedExternalImports,
+  'packages/server-core',
+);
+
 const duplicateContractPattern =
-  /\bexport\s+(?:const|type|interface|enum)\s+(ORDER_STATUSES|OrderStatus|LAYOUT_PRINT_STATUSES|LayoutPrintStatus|ApiError|PaginationQuery|HealthResponse|DEFAULT_FILE_EXPIRY_HOURS)\b/;
+  /\bexport\s+(?:const|type|interface|enum)\s+(ORDER_STATUSES|OrderStatus|LAYOUT_PRINT_STATUSES|LayoutPrintStatus|ApiError|PaginationQuery|HealthResponse|ReadinessResponse|DEFAULT_FILE_EXPIRY_HOURS)\b/;
 
 for (const workspace of config.appWorkspaces) {
   const pkgJsonPath = path.join(rootDir, workspace, 'package.json');
@@ -52,21 +73,34 @@ for (const workspace of config.appWorkspaces) {
   if (!pkgJson.dependencies || !pkgJson.dependencies['@printdesk/contracts']) {
     errors.push(`${workspace}/package.json must depend on @printdesk/contracts`);
   }
+  if (workspace === 'frontend' && pkgJson.dependencies?.['@printdesk/server-core']) {
+    errors.push('frontend/package.json must never depend on @printdesk/server-core');
+  }
+  if (
+    (workspace === 'backend' || workspace === 'worker') &&
+    !pkgJson.dependencies?.['@printdesk/server-core']
+  ) {
+    errors.push(`${workspace}/package.json must depend on @printdesk/server-core`);
+  }
 
   const forbiddenWorkspaceNames = config.appWorkspaces
     .filter((other) => other !== workspace)
     .map((other) => `@printdesk/${other}`);
+  if (workspace === 'frontend') {
+    forbiddenWorkspaceNames.push('@printdesk/server-core');
+  }
 
   for (const file of walkMatchingFiles(path.join(rootDir, workspace), excludedDirs, isCodeFile)) {
     const rel = path.relative(rootDir, file);
     const content = fs.readFileSync(file, 'utf8');
     for (const spec of extractImports(content)) {
       if (forbiddenWorkspaceNames.some((name) => spec === name || spec.startsWith(`${name}/`))) {
-        errors.push(`Cross-workspace import "${spec}" forbidden in ${rel}`);
+        errors.push(`Forbidden workspace import "${spec}" in ${rel}`);
       }
       if (
         spec.startsWith('..') &&
-        config.appWorkspaces.some((w) => w !== workspace && spec.includes(`/${w}`))
+        (config.appWorkspaces.some((w) => w !== workspace && spec.includes(`/${w}`)) ||
+          (workspace === 'frontend' && spec.includes('server-core')))
       ) {
         errors.push(`Relative cross-workspace import "${spec}" forbidden in ${rel}`);
       }
