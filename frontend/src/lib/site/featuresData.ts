@@ -6,7 +6,7 @@ export interface FeatureItem {
 export interface FeatureCategory {
   id: string;
   title: string;
-  availability: 'available' | 'upcoming';
+  availability: 'core' | 'upcoming';
   summary: string;
   items: readonly FeatureItem[];
 }
@@ -20,106 +20,113 @@ export interface BenefitGroup {
 export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
   {
     id: 'shop-management',
-    title: 'Shop & QR Management',
-    availability: 'available',
-    summary: 'Active today for shop owners and staff.',
+    title: 'Shop & Counter QR Management',
+    availability: 'core',
+    summary: 'Included in the core software foundation for shop accounts and counter QR links.',
     items: [
       {
-        title: 'Email OTP authentication',
-        description: 'Passwordless 6-digit email sign-in with single-use codes and 7-day sessions.',
+        title: 'Passwordless email sign-in',
+        description:
+          'Sign in with a 6-digit verification code sent by email without remembering passwords.',
       },
       {
         title: 'Self-service shop registration',
-        description: 'Set up a shop name and custom or auto-generated permanent slug in minutes.',
+        description: 'Set up your shop name and custom counter link quickly from one screen.',
       },
       {
         title: 'Permanent counter QR posters',
-        description:
-          'Generate and download print-ready PNG and SVG QR codes offline in your browser.',
+        description: 'Generate and download print-ready QR posters for counter standees and desks.',
       },
       {
-        title: 'Operator role management',
-        description: 'Add staff as Operators or co-Owners with server-verified shop isolation.',
+        title: 'Staff and owner access',
+        description: 'Invite employees as Operators or co-Owners with owner-controlled settings.',
       },
       {
         title: 'Multi-shop access',
         description:
-          'Manage multiple print branches from one account and switch workspaces quickly.',
+          'Manage multiple shop branches under one verified email and switch counters easily.',
       },
       {
-        title: 'Verified shop storefronts',
+        title: 'Verified customer shop page',
         description:
-          'Public /s/shop-slug pages confirm active shop identity without requiring customer logins.',
+          'Customers see your shop name immediately after scanning with no account required.',
       },
     ],
   },
   {
     id: 'customer-experience',
-    title: 'Customer Sharing & Tracking',
+    title: 'Customer Sharing & Order Tracking',
     availability: 'upcoming',
-    summary: 'Planned in upcoming storefront and order releases.',
+    summary: 'Planned storefront workflows for quick mobile document and photo sharing.',
     items: [
       {
         title: 'QR-based document & photo upload',
-        description: 'Send multiple PDFs and images straight from a phone camera or gallery.',
+        description: 'Send multiple PDFs and images straight from a phone browser at the counter.',
       },
       {
         title: 'Print instructions',
-        description: 'Let customers note copy counts, color vs black-and-white, and paper notes.',
+        description:
+          'Share copy counts, color choices, and paper instructions clearly with each order.',
       },
       {
         title: 'Customer-controlled file expiry',
-        description: 'Select expiry windows defaulting to 24 hours from upload completion.',
+        description: 'Choose when shared files expire, defaulting to 24 hours after upload.',
       },
       {
         title: 'Private order tracking link',
-        description: 'Follow live pickup status without sharing personal phone numbers in a group.',
+        description:
+          'Check Received, In Progress, Ready for Pickup, and Collected updates privately.',
       },
     ],
   },
   {
     id: 'printing',
-    title: 'Browser-Based Printing',
+    title: 'Standard PDF Preview & Native Printing',
     availability: 'upcoming',
-    summary: 'Planned direct printing through existing OS printer drivers.',
+    summary: 'Preserve original PDF quality with native browser print controls.',
     items: [
       {
-        title: 'PDF and photo printing',
+        title: 'Clear PDF preview',
         description:
-          'Print original uploaded documents or prepared layouts straight from Chrome or Edge.',
+          'Inspect customer PDFs without losing original layout, fonts, or print clarity.',
       },
       {
-        title: 'Selected page & multi-copy output',
-        description: 'Choose specific PDF pages, copy counts, and physical sheet sizes cleanly.',
+        title: 'Native print options',
+        description:
+          'Choose printer, copies, page ranges, pages per sheet, scaling, orientation, and duplex.',
       },
       {
-        title: 'USB and network printer support',
-        description: 'Works through installed printer drivers with zero custom desktop software.',
+        title: 'Existing USB & network printers',
+        description:
+          'Print directly through your computer’s installed printer drivers with no extra app.',
       },
     ],
   },
   {
     id: 'photo-editing',
-    title: 'Photo & PDF Preparation',
+    title: 'Advanced Photo Editing & Passport Sheets',
     availability: 'upcoming',
-    summary: 'Planned browser-only editing preserving original files.',
+    summary: 'Focused contextual controls for professional photo prep while preserving originals.',
     items: [
       {
-        title: 'Non-destructive crop, resize & rotate',
-        description: 'Adjust photos and PDF page orientation without overwriting originals.',
-      },
-      {
-        title: 'Passport photo sheet maker',
-        description: 'Presets in mm, cm, and inches with automatic face centering and cut guides.',
-      },
-      {
-        title: 'Multi-photo page arrangement',
-        description: 'Fill sheets automatically across multiple copies or mixed photo layouts.',
-      },
-      {
-        title: 'PDF merge, split & crop',
+        title: 'Nine-point unrestricted crop & perspective',
         description:
-          'Reorder, duplicate, delete, or combine PDF pages and photos into printable sets.',
+          'Drag edges and corners freely with an unlocked aspect ratio, resize, rotate, flip, and fix perspective.',
+      },
+      {
+        title: 'Auto Enhance, color, sharpen & noise cleanup',
+        description:
+          'Tune brightness, contrast, saturation, sharpening, and noise reduction, plus background removal or replacement.',
+      },
+      {
+        title: 'Local face detection & passport sheets',
+        description:
+          'Center faces cleanly without altering facial features, fill sheets automatically, add cut guides, and print exact sizes.',
+      },
+      {
+        title: 'Batch editing, undo/redo & saved layouts',
+        description:
+          'Copy, paste, duplicate, multi-select photos, and save reusable sheet layouts cleanly.',
       },
     ],
   },
@@ -127,19 +134,22 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
     id: 'privacy',
     title: 'Privacy & Auto-Expiry Controls',
     availability: 'upcoming',
-    summary: 'Shop isolation is live; automated file lifecycle launches with uploads.',
+    summary: 'Designed for private counter sharing and automatic cleanup.',
     items: [
       {
-        title: 'Authenticated private file delivery',
-        description: 'Server-authorized streaming with no public document links.',
+        title: 'Private file handling',
+        description:
+          'Keep customer uploads private inside the authorized shop workspace without public links.',
       },
       {
         title: 'Shop-level isolation',
-        description: 'Shop owners and operators can access only orders belonging to their shop.',
+        description:
+          'Ensure each shop can open only orders submitted through its own counter link.',
       },
       {
         title: 'Automatic expired file cleanup',
-        description: 'Remove originals, previews, and saved layouts after the expiry timestamp.',
+        description:
+          'Delete uploaded originals, previews, and saved photo layouts once expiry passes.',
       },
     ],
   },
@@ -148,34 +158,34 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
 export const BENEFIT_GROUPS: readonly BenefitGroup[] = [
   {
     role: 'Print shop owners',
-    summary: 'Keep branches organized without per-counter WhatsApp chaos.',
+    summary: 'Keep every counter organized without mixing personal chat apps on shop PCs.',
     points: [
-      'One dashboard to manage multiple counters, staff roles, and QR standees.',
-      'Permanent QR URLs remain unchanged even if you rename your shop.',
+      'Manage multiple branches, staff permissions, and counter QR links from one place.',
+      'Keep printed QR posters permanent even if your shop display name changes later.',
     ],
   },
   {
     role: 'Shop operators & photocopy centers',
-    summary: 'Handle customer walk-ins cleanly from a single browser window.',
+    summary: 'Handle customer PDFs and walk-in print requests from a single browser workspace.',
     points: [
-      'No need to pair personal chat apps on counter PCs just to receive files.',
-      'Consistent shop access scoped by owner permissions.',
+      'Print original PDFs straight through your familiar system print dialog with duplex and range support.',
+      'Spend less time renaming files or scrolling through personal phone messages.',
     ],
   },
   {
     role: 'Photo studios',
-    summary: 'Designed for quick passport prints and custom photo sheets.',
+    summary: 'Prepare passport sheets and custom photo prints without heavy desktop tools.',
     points: [
-      'Upcoming browser-based passport sizing, copy filling, and cutting guides.',
-      'Keep original customer photos untouched alongside editable print layouts.',
+      'Upcoming nine-point crop, perspective fix, background replacement, and passport alignment tools.',
+      'Automatic sheet arrangement with cutting guides and accurate physical-size printing.',
     ],
   },
   {
     role: 'Customers',
-    summary: 'Share documents at the counter without installing apps or creating accounts.',
+    summary: 'Share documents cleanly at the print counter with zero app installs or sign-ups.',
     points: [
-      'Scan the counter QR code to open the verified shop page on mobile.',
-      'Upcoming expiry controls keep shared documents temporary.',
+      'Scan the counter QR code to confirm the right shop right in your mobile browser.',
+      'Upcoming expiry timers keep uploaded files temporary after printing.',
     ],
   },
 ] as const;

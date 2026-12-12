@@ -30,8 +30,8 @@ export function WorkflowStepsSection({ steps, showDetails = false }: WorkflowSte
           </div>
           <span
             className={`text-xs font-medium sm:text-right ${
-              step.statusLabel === 'Live now'
-                ? 'text-[var(--color-success)]'
+              step.statusLabel === 'Core module'
+                ? 'text-[var(--color-accent)]'
                 : 'text-[var(--color-text-secondary)]'
             }`}
           >

@@ -11,7 +11,7 @@ export interface FinalCtaSectionProps {
  */
 export function FinalCtaSection({
   heading = 'Ready to simplify your print counter?',
-  description = 'Create your print shop account with email OTP verification and download your permanent counter QR code.',
+  description = 'Create your print shop account with quick email verification and set up your permanent counter QR code.',
 }: FinalCtaSectionProps) {
   return (
     <section className="rounded-[var(--radius-lg)] bg-[#101828] px-6 py-10 text-white sm:px-10 sm:py-12">

@@ -72,7 +72,7 @@ export function HeroWorkflowVisual() {
         <rect x="284" y="148" width="24" height="32" rx="3" fill="#FFFFFF" stroke="#A9BDF8" />
         <rect x="314" y="148" width="24" height="32" rx="3" fill="#FFFFFF" stroke="#A9BDF8" />
         <text x="280" y="216" textAnchor="middle" fontSize="10" fill="#475467">
-          Passport &amp; PDF Layout
+          Passport Photo Sheet
         </text>
         <rect x="220" y="228" width="120" height="24" rx="5" fill="#1F4FE0" />
         <text x="280" y="244" textAnchor="middle" fontSize="10" fontWeight="600" fill="#FFFFFF">
@@ -101,8 +101,8 @@ export function HeroWorkflowVisual() {
         </text>
       </svg>
       <figcaption className="mt-2.5 text-center text-xs text-[var(--color-text-secondary)]">
-        Conceptual PrintDesk flow: shop QR setup works today; uploads, editing, and direct printing
-        are rolling out next.
+        Conceptual preview: shop QR setup supports onboarding; customer file sharing, PDF printing,
+        and photo sheet editing are upcoming features.
       </figcaption>
     </figure>
   );

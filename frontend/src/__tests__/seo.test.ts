@@ -131,6 +131,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
       const h1Matches = html.match(/<h1\b/g) ?? [];
       expect(h1Matches).toHaveLength(1);
       expect(html).not.toMatch(/href="\/(contact|privacy|terms)"/);
+      expect(html).not.toMatch(/PDF merge|PDF split|editable PDF|Live now/i);
     }
   });
 });

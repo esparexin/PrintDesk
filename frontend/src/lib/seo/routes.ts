@@ -20,16 +20,16 @@ export const PUBLIC_ROUTE_REGISTRY: Record<PublicRouteKey, PublicRouteDefinition
     label: 'Home',
     title: 'PrintDesk — Browser-Based Printing Software for Local Print Shops',
     description:
-      'Scan. Share. Print. Manage shop QR counter links, staff roles, customer file sharing, PDF and photo preparation, and browser printing from one workspace.',
+      'Scan. Share. Print. Manage shop QR counter links, staff access, customer file sharing, standard PDF printing, advanced photo editing, and browser printing.',
     indexable: true,
   },
   features: {
     key: 'features',
     path: '/features',
     label: 'Features',
-    title: 'Features — PrintDesk Shop Management, QR Printing & Editors',
+    title: 'Features — PrintDesk Shop Management, PDF Printing & Photo Editor',
     description:
-      'Explore PrintDesk capabilities across email OTP shop management, permanent QR links, customer document sharing, PDF and photo tools, and planned privacy cleanup.',
+      'Explore PrintDesk capabilities across counter QR management, customer document sharing, standard PDF preview and native printing, advanced photo editing, and file expiry.',
     indexable: true,
   },
   howItWorks: {
@@ -38,7 +38,7 @@ export const PUBLIC_ROUTE_REGISTRY: Record<PublicRouteKey, PublicRouteDefinition
     label: 'How It Works',
     title: 'How PrintDesk Works — 5-Step QR to Browser Print Workflow',
     description:
-      'See how customers scan a shop QR code to share PDFs and photos and how print shop operators prepare, arrange, print, and auto-expire files.',
+      'See how customers scan a shop QR code to share PDFs and photos and how print shop operators print PDFs, edit photos, and auto-expire files.',
     indexable: true,
   },
   about: {
@@ -47,7 +47,7 @@ export const PUBLIC_ROUTE_REGISTRY: Record<PublicRouteKey, PublicRouteDefinition
     label: 'About',
     title: 'About PrintDesk — Built for Print Shops, Xerox Centers & Photo Studios',
     description:
-      'Learn what PrintDesk is, how software-first browser printing helps local Indian print counters and photo studios, and how customer privacy controls are designed.',
+      'Learn what PrintDesk is, how browser printing helps local Indian print counters and photo studios, and how customer privacy controls are designed.',
     indexable: true,
   },
   faq: {
@@ -56,7 +56,7 @@ export const PUBLIC_ROUTE_REGISTRY: Record<PublicRouteKey, PublicRouteDefinition
     label: 'FAQs',
     title: 'PrintDesk FAQs — QR Printing, Formats, Staff Access & Privacy',
     description:
-      'Direct answers on shop registration, QR code uploads, supported PDF and image formats, passport photo layouts, multi-shop roles, and automatic file expiry.',
+      'Direct answers on shop registration, QR file sharing, standard PDF printing, advanced passport photo layouts, staff access, and automatic file expiry.',
     indexable: true,
   },
 };

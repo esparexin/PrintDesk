@@ -26,9 +26,9 @@ export function HomeLandingSections() {
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[var(--color-text-secondary)]">
             PrintDesk is a browser-based printing platform built for print shops, photocopy centers,
-            photo studios, and their customers. Shops manage verified access and permanent QR
-            standees today while upcoming browser workflows bring direct document sharing, photo
-            layout preparation, printing, and scheduled file cleanup into one workspace.
+            photo studios, and their customers. Shops can set up staff accounts and permanent
+            counter QR links today, while upcoming workflows add customer file sharing, standard PDF
+            printing, professional photo sheet editing, and automatic cleanup into one workspace.
           </p>
         </section>
 

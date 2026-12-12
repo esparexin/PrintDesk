@@ -21,9 +21,9 @@
 
 ### Planned (Future Phases — Not Yet Implemented)
 
-- `packages/editor-core`: Pure browser-safe image/PDF editing state, non-destructive transform commands, layout arrangement math, and undo/redo history (operator editor only).
-- `packages/print-engine`: Pure physical-dimension scaling, multi-photo sheet imposition, cutting-guide geometry, and `pdf-lib` composition helpers.
-- Application modules: customer file uploads, `Orders`/`OrderFiles`/`SavedLayouts`/`PrintEvents`/`OrderEvents`/`CleanupJobs` models, SSE live order stream, Konva/PDF.js editors, native browser printing, and worker malware/expiry cleanup jobs.
+- `packages/editor-core`: Pure browser-safe image editing state, 9-point freeform crop and perspective transform commands, background/color/sharpen adjustments, layout arrangement math, and undo/redo history (operator image editor only; no PDF editor).
+- `packages/print-engine`: Pure physical-dimension scaling, multi-photo sheet imposition, and cutting-guide geometry helpers (PDFs use standard original preview and native browser printing).
+- Application modules: customer file uploads, `Orders`/`OrderFiles`/`SavedLayouts`/`PrintEvents`/`OrderEvents`/`CleanupJobs` models, SSE live order stream, Konva/Canvas/MediaPipe image editor, standard PDF preview and native browser printing, and worker malware/expiry cleanup jobs.
 
 ## 2. Dependency Boundaries
 

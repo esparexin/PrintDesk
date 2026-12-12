@@ -20,7 +20,7 @@ export default function FeaturesPage() {
     <PublicPageLayout
       breadcrumbs={breadcrumbs}
       heading="Features for print counters and photo studios"
-      intro="Designed as browser-based printing management software—separating active shop and QR features from upcoming customer upload, PDF/photo editing, and printing modules."
+      intro="Explore how PrintDesk brings together shop QR management, standard PDF printing, and advanced photo editing—clearly separating built shop tools from upcoming sharing, editing, and printing releases."
       jsonLd={buildBreadcrumbJsonLd(origin, breadcrumbs)}
     >
       <FeatureShowcaseVisuals />

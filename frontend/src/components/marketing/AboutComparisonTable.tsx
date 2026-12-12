@@ -3,22 +3,18 @@
  */
 export function AboutComparisonTable() {
   const rows = [
-    ['Account requirement', 'No login or app download', 'Email OTP sign-in (Owner or Operator)'],
     [
-      'Entry point',
-      'Permanent counter QR /s/shop-slug',
-      'Multi-shop operator workspace (/dashboard)',
+      'Account requirement',
+      'No login or app download',
+      'Email verification sign-in (Owner or Staff)',
     ],
+    ['Entry point', 'Permanent shop QR counter link', 'Multi-shop operator dashboard'],
     [
       'Core actions',
-      'Verify shop, upload files & set expiry (V1)',
-      'Prepare PDFs/photos, print layouts, manage staff',
+      'Check shop name, share files & set expiry (upcoming)',
+      'Preview & print PDFs, edit photo sheets, manage staff',
     ],
-    [
-      'Privacy scope',
-      'Private order access & temporary storage',
-      'Shop-scoped isolation enforced on server',
-    ],
+    ['Privacy scope', 'Private order access & scheduled cleanup', 'Shop-level access isolation'],
   ] as const;
 
   return (

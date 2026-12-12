@@ -80,7 +80,7 @@ export function FeatureShowcaseVisuals() {
           <rect x="132" y="68" width="58" height="30" rx="3" fill="#FFFFFF" stroke="#D0D5DD" />
         </svg>
         <p className="mt-2 text-xs font-medium text-[var(--color-text-primary)]">
-          PDF Prep &amp; Browser Printing
+          PDF Preview &amp; Native Print
         </p>
       </div>
     </div>

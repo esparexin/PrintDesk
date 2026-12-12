@@ -8,7 +8,7 @@ export interface FeatureCatalogProps {
  * Groups verified implemented capabilities separately from upcoming modules without badge clutter.
  */
 export function FeatureCatalog({ categories }: FeatureCatalogProps) {
-  const available = categories.filter((c) => c.availability === 'available');
+  const core = categories.filter((c) => c.availability === 'core');
   const upcoming = categories.filter((c) => c.availability === 'upcoming');
 
   return (
@@ -16,13 +16,14 @@ export function FeatureCatalog({ categories }: FeatureCatalogProps) {
       <div>
         <div className="border-b border-[var(--color-border-subtle)] pb-3">
           <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
-            Available today
+            Core shop &amp; QR foundation
           </h2>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Implemented and active across PrintDesk shop accounts right now.
+            Built for shop accounts, counter QR posters, and role permissions once your shop is
+            active.
           </p>
         </div>
-        {available.map((cat) => (
+        {core.map((cat) => (
           <div key={cat.id} className="mt-6">
             <h3 className="text-base font-semibold text-[var(--color-accent)]">{cat.title}</h3>
             <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -44,10 +45,11 @@ export function FeatureCatalog({ categories }: FeatureCatalogProps) {
       <div>
         <div className="border-b border-[var(--color-border-subtle)] pb-3">
           <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
-            Upcoming product capabilities
+            Upcoming sharing, printing &amp; photo editing
           </h2>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Planned workflow modules for customer sharing, editing, printing, and auto-cleanup.
+            Planned workflow modules for customer uploads, standard PDF printing, photo tools, and
+            automatic file expiry.
           </p>
         </div>
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">

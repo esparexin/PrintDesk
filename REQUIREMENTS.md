@@ -27,26 +27,32 @@
 - Lifecycle: `Received -> In Progress -> Ready for Pickup -> Collected`.
 - Order status, layout print status, and file expiry remain independent.
 
-## 5. PDF Editor
+## 5. PDF Preview & Standard Printing
 
-- Page preview, selected page printing, merge, split, rotate, delete, reorder, duplicate, crop, combine images and PDF pages, and multiple pages per sheet.
+- Standard preview and native browser printing only (preserve original PDF quality).
+- Native browser print controls for printer selection, copies, page ranges, pages per sheet, scaling, orientation, and duplex printing where supported.
+- No dedicated PDF editor (no PDF merge, split, crop, reorder, page extraction, manipulation, or editable PDF layout requirements).
 
 ## 6. Photo Editor & Layout Screen
 
-- Non-destructive editing preserving original files.
-- Crop, resize, rotate, flip, brightness, contrast, saturation, Auto Enhance, before/after preview, undo/redo, copy, paste, duplicate, multiple selection, and batch editing.
-- Passport photo size presets and custom dimensions in `mm`, `cm`, and `inches`.
-- Optional local face detection (MediaPipe) and automatic face centering without facial reconstruction or identity alteration.
-- Automatic photo arrangement: number of copies, fill page, automatic additional pages, cutting guides, and mixed photo layouts.
-- Editor screen layout: original photos on the left, selected page in the center, contextual editing controls, page thumbnails along the bottom, and visible order number and expiry.
+- Non-destructive image editing preserving original customer files, with minimal contextual controls and no unnecessary buttons.
+- Nine-point unrestricted freeform cropping with independent edge and corner handles and unlocked aspect ratio by default.
+- Resize, rotation, flip, and perspective correction.
+- Auto Enhance plus manual color adjustments (brightness, contrast, saturation), sharpening, and noise reduction.
+- Background removal and replacement.
+- Local face detection (MediaPipe) and passport alignment without facial reconstruction or identity alteration.
+- Passport photo size presets and custom physical dimensions in `mm`, `cm`, and `inches`.
+- Copy, paste, duplicate, undo, redo, multi-selection, and batch editing.
+- Automatic photo arrangement (number of copies, fill page, automatic additional pages), cutting guides, and mixed photo layouts.
+- Editor screen layout: original photos on the left, selected sheet/image in the center, contextual editing controls, page thumbnails along the bottom, and visible order number and expiry.
 
-## 7. Layout Management & Printing
+## 7. Photo Layout Management & Printing
 
-- Layout actions: `Save & Close`, `Save as New`, separate named layouts, reopen and edit, and print current edits immediately.
+- Saved layout actions (photo sheets only): `Save & Close`, `Save as New`, separate named layouts, reopen and edit, and print current edits immediately.
 - Independent layout statuses: `Pending Print` and `Printed`.
-- Store editing instructions and layout metadata in MongoDB, preserving original asset references without unnecessary duplicate image storage.
+- Store photo editing instructions and layout metadata in MongoDB, preserving original asset references without unnecessary duplicate image storage.
 - Show page information and source filenames on hover and focus.
-- Printing via native browser print preview to USB/network printers using installed drivers: direct original printing, selected page printing, entire layout printing, accurate physical page dimensions, and manual operator print confirmation (never infer print success from closing a dialog). No desktop app, custom driver, or mandatory manual downloads.
+- Native browser print preview to USB/network printers using installed drivers: direct original PDF and photo printing, photo layout printing, accurate physical dimensions, and manual operator print confirmation (never infer print success from closing a dialog). No desktop app, custom driver, or mandatory manual downloads.
 
 ## 8. Privacy, Security & File Lifecycle
 
