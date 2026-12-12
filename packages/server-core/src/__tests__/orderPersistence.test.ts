@@ -55,6 +55,11 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
       unique: false,
       ttl: undefined,
     });
+    expect(orderIdx).toContainEqual({
+      fields: { uploadSessionId: 1 },
+      unique: true,
+      ttl: undefined,
+    });
     expect(orderIdx.every((idx) => idx.ttl === undefined)).toBe(true);
 
     const fileIdx = indexSummary(OrderFileModel);

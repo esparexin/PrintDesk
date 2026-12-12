@@ -15,3 +15,5 @@ export function createMongoOrderPersistence() {
     cleanup: createMongoCleanupJobRepository(),
   };
 }
+
+export type MongoOrderPersistence = ReturnType<typeof createMongoOrderPersistence>;

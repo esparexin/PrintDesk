@@ -35,6 +35,8 @@ export interface UploadSessionRecord {
   status: UploadSessionStatus;
   expectedFiles: ExpectedUploadFileInput[];
   orderId: string | null;
+  commitIdempotencyKey: string | null;
+  recoveryTokenCiphertext: string | null;
   expiresAt: Date;
   completedAt: Date | null;
   createdAt: Date;
@@ -81,6 +83,7 @@ export interface PublicTrackedOrderRecord {
   shopId: string;
   orderNumber: string;
   status: OrderStatus;
+  filesCount: number;
   files: PublicOrderFileDto[];
   submittedAt: Date;
   expiresAt: Date;
@@ -112,6 +115,7 @@ export interface CleanupJobRecord {
 
 export interface CreateOrderWithFilesInput {
   shopId: string;
+  uploadSessionId?: string | null;
   orderNumber: string;
   customerName: string;
   printInstructions: string;
@@ -156,6 +160,22 @@ export interface UploadSessionRepository {
     orderId: string,
     now: Date,
   ): Promise<UploadSessionRecord | null>;
+  beginUploadSessionCommit(
+    shopId: string,
+    sessionId: string,
+    commitIdempotencyKey: string,
+    now: Date,
+    recoveryTokenCiphertext?: string,
+  ): Promise<UploadSessionRecord | null>;
+  rollbackUploadSessionCommit(shopId: string, sessionId: string): Promise<void>;
+  finalizeUploadSessionCommit(
+    shopId: string,
+    sessionId: string,
+    orderId: string,
+    recoveryTokenCiphertext: string,
+    now: Date,
+  ): Promise<UploadSessionRecord | null>;
+  countActiveUploadSessionsForShop(shopId: string, now: Date): Promise<number>;
   listExpiredOpenUploadSessions(now: Date, limit: number): Promise<UploadSessionRecord[]>;
   markUploadSessionStatus(sessionId: string, status: UploadSessionStatus): Promise<void>;
 }
@@ -166,6 +186,10 @@ export interface OrderRepository {
     input: CreateOrderWithFilesInput,
   ): Promise<{ order: OrderRecord; files: OrderFileRecord[] }>;
   findOrderByTrackingTokenHash(trackingTokenHash: string): Promise<PublicTrackedOrderRecord | null>;
+  findOrderByUploadSessionId(
+    shopId: string,
+    uploadSessionId: string,
+  ): Promise<{ order: OrderRecord; files: OrderFileRecord[] } | null>;
   findOrderByIdScoped(
     shopId: string,
     orderId: string,

@@ -93,6 +93,38 @@ export const FILE_UPLOAD_POLICY = {
 } as const;
 
 /**
+ * Canonical MIME types accepted for each supported V1 file extension.
+ */
+export const EXTENSION_MIME_ALLOWLIST: Record<
+  TargetV1FileExtension,
+  readonly SupportedUploadMimeType[]
+> = {
+  pdf: ['application/pdf'],
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  jfif: ['image/jpeg'],
+  png: ['image/png'],
+  webp: ['image/webp'],
+  bmp: ['image/bmp'],
+  avif: ['image/avif'],
+  heic: ['image/heic', 'image/heif'],
+  heif: ['image/heif', 'image/heic'],
+  tiff: ['image/tiff'],
+  tif: ['image/tiff'],
+  gif: ['image/gif'],
+};
+
+/**
+ * Verifies that a file extension agrees with the declared or detected MIME type.
+ */
+export function isExtensionMatchingMimeType(
+  extension: TargetV1FileExtension,
+  mimeType: SupportedUploadMimeType,
+): boolean {
+  return EXTENSION_MIME_ALLOWLIST[extension].includes(mimeType);
+}
+
+/**
  * Extracts and validates a lowercase extension from an original customer filename.
  */
 export function extractSupportedFileExtension(filename: string): TargetV1FileExtension | null {
