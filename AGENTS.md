@@ -93,3 +93,12 @@ Manual review remains required for semantic correctness, business-logic complian
 - Never run uncontrolled polling, timer-triggered API calls for local countdowns, or per-keystroke network requests.
 - Guard mutations against duplicate concurrent submissions, cancel obsolete reads via `AbortSignal` without surfacing abort errors, and reuse authoritative mutation responses instead of unconditional full refreshes.
 - Deduplicate only equivalent safe in-flight `GET` requests keyed by auth/shop context; never cache private customer files, signed URLs, tracking tokens, or auth secrets, and always preserve server-side authorization and idempotency.
+
+## 9. Application Performance, UI States & Validation
+
+- Optimize page speed and responsive layout stability across mobile and desktop viewports; lazy-load heavy operator/editor bundles only where needed, and avoid unnecessary mount/rerender requests.
+- Use centralized UI primitives for loading, empty, processing, success, partial-success, and failure states rather than bespoke ad-hoc indicators.
+- Validate inputs with shared Zod schemas (`packages/contracts`) on the client for accessible field-level errors while keeping backend/service validation authoritative.
+- Handle network errors, timeouts, and retry recovery cleanly; preserve valid form input after failures, prevent duplicate concurrent submissions, and support partial upload recovery on failures.
+- Present clear, sanitized customer-facing messages without leaking stack traces, storage keys, credentials, or internal configuration details.
+- Cover state transitions, field validation, partial-failure/retry recovery, duplicate submission guards, and sanitization with applicable automated regression tests.
