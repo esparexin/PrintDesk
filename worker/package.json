@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@printdesk/contracts": "*"
+    "@printdesk/contracts": "*",
+    "@printdesk/server-core": "*"
   },
   "devDependencies": {
     "@types/node": "24.19.5"

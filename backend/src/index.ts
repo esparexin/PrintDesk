@@ -1,28 +1,18 @@
-import express, { type Express, type Request, type Response } from 'express';
-import { HEALTH_ROUTE_PATH, HealthResponseSchema, type HealthResponse } from '@printdesk/contracts';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApp } from './app.js';
+import { buildBackendHealth, buildBackendReadiness } from './routes/health.js';
+import { startBackendServer } from './server.js';
 
-/**
- * Builds the validated health payload for the backend service.
- */
-export function buildBackendHealth(): HealthResponse {
-  return HealthResponseSchema.parse({
-    status: 'ok',
-    service: 'backend',
-    timestamp: new Date().toISOString(),
+export { buildBackendHealth, buildBackendReadiness, createApp, startBackendServer };
+
+const isEntrypoint =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isEntrypoint) {
+  startBackendServer().catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : 'Backend startup failed';
+    process.stderr.write(`${JSON.stringify({ level: 'error', service: 'backend', message })}\n`);
+    process.exit(1);
   });
-}
-
-/**
- * Creates the Express application instance without binding a port.
- */
-export function createApp(): Express {
-  const app = express();
-  app.disable('x-powered-by');
-  app.use(express.json());
-
-  app.get(HEALTH_ROUTE_PATH, (_req: Request, res: Response) => {
-    res.status(200).json(buildBackendHealth());
-  });
-
-  return app;
 }

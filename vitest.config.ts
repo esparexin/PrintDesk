@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: [
       'packages/*/src/__tests__/**/*.test.ts',
+      'frontend/src/__tests__/**/*.test.ts',
       'backend/src/__tests__/**/*.test.ts',
       'worker/src/__tests__/**/*.test.ts',
     ],

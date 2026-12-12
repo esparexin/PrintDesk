@@ -11,9 +11,13 @@
   },
   "dependencies": {
     "@printdesk/contracts": "*",
-    "express": "5.3.0"
+    "@printdesk/server-core": "*",
+    "cors": "2.8.6",
+    "express": "5.3.0",
+    "helmet": "9.0.0"
   },
   "devDependencies": {
+    "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/node": "24.19.5"
   }
