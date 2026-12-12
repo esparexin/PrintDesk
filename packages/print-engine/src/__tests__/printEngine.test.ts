@@ -3,11 +3,11 @@ import {
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
   type LayoutPlacement,
-  type SheetCanvasSpec,
 } from '@printdesk/contracts';
 import {
   autoArrangeItemsOnSheet,
   computeWorkingImageDimensions,
+  DEFAULT_SHEET_CANVAS_SPEC,
   fromMillimeters,
   generateCuttingGuideSegments,
   mmToPixelsAtDpi,
@@ -16,17 +16,7 @@ import {
   toMillimeters,
 } from '../index.js';
 
-const A4_CANVAS: SheetCanvasSpec = {
-  presetId: 'sheet_a4',
-  widthMm: 210,
-  heightMm: 297,
-  unit: 'mm',
-  showCuttingGuides: true,
-  snapEnabled: true,
-  spacingMm: 3,
-  marginMm: 5,
-  pageCount: 1,
-};
+const A4_CANVAS = DEFAULT_SHEET_CANVAS_SPEC;
 
 const PASSPORT_TEMPLATE: LayoutPlacement = {
   id: 'tpl_1',

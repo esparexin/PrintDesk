@@ -1,4 +1,20 @@
-import { EDITOR_RESOURCE_LIMITS, type PhysicalDimensionUnit } from '@printdesk/contracts';
+import {
+  EDITOR_RESOURCE_LIMITS,
+  type PhysicalDimensionUnit,
+  type SheetCanvasSpec,
+} from '@printdesk/contracts';
+
+export const DEFAULT_SHEET_CANVAS_SPEC: SheetCanvasSpec = {
+  presetId: 'sheet_a4',
+  widthMm: 210,
+  heightMm: 297,
+  unit: 'mm',
+  showCuttingGuides: true,
+  snapEnabled: true,
+  spacingMm: 3,
+  marginMm: 5,
+  pageCount: 1,
+};
 
 const MM_PER_INCH = 25.4;
 const MM_PER_CM = 10;
