@@ -10,7 +10,6 @@ import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { PrintPreviewStage } from './PrintPreviewStage';
-import { PrintSettingsPanel } from './PrintSettingsPanel';
 
 export interface PrintWorkspacePanelProps {
   shopId: string;
@@ -44,9 +43,7 @@ export function PrintWorkspacePanel(props: PrintWorkspacePanelProps) {
           <p className="text-xs text-[var(--color-text-secondary)]">
             {order.orderNumber} · {order.customerName} · {ORDER_STATUS_INFO[order.status].label}
           </p>
-          <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
-            Print Preview &amp; Settings
-          </h2>
+          <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Print Preview</h2>
         </div>
         <div className="flex items-center gap-2">
           <span
@@ -60,12 +57,18 @@ export function PrintWorkspacePanel(props: PrintWorkspacePanelProps) {
         </div>
       </div>
 
-      {order.printInstructions && (
-        <p className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] px-3 py-2 text-xs text-[var(--color-text-primary)]">
-          <strong className="font-medium text-[var(--color-text-secondary)]">Instructions: </strong>
-          {order.printInstructions}
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] px-3 py-2 text-xs text-[var(--color-text-primary)]">
+        <p>
+          <strong className="font-medium text-[var(--color-text-secondary)]">
+            Customer print instructions:{' '}
+          </strong>
+          {order.printInstructions || 'No special instructions provided.'}
         </p>
-      )}
+        <p className="mt-1 text-[var(--color-text-secondary)]">
+          Select printer, copies, paper size, color, orientation, and duplex directly in your
+          browser&apos;s native print dialog.
+        </p>
+      </div>
 
       {!ws.classification.allImagesOnly && ws.entries.length > 1 && (
         <StatusBanner
@@ -83,27 +86,15 @@ export function PrintWorkspacePanel(props: PrintWorkspacePanelProps) {
         <StatusBanner tone={ws.phase === 'error' ? 'error' : 'info'} message={ws.actionMessage} />
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <PrintSettingsPanel
-            prefs={ws.prefs}
-            disabled={expired || ws.phase === 'launching_print'}
-            onChange={ws.updatePrefs}
-          />
-        </div>
-        <div className="lg:col-span-7">
-          <PrintPreviewStage
-            entries={ws.entries}
-            activeIndex={ws.activeIndex}
-            activeEntry={ws.activeEntry}
-            prefs={ws.prefs}
-            pdfIframeRef={ws.pdfIframeRef}
-            onSelectIndex={ws.setActiveIndex}
-            onRetryLoad={ws.retryLoad}
-            onDecodeFailed={ws.markPreviewDecodeFailed}
-          />
-        </div>
-      </div>
+      <PrintPreviewStage
+        entries={ws.entries}
+        activeIndex={ws.activeIndex}
+        activeEntry={ws.activeEntry}
+        pdfIframeRef={ws.pdfIframeRef}
+        onSelectIndex={ws.setActiveIndex}
+        onRetryLoad={ws.retryLoad}
+        onDecodeFailed={ws.markPreviewDecodeFailed}
+      />
 
       {actions.length > 0 && !expired && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3 py-2.5">

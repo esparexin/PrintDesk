@@ -1,5 +1,8 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { OperatorOrderDetailDto } from '@printdesk/contracts';
+import { PrintPreviewStage } from '../components/shop/PrintPreviewStage';
 import {
   buildCustomerImagePrintHtml,
   printImageBatchViaIframe,
@@ -7,11 +10,6 @@ import {
 } from '../lib/print/nativePrintRunner';
 import {
   classifySelectedPrintFiles,
-  deriveInitialPrintPreferences,
-  getPaperFrameMetrics,
-  validatePrintPreferences,
-} from '../lib/print/printPreferences';
-import {
   collectPrintableImages,
   derivePrintWorkspacePhase,
   filterPrintableOrderFiles,
@@ -60,25 +58,6 @@ const SAMPLE_ORDER: OperatorOrderDetailDto = {
 };
 
 describe('phase 08 native PDF and image printing behavior', () => {
-  it('derives, validates, and measures print preferences safely', () => {
-    const parsed = deriveInitialPrintPreferences(SAMPLE_ORDER.printInstructions);
-    expect(parsed).toEqual({
-      paperSize: 'PHOTO_4X6',
-      orientation: 'LANDSCAPE',
-      scaling: 'ACTUAL_SIZE',
-      colorMode: 'MONOCHROME',
-      duplex: 'DOUBLE_SIDED',
-      copies: 3,
-    });
-    expect(validatePrintPreferences({ ...parsed, copies: 500 }).copies).toBe(99);
-    expect(validatePrintPreferences({ ...parsed, copies: -3 }).copies).toBe(1);
-    expect(getPaperFrameMetrics(parsed)).toEqual({
-      aspectRatio: '152.4 / 101.6',
-      cssPageSize: '4in 6in landscape',
-      marginMm: 2,
-    });
-  });
-
   it('gates printable files strictly by clean status, expiry, and format support', () => {
     const active = filterPrintableOrderFiles(SAMPLE_ORDER.files, ['f1', 'f2', 'f3', 'f4'], false);
     expect(active.map((f) => f.id)).toEqual(['f1', 'f2', 'f4']);
@@ -156,20 +135,20 @@ describe('phase 08 native PDF and image printing behavior', () => {
     expect(revokeSpy).toHaveBeenCalledWith('blob:printdesk-mock/1');
   });
 
-  it('builds watermark-free customer print HTML and handles iframe launch/failure safely', async () => {
+  it('builds watermark-free customer print HTML without OS/printer overrides', async () => {
     const entries: LoadedPrintFileEntry[] = [
       { file: SAMPLE_ORDER.files[0]!, status: 'ready', objectUrl: 'blob:img/1', error: null },
     ];
     const imgs = collectPrintableImages(entries);
     expect(imgs).toHaveLength(1);
 
-    const prefs = deriveInitialPrintPreferences('A4 portrait fit');
-    const html = buildCustomerImagePrintHtml(
-      [...imgs, { id: 'f_extra', originalFilename: 'p2.png', objectUrl: 'blob:img/2' }],
-      { ...prefs, colorMode: 'MONOCHROME' },
-    );
-    expect(html).toContain('@page { size: A4 portrait; margin: 8mm; }');
-    expect(html).toContain('grayscale(100%)');
+    const html = buildCustomerImagePrintHtml([
+      ...imgs,
+      { id: 'f_extra', originalFilename: 'p2.png', objectUrl: 'blob:img/2' },
+    ]);
+    expect(html).not.toContain('@page');
+    expect(html).not.toContain('grayscale');
+    expect(html).toContain('object-fit: contain');
     expect(html).toContain('page-break');
     expect(html).not.toContain('PrintDesk');
     expect(html).not.toContain('Palnadu');
@@ -190,13 +169,26 @@ describe('phase 08 native PDF and image printing behavior', () => {
         contentWindow: { focus: () => undefined, print: () => undefined },
       } as unknown as HTMLIFrameElement),
     ).toBe('invoked');
-    expect(await printImageBatchViaIframe(imgs, prefs)).toBe('unsupported'); // No DOM document in node vitest
+    expect(await printImageBatchViaIframe(imgs)).toBe('unsupported'); // No DOM document in node vitest
 
     expect(derivePrintWorkspacePhase(entries, true, 'ready')).toBe('expired');
     expect(getPrintPrimaryCtaLabel('awaiting_confirmation', true, 1, 'photo.png')).toBe(
       'Retry Print',
     );
     expect(getPrintPrimaryCtaLabel('ready', false, 1, 'doc.pdf')).toBe('Print doc.pdf');
+    expect(
+      renderToStaticMarkup(
+        createElement(PrintPreviewStage, {
+          entries,
+          activeIndex: 0,
+          activeEntry: entries[0]!,
+          pdfIframeRef: { current: null },
+          onSelectIndex: () => undefined,
+          onRetryLoad: () => undefined,
+          onDecodeFailed: () => undefined,
+        }),
+      ),
+    ).toContain('Original quality, zero watermarks');
     vi.restoreAllMocks();
   });
 });

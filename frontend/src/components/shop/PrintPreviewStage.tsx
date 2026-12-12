@@ -2,8 +2,6 @@
 
 import Image from 'next/image';
 import type { RefObject } from 'react';
-import type { PrintPreferences } from '@printdesk/contracts';
-import { getPaperFrameMetrics } from '../../lib/print/printPreferences';
 import type { LoadedPrintFileEntry } from '../../lib/print/printWorkspaceState';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
@@ -13,7 +11,6 @@ export interface PrintPreviewStageProps {
   entries: readonly LoadedPrintFileEntry[];
   activeIndex: number;
   activeEntry: LoadedPrintFileEntry | null;
-  prefs: PrintPreferences;
   pdfIframeRef: RefObject<HTMLIFrameElement | null>;
   onSelectIndex: (idx: number) => void;
   onRetryLoad: () => void;
@@ -27,16 +24,11 @@ export function PrintPreviewStage({
   entries,
   activeIndex,
   activeEntry,
-  prefs,
   pdfIframeRef,
   onSelectIndex,
   onRetryLoad,
   onDecodeFailed,
 }: PrintPreviewStageProps) {
-  const frame = getPaperFrameMetrics(prefs);
-  const isGrayscale = prefs.colorMode === 'MONOCHROME';
-  const isActualSize = prefs.scaling === 'ACTUAL_SIZE';
-
   return (
     <div className="flex flex-col gap-3">
       {entries.length > 1 && (
@@ -104,10 +96,7 @@ export function PrintPreviewStage({
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3 sm:p-5">
-          <div
-            style={{ aspectRatio: frame.aspectRatio, padding: `${frame.marginMm}px` }}
-            className="flex max-h-[420px] w-full max-w-[340px] items-center justify-center overflow-hidden border border-[var(--color-border-strong)] bg-white shadow-sm sm:max-h-[480px]"
-          >
+          <div className="flex max-h-[480px] w-full items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-white p-2 shadow-sm">
             <Image
               src={activeEntry.objectUrl}
               alt={activeEntry.file.originalFilename}
@@ -115,10 +104,7 @@ export function PrintPreviewStage({
               height={800}
               unoptimized
               onError={() => onDecodeFailed(activeEntry.file.id)}
-              style={{ filter: isGrayscale ? 'grayscale(100%)' : undefined }}
-              className={
-                isActualSize ? 'max-h-full max-w-full object-none' : 'h-full w-full object-contain'
-              }
+              className="h-auto max-h-[460px] w-auto max-w-full object-contain"
             />
           </div>
           <p className="text-xs text-[var(--color-text-secondary)]">

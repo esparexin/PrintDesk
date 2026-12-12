@@ -2,7 +2,6 @@ import {
   isDirectBrowserPreviewSupported,
   isOrderFileEligibleForPrint,
   type OperatorOrderFileDto,
-  type PrintPreferences,
 } from '@printdesk/contracts';
 import { fetchShopOrderFileBlob } from '../api/operatorOrders';
 import { isRequestAbortedError } from '../apiClient';
@@ -32,6 +31,16 @@ export type PrintWorkspacePhase =
   | 'cancelled'
   | 'error'
   | 'expired';
+
+export function classifySelectedPrintFiles(files: readonly OperatorOrderFileDto[]): {
+  pdfFiles: OperatorOrderFileDto[];
+  imageFiles: OperatorOrderFileDto[];
+  allImagesOnly: boolean;
+} {
+  const pdfFiles = files.filter((f) => f.mimeType === 'application/pdf');
+  const imageFiles = files.filter((f) => f.mimeType !== 'application/pdf');
+  return { pdfFiles, imageFiles, allImagesOnly: pdfFiles.length === 0 && imageFiles.length > 0 };
+}
 
 export function filterPrintableOrderFiles(
   files: readonly OperatorOrderFileDto[],
@@ -127,22 +136,18 @@ export async function dispatchNativePrintJob(input: {
   entries: readonly LoadedPrintFileEntry[];
   activeEntry: LoadedPrintFileEntry | null;
   pdfIframe: HTMLIFrameElement | null;
-  prefs: PrintPreferences;
 }): Promise<PrintLaunchOutcome> {
   if (input.allImagesOnly) {
-    return printImageBatchViaIframe(collectPrintableImages(input.entries), input.prefs);
+    return printImageBatchViaIframe(collectPrintableImages(input.entries));
   }
   const active = input.activeEntry;
   if (!active || active.status !== 'ready' || !active.objectUrl) return 'unsupported';
   if (active.file.mimeType === 'application/pdf') return printPdfIframeElement(input.pdfIframe);
-  return printImageBatchViaIframe(
-    [
-      {
-        id: active.file.id,
-        originalFilename: active.file.originalFilename,
-        objectUrl: active.objectUrl,
-      },
-    ],
-    input.prefs,
-  );
+  return printImageBatchViaIframe([
+    {
+      id: active.file.id,
+      originalFilename: active.file.originalFilename,
+      objectUrl: active.objectUrl,
+    },
+  ]);
 }

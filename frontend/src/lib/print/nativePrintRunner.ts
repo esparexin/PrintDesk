@@ -1,6 +1,3 @@
-import type { PrintPreferences } from '@printdesk/contracts';
-import { getPaperFrameMetrics } from './printPreferences';
-
 export interface PrintableImageSource {
   id: string;
   originalFilename: string;
@@ -10,20 +7,10 @@ export interface PrintableImageSource {
 export type PrintLaunchOutcome = 'invoked' | 'unsupported' | 'failed';
 
 /**
- * Generates an isolated, watermark-free customer image print HTML document honoring @page rules.
- * Strictly excludes PrintDesk logos, UI headers/footers, URLs, and watermarks.
+ * Generates an isolated, watermark-free customer image print HTML document.
+ * Preserves natural image proportions and leaves paper/margin/color/copies to the native print dialog.
  */
-export function buildCustomerImagePrintHtml(
-  images: readonly PrintableImageSource[],
-  prefs: PrintPreferences,
-): string {
-  const { cssPageSize, marginMm } = getPaperFrameMetrics(prefs);
-  const isActual = prefs.scaling === 'ACTUAL_SIZE';
-  const sizeCss = isActual
-    ? 'width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: none;'
-    : 'width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain;';
-  const filterRule = prefs.colorMode === 'MONOCHROME' ? 'grayscale(100%)' : 'none';
-
+export function buildCustomerImagePrintHtml(images: readonly PrintableImageSource[]): string {
   const pagesMarkup = images
     .map((img, idx) => {
       const breakClass = idx < images.length - 1 ? ' page-break' : '';
@@ -38,7 +25,6 @@ export function buildCustomerImagePrintHtml(
 <head>
 <meta charset="utf-8" />
 <style>
-  @page { size: ${cssPageSize}; margin: ${marginMm}mm; }
   html, body { margin: 0; padding: 0; background: #ffffff; }
   .sheet {
     width: 100%;
@@ -51,10 +37,11 @@ export function buildCustomerImagePrintHtml(
   }
   .page-break { page-break-after: always; break-after: page; }
   img {
-    ${sizeCss}
-    filter: ${filterRule};
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
   }
 </style>
 </head>
@@ -85,7 +72,6 @@ function waitForImagesLoaded(doc: Document): Promise<void> {
 /** Triggers native browser print on an isolated off-screen HTML iframe (zero app chrome). */
 export async function printImageBatchViaIframe(
   images: readonly PrintableImageSource[],
-  prefs: PrintPreferences,
 ): Promise<PrintLaunchOutcome> {
   if (typeof document === 'undefined' || images.length === 0) return 'unsupported';
   const iframe = document.createElement('iframe');
@@ -106,7 +92,7 @@ export async function printImageBatchViaIframe(
       return 'unsupported';
     }
     doc.open();
-    doc.write(buildCustomerImagePrintHtml(images, prefs));
+    doc.write(buildCustomerImagePrintHtml(images));
     doc.close();
     await waitForImagesLoaded(doc);
     win.addEventListener('afterprint', cleanup, { once: true });

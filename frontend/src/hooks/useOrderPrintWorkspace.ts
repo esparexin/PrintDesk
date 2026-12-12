@@ -1,12 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { OperatorOrderDetailDto, PrintPreferences } from '@printdesk/contracts';
-import {
-  classifySelectedPrintFiles,
-  deriveInitialPrintPreferences,
-  validatePrintPreferences,
-} from '../lib/print/printPreferences';
+import type { OperatorOrderDetailDto } from '@printdesk/contracts';
 import * as pState from '../lib/print/printWorkspaceState';
 
 export interface UseOrderPrintWorkspaceOptions {
@@ -29,9 +24,6 @@ export function useOrderPrintWorkspace({
         ? pState.filterPrintableOrderFiles(order.files, selectedFileIds, orderExpired)
         : [],
     [order.files, order.shopId, orderExpired, selectedFileIds, shopId],
-  );
-  const [prefs, setPrefs] = useState<PrintPreferences>(() =>
-    deriveInitialPrintPreferences(order.printInstructions),
   );
   const [entries, setEntries] = useState<pState.LoadedPrintFileEntry[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -78,7 +70,10 @@ export function useOrderPrintWorkspace({
   }, [order.id, orderExpired, reloadNonce, shopId, targetFiles]);
 
   const effectiveEntries = useMemo(() => (orderExpired ? [] : entries), [entries, orderExpired]);
-  const classification = useMemo(() => classifySelectedPrintFiles(targetFiles), [targetFiles]);
+  const classification = useMemo(
+    () => pState.classifySelectedPrintFiles(targetFiles),
+    [targetFiles],
+  );
   const phase = pState.derivePrintWorkspacePhase(effectiveEntries, orderExpired, explicitPhase);
   const clampedIndex = Math.min(activeIndex, Math.max(0, effectiveEntries.length - 1));
   const activeEntry = effectiveEntries[clampedIndex] ?? null;
@@ -94,7 +89,6 @@ export function useOrderPrintWorkspace({
         entries: effectiveEntries,
         activeEntry,
         pdfIframe: pdfIframeRef.current,
-        prefs,
       });
       if (outcome === 'invoked') {
         setExplicitPhase('awaiting_confirmation');
@@ -110,10 +104,9 @@ export function useOrderPrintWorkspace({
     } finally {
       printingRef.current = false;
     }
-  }, [activeEntry, classification.allImagesOnly, effectiveEntries, orderExpired, phase, prefs]);
+  }, [activeEntry, classification.allImagesOnly, effectiveEntries, orderExpired, phase]);
 
   return {
-    prefs,
     entries: effectiveEntries,
     activeEntry,
     activeIndex: clampedIndex,
@@ -123,11 +116,6 @@ export function useOrderPrintWorkspace({
     actionMessage,
     pdfIframeRef,
     triggerNativePrint,
-    updatePrefs: useCallback(
-      (p: Partial<PrintPreferences>) =>
-        setPrefs((prev) => validatePrintPreferences({ ...prev, ...p })),
-      [],
-    ),
     markPreviewDecodeFailed: useCallback((id: string) => {
       setEntries((prev) =>
         prev.map((e) =>

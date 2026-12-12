@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OperatorOrderDetailDto, OperatorOrderSummaryDto } from '@printdesk/contracts';
 import { OrderDetailPanel } from '../components/shop/OrderDetailPanel';
 import { OrderQueueList } from '../components/shop/OrderQueueList';
-import { PrintSettingsPanel } from '../components/shop/PrintSettingsPanel';
-import { DEFAULT_PRINT_PREFERENCES } from '@printdesk/contracts';
 import {
   getShopOrderDetail,
   listShopOrders,
@@ -204,15 +202,6 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
     expect(activeDetailHtml).toContain('Start Preparing');
     expect(activeDetailHtml).toContain('Print Selected (1)');
     expect(activeDetailHtml).toContain('Clear selection');
-    expect(
-      renderToStaticMarkup(
-        createElement(PrintSettingsPanel, {
-          prefs: DEFAULT_PRINT_PREFERENCES,
-          disabled: false,
-          onChange: () => undefined,
-        }),
-      ),
-    ).toContain('browser print dialog');
     expect(activeDetailHtml).toContain('/files/f1/stream');
     expect(activeDetailHtml).not.toContain('/files/f2/stream');
     expect(activeDetailHtml).not.toContain('/files/f3/stream');
