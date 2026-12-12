@@ -81,6 +81,9 @@ Manual review remains required for semantic correctness, business-logic complian
 - Treat `REQUIREMENTS.md`, `ARCHITECTURE.md`, `AGENTS.md`, Git history, and merged PRs as authoritative context.
 - Before starting any phase: inspect only relevant deltas against the latest baseline; classify completed, pending, deferred, and superseded scope; reuse existing contracts and infrastructure; verify frontend, backend, worker, and database compatibility; maintain single authoritative owners; preserve the full customer-to-operator workflow; track deferred decisions; never repeat verified work or reintroduce superseded requirements (such as PDF editing or Cloudinary) or re-ask granted approvals.
 - Update existing docs only where real gaps exist; never create duplicate tracking files.
+- Proceed directly with authorized implementation using targeted inspection without creating separate audit, planning, or review phases, stopping between routine steps, or repeating settled architecture/provider explanations.
+- Resolve routine corrections inside the active task branch and PR rather than opening separate PRs; run targeted checks during edits and `npm run verify` cleanly before PR completion without redundant builds or CI reruns.
+- Ask only for genuinely unresolved business decisions, execute implementation through CI verification continuously, and merge only when explicitly authorized.
 - Before closing any phase, report completed scope, verification evidence, remaining gaps, deferred decisions, and the next dependent phase.
 
 ## 8. Frontend Request Lifecycle & Optimization
