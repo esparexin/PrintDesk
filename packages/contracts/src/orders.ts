@@ -6,6 +6,7 @@ import {
   extractSupportedFileExtension,
   FILE_UPLOAD_POLICY,
   FileExpiryHoursSchema,
+  isExtensionMatchingMimeType,
   OrderAssetStageSchema,
   SupportedUploadMimeTypeSchema,
   TargetV1FileExtensionSchema,
@@ -43,16 +44,27 @@ export const OriginalFilenameSchema = z
     message: 'File format is not in supported V1 formats',
   });
 
-export const UploadManifestFileInputSchema = z.object({
-  clientFileId: z.string().trim().min(1).max(64),
-  originalFilename: OriginalFilenameSchema,
-  mimeType: SupportedUploadMimeTypeSchema,
-  sizeBytes: z
-    .number()
-    .int()
-    .min(FILE_UPLOAD_POLICY.minBytes)
-    .max(FILE_UPLOAD_POLICY.maxFileSizeBytes),
-});
+export const UploadManifestFileInputSchema = z
+  .object({
+    clientFileId: z.string().trim().min(1).max(64),
+    originalFilename: OriginalFilenameSchema,
+    mimeType: SupportedUploadMimeTypeSchema,
+    sizeBytes: z
+      .number()
+      .int()
+      .min(FILE_UPLOAD_POLICY.minBytes)
+      .max(FILE_UPLOAD_POLICY.maxFileSizeBytes),
+  })
+  .superRefine((file, ctx) => {
+    const ext = extractSupportedFileExtension(file.originalFilename);
+    if (ext && !isExtensionMatchingMimeType(ext, file.mimeType)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mimeType'],
+        message: 'File MIME type does not match its filename extension',
+      });
+    }
+  });
 export type UploadManifestFileInput = z.infer<typeof UploadManifestFileInputSchema>;
 
 export const InitUploadSessionSchema = z.object({
@@ -127,6 +139,7 @@ export const PublicOrderTrackingDtoSchema = z
     shopSlug: ShopSlugSchema,
     orderNumber: OrderNumberSchema,
     status: OrderStatusSchema,
+    filesCount: z.number().int().min(0),
     files: z.array(PublicOrderFileDtoSchema),
     submittedAt: z.iso.datetime(),
     expiresAt: z.iso.datetime(),

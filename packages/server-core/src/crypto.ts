@@ -41,3 +41,44 @@ export function generateOpaqueToken(bytes = 32): string {
 export function hashOpaqueToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
+
+function deriveAesKey(secret: string): Buffer {
+  return crypto.createHash('sha256').update(secret).digest();
+}
+
+/**
+ * Encrypts short recovery secrets using AES-256-GCM bound to server secret.
+ */
+export function encryptOpaqueSecret(plaintext: string, secret: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', deriveAesKey(secret), iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
+}
+
+/**
+ * Decrypts AES-256-GCM ciphertext created by encryptOpaqueSecret, returning null on tampering or key mismatch.
+ */
+export function decryptOpaqueSecret(ciphertext: string, secret: string): string | null {
+  const parts = ciphertext.split('.');
+  if (parts.length !== 3) {
+    return null;
+  }
+  const [ivB64, tagB64, dataB64] = parts as [string, string, string];
+  try {
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      deriveAesKey(secret),
+      Buffer.from(ivB64, 'base64url'),
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataB64, 'base64url')),
+      decipher.final(),
+    ]);
+    return decrypted.toString('utf8');
+  } catch {
+    return null;
+  }
+}

@@ -64,7 +64,12 @@ function parseSchema<T extends z.ZodType>(
 
 export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env) {
   const normalized = {
-    ...normalizeOptionalFields(raw, ['NODE_ENV', 'LOG_LEVEL', 'TRUST_PROXY']),
+    ...normalizeOptionalFields(raw, [
+      'NODE_ENV',
+      'LOG_LEVEL',
+      'TRUST_PROXY',
+      'CUSTOMER_UPLOADS_ENABLED',
+    ]),
     BACKEND_PORT: optionalTrimmed(raw['BACKEND_PORT']) ?? optionalTrimmed(raw['PORT']),
   };
   const p = parseSchema(BackendEnvSchema, normalized, 'backend');
@@ -74,6 +79,7 @@ export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env) {
     port: p.BACKEND_PORT,
     frontendOrigins: p.FRONTEND_ORIGIN,
     trustProxy: p.TRUST_PROXY,
+    customerUploadsEnabled: p.CUSTOMER_UPLOADS_ENABLED,
     mongoUri: p.MONGODB_URI,
     mongoDbName: p.MONGODB_DB_NAME,
   };

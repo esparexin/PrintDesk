@@ -78,6 +78,7 @@ export const BackendEnvSchema = z.object({
     message: 'must contain at least one origin',
   }),
   TRUST_PROXY: BooleanFlagSchema,
+  CUSTOMER_UPLOADS_ENABLED: BooleanFlagSchema,
   MONGODB_URI: MongoUriSchema,
   MONGODB_DB_NAME: NonEmptyStringSchema,
 });

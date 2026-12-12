@@ -15,6 +15,7 @@ import {
   createValidationError,
 } from './errors.js';
 import { deleteOrderAssetVersionAware, deleteOrderPrefixVersionAware } from './s3Deletion.js';
+import { inspectOrderAssetHead, readStagingByteHeader } from './s3Inspection.js';
 import {
   assertAssetAccessAllowed,
   assertAssetScanClean,
@@ -28,7 +29,6 @@ import {
 } from './s3Keys.js';
 import type {
   AuthenticatedS3StreamInput,
-  HeadOrderAssetResult,
   PresignedUploadGrant,
   PresignedUploadInput,
   PromoteUploadInput,
@@ -207,35 +207,20 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
     }
   }
 
-  async function headOrderAsset(input: { key: string }): Promise<HeadOrderAssetResult> {
-    assertOrderStorageKey(rootPrefix, input.key, true);
-    try {
-      const res = await client.send(
-        new HeadObjectCommand({ Bucket: env.bucketName, Key: input.key }),
-      );
-      return {
-        exists: true,
-        size: res.ContentLength ?? null,
-        eTag: res.ETag ? normalizeETag(res.ETag) : null,
-        versionId: res.VersionId ?? null,
-      };
-    } catch (error) {
-      if (matchesProviderError(error, 404, 'NotFound', 'NoSuchKey')) {
-        return { exists: false, size: null, eTag: null, versionId: null };
-      }
-      throw mapS3ProviderFailure('S3 head object check failed', error);
-    }
-  }
-
   return {
     rootPrefix,
     createPresignedUpload,
     promoteVerifiedUpload,
     openAuthenticatedAssetStream,
-    headOrderAsset,
+    headOrderAsset: (input: { key: string }) =>
+      inspectOrderAssetHead(client, env.bucketName, rootPrefix, input.key),
+    readStagingHeaderBytes: (input: { key: string; maxBytes?: number }) =>
+      readStagingByteHeader(client, env.bucketName, rootPrefix, input.key, input.maxBytes),
     deleteOrderAsset: (input: { key: string }) =>
       deleteOrderAssetVersionAware(client, env.bucketName, rootPrefix, input.key),
     deleteOrderAssetsByPrefix: (input: { orderPrefix: string }) =>
       deleteOrderPrefixVersionAware(client, env.bucketName, rootPrefix, input.orderPrefix),
   };
 }
+
+export type OrderStorageAdapter = ReturnType<typeof createS3StorageAdapter>;

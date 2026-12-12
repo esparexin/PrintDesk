@@ -1,13 +1,17 @@
 import type { Server } from 'node:http';
 import {
   createLogger,
+  createMongoOrderPersistence,
   createMsg91EmailClient,
+  createS3StorageAdapter,
   createShutdownHandler,
   defaultMongoLifecycle,
   loadRootEnv,
   parseAuthEnv,
   parseBackendEnv,
   parseMsg91Env,
+  parseS3Env,
+  type BackendEnv,
   type Logger,
   type MongoLifecycle,
 } from '@printdesk/server-core';
@@ -15,8 +19,10 @@ import { createApp } from './app.js';
 import { createMongoAuthRepositories, createMongoShopRepositories } from './repositories/index.js';
 import {
   createAuthService,
+  createOrderService,
   createShopService,
   type AuthService,
+  type OrderService,
   type ShopService,
 } from './services/index.js';
 
@@ -30,17 +36,24 @@ export interface BackendServerDeps {
   mongoLifecycle?: MongoLifecycle;
   authService?: AuthService;
   shopService?: ShopService;
+  orderService?: OrderService;
 }
 
-function createProductionServices(rawEnv?: NodeJS.ProcessEnv): {
+function createProductionServices(
+  env: BackendEnv,
+  rawEnv?: NodeJS.ProcessEnv,
+): {
   authService: AuthService;
   shopService: ShopService;
+  orderService: OrderService;
 } {
   const authEnv = parseAuthEnv(rawEnv);
   const msg91Env = parseMsg91Env(rawEnv);
   const msg91Client = createMsg91EmailClient(msg91Env);
   const authRepos = createMongoAuthRepositories();
   const shopRepos = createMongoShopRepositories();
+  const orderPersistence = createMongoOrderPersistence();
+  const storage = env.customerUploadsEnabled ? createS3StorageAdapter(parseS3Env(rawEnv)) : null;
 
   const authService = createAuthService({
     repos: authRepos,
@@ -58,7 +71,14 @@ function createProductionServices(rawEnv?: NodeJS.ProcessEnv): {
   });
 
   const shopService = createShopService({ shopRepos, authRepos });
-  return { authService, shopService };
+  const orderService = createOrderService({
+    shopRepos,
+    orderPersistence,
+    storage,
+    uploadsEnabled: env.customerUploadsEnabled,
+    trackingTokenSecret: authEnv.sessionSecret,
+  });
+  return { authService, shopService, orderService };
 }
 
 /**
@@ -77,9 +97,13 @@ export async function startBackendServer(
   const resolvedDeps: BackendServerDeps = 'connect' in deps ? { mongoLifecycle: deps } : deps;
   const mongoLifecycle = resolvedDeps.mongoLifecycle ?? defaultMongoLifecycle;
   const services =
-    resolvedDeps.authService && resolvedDeps.shopService
-      ? { authService: resolvedDeps.authService, shopService: resolvedDeps.shopService }
-      : createProductionServices(rawEnv);
+    resolvedDeps.authService && resolvedDeps.shopService && resolvedDeps.orderService
+      ? {
+          authService: resolvedDeps.authService,
+          shopService: resolvedDeps.shopService,
+          orderService: resolvedDeps.orderService,
+        }
+      : createProductionServices(env, rawEnv);
 
   await mongoLifecycle.connect({
     uri: env.mongoUri,
@@ -94,6 +118,7 @@ export async function startBackendServer(
     logger,
     authService: services.authService,
     shopService: services.shopService,
+    orderService: services.orderService,
   });
 
   const server = await new Promise<Server>((resolve, reject) => {

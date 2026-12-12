@@ -28,6 +28,13 @@ async function loadScopedOrderFiles(
     .lean<OrderFileDocument[]>();
 }
 
+async function findWithFilesByFilter(filter: Record<string, unknown>) {
+  const order = await OrderModel.findOne(filter).lean<OrderDocument | null>();
+  if (!order) return null;
+  const files = await loadScopedOrderFiles(order._id, order.shopId);
+  return { order: mapOrderRecord(order), files: files.map(mapOrderFile) };
+}
+
 export function createMongoOrderRepository(): OrderRepository {
   return {
     async allocateOrderNumber(shopId) {
@@ -56,6 +63,7 @@ export function createMongoOrderRepository(): OrderRepository {
       try {
         order = await OrderModel.create({
           shopId: shopObjectId,
+          uploadSessionId: input.uploadSessionId ? new Types.ObjectId(input.uploadSessionId) : null,
           orderNumber: input.orderNumber,
           customerName: input.customerName,
           printInstructions: input.printInstructions,
@@ -119,19 +127,27 @@ export function createMongoOrderRepository(): OrderRepository {
         shopId: order.shopId.toString(),
         orderNumber: order.orderNumber,
         status: order.status,
+        filesCount: files.length,
         files: files.map(mapPublicOrderFile),
         submittedAt: order.uploadCompletedAt,
         expiresAt: order.expiresAt,
       };
     },
 
+    async findOrderByUploadSessionId(shopId, uploadSessionId) {
+      if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(uploadSessionId)) return null;
+      return findWithFilesByFilter({
+        shopId: new Types.ObjectId(shopId),
+        uploadSessionId: new Types.ObjectId(uploadSessionId),
+      });
+    },
+
     async findOrderByIdScoped(shopId, orderId) {
       if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(orderId)) return null;
-      const filter = { _id: new Types.ObjectId(orderId), shopId: new Types.ObjectId(shopId) };
-      const order = await OrderModel.findOne(filter).lean<OrderDocument | null>();
-      if (!order) return null;
-      const files = await loadScopedOrderFiles(order._id, order.shopId);
-      return { order: mapOrderRecord(order), files: files.map(mapOrderFile) };
+      return findWithFilesByFilter({
+        _id: new Types.ObjectId(orderId),
+        shopId: new Types.ObjectId(shopId),
+      });
     },
 
     async findOrderFileScoped(shopId, orderId, fileId) {

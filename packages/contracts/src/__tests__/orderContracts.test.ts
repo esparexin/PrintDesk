@@ -13,6 +13,8 @@ import {
   PublicOrderFileDtoSchema,
   PublicOrderTrackingDtoSchema,
   TARGET_V1_FILE_EXTENSIONS,
+  UPLOAD_SESSION_STATUSES,
+  isExtensionMatchingMimeType,
 } from '../index.js';
 
 function makeFile(index: number, overrides: Record<string, unknown> = {}) {
@@ -157,11 +159,23 @@ describe('Phase 06B order, upload, and tracking contracts', () => {
         shopSlug: 'sri-lakshmi',
         orderNumber: 'PD-1001',
         status: 'RECEIVED',
+        filesCount: 1,
         files: [cleanPublicFile],
         submittedAt: '2026-12-12T10:00:00.000Z',
         expiresAt: '2026-12-13T10:00:00.000Z',
         customerName: 'Should not leak',
       }),
     ).toThrow();
+
+    expect(isExtensionMatchingMimeType('jpg', 'image/jpeg')).toBe(true);
+    expect(isExtensionMatchingMimeType('pdf', 'image/jpeg')).toBe(false);
+    expect(UPLOAD_SESSION_STATUSES).toContain('COMMITTING');
+    expect(
+      InitUploadSessionSchema.safeParse({
+        customerName: 'Kalyan',
+        idempotencyKey: 'idem_key_0123456789',
+        files: [makeFile(1, { originalFilename: 'doc.pdf', mimeType: 'image/jpeg' })],
+      }).success,
+    ).toBe(false);
   });
 });
