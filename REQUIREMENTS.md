@@ -56,9 +56,9 @@
 
 ## 8. Privacy, Security & File Lifecycle
 
-- Authenticated Cloudinary assets with server-authorized upload/access, content/type/size validation, and malware scanning before staff access.
-- Strict shop-level and order-level isolation.
+- Private authenticated AWS S3 customer storage with server-authorized presigned staging upload, backend authenticated streaming access, content/type/size validation, and malware scanning before staff visibility or staging promotion.
+- Strict shop-level, order-level, and environment-prefix isolation keeping permanent branding assets separate.
 - One immutable expiry timestamp per order; editing, printing, and saving never reset expiry.
 - Block new access, saves, and print requests and lock active editors at expiry.
-- Delete originals, previews, temporary files, added images, generated outputs, and saved layouts (accounting for Cloudinary derived assets, caches, and backups), retrying failures and verifying deletion before discarding cleanup references.
+- Version-aware verified deletion across originals, previews, staging uploads, added images, generated outputs, and saved layouts, retrying failures until deletion is verified before discarding cleanup references (with S3 lifecycle rules as secondary safeguards only).
 - Minimal pickup metadata retention requires separate owner confirmation. MongoDB TTL must not be the sole expiry enforcement mechanism. Limitations of previously downloaded/locally saved files must be documented.

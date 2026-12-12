@@ -75,3 +75,10 @@ Manual review remains required for semantic correctness, business-logic complian
 - Never commit directly to `main`, force push, or auto-merge.
 - Run `npm run verify` before opening or updating a PR and report actual results honestly.
 - Complete centralization verification within every phase before merge; never postpone centralization to a future phase.
+
+## 7. Permanent Development Continuity
+
+- Treat `REQUIREMENTS.md`, `ARCHITECTURE.md`, `AGENTS.md`, Git history, and merged PRs as authoritative context.
+- Before starting any phase: inspect only relevant deltas against the latest baseline; classify completed, pending, deferred, and superseded scope; reuse existing contracts and infrastructure; verify frontend, backend, worker, and database compatibility; maintain single authoritative owners; preserve the full customer-to-operator workflow; track deferred decisions; never repeat verified work or reintroduce superseded requirements (such as PDF editing or Cloudinary) or re-ask granted approvals.
+- Update existing docs only where real gaps exist; never create duplicate tracking files.
+- Before closing any phase, report completed scope, verification evidence, remaining gaps, deferred decisions, and the next dependent phase.
