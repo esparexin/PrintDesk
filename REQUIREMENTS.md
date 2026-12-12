@@ -45,6 +45,7 @@
 - Copy, paste, duplicate, undo, redo, multi-selection, and batch editing.
 - Automatic photo arrangement (number of copies, fill page, automatic additional pages), cutting guides, and mixed photo layouts.
 - Editor screen layout: original photos on the left, selected sheet/image in the center, contextual editing controls, page thumbnails along the bottom, and visible order number and expiry.
+- On-demand editor loading and responsiveness: isolate editor/AI/worker bundles strictly from non-editor routes (`0` eager downloads/prefetches); load face detection, background removal, and advanced enhancement only when triggered; use lightweight interactive previews, decoded pixel/dimension limits beyond compressed file size, bounded concurrency and undo/redo history, cancellable background processing, and verified responsiveness across 20-image workflows, repeated open/close cycles, and low-memory devices without backend calls during local edits.
 
 ## 7. Photo Layout Management & Printing
 
@@ -53,6 +54,7 @@
 - Store photo editing instructions and layout metadata in MongoDB, preserving original asset references without unnecessary duplicate image storage.
 - Show page information and source filenames on hover and focus.
 - Native browser print preview to USB/network printers using installed drivers: direct original PDF and photo printing, photo layout printing, accurate physical dimensions, and manual operator print confirmation (never infer print success from closing a dialog). No desktop app, custom driver, or mandatory manual downloads.
+- Generate full-resolution print output strictly on demand when printing or exporting while preserving original image quality and physical dimensions.
 
 ## 8. Privacy, Security & File Lifecycle
 
@@ -60,5 +62,6 @@
 - Strict shop-level, order-level, and environment-prefix isolation keeping permanent branding assets separate.
 - One immutable expiry timestamp per order; editing, printing, and saving never reset expiry.
 - Block new access, saves, and print requests and lock active editors at expiry.
+- Never persist private customer images in `localStorage`, `IndexedDB`, Service Worker caches, or persistent browser storage; cancel pending jobs and purge in-memory/temporary object URLs, bitmaps, and image caches on editor close or order expiry.
 - Version-aware verified deletion across originals, previews, staging uploads, added images, generated outputs, and saved layouts, retrying failures until deletion is verified before discarding cleanup references (with S3 lifecycle rules as secondary safeguards only).
 - Minimal pickup metadata retention requires separate owner confirmation. MongoDB TTL must not be the sole expiry enforcement mechanism. Limitations of previously downloaded/locally saved files must be documented.
