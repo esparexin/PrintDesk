@@ -1,0 +1,193 @@
+import { createConflictError } from '@printdesk/server-core';
+import { Types } from 'mongoose';
+import {
+  MembershipModel,
+  SessionModel,
+  ShopModel,
+  type MembershipDocument,
+  type ShopDocument,
+  type UserDocument,
+} from '../models/index.js';
+import type { MembershipRecord, ShopRecord, ShopRepositories } from './interfaces.js';
+
+function mapShop(doc: ShopDocument): ShopRecord {
+  return {
+    id: doc._id.toString(),
+    name: doc.name,
+    slug: doc.slug,
+    isActive: doc.isActive,
+    createdAt: doc.createdAt,
+  };
+}
+
+function mapMembership(doc: MembershipDocument): MembershipRecord {
+  return {
+    id: doc._id.toString(),
+    shopId: doc.shopId.toString(),
+    userId: doc.userId.toString(),
+    role: doc.role,
+    isActive: doc.isActive,
+  };
+}
+
+function isDuplicateKeyError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000;
+}
+
+export function createMongoShopRepositories(): ShopRepositories {
+  return {
+    async createShopWithOwner(input) {
+      let shop: ShopDocument;
+      try {
+        shop = await ShopModel.create({
+          name: input.name,
+          slug: input.slug,
+          isActive: true,
+        });
+      } catch (err) {
+        if (isDuplicateKeyError(err)) {
+          throw createConflictError('A shop with this slug already exists');
+        }
+        throw err;
+      }
+
+      try {
+        await MembershipModel.create({
+          shopId: shop._id,
+          userId: new Types.ObjectId(input.ownerUserId),
+          role: 'OWNER',
+          isActive: true,
+        });
+      } catch (err) {
+        await ShopModel.deleteOne({ _id: shop._id }).catch(() => undefined);
+        throw err;
+      }
+
+      return mapShop(shop);
+    },
+
+    async findShopById(shopId) {
+      if (!Types.ObjectId.isValid(shopId)) return null;
+      const doc = await ShopModel.findById(shopId).lean<ShopDocument | null>();
+      return doc ? mapShop(doc) : null;
+    },
+
+    async findShopBySlug(slug) {
+      const doc = await ShopModel.findOne({ slug }).lean<ShopDocument | null>();
+      return doc ? mapShop(doc) : null;
+    },
+
+    async updateShopById(shopId, patch) {
+      if (!Types.ObjectId.isValid(shopId)) return null;
+      const doc = await ShopModel.findByIdAndUpdate(
+        shopId,
+        { $set: patch },
+        { new: true },
+      ).lean<ShopDocument | null>();
+      return doc ? mapShop(doc) : null;
+    },
+
+    async listMembershipsForUser(userId) {
+      if (!Types.ObjectId.isValid(userId)) return [];
+      const rows = await MembershipModel.find({
+        userId: new Types.ObjectId(userId),
+        isActive: true,
+      })
+        .populate<{ shopId: ShopDocument | null }>('shopId')
+        .lean();
+
+      return rows
+        .filter((row): row is typeof row & { shopId: ShopDocument } => row.shopId !== null)
+        .map((row) => ({
+          shopId: row.shopId._id.toString(),
+          shopName: row.shopId.name,
+          shopSlug: row.shopId.slug,
+          shopActive: row.shopId.isActive,
+          role: row.role,
+        }));
+    },
+
+    async findMembership(shopId, userId) {
+      if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(userId)) return null;
+      const doc = await MembershipModel.findOne({
+        shopId: new Types.ObjectId(shopId),
+        userId: new Types.ObjectId(userId),
+        isActive: true,
+      }).lean<MembershipDocument | null>();
+      return doc ? mapMembership(doc) : null;
+    },
+
+    async listMembersByShopId(shopId) {
+      if (!Types.ObjectId.isValid(shopId)) return [];
+      const rows = await MembershipModel.find({
+        shopId: new Types.ObjectId(shopId),
+        isActive: true,
+      })
+        .populate<{ userId: UserDocument | null }>('userId')
+        .sort({ createdAt: 1 })
+        .lean();
+
+      return rows
+        .filter((row): row is typeof row & { userId: UserDocument } => row.userId !== null)
+        .map((row) => ({
+          memberId: row._id.toString(),
+          userId: row.userId._id.toString(),
+          email: row.userId.email,
+          name: row.userId.name,
+          role: row.role,
+          joinedAt: row.createdAt.toISOString(),
+        }));
+    },
+
+    async findMembershipById(shopId, memberId) {
+      if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(memberId)) return null;
+      const doc = await MembershipModel.findOne({
+        _id: new Types.ObjectId(memberId),
+        shopId: new Types.ObjectId(shopId),
+        isActive: true,
+      }).lean<MembershipDocument | null>();
+      return doc ? mapMembership(doc) : null;
+    },
+
+    async upsertMembership(input) {
+      const doc = await MembershipModel.findOneAndUpdate(
+        {
+          shopId: new Types.ObjectId(input.shopId),
+          userId: new Types.ObjectId(input.userId),
+        },
+        { $set: { role: input.role, isActive: true } },
+        { upsert: true, new: true },
+      ).lean<MembershipDocument>();
+      return mapMembership(doc);
+    },
+
+    async countActiveOwners(shopId) {
+      if (!Types.ObjectId.isValid(shopId)) return 0;
+      return MembershipModel.countDocuments({
+        shopId: new Types.ObjectId(shopId),
+        role: 'OWNER',
+        isActive: true,
+      });
+    },
+
+    async removeMembershipById(shopId, memberId) {
+      if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(memberId)) return false;
+      const res = await MembershipModel.deleteOne({
+        _id: new Types.ObjectId(memberId),
+        shopId: new Types.ObjectId(shopId),
+      });
+      return res.deletedCount > 0;
+    },
+
+    async clearActiveShopOnSessions(userId, shopId) {
+      if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(shopId)) return;
+      await SessionModel.updateMany(
+        {
+          userId: new Types.ObjectId(userId),
+          activeShopId: new Types.ObjectId(shopId),
+        },
+        { $set: { activeShopId: null } },
+      );
+    },
+  };
+}

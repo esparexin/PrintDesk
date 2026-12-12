@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { SESSION_POLICY } from '@printdesk/contracts';
+import { createTestHarness, signInTestUser } from './authHarness.js';
+import { invokeApp } from './httpHelper.js';
+
+describe('phase 03 multi-shop RBAC, slug stability, isolation, and public QR lookup', () => {
+  it('enforces slug stability, duplicate protection, role permissions, cross-shop isolation, and public access', async () => {
+    const { app, sentOtps, loggedErrors } = createTestHarness();
+
+    const owner = await signInTestUser(app, sentOtps, 'owner@shop.test');
+    const createRes = await invokeApp(app, 'POST', '/api/v1/shops', {
+      headers: { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken },
+      body: { name: 'Apex Print Hub', slug: 'apex-print' },
+    });
+    expect(createRes.status).toBe(201);
+    const createdShop = createRes.json<{
+      id: string;
+      slug: string;
+      members: Array<{ memberId: string }>;
+    }>();
+
+    const dupSlugRes = await invokeApp(app, 'POST', '/api/v1/shops', {
+      headers: { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken },
+      body: { name: 'Duplicate Hub', slug: 'apex-print' },
+    });
+    expect(dupSlugRes.status).toBe(409);
+
+    const patchRes = await invokeApp(app, 'PATCH', `/api/v1/shops/${createdShop.id}`, {
+      headers: { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken },
+      body: { name: 'Apex Print Studio' },
+    });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.json<{ name: string; slug: string }>()).toMatchObject({
+      name: 'Apex Print Studio',
+      slug: 'apex-print',
+    });
+
+    const ownerMemberId = createdShop.members[0]?.memberId ?? '';
+    const removeLastOwner = await invokeApp(
+      app,
+      'DELETE',
+      `/api/v1/shops/${createdShop.id}/members/${ownerMemberId}`,
+      {
+        headers: { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken },
+      },
+    );
+    expect(removeLastOwner.status).toBe(409);
+
+    const addOp = await invokeApp(app, 'POST', `/api/v1/shops/${createdShop.id}/members`, {
+      headers: { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken },
+      body: { email: 'staff@shop.test', role: 'OPERATOR' },
+    });
+    expect(addOp.status).toBe(200);
+
+    const staff = await signInTestUser(app, sentOtps, 'staff@shop.test');
+    expect(
+      (
+        await invokeApp(app, 'GET', `/api/v1/shops/${createdShop.id}`, {
+          headers: { cookie: staff.cookie },
+        })
+      ).status,
+    ).toBe(200);
+
+    const staffUpdate = await invokeApp(app, 'PATCH', `/api/v1/shops/${createdShop.id}`, {
+      headers: { cookie: staff.cookie, [SESSION_POLICY.csrfHeaderName]: staff.csrfToken },
+      body: { name: 'Unauthorized Change' },
+    });
+    expect(staffUpdate.status).toBe(403);
+
+    const outsider = await signInTestUser(app, sentOtps, 'outsider@other.test');
+    expect(
+      (
+        await invokeApp(app, 'GET', `/api/v1/shops/${createdShop.id}`, {
+          headers: { cookie: outsider.cookie },
+        })
+      ).status,
+    ).toBe(403);
+
+    const publicRes = await invokeApp(app, 'GET', '/api/v1/public/shops/apex-print');
+    expect(publicRes.status).toBe(200);
+    const publicBody = publicRes.json<Record<string, unknown>>();
+    expect(publicBody).toEqual({ name: 'Apex Print Studio', slug: 'apex-print', isActive: true });
+    expect(publicBody).not.toHaveProperty('members');
+
+    expect((await invokeApp(app, 'GET', '/api/v1/public/shops/missing-shop')).status).toBe(404);
+    expect(loggedErrors).toEqual([]);
+  });
+});

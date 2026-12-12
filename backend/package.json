@@ -14,7 +14,8 @@
     "@printdesk/server-core": "*",
     "cors": "2.8.6",
     "express": "5.3.0",
-    "helmet": "9.0.0"
+    "helmet": "9.0.0",
+    "mongoose": "9.13.4"
   },
   "devDependencies": {
     "@types/cors": "2.8.19",

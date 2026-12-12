@@ -1,0 +1,146 @@
+import type { MembershipSummaryDto, ShopMemberDto, UserRole } from '@printdesk/contracts';
+import { createConflictError } from '@printdesk/server-core';
+import type { MembershipRecord, ShopRecord, ShopRepositories } from '../repositories/interfaces.js';
+import type { InMemoryAuthStore } from './inMemoryAuthRepo.js';
+
+export function createInMemoryShopRepo(store: InMemoryAuthStore): ShopRepositories {
+  const shops = new Map<string, ShopRecord>();
+  const memberships = new Map<string, MembershipRecord & { createdAt: Date }>();
+
+  return {
+    async createShopWithOwner(input) {
+      for (const existing of shops.values()) {
+        if (existing.slug === input.slug) {
+          throw createConflictError('A shop with this slug already exists');
+        }
+      }
+      const shop: ShopRecord = {
+        id: store.nextId('shop'),
+        name: input.name,
+        slug: input.slug,
+        isActive: true,
+        createdAt: new Date(),
+      };
+      shops.set(shop.id, shop);
+      const memberId = store.nextId('mem');
+      memberships.set(memberId, {
+        id: memberId,
+        shopId: shop.id,
+        userId: input.ownerUserId,
+        role: 'OWNER',
+        isActive: true,
+        createdAt: new Date(),
+      });
+      return shop;
+    },
+
+    findShopById: async (shopId) => shops.get(shopId) ?? null,
+
+    async findShopBySlug(slug) {
+      for (const shop of shops.values()) {
+        if (shop.slug === slug) return shop;
+      }
+      return null;
+    },
+
+    async updateShopById(shopId, patch) {
+      const shop = shops.get(shopId);
+      if (!shop) return null;
+      if (patch.name !== undefined) shop.name = patch.name;
+      if (patch.isActive !== undefined) shop.isActive = patch.isActive;
+      return shop;
+    },
+
+    async listMembershipsForUser(userId) {
+      const result: MembershipSummaryDto[] = [];
+      for (const m of memberships.values()) {
+        if (m.userId === userId && m.isActive) {
+          const shop = shops.get(m.shopId);
+          if (shop) {
+            result.push({
+              shopId: shop.id,
+              shopName: shop.name,
+              shopSlug: shop.slug,
+              shopActive: shop.isActive,
+              role: m.role,
+            });
+          }
+        }
+      }
+      return result;
+    },
+
+    async findMembership(shopId, userId) {
+      for (const m of memberships.values()) {
+        if (m.shopId === shopId && m.userId === userId && m.isActive) return m;
+      }
+      return null;
+    },
+
+    async listMembersByShopId(shopId) {
+      const list: ShopMemberDto[] = [];
+      for (const m of memberships.values()) {
+        if (m.shopId === shopId && m.isActive) {
+          const user = store.users.get(m.userId);
+          if (user) {
+            list.push({
+              memberId: m.id,
+              userId: user.id,
+              email: user.email,
+              name: user.name,
+              role: m.role,
+              joinedAt: m.createdAt.toISOString(),
+            });
+          }
+        }
+      }
+      return list;
+    },
+
+    async findMembershipById(shopId, memberId) {
+      const m = memberships.get(memberId);
+      return m && m.shopId === shopId ? m : null;
+    },
+
+    async upsertMembership(input: { shopId: string; userId: string; role: UserRole }) {
+      for (const m of memberships.values()) {
+        if (m.shopId === input.shopId && m.userId === input.userId) {
+          m.role = input.role;
+          m.isActive = true;
+          return m;
+        }
+      }
+      const created = {
+        id: store.nextId('mem'),
+        shopId: input.shopId,
+        userId: input.userId,
+        role: input.role,
+        isActive: true,
+        createdAt: new Date(),
+      };
+      memberships.set(created.id, created);
+      return created;
+    },
+
+    async countActiveOwners(shopId) {
+      let count = 0;
+      for (const m of memberships.values()) {
+        if (m.shopId === shopId && m.isActive && m.role === 'OWNER') count += 1;
+      }
+      return count;
+    },
+
+    async removeMembershipById(shopId, memberId) {
+      const m = memberships.get(memberId);
+      if (!m || m.shopId !== shopId || !m.isActive) return false;
+      m.isActive = false;
+      return true;
+    },
+
+    async clearActiveShopOnSessions(userId, shopId) {
+      for (const s of store.sessions.values()) {
+        if (s.userId === userId && s.activeShopId === shopId) s.activeShopId = null;
+      }
+    },
+  };
+}

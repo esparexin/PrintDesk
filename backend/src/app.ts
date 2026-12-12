@@ -3,16 +3,22 @@ import type { Logger } from '@printdesk/server-core';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createSecurityMiddleware } from './middleware/security.js';
+import { createAuthRouter } from './routes/auth.routes.js';
 import { createHealthRouter } from './routes/health.js';
+import { createShopRouter } from './routes/shop.routes.js';
+import type { AuthService } from './services/auth.service.js';
+import type { ShopService } from './services/shop.service.js';
 
 export interface CreateAppOptions {
   allowedOrigins?: readonly string[];
   trustProxy?: boolean;
   logger?: Logger;
+  authService?: AuthService;
+  shopService?: ShopService;
 }
 
 /**
- * Creates the Express application without opening network sockets or database connections.
+ * Configures the centralized Express application with security, CORS, routes, and error handling.
  */
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
@@ -24,6 +30,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createSecurityMiddleware());
   app.use(createCorsMiddleware(options.allowedOrigins ?? []));
   app.use(createHealthRouter());
+
+  if (options.authService) {
+    app.use(createAuthRouter(options.authService));
+  }
+  if (options.authService && options.shopService) {
+    app.use(createShopRouter(options.authService, options.shopService));
+  }
+
   app.use(notFoundHandler);
   app.use(createErrorHandler(options.logger));
 
