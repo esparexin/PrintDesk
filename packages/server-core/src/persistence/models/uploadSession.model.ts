@@ -33,6 +33,8 @@ export interface UploadSessionDocument {
   status: UploadSessionStatus;
   expectedFiles: ExpectedUploadFileSubdoc[];
   orderId: Types.ObjectId | null;
+  commitIdempotencyKey: string | null;
+  recoveryTokenCiphertext: string | null;
   expiresAt: Date;
   completedAt: Date | null;
   createdAt: Date;
@@ -64,6 +66,8 @@ const uploadSessionSchema = new Schema<UploadSessionDocument>(
     status: { type: String, enum: UPLOAD_SESSION_STATUSES, required: true, default: 'INITIATED' },
     expectedFiles: { type: [expectedFileSchema], required: true },
     orderId: { type: Schema.Types.ObjectId, ref: 'Order', default: null },
+    commitIdempotencyKey: { type: String, default: null },
+    recoveryTokenCiphertext: { type: String, default: null },
     expiresAt: { type: Date, required: true },
     completedAt: { type: Date, default: null },
   },

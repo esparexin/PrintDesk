@@ -183,4 +183,31 @@ describe('server-core private S3 upload, scan promotion, and streaming', () => {
       }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
   });
+
+  it('reads bounded staging header bytes and enforces staging key isolation', async () => {
+    const adapter = makeAdapter(
+      vi.fn(async (cmd: unknown) => {
+        if (cmd instanceof GetObjectCommand) {
+          expect(cmd.input.Range).toBe('bytes=0-63');
+          return {
+            Body: {
+              transformToByteArray: async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+            },
+          };
+        }
+        return {};
+      }),
+    );
+
+    const header = await adapter.readStagingHeaderBytes({
+      key: 'printdesk/development/shops/shop_1/orders/ord_1/staging/up_1',
+    });
+    expect(Array.from(header.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
+
+    await expect(
+      adapter.readStagingHeaderBytes({
+        key: 'printdesk/development/shops/shop_1/orders/ord_1/originals/as_1',
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
+  });
 });

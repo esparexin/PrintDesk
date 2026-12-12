@@ -16,6 +16,7 @@ const SENSITIVE_STRING_PATTERNS = [
   /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g,
   /[?&](?:s|signature|auth_token|token|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|X-Amz-Algorithm|X-Amz-Date|X-Amz-SignedHeaders)=[^&\s]+/gi,
   /https?:\/\/(?:[a-z0-9.-]+\.)?s3(?:[.-][a-z0-9-]+)*\.amazonaws\.com[^\s'"]*/gi,
+  /\/public\/orders\/[A-Za-z0-9_-]{16,}/g,
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
 ];
 

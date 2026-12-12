@@ -12,6 +12,7 @@ import { registerSharedModel } from './sharedModel.js';
 export interface OrderDocument {
   _id: Types.ObjectId;
   shopId: Types.ObjectId;
+  uploadSessionId: Types.ObjectId | null;
   orderNumber: string;
   customerName: string;
   printInstructions: string;
@@ -28,6 +29,7 @@ export interface OrderDocument {
 const orderSchema = new Schema<OrderDocument>(
   {
     shopId: { type: Schema.Types.ObjectId, ref: 'Shop', required: true },
+    uploadSessionId: { type: Schema.Types.ObjectId, ref: 'UploadSession', default: null },
     orderNumber: { type: String, required: true },
     customerName: { type: String, required: true, trim: true },
     printInstructions: { type: String, default: '' },
@@ -48,6 +50,7 @@ const orderSchema = new Schema<OrderDocument>(
 
 orderSchema.index({ shopId: 1, orderNumber: 1 }, { unique: true });
 orderSchema.index({ trackingTokenHash: 1 }, { unique: true });
+orderSchema.index({ uploadSessionId: 1 }, { unique: true, sparse: true });
 orderSchema.index({ shopId: 1, createdAt: -1 });
 orderSchema.index({ shopId: 1, status: 1, createdAt: -1 });
 orderSchema.index({ storageCleanupStatus: 1, expiresAt: 1 });

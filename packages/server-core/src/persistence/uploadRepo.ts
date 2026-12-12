@@ -16,10 +16,27 @@ function mapUploadSession(doc: UploadSessionDocument): UploadSessionRecord {
     status: doc.status,
     expectedFiles: doc.expectedFiles.map((f) => ({ ...f })),
     orderId: doc.orderId ? doc.orderId.toString() : null,
+    commitIdempotencyKey: doc.commitIdempotencyKey ?? null,
+    recoveryTokenCiphertext: doc.recoveryTokenCiphertext ?? null,
     expiresAt: doc.expiresAt,
     completedAt: doc.completedAt,
     createdAt: doc.createdAt,
   };
+}
+
+async function updateSessionAtomically(
+  shopId: string,
+  sessionId: string,
+  extraFilter: Record<string, unknown>,
+  setFields: Record<string, unknown>,
+): Promise<UploadSessionRecord | null> {
+  if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(sessionId)) return null;
+  const updated = await UploadSessionModel.findOneAndUpdate(
+    { _id: new Types.ObjectId(sessionId), shopId: new Types.ObjectId(shopId), ...extraFilter },
+    { $set: setFields },
+    { returnDocument: 'after' },
+  ).lean<UploadSessionDocument | null>();
+  return updated ? mapUploadSession(updated) : null;
 }
 
 export function createMongoUploadSessionRepository(): UploadSessionRepository {
@@ -38,6 +55,8 @@ export function createMongoUploadSessionRepository(): UploadSessionRepository {
           status: 'INITIATED',
           expectedFiles: input.expectedFiles,
           orderId: null,
+          commitIdempotencyKey: null,
+          recoveryTokenCiphertext: null,
           expiresAt: input.expiresAt,
           completedAt: null,
         });
@@ -71,30 +90,68 @@ export function createMongoUploadSessionRepository(): UploadSessionRepository {
     },
 
     async completeUploadSessionAtomically(shopId, sessionId, orderId, now) {
-      if (
-        !Types.ObjectId.isValid(shopId) ||
-        !Types.ObjectId.isValid(sessionId) ||
-        !Types.ObjectId.isValid(orderId)
-      ) {
-        return null;
+      if (!Types.ObjectId.isValid(orderId)) return null;
+      return updateSessionAtomically(
+        shopId,
+        sessionId,
+        { status: 'INITIATED', expiresAt: { $gt: now } },
+        { status: 'COMPLETED', orderId: new Types.ObjectId(orderId), completedAt: now },
+      );
+    },
+
+    async beginUploadSessionCommit(
+      shopId,
+      sessionId,
+      commitIdempotencyKey,
+      now,
+      recoveryTokenCiphertext,
+    ) {
+      const updateFields: Record<string, unknown> = { status: 'COMMITTING', commitIdempotencyKey };
+      if (recoveryTokenCiphertext !== undefined) {
+        updateFields['recoveryTokenCiphertext'] = recoveryTokenCiphertext;
       }
-      const updated = await UploadSessionModel.findOneAndUpdate(
+      return updateSessionAtomically(
+        shopId,
+        sessionId,
+        { status: 'INITIATED', expiresAt: { $gt: now } },
+        updateFields,
+      );
+    },
+
+    async rollbackUploadSessionCommit(shopId, sessionId) {
+      if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(sessionId)) return;
+      await UploadSessionModel.updateOne(
         {
           _id: new Types.ObjectId(sessionId),
           shopId: new Types.ObjectId(shopId),
-          status: 'INITIATED',
-          expiresAt: { $gt: now },
+          status: 'COMMITTING',
         },
+        { $set: { status: 'INITIATED', commitIdempotencyKey: null } },
+      );
+    },
+
+    async finalizeUploadSessionCommit(shopId, sessionId, orderId, recoveryTokenCiphertext, now) {
+      if (!Types.ObjectId.isValid(orderId)) return null;
+      return updateSessionAtomically(
+        shopId,
+        sessionId,
+        { status: 'COMMITTING' },
         {
-          $set: {
-            status: 'COMPLETED',
-            orderId: new Types.ObjectId(orderId),
-            completedAt: now,
-          },
+          status: 'COMPLETED',
+          orderId: new Types.ObjectId(orderId),
+          recoveryTokenCiphertext,
+          completedAt: now,
         },
-        { returnDocument: 'after' },
-      ).lean<UploadSessionDocument | null>();
-      return updated ? mapUploadSession(updated) : null;
+      );
+    },
+
+    async countActiveUploadSessionsForShop(shopId, now) {
+      if (!Types.ObjectId.isValid(shopId)) return 0;
+      return UploadSessionModel.countDocuments({
+        shopId: new Types.ObjectId(shopId),
+        status: { $in: ['INITIATED', 'COMMITTING'] },
+        expiresAt: { $gt: now },
+      });
     },
 
     async listExpiredOpenUploadSessions(now, limit) {
