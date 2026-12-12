@@ -1,5 +1,5 @@
 import type { CreateOrderResponse } from '@printdesk/contracts';
-import { ApiClientError, toUiErrorMessage } from './apiClient';
+import { classifyApiErrorKind, toUiErrorMessage } from './apiClient';
 import type { UploadTransferProgress } from './api/orders';
 import { formatFileSize } from './orderFormatting';
 import type { SubmitCustomerOrderResult } from './submitCustomerOrder';
@@ -27,19 +27,6 @@ export interface OverallTransferSummary {
   percent: number | null;
 }
 
-const ERROR_CODE_MAP: Record<string, UploadFailureKind> = {
-  ABORTED: 'cancelled',
-  OFFLINE: 'offline',
-  TIMEOUT: 'timeout',
-  NETWORK_ERROR: 'network',
-  VALIDATION_ERROR: 'validation',
-  UNAUTHORIZED: 'unauthorized',
-  FORBIDDEN: 'forbidden',
-  EXPIRED: 'expired',
-  SERVICE_UNAVAILABLE: 'service_unavailable',
-  RATE_LIMITED: 'service_unavailable',
-};
-
 const FAILURE_MESSAGES: Partial<Record<UploadFailureKind, string>> = {
   offline: 'You are offline. Reconnect to the internet and tap Try Again.',
   timeout: 'Connection timed out. Tap Try Again to continue.',
@@ -51,8 +38,8 @@ const FAILURE_MESSAGES: Partial<Record<UploadFailureKind, string>> = {
 };
 
 export function classifyUploadFailure(error: unknown): UploadFailureKind {
-  if (!(error instanceof ApiClientError)) return 'server';
-  return ERROR_CODE_MAP[error.code] ?? (error.statusCode === 410 ? 'expired' : 'server');
+  const kind = classifyApiErrorKind(error);
+  return kind === 'conflict' ? 'server' : kind;
 }
 
 export function formatFailureMessage(error: unknown, fallback: string): string {
