@@ -54,15 +54,55 @@ export const ASSET_SCAN_STATUSES = ['PENDING_SCAN', 'CLEAN', 'INFECTED', 'FAILED
 export const AssetScanStatusSchema = z.enum(ASSET_SCAN_STATUSES);
 export type AssetScanStatus = z.infer<typeof AssetScanStatusSchema>;
 
+export const FILE_EXPIRY_HOURS_OPTIONS = [1, 6, 24, 48, 72] as const;
+export const FileExpiryHoursSchema = z.union([
+  z.literal(1),
+  z.literal(6),
+  z.literal(24),
+  z.literal(48),
+  z.literal(72),
+]);
+export type FileExpiryHours = z.infer<typeof FileExpiryHoursSchema>;
+
+export const SUPPORTED_UPLOAD_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/bmp',
+  'image/avif',
+  'image/heic',
+  'image/heif',
+  'image/tiff',
+  'image/gif',
+] as const;
+export const SupportedUploadMimeTypeSchema = z.enum(SUPPORTED_UPLOAD_MIME_TYPES);
+export type SupportedUploadMimeType = z.infer<typeof SupportedUploadMimeTypeSchema>;
+
 /**
- * Provider-independent upload sizing and presigned grant window constraints.
+ * Provider-independent upload sizing, file count, and presigned grant constraints.
  */
 export const FILE_UPLOAD_POLICY = {
   minBytes: 1,
   maxFileSizeBytes: 50 * 1024 * 1024,
+  maxFilesPerOrder: 20,
+  maxTotalOrderBytes: 150 * 1024 * 1024,
+  uploadSessionTtlMinutes: 15,
   defaultPresignedUploadTtlSeconds: 120,
   maxPresignedUploadTtlSeconds: 300,
 } as const;
+
+/**
+ * Extracts and validates a lowercase extension from an original customer filename.
+ */
+export function extractSupportedFileExtension(filename: string): TargetV1FileExtension | null {
+  const trimmed = filename.trim();
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx <= 0 || dotIdx === trimmed.length - 1) return null;
+  const candidate = trimmed.slice(dotIdx + 1).toLowerCase();
+  const parsed = TargetV1FileExtensionSchema.safeParse(candidate);
+  return parsed.success ? parsed.data : null;
+}
 
 /**
  * Computes the immutable order expiry timestamp starting from successful upload completion.
