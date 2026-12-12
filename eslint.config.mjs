@@ -147,18 +147,36 @@ export default tseslint.config(
     },
   },
   {
-    files: [
-      'frontend/src/app/**/*.{ts,tsx,js,jsx}',
-      'frontend/src/components/**/*.{ts,tsx,js,jsx}',
-    ],
-    ignores: ['**/__tests__/**', '**/*.test.*', '**/*.spec.*'],
+    files: ['frontend/src/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['frontend/src/lib/apiClient.ts', '**/__tests__/**', '**/*.test.*', '**/*.spec.*'],
     rules: {
       'no-restricted-globals': [
         'error',
         {
           name: 'fetch',
           message:
-            'Use centralized frontend API client instead of calling fetch directly in pages or components.',
+            'Use centralized frontend/src/lib/apiClient.ts instead of calling fetch directly.',
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'frontend/src/app/**/*.{ts,tsx,js,jsx}',
+      'frontend/src/components/**/*.{ts,tsx,js,jsx}',
+    ],
+    ignores: ['**/__tests__/**', '**/*.test.*', '**/*.spec.*'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '/lib/api(?:/|$)',
+              message:
+                'Consume frontend hooks or sessionStore instead of calling lib/api modules from pages or UI components.',
+            },
+          ],
         },
       ],
     },

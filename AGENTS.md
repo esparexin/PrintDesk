@@ -82,3 +82,11 @@ Manual review remains required for semantic correctness, business-logic complian
 - Before starting any phase: inspect only relevant deltas against the latest baseline; classify completed, pending, deferred, and superseded scope; reuse existing contracts and infrastructure; verify frontend, backend, worker, and database compatibility; maintain single authoritative owners; preserve the full customer-to-operator workflow; track deferred decisions; never repeat verified work or reintroduce superseded requirements (such as PDF editing or Cloudinary) or re-ask granted approvals.
 - Update existing docs only where real gaps exist; never create duplicate tracking files.
 - Before closing any phase, report completed scope, verification evidence, remaining gaps, deferred decisions, and the next dependent phase.
+
+## 8. Frontend Request Lifecycle & Optimization
+
+- Route every frontend HTTP call through `frontend/src/lib/apiClient.ts` and shared routes/DTOs in `packages/contracts`.
+- Maintain one authoritative client auth session store (`frontend/src/lib/sessionStore.ts`); never issue independent session checks from desktop/mobile or hidden components.
+- Never run uncontrolled polling, timer-triggered API calls for local countdowns, or per-keystroke network requests.
+- Guard mutations against duplicate concurrent submissions, cancel obsolete reads via `AbortSignal` without surfacing abort errors, and reuse authoritative mutation responses instead of unconditional full refreshes.
+- Deduplicate only equivalent safe in-flight `GET` requests keyed by auth/shop context; never cache private customer files, signed URLs, tracking tokens, or auth secrets, and always preserve server-side authorization and idempotency.
