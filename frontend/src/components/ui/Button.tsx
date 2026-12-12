@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
@@ -21,6 +21,7 @@ export function buttonClasses(variant: ButtonVariant = 'primary', extraClass = '
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
 
@@ -30,12 +31,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({
   variant = 'primary',
   type = 'button',
+  ref,
   className = '',
   children,
   ...rest
 }: ButtonProps) {
   return (
-    <button type={type} className={buttonClasses(variant, className)} {...rest}>
+    <button ref={ref} type={type} className={buttonClasses(variant, className)} {...rest}>
       {children}
     </button>
   );

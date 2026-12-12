@@ -6,26 +6,15 @@ import { Button } from './Button';
 
 export interface AppShellProps {
   title?: string;
-  brandVariant?: 'header' | 'mark';
   userEmail?: string | null;
   onLogout?: () => void;
   children?: ReactNode;
 }
 
 /**
- * Shared Studio Paper application shell ensuring 44px touch targets and official PrintDesk branding.
+ * Shared Studio workspace shell preserving 44px touch targets without marketing chrome.
  */
-export function AppShell({
-  title = 'PrintDesk',
-  brandVariant = 'header',
-  userEmail,
-  onLogout,
-  children,
-}: AppShellProps) {
-  const isMark = brandVariant === 'mark';
-  const metrics = isMark ? BRANDING_METRICS.mark : BRANDING_METRICS.header;
-  const assetSrc = isMark ? BRANDING_ASSETS.markSvg : BRANDING_ASSETS.headerSvg;
-
+export function AppShell({ title = 'PrintDesk', userEmail, onLogout, children }: AppShellProps) {
   return (
     <div className="min-h-screen bg-[var(--color-canvas)]">
       <header className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
@@ -35,13 +24,13 @@ export function AppShell({
             className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-1"
           >
             <Image
-              src={assetSrc}
+              src={BRANDING_ASSETS.headerSvg}
               alt={title}
-              width={metrics.width}
-              height={metrics.height}
+              width={BRANDING_METRICS.header.width}
+              height={BRANDING_METRICS.header.height}
               unoptimized
               priority
-              className={isMark ? 'h-8 w-8' : 'h-8 w-auto'}
+              className="h-8 w-auto"
             />
           </Link>
 
