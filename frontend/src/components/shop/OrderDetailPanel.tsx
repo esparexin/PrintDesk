@@ -2,11 +2,7 @@
 
 import type { OperatorOrderDetailDto, OrderStatus } from '@printdesk/contracts';
 import { getContextualStatusActions, isOrderExpired } from '../../lib/operatorOrderState';
-import {
-  ORDER_STATUS_INFO,
-  formatLocalDateTime,
-  formatRemainingCountdown,
-} from '../../lib/orderFormatting';
+import * as fmt from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
@@ -27,33 +23,22 @@ export interface OrderDetailPanelProps {
   onToggleFile: (fileId: string) => void;
   onToggleAllFiles: () => void;
   onStatusTransition: (status: OrderStatus) => void;
+  onOpenPrint?: (() => void) | undefined;
 }
 
-/** Operator request inspection panel: instructions, expiry, files, and pickup status actions. */
-export function OrderDetailPanel({
-  order,
-  selectedFileIds,
-  loading,
-  mutatingStatus,
-  error,
-  nowMs,
-  getFileStreamUrl,
-  onBackToQueue,
-  onRetryDetail,
-  onToggleFile,
-  onToggleAllFiles,
-  onStatusTransition,
-}: OrderDetailPanelProps) {
+/** Operator request inspection panel: instructions, expiry, files, print trigger, and status actions. */
+export function OrderDetailPanel(props: OrderDetailPanelProps) {
+  const { order, selectedFileIds, loading, mutatingStatus, error, nowMs } = props;
   if (loading) return <LoadingState message="Loading request details…" />;
   if (error) {
     return (
       <Panel className="flex flex-col gap-3">
         <StatusBanner tone="error" message={error} />
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={onRetryDetail}>
+          <Button variant="secondary" onClick={props.onRetryDetail}>
             Try again
           </Button>
-          <Button variant="secondary" onClick={onBackToQueue} className="lg:hidden">
+          <Button variant="secondary" onClick={props.onBackToQueue} className="lg:hidden">
             Back
           </Button>
         </div>
@@ -70,6 +55,8 @@ export function OrderDetailPanel({
 
   const expired = isOrderExpired(order.expiresAt, nowMs);
   const actions = getContextualStatusActions(order.status);
+  const canPrint = Boolean(props.onOpenPrint && !expired && selectedFileIds.length > 0);
+  const summaryText = `${order.orderNumber} · ${fmt.ORDER_STATUS_INFO[order.status].label}`;
 
   return (
     <Panel className="flex flex-col gap-4">
@@ -84,9 +71,9 @@ export function OrderDetailPanel({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-[var(--color-accent)]">
-            {ORDER_STATUS_INFO[order.status].label}
+            {fmt.ORDER_STATUS_INFO[order.status].label}
           </span>
-          <Button variant="secondary" onClick={onBackToQueue} className="lg:hidden">
+          <Button variant="secondary" onClick={props.onBackToQueue} className="lg:hidden">
             Back
           </Button>
         </div>
@@ -96,7 +83,7 @@ export function OrderDetailPanel({
         <div>
           <dt className="text-[var(--color-text-secondary)]">Received</dt>
           <dd className="font-medium text-[var(--color-text-primary)]">
-            {formatLocalDateTime(order.uploadCompletedAt)}
+            {fmt.formatLocalDateTime(order.uploadCompletedAt)}
           </dd>
         </div>
         <div>
@@ -105,8 +92,8 @@ export function OrderDetailPanel({
             className={`font-medium tabular-nums ${expired ? 'text-[var(--color-danger)]' : 'text-[var(--color-text-primary)]'}`}
           >
             {expired
-              ? `Expired (${formatLocalDateTime(order.expiresAt)})`
-              : `${formatRemainingCountdown(order.expiresAt, nowMs)} (${formatLocalDateTime(order.expiresAt)})`}
+              ? `Expired (${fmt.formatLocalDateTime(order.expiresAt)})`
+              : `${fmt.formatRemainingCountdown(order.expiresAt, nowMs)} (${fmt.formatLocalDateTime(order.expiresAt)})`}
           </dd>
         </div>
       </dl>
@@ -122,21 +109,24 @@ export function OrderDetailPanel({
         files={order.files}
         selectedFileIds={selectedFileIds}
         expired={expired}
-        getFileStreamUrl={getFileStreamUrl}
-        onToggleFile={onToggleFile}
-        onToggleAllFiles={onToggleAllFiles}
+        getFileStreamUrl={props.getFileStreamUrl}
+        onToggleFile={props.onToggleFile}
+        onToggleAllFiles={props.onToggleAllFiles}
       />
 
-      {actions.length > 0 && (
-        <StickyActionFooter
-          summary={`${order.orderNumber} · ${ORDER_STATUS_INFO[order.status].label}`}
-        >
+      {(canPrint || actions.length > 0) && (
+        <StickyActionFooter summary={summaryText}>
+          {canPrint && (
+            <Button variant="primary" onClick={props.onOpenPrint} className="w-full sm:w-auto">
+              Print Selected ({selectedFileIds.length})
+            </Button>
+          )}
           {actions.map((act) => (
             <Button
               key={act.toStatus}
-              variant={act.isPrimary ? 'primary' : 'secondary'}
+              variant={!canPrint && act.isPrimary ? 'primary' : 'secondary'}
               disabled={mutatingStatus}
-              onClick={() => onStatusTransition(act.toStatus)}
+              onClick={() => props.onStatusTransition(act.toStatus)}
               className="w-full sm:w-auto"
             >
               {mutatingStatus ? 'Updating…' : act.label}

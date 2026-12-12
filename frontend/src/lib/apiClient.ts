@@ -60,13 +60,13 @@ export interface ApiRequestOptions {
   dedupeContext?: string | undefined;
 }
 
-async function executeRawRequest<T>(
+async function executeRawFetch(
   url: string,
   requestInit: RequestInit,
   fetchFn: typeof fetch,
   signal: AbortSignal | undefined,
   timeoutMs: number,
-): Promise<T> {
+): Promise<Response> {
   if (signal?.aborted) throw new ApiClientError(0, 'ABORTED', 'Request cancelled');
 
   const controller = new AbortController();
@@ -87,7 +87,7 @@ async function executeRawRequest<T>(
       : null;
 
   try {
-    const response = await new Promise<Response>((resolve, reject) => {
+    return await new Promise<Response>((resolve, reject) => {
       const onAbort = () =>
         reject(
           new ApiClientError(
@@ -108,7 +108,6 @@ async function executeRawRequest<T>(
         },
       );
     });
-    return await parseApiResponse<T>(response);
   } catch (error) {
     if (error instanceof ApiClientError) throw error;
     if (timedOut) throw new ApiClientError(0, 'TIMEOUT', 'Request timed out. Please try again.');
@@ -131,6 +130,40 @@ async function executeRawRequest<T>(
     if (timeoutHandle !== null) globalThis.clearTimeout(timeoutHandle);
     signal?.removeEventListener('abort', onExternalAbort);
   }
+}
+
+async function executeRawRequest<T>(
+  url: string,
+  requestInit: RequestInit,
+  fetchFn: typeof fetch,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<T> {
+  const response = await executeRawFetch(url, requestInit, fetchFn, signal, timeoutMs);
+  return await parseApiResponse<T>(response);
+}
+
+/** Fetches an authenticated private binary stream (PDF/image) without persisting across sessions. */
+export async function apiFetchBlob(
+  path: string,
+  options: {
+    signal?: AbortSignal | undefined;
+    timeoutMs?: number | undefined;
+    fetchImpl?: typeof fetch | undefined;
+  } = {},
+): Promise<{ blob: Blob; contentType: string }> {
+  const response = await executeRawFetch(
+    buildApiUrl(path),
+    { method: 'GET', credentials: 'include', headers: {} },
+    options.fetchImpl ?? fetch,
+    options.signal,
+    options.timeoutMs ?? 30_000,
+  );
+  if (!response.ok) {
+    await parseApiResponse<never>(response);
+  }
+  const blob = await response.blob();
+  return { blob, contentType: response.headers.get('content-type') ?? blob.type };
 }
 
 /** Executes a credentialed JSON request with timeout, cancellation, and safe in-flight GET dedupe. */

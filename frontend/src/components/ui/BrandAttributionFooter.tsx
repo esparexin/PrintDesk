@@ -20,7 +20,7 @@ export function BrandAttributionFooter({ variant, asBar = false }: BrandAttribut
   const Wrapper = asBar ? 'div' : 'footer';
 
   return (
-    <Wrapper className="border-t border-[var(--color-border-subtle)] bg-[var(--color-canvas)]">
+    <Wrapper className="border-t border-[var(--color-border-subtle)] bg-[var(--color-canvas)] print:hidden">
       <div
         data-brand-footer={variant}
         className={`mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs text-[var(--color-text-secondary)] sm:justify-between ${CONTAINER_PADDING[variant]}`}
