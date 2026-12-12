@@ -7,7 +7,7 @@ import {
   type OrderDocument,
 } from './models/index.js';
 import { isMongoDuplicateKey } from './models/sharedModel.js';
-import type { CleanupJobRecord, CleanupJobRepository } from './orderInterfaces.js';
+import type { CleanupJobRecord, CleanupJobRepository } from './cleanupInterfaces.js';
 import { mapOrderRecord } from './orderMappers.js';
 
 function mapCleanupJob(doc: CleanupJobDocument): CleanupJobRecord {
@@ -19,6 +19,8 @@ function mapCleanupJob(doc: CleanupJobDocument): CleanupJobRecord {
     status: doc.status,
     attempts: doc.attempts,
     nextRetryAt: doc.nextRetryAt,
+    claimToken: doc.claimToken ?? null,
+    leaseUntil: doc.leaseUntil ?? null,
     verifiedEmpty: doc.verifiedEmpty,
     completedAt: doc.completedAt,
     lastErrorSafe: doc.lastErrorSafe,
@@ -54,6 +56,8 @@ export function createMongoCleanupJobRepository(): CleanupJobRepository {
               status: 'PENDING',
               attempts: 0,
               nextRetryAt: input.runAt,
+              claimToken: null,
+              leaseUntil: null,
               verifiedEmpty: false,
               completedAt: null,
               lastErrorSafe: null,
@@ -91,36 +95,57 @@ export function createMongoCleanupJobRepository(): CleanupJobRepository {
       return docs.map(mapCleanupJob);
     },
 
-    async recordCleanupRetry(jobId, errorSafe, nextRetryAt) {
-      if (!Types.ObjectId.isValid(jobId)) return;
-      await CleanupJobModel.updateOne(
-        { _id: new Types.ObjectId(jobId), status: { $ne: 'COMPLETED' } },
+    async claimDueCleanupJobAtomically(now, leaseUntil, claimToken) {
+      const doc = await CleanupJobModel.findOneAndUpdate(
         {
-          $inc: { attempts: 1 },
-          $set: {
-            status: 'RETRYING',
-            nextRetryAt,
-            verifiedEmpty: false,
-            lastErrorSafe: errorSafe,
-          },
+          status: { $in: ['PENDING', 'RETRYING'] },
+          nextRetryAt: { $lte: now },
+          $or: [{ leaseUntil: null }, { leaseUntil: { $lte: now } }],
         },
-      );
+        { $set: { claimToken, leaseUntil } },
+        { sort: { nextRetryAt: 1, _id: 1 }, returnDocument: 'after' },
+      ).lean<CleanupJobDocument | null>();
+      return doc ? mapCleanupJob(doc) : null;
     },
 
-    async markCleanupVerified(jobId, orderId, completedAt) {
-      if (!Types.ObjectId.isValid(jobId) || !Types.ObjectId.isValid(orderId)) return;
-      const orderObjectId = new Types.ObjectId(orderId);
-      await CleanupJobModel.updateOne(
-        { _id: new Types.ObjectId(jobId) },
-        {
-          $set: {
-            status: 'COMPLETED',
-            verifiedEmpty: true,
-            completedAt,
-            lastErrorSafe: null,
-          },
+    async recordCleanupRetry(jobId, errorSafe, nextRetryAt, expectedClaimToken) {
+      if (!Types.ObjectId.isValid(jobId)) return false;
+      const filter: Record<string, unknown> = {
+        _id: new Types.ObjectId(jobId),
+        status: { $ne: 'COMPLETED' },
+      };
+      if (expectedClaimToken !== undefined) filter['claimToken'] = expectedClaimToken;
+      const res = await CleanupJobModel.updateOne(filter, {
+        $inc: { attempts: 1 },
+        $set: {
+          status: 'RETRYING',
+          nextRetryAt,
+          claimToken: null,
+          leaseUntil: null,
+          verifiedEmpty: false,
+          lastErrorSafe: errorSafe,
         },
-      );
+      });
+      return res.matchedCount > 0;
+    },
+
+    async markCleanupVerified(jobId, orderId, completedAt, expectedClaimToken) {
+      if (!Types.ObjectId.isValid(jobId) || !Types.ObjectId.isValid(orderId)) return false;
+      const filter: Record<string, unknown> = { _id: new Types.ObjectId(jobId) };
+      if (expectedClaimToken !== undefined) filter['claimToken'] = expectedClaimToken;
+      const res = await CleanupJobModel.updateOne(filter, {
+        $set: {
+          status: 'COMPLETED',
+          claimToken: null,
+          leaseUntil: null,
+          verifiedEmpty: true,
+          completedAt,
+          lastErrorSafe: null,
+        },
+      });
+      if (res.matchedCount === 0) return false;
+
+      const orderObjectId = new Types.ObjectId(orderId);
       await OrderModel.updateOne(
         { _id: orderObjectId },
         { $set: { storageCleanupStatus: 'VERIFIED' } },
@@ -129,6 +154,7 @@ export function createMongoCleanupJobRepository(): CleanupJobRepository {
         { orderId: orderObjectId },
         { $set: { storageKey: null, stagingKey: null } },
       );
+      return true;
     },
   };
 }

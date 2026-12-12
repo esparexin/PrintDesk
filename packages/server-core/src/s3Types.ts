@@ -27,6 +27,7 @@ export interface PromoteUploadInput {
   orderId: string;
   uploadId: string;
   assetId: string;
+  stagingKey?: string;
   expectedETag: string;
   expectedVersionId?: string;
   stage?: Extract<OrderAssetStage, 'originals'>;

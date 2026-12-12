@@ -36,6 +36,10 @@ const orderFileSchema = new Schema<OrderFileDocument>(
       required: true,
       default: 'PENDING_SCAN',
     },
+    scanAttempts: { type: Number, required: true, default: 0 },
+    scanClaimToken: { type: String, default: null },
+    scanLeaseUntil: { type: Date, default: null },
+    nextScanRetryAt: { type: Date, default: null },
     failureReason: { type: String, default: null },
   },
   { timestamps: true, versionKey: false },
@@ -44,5 +48,6 @@ const orderFileSchema = new Schema<OrderFileDocument>(
 orderFileSchema.index({ assetId: 1 }, { unique: true });
 orderFileSchema.index({ shopId: 1, orderId: 1, createdAt: 1 });
 orderFileSchema.index({ scanStatus: 1, createdAt: 1 });
+orderFileSchema.index({ scanStatus: 1, nextScanRetryAt: 1, scanLeaseUntil: 1 });
 
 export const OrderFileModel = registerSharedModel<OrderFileDocument>('OrderFile', orderFileSchema);

@@ -156,7 +156,7 @@ export function createMongoUploadSessionRepository(): UploadSessionRepository {
 
     async listExpiredOpenUploadSessions(now, limit) {
       const docs = await UploadSessionModel.find({
-        status: 'INITIATED',
+        status: { $in: ['INITIATED', 'COMMITTING'] },
         expiresAt: { $lte: now },
       })
         .sort({ expiresAt: 1 })

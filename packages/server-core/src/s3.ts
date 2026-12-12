@@ -104,7 +104,9 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
     }
   }
 
-  async function promoteVerifiedUpload(input: PromoteUploadInput): Promise<{ key: string }> {
+  async function promoteVerifiedUpload(
+    input: PromoteUploadInput,
+  ): Promise<{ key: string; stagingDeleted: boolean }> {
     assertAssetAccessAllowed(input.expiresAt, input.now ?? new Date());
     assertAssetScanClean(input.scanStatus);
 
@@ -112,12 +114,18 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
     if (!expectedETag) {
       throw createValidationError('Scanned object ETag is required for promotion');
     }
+    const stagingOrderSegment = input.stagingKey
+      ? (input.stagingKey.split('/').slice(-3, -2)[0] ?? '')
+      : input.orderId;
     const stagingKey = buildTemporaryUploadKey(
       rootPrefix,
       input.shopId,
-      input.orderId,
+      stagingOrderSegment,
       input.uploadId,
     );
+    if (input.stagingKey && input.stagingKey !== stagingKey) {
+      throw createValidationError('Staged asset key does not match expected shop upload path');
+    }
     const targetKey = buildOrderAssetKey(
       rootPrefix,
       input.shopId,
@@ -153,8 +161,19 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
           IfNoneMatch: '*',
         }),
       );
-      await deleteOrderAssetVersionAware(client, env.bucketName, rootPrefix, stagingKey);
-      return { key: targetKey };
+      let stagingDeleted = false;
+      try {
+        const deleted = await deleteOrderAssetVersionAware(
+          client,
+          env.bucketName,
+          rootPrefix,
+          stagingKey,
+        );
+        stagingDeleted = deleted.verifiedEmpty;
+      } catch {
+        stagingDeleted = false;
+      }
+      return { key: targetKey, stagingDeleted };
     } catch (error) {
       if (matchesProviderError(error, 412, 'PreconditionFailed')) {
         throw createConflictError('Scanned source changed or accepted asset already exists');

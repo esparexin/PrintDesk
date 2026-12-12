@@ -86,6 +86,7 @@ export const BackendEnvSchema = z.object({
 export const WorkerEnvSchema = z.object({
   NODE_ENV: NodeEnvSchema,
   LOG_LEVEL: LogLevelSchema,
+  CUSTOMER_UPLOADS_ENABLED: BooleanFlagSchema,
   MONGODB_URI: MongoUriSchema,
   MONGODB_DB_NAME: NonEmptyStringSchema,
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(2),
