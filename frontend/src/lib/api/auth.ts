@@ -8,32 +8,48 @@ import {
 } from '@printdesk/contracts';
 import { apiRequest, setClientCsrfToken } from '../apiClient';
 
-export function requestOtp(input: RequestOtpInput): Promise<RequestOtpResponse> {
+export function requestOtp(
+  input: RequestOtpInput,
+  options?: { signal?: AbortSignal },
+): Promise<RequestOtpResponse> {
   return apiRequest<RequestOtpResponse>(AUTH_ROUTES.requestOtp, {
     method: 'POST',
     body: input,
+    signal: options?.signal,
   });
 }
 
-export async function verifyOtp(input: VerifyOtpInput): Promise<AuthSessionResponse> {
+export async function verifyOtp(
+  input: VerifyOtpInput,
+  options?: { signal?: AbortSignal },
+): Promise<AuthSessionResponse> {
   const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.verifyOtp, {
     method: 'POST',
     body: input,
+    signal: options?.signal,
   });
   setClientCsrfToken(session.csrfToken);
   return session;
 }
 
-export async function getAuthSession(): Promise<AuthSessionResponse> {
-  const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.me);
+export async function getAuthSession(options?: {
+  signal?: AbortSignal;
+}): Promise<AuthSessionResponse> {
+  const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.me, {
+    signal: options?.signal,
+  });
   setClientCsrfToken(session.csrfToken);
   return session;
 }
 
-export async function selectActiveShop(input: SelectShopInput): Promise<AuthSessionResponse> {
+export async function selectActiveShop(
+  input: SelectShopInput,
+  options?: { signal?: AbortSignal },
+): Promise<AuthSessionResponse> {
   const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.selectShop, {
     method: 'POST',
     body: input,
+    signal: options?.signal,
   });
   setClientCsrfToken(session.csrfToken);
   return session;

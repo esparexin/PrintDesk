@@ -2,8 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { BRANDING_ASSETS, BRANDING_METRICS } from '../../lib/branding';
 import { PRIMARY_MARKETING_NAV } from '../../lib/site/navigation';
-import { HeaderAuthActions } from './HeaderAuthActions';
-import { MobileNavDrawer } from './MobileNavDrawer';
+import { MarketingHeaderActions } from './MarketingHeaderActions';
 
 /**
  * Public marketing header keeping navigation centralized across desktop and mobile drawers.
@@ -40,12 +39,7 @@ export function MarketingHeader() {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="hidden sm:block">
-            <HeaderAuthActions />
-          </div>
-          <MobileNavDrawer />
-        </div>
+        <MarketingHeaderActions />
       </div>
     </header>
   );

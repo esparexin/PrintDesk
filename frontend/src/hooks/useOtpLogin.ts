@@ -1,15 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequestOtpSchema, VerifyOtpSchema, type AuthSessionResponse } from '@printdesk/contracts';
 import { requestOtp, verifyOtp } from '../lib/api/auth';
 import { toUiErrorMessage } from '../lib/apiClient';
+import { commitAuthSession } from '../lib/sessionStore';
 import { validateWithSchema } from '../lib/validation';
 
 export type OtpActionOutcome = 'ok' | 'field_error' | 'api_error';
 
 /**
- * Coordinates two-step email OTP login with field-level validation and cooldown state.
+ * Coordinates two-step email OTP login with duplicate-submit guards, field validation, and cooldown timers.
  */
 export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => void) {
   const [email, setEmailState] = useState('');
@@ -21,6 +22,7 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
   const [codeError, setCodeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -45,6 +47,7 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
   }, []);
 
   const sendCode = useCallback(async (): Promise<OtpActionOutcome> => {
+    if (inFlightRef.current) return 'api_error';
     const validated = validateWithSchema(
       RequestOtpSchema,
       { email },
@@ -56,6 +59,7 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
       return 'field_error';
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
     setEmailError(null);
     setError(null);
@@ -69,11 +73,13 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
       setError(toUiErrorMessage(err, 'Unable to send verification code.'));
       return 'api_error';
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }, [email]);
 
   const verifyCode = useCallback(async (): Promise<OtpActionOutcome> => {
+    if (inFlightRef.current) return 'api_error';
     const validated = validateWithSchema(
       VerifyOtpSchema,
       { email, code },
@@ -85,17 +91,20 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
       return 'field_error';
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
     setCodeError(null);
     setError(null);
     try {
       const session = await verifyOtp(validated.data);
+      commitAuthSession(session);
       onAuthenticated(session);
       return 'ok';
     } catch (err) {
       setError(toUiErrorMessage(err, 'Verification failed.'));
       return 'api_error';
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }, [email, code, onAuthenticated]);

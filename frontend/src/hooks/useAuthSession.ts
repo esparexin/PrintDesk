@@ -1,106 +1,95 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import type { AuthSessionResponse } from '@printdesk/contracts';
-import { getAuthSession, logoutSession, selectActiveShop } from '../lib/api/auth';
-import { isApiConfigured, toUiErrorMessage } from '../lib/apiClient';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { logoutSession, selectActiveShop } from '../lib/api/auth';
+import { ApiClientError, isRequestAbortedError, toUiErrorMessage } from '../lib/apiClient';
+import {
+  clearAuthSessionState,
+  commitAuthSession,
+  ensureAuthSession,
+  getAuthSessionSnapshot,
+  setAuthSessionError,
+  subscribeAuthSession,
+} from '../lib/sessionStore';
 
-const SERVICE_UNAVAILABLE_MESSAGE =
-  'Account service is temporarily unavailable. Please try again shortly.';
+export interface UseAuthSessionOptions {
+  optional?: boolean;
+}
 
 /**
- * Manages authenticated operator session state, distinguishing unreachable backend services from signed-out state.
+ * Consumes the single authoritative client auth session store across navigation, auth, and workspace views.
  */
-export function useAuthSession() {
-  const apiReady = isApiConfigured();
-  const [session, setSession] = useState<AuthSessionResponse | null>(null);
-  const [loading, setLoading] = useState(apiReady);
-  const [error, setError] = useState<string | null>(apiReady ? null : SERVICE_UNAVAILABLE_MESSAGE);
-  const [backendUnavailable, setBackendUnavailable] = useState(!apiReady);
-
-  const refreshSession = useCallback(async () => {
-    if (!isApiConfigured()) {
-      setSession(null);
-      setBackendUnavailable(true);
-      setError(SERVICE_UNAVAILABLE_MESSAGE);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    setBackendUnavailable(false);
-    try {
-      const data = await getAuthSession();
-      setSession(data);
-    } catch (err) {
-      setSession(null);
-      setBackendUnavailable(true);
-      setError(toUiErrorMessage(err, SERVICE_UNAVAILABLE_MESSAGE));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+export function useAuthSession(options: UseAuthSessionOptions = {}) {
+  const snapshot = useSyncExternalStore(
+    subscribeAuthSession,
+    getAuthSessionSnapshot,
+    getAuthSessionSnapshot,
+  );
+  const switchControllerRef = useRef<AbortController | null>(null);
+  const actionBusyRef = useRef(false);
 
   useEffect(() => {
-    if (!apiReady) {
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const data = await getAuthSession();
-        if (!cancelled) {
-          setSession(data);
-          setBackendUnavailable(false);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setSession(null);
-          setBackendUnavailable(true);
-          setError(toUiErrorMessage(err, SERVICE_UNAVAILABLE_MESSAGE));
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [apiReady]);
+    void ensureAuthSession();
+  }, []);
+
+  useEffect(
+    () => () => {
+      switchControllerRef.current?.abort();
+    },
+    [],
+  );
+
+  const refreshSession = useCallback(async () => {
+    await ensureAuthSession({ force: true });
+  }, []);
 
   const switchShop = useCallback(async (shopId: string) => {
-    setError(null);
+    switchControllerRef.current?.abort();
+    const controller = new AbortController();
+    switchControllerRef.current = controller;
+    setAuthSessionError(null);
     try {
-      const updated = await selectActiveShop({ shopId });
-      setSession(updated);
+      const updated = await selectActiveShop({ shopId }, { signal: controller.signal });
+      if (!controller.signal.aborted) {
+        commitAuthSession(updated);
+      }
     } catch (err) {
-      setError(toUiErrorMessage(err, 'Unable to switch active shop.'));
+      if (isRequestAbortedError(err)) return;
+      if (err instanceof ApiClientError && err.statusCode === 401) {
+        clearAuthSessionState(toUiErrorMessage(err, 'Session expired. Please sign in again.'));
+        return;
+      }
+      setAuthSessionError(toUiErrorMessage(err, 'Unable to switch active shop.'));
+    } finally {
+      if (switchControllerRef.current === controller) {
+        switchControllerRef.current = null;
+      }
     }
   }, []);
 
   const logout = useCallback(async () => {
-    setError(null);
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
+    setAuthSessionError(null);
     try {
       await logoutSession();
-      setSession({
-        authenticated: false,
-        user: null,
-        activeShopId: null,
-        memberships: [],
-        csrfToken: null,
-      });
+      clearAuthSessionState();
     } catch (err) {
-      setError(toUiErrorMessage(err, 'Sign out failed.'));
+      if (err instanceof ApiClientError && err.statusCode === 401) {
+        clearAuthSessionState();
+        return;
+      }
+      setAuthSessionError(toUiErrorMessage(err, 'Sign out failed.'));
+    } finally {
+      actionBusyRef.current = false;
     }
   }, []);
 
   return {
-    session,
-    loading,
-    error,
-    backendUnavailable,
+    session: snapshot.session,
+    loading: snapshot.loading,
+    error: options.optional ? null : snapshot.error,
+    backendUnavailable: snapshot.backendUnavailable,
     refreshSession,
     switchShop,
     logout,

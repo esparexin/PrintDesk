@@ -1,0 +1,229 @@
+import type { AuthSessionResponse, ShopDetailDto } from '@printdesk/contracts';
+import { getAuthSession } from './api/auth';
+import {
+  ApiClientError,
+  isApiConfigured,
+  isRequestAbortedError,
+  setClientCsrfToken,
+  toUiErrorMessage,
+} from './apiClient';
+
+export const SESSION_UNAVAILABLE_MESSAGE =
+  'Account service is temporarily unavailable. Please try again shortly.';
+
+export interface AuthSessionSnapshot {
+  session: AuthSessionResponse | null;
+  loading: boolean;
+  error: string | null;
+  backendUnavailable: boolean;
+  initialized: boolean;
+}
+
+const LOGGED_OUT_SESSION: AuthSessionResponse = {
+  authenticated: false,
+  user: null,
+  activeShopId: null,
+  memberships: [],
+  csrfToken: null,
+};
+
+function createInitialSnapshot(): AuthSessionSnapshot {
+  const configured = isApiConfigured();
+  return {
+    session: null,
+    loading: configured,
+    error: configured ? null : SESSION_UNAVAILABLE_MESSAGE,
+    backendUnavailable: !configured,
+    initialized: false,
+  };
+}
+
+let snapshot: AuthSessionSnapshot = createInitialSnapshot();
+let sessionEpoch = 0;
+let inFlightFetch: Promise<AuthSessionResponse | null> | null = null;
+let inFlightController: AbortController | null = null;
+const listeners = new Set<() => void>();
+
+function emitSnapshot(next: AuthSessionSnapshot): void {
+  snapshot = next;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribeAuthSession(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getAuthSessionSnapshot(): AuthSessionSnapshot {
+  return snapshot;
+}
+
+export function commitAuthSession(session: AuthSessionResponse): void {
+  sessionEpoch += 1;
+  inFlightController?.abort();
+  inFlightController = null;
+  inFlightFetch = null;
+  setClientCsrfToken(session.csrfToken);
+  emitSnapshot({
+    session,
+    loading: false,
+    error: null,
+    backendUnavailable: false,
+    initialized: true,
+  });
+}
+
+export function clearAuthSessionState(error: string | null = null): void {
+  sessionEpoch += 1;
+  inFlightController?.abort();
+  inFlightController = null;
+  inFlightFetch = null;
+  setClientCsrfToken(null);
+  emitSnapshot({
+    session: LOGGED_OUT_SESSION,
+    loading: false,
+    error,
+    backendUnavailable: false,
+    initialized: true,
+  });
+}
+
+export function setAuthSessionError(error: string | null): void {
+  emitSnapshot({ ...snapshot, error });
+}
+
+export function resolveAuthOrUiError(err: unknown, fallback: string): string | null {
+  if (err instanceof ApiClientError && err.statusCode === 401) {
+    clearAuthSessionState(toUiErrorMessage(err, 'Session expired. Please sign in again.'));
+    return null;
+  }
+  return toUiErrorMessage(err, fallback);
+}
+
+export function updateShopSummaryInSession(updated: ShopDetailDto): void {
+  if (!snapshot.session) return;
+  const exists = snapshot.session.memberships.some((m) => m.shopId === updated.id);
+  const memberships = exists
+    ? snapshot.session.memberships.map((m) =>
+        m.shopId === updated.id
+          ? { ...m, shopName: updated.name, shopSlug: updated.slug, shopActive: updated.isActive }
+          : m,
+      )
+    : [
+        ...snapshot.session.memberships,
+        {
+          shopId: updated.id,
+          shopName: updated.name,
+          shopSlug: updated.slug,
+          role: updated.myRole,
+          shopActive: updated.isActive,
+        },
+      ];
+  emitSnapshot({
+    ...snapshot,
+    session: {
+      ...snapshot.session,
+      activeShopId: exists ? snapshot.session.activeShopId : updated.id,
+      memberships,
+    },
+  });
+}
+
+export async function ensureAuthSession(options?: {
+  force?: boolean;
+}): Promise<AuthSessionResponse | null> {
+  const force = options?.force ?? false;
+  if (!isApiConfigured()) {
+    setClientCsrfToken(null);
+    emitSnapshot({
+      session: null,
+      loading: false,
+      error: SESSION_UNAVAILABLE_MESSAGE,
+      backendUnavailable: true,
+      initialized: false,
+    });
+    return null;
+  }
+
+  if (!force && snapshot.initialized && !snapshot.backendUnavailable) {
+    return snapshot.session;
+  }
+
+  if (!force && inFlightFetch) {
+    return inFlightFetch;
+  }
+
+  if (force) {
+    sessionEpoch += 1;
+    inFlightController?.abort();
+    inFlightController = null;
+    inFlightFetch = null;
+  }
+
+  const requestEpoch = sessionEpoch;
+  const controller = new AbortController();
+  inFlightController = controller;
+  emitSnapshot({
+    ...snapshot,
+    loading: true,
+    error: null,
+    backendUnavailable: false,
+  });
+
+  const promise = (async (): Promise<AuthSessionResponse | null> => {
+    try {
+      const data = await getAuthSession({ signal: controller.signal });
+      if (requestEpoch !== sessionEpoch) {
+        setClientCsrfToken(snapshot.session?.csrfToken ?? null);
+        return snapshot.session;
+      }
+      setClientCsrfToken(data.csrfToken);
+      emitSnapshot({
+        session: data,
+        loading: false,
+        error: null,
+        backendUnavailable: false,
+        initialized: true,
+      });
+      return data;
+    } catch (err) {
+      if (isRequestAbortedError(err) || requestEpoch !== sessionEpoch) {
+        setClientCsrfToken(snapshot.session?.csrfToken ?? null);
+        return snapshot.session;
+      }
+      setClientCsrfToken(null);
+      emitSnapshot({
+        session: null,
+        loading: false,
+        error: toUiErrorMessage(err, SESSION_UNAVAILABLE_MESSAGE),
+        backendUnavailable: true,
+        initialized: false,
+      });
+      return null;
+    } finally {
+      if (inFlightController === controller) {
+        inFlightController = null;
+        inFlightFetch = null;
+      }
+    }
+  })();
+
+  inFlightFetch = promise;
+  return promise;
+}
+
+export function resetAuthSessionStoreForTests(): void {
+  sessionEpoch += 1;
+  inFlightController?.abort();
+  inFlightController = null;
+  inFlightFetch = null;
+  setClientCsrfToken(null);
+  snapshot = createInitialSnapshot();
+  for (const listener of listeners) {
+    listener();
+  }
+}

@@ -15,21 +15,15 @@ import { ShopSwitcher } from './ShopSwitcher';
 export interface ShopWorkspaceViewProps {
   session: AuthSessionResponse;
   authError: string | null;
-  onRefreshSession: () => Promise<void>;
   onSwitchShop: (shopId: string) => Promise<void>;
 }
 
 /**
  * Orchestrates operator shop onboarding, role-aware summary, QR access, settings, and team view.
  */
-export function ShopWorkspaceView({
-  session,
-  authError,
-  onRefreshSession,
-  onSwitchShop,
-}: ShopWorkspaceViewProps) {
+export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWorkspaceViewProps) {
   const [showNewShopForm, setShowNewShopForm] = useState(false);
-  const workspace = useShopWorkspace(session.activeShopId, onRefreshSession);
+  const workspace = useShopWorkspace(session.activeShopId);
   const memberships = session.memberships;
 
   return (

@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PublicShopDto } from '@printdesk/contracts';
 import { getPublicShop } from '../lib/api/shops';
-import { toUiErrorMessage } from '../lib/apiClient';
+import { isRequestAbortedError, toUiErrorMessage } from '../lib/apiClient';
 
 /**
- * Loads non-sensitive public shop details by permanent storefront slug with retry support.
+ * Loads non-sensitive public shop details by permanent storefront slug with request cancellation and retry.
  */
 export function usePublicShop(shopSlug: string) {
   const [shop, setShop] = useState<PublicShopDto | null>(null);
@@ -19,28 +19,29 @@ export function usePublicShop(shopSlug: string) {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+
     void (async () => {
       setLoading(true);
       setError(null);
       try {
-        const data = await getPublicShop(shopSlug);
-        if (!cancelled) {
+        const data = await getPublicShop(shopSlug, { signal: controller.signal });
+        if (!controller.signal.aborted) {
           setShop(data);
         }
       } catch (err) {
-        if (!cancelled) {
-          setShop(null);
-          setError(toUiErrorMessage(err, 'Shop not found.'));
-        }
+        if (isRequestAbortedError(err) || controller.signal.aborted) return;
+        setShop(null);
+        setError(toUiErrorMessage(err, 'Shop not found.'));
       } finally {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
     })();
+
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [shopSlug, attempt]);
 

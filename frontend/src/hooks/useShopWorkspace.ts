@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AddShopMemberInput,
   CreateShopInput,
   ShopDetailDto,
+  ShopMemberDto,
   UpdateShopInput,
 } from '@printdesk/contracts';
 import {
@@ -14,44 +15,65 @@ import {
   removeShopMember,
   updateShop,
 } from '../lib/api/shops';
-import { toUiErrorMessage } from '../lib/apiClient';
+import { isRequestAbortedError } from '../lib/apiClient';
+import { resolveAuthOrUiError, updateShopSummaryInSession } from '../lib/sessionStore';
 
 /**
- * Coordinates shop registration, settings updates, and operator team management.
+ * Coordinates shop registration, settings updates, and team management with cancellation and mutation reuse.
  */
-export function useShopWorkspace(
-  activeShopId: string | null,
-  onWorkspaceMutated: () => Promise<void>,
-) {
+export function useShopWorkspace(activeShopId: string | null) {
   const [shopDetail, setShopDetail] = useState<ShopDetailDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const mutatingRef = useRef(false);
+  const authoritativeRef = useRef<ShopDetailDto | null>(null);
+
+  const commitDetail = useCallback((next: ShopDetailDto, message?: string) => {
+    authoritativeRef.current = next;
+    setShopDetail(next);
+    updateShopSummaryInSession(next);
+    if (message) setNotice(message);
+  }, []);
+
+  const commitMembers = useCallback((members: ShopMemberDto[], message: string) => {
+    setShopDetail((prev) => {
+      const next = prev ? { ...prev, members } : prev;
+      if (next) authoritativeRef.current = next;
+      return next;
+    });
+    setNotice(message);
+  }, []);
 
   useEffect(() => {
-    if (!activeShopId) {
-      return;
-    }
-    let cancelled = false;
+    if (!activeShopId || authoritativeRef.current?.id === activeShopId) return;
+    const controller = new AbortController();
     void (async () => {
+      setShopDetail((prev) => (prev?.id === activeShopId ? prev : null));
       setLoadingDetail(true);
       setError(null);
       try {
-        const detail = await getShopDetail(activeShopId);
-        if (!cancelled) setShopDetail(detail);
+        const detail = await getShopDetail(activeShopId, { signal: controller.signal });
+        if (!controller.signal.aborted) {
+          authoritativeRef.current = detail;
+          setShopDetail(detail);
+        }
       } catch (err) {
-        if (!cancelled) setError(toUiErrorMessage(err, 'Unable to load shop workspace.'));
+        if (!isRequestAbortedError(err) && !controller.signal.aborted) {
+          const msg = resolveAuthOrUiError(err, 'Unable to load shop workspace.');
+          if (msg) setError(msg);
+        }
       } finally {
-        if (!cancelled) setLoadingDetail(false);
+        if (!controller.signal.aborted) setLoadingDetail(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [activeShopId]);
 
   const runMutation = useCallback(async (action: () => Promise<void>, fallback: string) => {
+    if (mutatingRef.current) return false;
+    mutatingRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -59,9 +81,11 @@ export function useShopWorkspace(
       await action();
       return true;
     } catch (err) {
-      setError(toUiErrorMessage(err, fallback));
+      const msg = resolveAuthOrUiError(err, fallback);
+      if (msg) setError(msg);
       return false;
     } finally {
+      mutatingRef.current = false;
       setBusy(false);
     }
   }, []);
@@ -70,36 +94,31 @@ export function useShopWorkspace(
     (input: CreateShopInput) =>
       runMutation(async () => {
         const created = await createShop(input);
-        setShopDetail(created);
-        await onWorkspaceMutated();
-        setNotice(`Registered shop "${created.name}".`);
+        commitDetail(created, `Registered shop "${created.name}".`);
       }, 'Unable to create shop.'),
-    [onWorkspaceMutated, runMutation],
+    [commitDetail, runMutation],
   );
 
   const saveShopSettings = useCallback(
     async (input: UpdateShopInput) => {
       if (!activeShopId) return;
-      await runMutation(async () => {
-        const updated = await updateShop(activeShopId, input);
-        setShopDetail(updated);
-        await onWorkspaceMutated();
-        setNotice('Shop settings updated.');
-      }, 'Unable to update shop settings.');
+      await runMutation(
+        async () => commitDetail(await updateShop(activeShopId, input), 'Shop settings updated.'),
+        'Unable to update shop settings.',
+      );
     },
-    [activeShopId, onWorkspaceMutated, runMutation],
+    [activeShopId, commitDetail, runMutation],
   );
 
   const inviteMember = useCallback(
-    (input: AddShopMemberInput) => {
-      if (!activeShopId) return Promise.resolve(false);
+    async (input: AddShopMemberInput) => {
+      if (!activeShopId) return false;
       return runMutation(async () => {
         const members = await addShopMember(activeShopId, input);
-        setShopDetail((prev) => (prev ? { ...prev, members } : prev));
-        setNotice(`Saved access for ${input.email}.`);
+        commitMembers(members, `Saved access for ${input.email}.`);
       }, 'Unable to add shop member.');
     },
-    [activeShopId, runMutation],
+    [activeShopId, commitMembers, runMutation],
   );
 
   const removeMember = useCallback(
@@ -107,11 +126,10 @@ export function useShopWorkspace(
       if (!activeShopId) return;
       await runMutation(async () => {
         const members = await removeShopMember(activeShopId, memberId);
-        setShopDetail((prev) => (prev ? { ...prev, members } : prev));
-        setNotice('Member access removed.');
+        commitMembers(members, 'Member access removed.');
       }, 'Unable to remove member.');
     },
-    [activeShopId, runMutation],
+    [activeShopId, commitMembers, runMutation],
   );
 
   return {
