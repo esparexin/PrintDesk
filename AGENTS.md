@@ -3,16 +3,20 @@
 ## 1. Architecture & Single Source of Truth (SSOT)
 
 - Audit existing code before modifying anything.
-- Follow the centralized npm workspace architecture (`packages/contracts`, `frontend`, `backend`, `worker`).
-- `packages/contracts` is the authoritative SSOT for shared Zod schemas, TypeScript types, API error shapes, status enums, pagination contracts, and constants.
-- Never duplicate shared contracts or validation logic across `frontend`, `backend`, or `worker`.
-- Keep server-only credentials, database models, authorization logic, and infrastructure clients out of `packages/contracts`.
+- Follow the centralized npm workspace architecture (`packages/contracts`, `packages/server-core`, `frontend`, `backend`, `worker`, plus `packages/editor-core` and `packages/print-engine` only when those features are implemented).
+- `packages/contracts` is the authoritative SSOT for every shared API route path, HTTP method, DTO, request, response, Zod schema, TypeScript type, validation, API error shape, status enum, pagination contract, constant, and shared business rule.
+- Frontend, backend, and worker must consume authoritative shared contracts without independently redefining or duplicating contracts or validation logic.
+- Centralize reusable server-only infrastructure (env parsing, logging, error mapping, DB lifecycle, storage and email adapters) in `packages/server-core`. Keep server-only credentials, database models, authorization logic, and infrastructure clients out of `packages/contracts` and `frontend`.
+- Centralize reusable editing and printing calculations in `packages/editor-core` and `packages/print-engine` when those features are implemented.
+- Centralize frontend API clients, hooks, UI components, design tokens, forms, tables, dialogs, navigation, and env parsing (`frontend/src/lib/env.ts`); never access provider SDKs, scattered API URLs, or raw `fetch` from frontend pages/components.
+- Centralize backend routes, controllers, services, repositories, middleware, and database access.
 - Maintain strict workspace boundaries:
   - Frontend: `Page -> Component -> Hook -> API Client -> Shared Contracts`
   - Backend: `Route -> Validation -> Controller -> Service -> Repository -> Model`
   - Worker: `Job -> Service -> Repository / Storage Adapter`
+- Read `process.env` only in centralized env modules (`packages/server-core/src/env.ts`, `frontend/src/lib/env.ts`).
 - Keep `ARCHITECTURE.md` synchronized with actual code.
-- Never introduce parallel implementations, speculative features, or silent business-logic changes.
+- Never introduce parallel implementations, unnecessary abstractions, speculative packages/features, hardcoded configuration, or silent business-logic changes.
 
 ## 2. Mandatory Line Budgets (Zero-Baseline Permanent Lock)
 
@@ -62,3 +66,4 @@ Manual review remains required for semantic correctness, business-logic complian
 - Use Conventional Commits and Conventional PR titles.
 - Never commit directly to `main`, force push, or auto-merge.
 - Run `npm run verify` before opening or updating a PR and report actual results honestly.
+- Complete centralization verification within every phase before merge; never postpone centralization to a future phase.

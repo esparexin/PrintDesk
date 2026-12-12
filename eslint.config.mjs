@@ -13,6 +13,24 @@ const scopedNextVitals = nextVitals.map((entry) => ({
   },
 }));
 
+const ENV_RESTRICTED_PROPERTY = {
+  object: 'process',
+  property: 'env',
+  message:
+    'Access process.env only inside centralized env modules (packages/server-core/src/env.ts or frontend/src/lib/env.ts).',
+};
+
+const BACKEND_WORKER_RESTRICTED_IMPORTS = [
+  '@printdesk/frontend',
+  '@printdesk/backend',
+  '@printdesk/worker',
+  'cloudinary',
+  'react',
+  'react-dom',
+  'next',
+  'next/*',
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -39,7 +57,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/contracts/src/**/*.ts'],
+    files: ['packages/contracts/src/**/*.{ts,tsx,mts,cts}'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -49,8 +67,10 @@ export default tseslint.config(
             '@printdesk/*',
             'express',
             'mongoose',
+            'mongodb',
             'cloudinary',
             'react',
+            'react-dom',
             'next',
             'next/*',
           ],
@@ -59,7 +79,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/server-core/src/**/*.ts'],
+    files: ['packages/server-core/src/**/*.{ts,tsx,mts,cts}'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -69,8 +89,11 @@ export default tseslint.config(
             '@printdesk/backend',
             '@printdesk/worker',
             '@printdesk/server-core',
+            '@printdesk/editor-core',
+            '@printdesk/print-engine',
             'express',
             'react',
+            'react-dom',
             'next',
             'next/*',
           ],
@@ -79,7 +102,31 @@ export default tseslint.config(
     },
   },
   {
-    files: ['frontend/**/*.{ts,tsx}'],
+    files: [
+      'packages/editor-core/src/**/*.{ts,tsx,mts,cts}',
+      'packages/print-engine/src/**/*.{ts,tsx,mts,cts}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@printdesk/server-core',
+            '@printdesk/frontend',
+            '@printdesk/backend',
+            '@printdesk/worker',
+            'express',
+            'mongoose',
+            'mongodb',
+            'cloudinary',
+            'node:*',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['frontend/**/*.{ts,tsx,js,jsx,mjs}'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -89,20 +136,85 @@ export default tseslint.config(
             '@printdesk/backend',
             '@printdesk/worker',
             '@printdesk/server-core',
+            'cloudinary',
+            'mongoose',
+            'mongodb',
+            'express',
+            'node:*',
           ],
         },
       ],
     },
   },
   {
-    files: ['backend/**/*.ts', 'worker/**/*.ts'],
+    files: [
+      'frontend/src/app/**/*.{ts,tsx,js,jsx}',
+      'frontend/src/components/**/*.{ts,tsx,js,jsx}',
+    ],
+    ignores: ['**/__tests__/**', '**/*.test.*', '**/*.spec.*'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'fetch',
+          message:
+            'Use centralized frontend API client instead of calling fetch directly in pages or components.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['backend/**/*.{ts,js,mts,mjs}', 'worker/**/*.{ts,js,mts,mjs}'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['@printdesk/frontend', '@printdesk/backend', '@printdesk/worker'],
+          patterns: BACKEND_WORKER_RESTRICTED_IMPORTS,
         },
       ],
+    },
+  },
+  {
+    files: [
+      'backend/src/routes/**/*.{ts,js,mts,mjs}',
+      'backend/src/controllers/**/*.{ts,js,mts,mjs}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [...BACKEND_WORKER_RESTRICTED_IMPORTS, 'mongoose', 'mongodb'],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'packages/*/src/**/*.{ts,tsx,mts,cts}',
+      'frontend/src/**/*.{ts,tsx,js,jsx,mjs}',
+      'backend/src/**/*.{ts,js,mts,mjs}',
+      'worker/src/**/*.{ts,js,mts,mjs}',
+    ],
+    ignores: [
+      'packages/server-core/src/env.ts',
+      'frontend/src/lib/env.ts',
+      '**/__tests__/**',
+      '**/*.test.*',
+      '**/*.spec.*',
+    ],
+    rules: {
+      'no-restricted-properties': ['error', ENV_RESTRICTED_PROPERTY],
+    },
+  },
+  {
+    files: [
+      'packages/*/src/**/*.{ts,tsx,mts,cts}',
+      'backend/src/**/*.{ts,js,mts,mjs}',
+      'worker/src/**/*.{ts,js,mts,mjs}',
+    ],
+    ignores: ['**/__tests__/**', '**/*.test.*', '**/*.spec.*'],
+    rules: {
+      'no-console': 'error',
     },
   },
   {

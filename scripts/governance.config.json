@@ -11,15 +11,36 @@
   "sourceExtensions": [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".sh", ".css"],
   "protectedGovernancePaths": [
     "AGENTS.md",
+    "ARCHITECTURE.md",
     "scripts/governance.config.json",
     "scripts/check-line-budget.sh",
     "scripts/check-ssot.mjs",
     "scripts/check-hygiene.mjs",
+    "scripts/lib/",
     ".github/workflows/",
     "dangerfile.ts",
-    "eslint.config.mjs"
+    "eslint.config.mjs",
+    "knip.json",
+    ".jscpd.json",
+    ".secretlintrc.json",
+    "tsconfig.base.json"
   ],
   "contractsAllowedExternalImports": ["zod"],
   "serverCoreAllowedExternalImports": ["@printdesk/contracts", "cloudinary", "mongoose", "zod"],
+  "purePackages": ["editor-core", "print-engine"],
+  "purePackageForbiddenImports": [
+    "@printdesk/server-core",
+    "@printdesk/frontend",
+    "@printdesk/backend",
+    "@printdesk/worker",
+    "express",
+    "mongoose",
+    "mongodb",
+    "cloudinary",
+    "node:*"
+  ],
+  "frontendForbiddenImports": ["cloudinary", "mongoose", "mongodb", "express", "node:*"],
+  "backendWorkerForbiddenImports": ["cloudinary", "react", "react-dom", "next", "next/*"],
+  "envAccessAllowedFiles": ["packages/server-core/src/env.ts", "frontend/src/lib/env.ts"],
   "appWorkspaces": ["frontend", "backend", "worker"]
 }

@@ -66,7 +66,7 @@ const touchedGovernance = changedFiles.filter((file) =>
   ),
 );
 
-if (touchedGovernance.length > 0 && !/governance|foundation|ci/i.test(body)) {
+if (touchedGovernance.length > 0 && !/governance|foundation|ci|architecture/i.test(body)) {
   fail(
     `Protected governance files modified (${touchedGovernance.join(', ')}) without governance justification in the PR description.`,
   );
@@ -81,6 +81,13 @@ const touchedTests = changedFiles.filter(
 
 if (touchedSrc.length > 0 && touchedTests.length === 0) {
   warn('Source files were modified without accompanying test changes.');
+}
+
+const newPackageFiles = danger.git.created_files.filter((file) =>
+  /^packages\/[^/]+\/package\.json$/.test(file),
+);
+if (newPackageFiles.length > 0 && !changedFiles.includes('ARCHITECTURE.md')) {
+  fail('New package workspace added without updating `ARCHITECTURE.md`.');
 }
 
 const totalChanges = (pr.additions ?? 0) + (pr.deletions ?? 0);
