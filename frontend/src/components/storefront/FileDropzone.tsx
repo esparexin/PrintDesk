@@ -80,11 +80,12 @@ export function FileDropzone({
         </div>
         <Button
           {...(triggerRef ? { ref: triggerRef } : {})}
+          id="customer-file-trigger"
           variant="secondary"
           disabled={disabled}
           aria-describedby="file-upload-policy-hint"
           onClick={() => inputRef.current?.click()}
-          className="w-full shrink-0 sm:w-auto"
+          className="w-full shrink-0 scroll-mt-6 scroll-mb-28 sm:w-auto"
         >
           Select files
         </Button>

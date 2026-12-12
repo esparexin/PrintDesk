@@ -27,6 +27,10 @@
   --radius-lg: 0.75rem;
 }
 
+html {
+  scroll-padding-bottom: 6.5rem;
+}
+
 body {
   background-color: var(--color-canvas);
   color: var(--color-text-primary);
@@ -39,8 +43,46 @@ body {
     'Segoe UI',
     sans-serif;
   line-height: 1.55;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+progress.pd-progress {
+  appearance: none;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--color-surface-subtle);
+}
+
+progress.pd-progress::-webkit-progress-bar {
+  border-radius: 9999px;
+  background-color: var(--color-surface-subtle);
+}
+
+progress.pd-progress::-webkit-progress-value {
+  border-radius: 9999px;
+  background-color: var(--color-accent);
+  transition: width 120ms linear;
+}
+
+progress.pd-progress:indeterminate::-webkit-progress-bar {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-subtle) 0%,
+    var(--color-accent-light) 50%,
+    var(--color-surface-subtle) 100%
+  );
+  background-size: 200% 100%;
+  animation: pd-progress-indeterminate 1.4s ease-in-out infinite;
+}
+
+@keyframes pd-progress-indeterminate {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .tabular-nums {

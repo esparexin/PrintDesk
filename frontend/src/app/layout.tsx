@@ -1,4 +1,5 @@
 import { Plus_Jakarta_Sans } from 'next/font/google';
+import type { Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { SITE_CONFIG } from '../lib/seo/config';
 import { ROOT_LAYOUT_METADATA } from '../lib/seo/metadata';
@@ -11,6 +12,12 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata = ROOT_LAYOUT_METADATA;
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (

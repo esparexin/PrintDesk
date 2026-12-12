@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { FILE_UPLOAD_POLICY } from '@printdesk/contracts';
 import { formatFileSize } from '../../lib/orderFormatting';
 import type { UploadQueueItem } from '../../lib/uploadQueueState';
+import { TransferProgressBar } from '../ui/TransferProgressBar';
 
 export interface SelectedFileListProps {
   items: readonly UploadQueueItem[];
@@ -19,7 +20,7 @@ const STATUS_LABEL: Record<UploadQueueItem['status'], string> = {
 };
 
 /**
- * Compact responsive queue showing file previews, exact filenames, upload progress, and safe removal.
+ * Compact responsive queue showing file previews, exact filenames, byte progress, and removal.
  */
 export function SelectedFileList({ items, disabled = false, onRemove }: SelectedFileListProps) {
   if (items.length === 0) return null;
@@ -71,16 +72,18 @@ export function SelectedFileList({ items, disabled = false, onRemove }: Selected
                   }
                 >
                   {item.status === 'uploading'
-                    ? `${item.progressPercent}%`
+                    ? item.progressPercent !== null
+                      ? `${item.progressPercent}%`
+                      : 'Uploading…'
                     : STATUS_LABEL[item.status]}
                 </span>
               </div>
               {item.status === 'uploading' && (
-                <progress
-                  aria-label={`Upload progress for ${item.originalFilename}`}
-                  max={100}
-                  value={item.progressPercent}
-                  className="mt-1.5 h-1.5 w-full accent-[var(--color-accent)]"
+                <TransferProgressBar
+                  compact
+                  label={`Upload progress for ${item.originalFilename}`}
+                  valuePercent={item.progressPercent}
+                  className="mt-1.5"
                 />
               )}
               {item.errorMessage && (

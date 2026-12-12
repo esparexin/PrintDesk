@@ -28,7 +28,7 @@ export function SelectField({
       </label>
       <select
         id={id}
-        className={`min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] sm:text-sm ${className}`}
+        className={`min-h-11 w-full scroll-mt-6 scroll-mb-28 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] sm:text-sm ${className}`}
         {...selectProps}
       >
         {options.map((option) => (

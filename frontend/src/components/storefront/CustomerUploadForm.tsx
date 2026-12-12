@@ -5,15 +5,17 @@ import type { PublicShopDto } from '@printdesk/contracts';
 import { EXPIRY_SELECT_OPTIONS, parseExpiryHoursValue } from '../../lib/orderFormatting';
 import {
   useCustomerUploadOrder,
-  type CustomerOrderPhase,
   type PresignedUploadTransport,
 } from '../../hooks/useCustomerUploadOrder';
+import * as uiState from '../../lib/uploadUiState';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
 import { Panel } from '../ui/Panel';
 import { SelectField } from '../ui/SelectField';
 import { StatusBanner } from '../ui/StatusBanner';
+import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { TextareaField } from '../ui/TextareaField';
+import { TransferProgressBar } from '../ui/TransferProgressBar';
 import { FileDropzone } from './FileDropzone';
 import { OrderConfirmationView } from './OrderConfirmationView';
 import { SelectedFileList } from './SelectedFileList';
@@ -23,20 +25,9 @@ export interface CustomerUploadFormProps {
   transport?: PresignedUploadTransport;
 }
 
-function getSubmitLabel(phase: CustomerOrderPhase): string {
-  if (phase === 'initializing') return 'Preparing secure upload...';
-  if (phase === 'uploading') return 'Uploading files...';
-  if (phase === 'creating_order') return 'Sending print request...';
-  if (phase === 'partial_failure') return 'Retry failed uploads';
-  return 'Send to Print Shop';
-}
-
-/**
- * Single-screen mobile-first customer print upload form with inline recovery and zero login friction.
- */
+/** Mobile-first upload form with sticky safe-area CTA, real byte progress, and inline recovery. */
 export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps) {
-  const nameRef = useRef<HTMLInputElement>(null);
-  const filesBtnRef = useRef<HTMLButtonElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const state = useCustomerUploadOrder(shop.slug, transport);
 
   if (state.createdOrder) {
@@ -52,11 +43,12 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const res = await state.submitOrder();
-    if (!res.valid) {
-      if (res.firstErrorField === 'customerName') nameRef.current?.focus();
-      else filesBtnRef.current?.focus();
-    }
+    if (!res.valid) uiState.focusFormFieldByError(formRef.current, res.firstErrorField);
   }
+
+  const summary = state.transferSummary;
+  const bannerTone =
+    state.phase === 'error' || state.phase === 'partial_failure' ? 'error' : 'info';
 
   return (
     <Panel className="flex flex-col gap-4">
@@ -68,16 +60,14 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
           Share PDFs or photos to print. No account needed.
         </p>
       </div>
-
       {!shop.isActive ? (
         <StatusBanner
           tone="info"
           message="This storefront is currently paused by the shop owner. Please check with the counter."
         />
       ) : (
-        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
           <FormField
-            ref={nameRef}
             id="customer-name"
             name="customerName"
             label="Your name"
@@ -89,22 +79,18 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
             value={state.form.customerName}
             disabled={state.isBusy}
             error={state.fieldErrors['customerName'] ?? null}
-            onChange={(event) => state.updateField('customerName', event.target.value)}
+            onChange={(e) => state.updateField('customerName', e.target.value)}
           />
-
           <FileDropzone
-            triggerRef={filesBtnRef}
             disabled={state.isBusy}
             error={state.fieldErrors['files'] ?? null}
             onFilesSelected={state.addFiles}
           />
-
           <SelectedFileList
             items={state.files}
             disabled={state.isBusy}
             onRemove={state.removeFile}
           />
-
           <TextareaField
             id="print-instructions"
             name="printInstructions"
@@ -115,9 +101,8 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
             value={state.form.printInstructions}
             disabled={state.isBusy}
             error={state.fieldErrors['printInstructions'] ?? null}
-            onChange={(event) => state.updateField('printInstructions', event.target.value)}
+            onChange={(e) => state.updateField('printInstructions', e.target.value)}
           />
-
           <SelectField
             id="expiry-hours"
             name="expiryHours"
@@ -125,21 +110,29 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
             disabled={state.isBusy}
             value={String(state.form.expiryHours)}
             options={EXPIRY_SELECT_OPTIONS}
-            onChange={(event) =>
-              state.updateField('expiryHours', parseExpiryHoursValue(event.target.value))
+            onChange={(e) =>
+              state.updateField('expiryHours', parseExpiryHoursValue(e.target.value))
             }
           />
-
-          {state.bannerMessage && (
-            <StatusBanner
-              tone={state.phase === 'idle' ? 'info' : 'error'}
-              message={state.bannerMessage}
-            />
-          )}
-
-          <Button type="submit" variant="primary" disabled={state.isBusy} className="w-full">
-            {getSubmitLabel(state.phase)}
-          </Button>
+          {state.bannerMessage && <StatusBanner tone={bannerTone} message={state.bannerMessage} />}
+          <StickyActionFooter
+            header={
+              state.phase === 'uploading' ? (
+                <TransferProgressBar
+                  label="Overall upload progress"
+                  detailText={`Uploading ${summary.activeStep} of ${summary.totalFiles}`}
+                  valuePercent={summary.percent}
+                  onCancel={state.cancelSubmission}
+                />
+              ) : undefined
+            }
+            summary={uiState.formatFooterSelectionSummary(summary)}
+            liveAnnouncement={uiState.getPhaseAnnouncement(state.phase, summary)}
+          >
+            <Button type="submit" variant="primary" disabled={state.isBusy} className="w-full">
+              {uiState.getCustomerUploadCtaLabel(state.phase, summary)}
+            </Button>
+          </StickyActionFooter>
         </form>
       )}
     </Panel>

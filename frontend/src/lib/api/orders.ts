@@ -9,12 +9,18 @@ import {
 } from '@printdesk/contracts';
 import { ApiClientError, apiRequest, interpolateRoutePath } from '../apiClient';
 
+export interface UploadTransferProgress {
+  loadedBytes: number;
+  totalBytes: number;
+  lengthComputable: boolean;
+}
+
 export interface PresignedUploadRequest {
   grant: InitUploadGrantDto;
   file: Blob;
   signal?: AbortSignal | undefined;
   timeoutMs?: number | undefined;
-  onProgress?: ((percent: number) => void) | undefined;
+  onProgress?: ((progress: UploadTransferProgress | number) => void) | undefined;
 }
 
 export type PresignedUploadTransport = (request: PresignedUploadRequest) => Promise<void>;
@@ -101,8 +107,11 @@ export const uploadFileToPresignedUrl: PresignedUploadTransport = ({
     }
 
     xhr.upload.onprogress = (event) => {
-      if (!event.lengthComputable || event.total <= 0) return;
-      onProgress?.(Math.min(100, Math.max(0, Math.round((event.loaded / event.total) * 100))));
+      onProgress?.({
+        loadedBytes: Math.max(0, event.loaded),
+        totalBytes: event.total > 0 ? event.total : file.size,
+        lengthComputable: event.lengthComputable && event.total > 0,
+      });
     };
 
     xhr.onload = () => {
@@ -110,16 +119,26 @@ export const uploadFileToPresignedUrl: PresignedUploadTransport = ({
         if (settled) return;
         settled = true;
         signal?.removeEventListener('abort', onAbort);
-        onProgress?.(100);
+        onProgress?.({ loadedBytes: file.size, totalBytes: file.size, lengthComputable: true });
         resolve();
         return;
       }
-      if (xhr.status === 403 || xhr.status === 409 || xhr.status === 412) {
+      if (xhr.status === 403 || xhr.status === 410) {
+        finishError(
+          new ApiClientError(
+            xhr.status,
+            'EXPIRED',
+            'Upload link expired. Retry to request a fresh upload link.',
+          ),
+        );
+        return;
+      }
+      if (xhr.status === 409 || xhr.status === 412) {
         finishError(
           new ApiClientError(
             xhr.status,
             'CONFLICT',
-            'Upload link expired or conflicted. Retry to request a fresh upload link.',
+            'Upload conflicted with an existing file. Retry to request a fresh link.',
           ),
         );
         return;
@@ -138,8 +157,19 @@ export const uploadFileToPresignedUrl: PresignedUploadTransport = ({
     };
 
     xhr.onerror = () => {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
       finishError(
-        new ApiClientError(0, 'NETWORK_ERROR', 'Network error while uploading file. Please retry.'),
+        offline
+          ? new ApiClientError(
+              0,
+              'OFFLINE',
+              'Connection lost while uploading. Reconnect and retry.',
+            )
+          : new ApiClientError(
+              0,
+              'NETWORK_ERROR',
+              'Network error while uploading file. Please retry.',
+            ),
       );
     };
 

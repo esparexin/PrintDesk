@@ -8,20 +8,21 @@ import { OrderTrackingView } from '../components/storefront/OrderTrackingView';
 import { ErrorStatePanel } from '../components/ui/ErrorStatePanel';
 import { getTrackedOrder } from '../lib/api/orders';
 import { formatRemainingCountdown } from '../lib/orderFormatting';
+import { mapSubmissionResultToFeedback } from '../lib/uploadUiState';
 
-describe('Phase 06E private tracking fetch hygiene and storefront UI accessibility', () => {
+describe('Phase 06E private tracking fetch hygiene, sticky CTA footer, and UI accessibility', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
-  it('bypasses client deduplication/cache for private tracking tokens and formats countdown locally', async () => {
+  it('bypasses tracking cache, renders single sticky CTA, and distinguishes submission from scan', async () => {
     vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'https://api.printdesk.test');
     const sampleOrder: PublicOrderTrackingDto = {
       shopName: 'Lakshmi Prints',
       shopSlug: 'lakshmi-prints',
       orderNumber: 'PD-1009',
-      status: 'READY_FOR_PICKUP',
+      status: 'RECEIVED',
       filesCount: 1,
       files: [
         {
@@ -30,7 +31,7 @@ describe('Phase 06E private tracking fetch hygiene and storefront UI accessibili
           extension: 'png',
           mimeType: 'image/png',
           sizeBytes: 2048,
-          scanStatus: 'CLEAN',
+          scanStatus: 'PENDING_SCAN',
           failureReason: null,
         },
       ],
@@ -58,7 +59,8 @@ describe('Phase 06E private tracking fetch hygiene and storefront UI accessibili
       }),
     );
     expect(formHtml).toContain('Send to Print Shop');
-    expect(formHtml).toContain('24 hours (Recommended)');
+    expect(formHtml).toContain('data-sticky-footer="true"');
+    expect(formHtml.match(/type="submit"/g)).toHaveLength(1);
     expect(formHtml.match(/<h1\b/g)).toHaveLength(1);
 
     const confirmHtml = renderToStaticMarkup(
@@ -75,8 +77,11 @@ describe('Phase 06E private tracking fetch hygiene and storefront UI accessibili
         onSendMore: () => undefined,
       }),
     );
+    expect(confirmHtml).toContain('Files received by Lakshmi Prints');
     expect(confirmHtml).toContain('PD-1009');
-    expect(confirmHtml).toContain('Track My Order');
+    expect(confirmHtml).toContain('Remaining time');
+    expect(confirmHtml).toContain('Track My Request');
+    expect(confirmHtml.match(/Track My Request/g)).toHaveLength(1);
 
     const trackingHtml = renderToStaticMarkup(
       createElement(OrderTrackingView, {
@@ -87,6 +92,7 @@ describe('Phase 06E private tracking fetch hygiene and storefront UI accessibili
       }),
     );
     expect(trackingHtml).toContain('aria-current="step"');
+    expect(trackingHtml).toContain('Security check in progress');
     expect(trackingHtml).toContain('passport.png');
 
     const errHtml = renderToStaticMarkup(
@@ -97,5 +103,22 @@ describe('Phase 06E private tracking fetch hygiene and storefront UI accessibili
       }),
     );
     expect(errHtml).toContain('Try again');
+
+    const mappedValidation = mapSubmissionResultToFeedback(
+      {
+        outcome: 'validation_error',
+        fieldErrors: {
+          customerName: 'Please enter your name.',
+          files: 'Select at least one PDF or photo to print.',
+        },
+        message: 'Select at least one PDF or photo to print.',
+        firstErrorField: 'customerName',
+      },
+      false,
+    );
+    expect(mappedValidation.bannerMessage).toBeNull();
+    expect(mappedValidation.fieldErrors['files']).toBe(
+      'Select at least one PDF or photo to print.',
+    );
   });
 });

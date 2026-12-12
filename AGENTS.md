@@ -97,11 +97,13 @@ Manual review remains required for semantic correctness, business-logic complian
 ## 9. Application Performance, UI States & Validation
 
 - Optimize page speed and responsive layout stability across mobile and desktop viewports; lazy-load heavy operator/editor bundles only where needed, and avoid unnecessary mount/rerender requests.
-- Use centralized UI primitives for loading, empty, processing, success, partial-success, and failure states rather than bespoke ad-hoc indicators.
-- Validate inputs with shared Zod schemas (`packages/contracts`) on the client for accessible field-level errors while keeping backend/service validation authoritative.
-- Handle network errors, timeouts, and retry recovery cleanly; preserve valid form input after failures, prevent duplicate concurrent submissions, and support partial upload recovery on failures.
+- Use centralized UI primitives for loading, empty, ready, validating, uploading, submitting, processing, success, partial-success, cancelled, offline, timeout, expired, unauthorized, forbidden, and service-unavailable states rather than bespoke ad-hoc or contradictory state indicators.
+- Use the shared responsive `StickyActionFooter` with one authoritative primary submit/action CTA per workflow state on applicable mobile transactional workflows (never on informational pages, never duplicating the same CTA in page and footer, preserving native `<form>` Enter-key submission, safe-area insets, and soft-keyboard visibility without footer/content overlap).
+- Compute overall transfer progress strictly from real transferred bytes and total bytes (or render an accessible indeterminate indicator when unavailable), throttling UI updates without extra requests or simulated percentages.
+- Validate inputs with shared Zod schemas (`packages/contracts`) on the client for accessible inline field-level errors while keeping backend/service validation authoritative; focus and scroll the first invalid field cleanly above mobile keyboards/footers and preserve valid Unicode input.
+- Handle network errors, timeouts, offline transitions, expired grants, and intentional cancellations cleanly without reporting cancellation as failure; preserve valid form inputs and completed uploads, prevent duplicate concurrent submissions/requests, distinguish accepted submission from pending background scanning, and support partial upload recovery.
 - Present clear, sanitized customer-facing messages without leaking stack traces, storage keys, credentials, or internal configuration details.
-- Cover state transitions, field validation, partial-failure/retry recovery, duplicate submission guards, and sanitization with applicable automated regression tests.
+- Cover state transitions, single-CTA rules, accurate progress, field validation, partial-failure/retry recovery, duplicate submission guards, and sanitization with applicable automated regression tests.
 
 ## 10. Advanced Editor Performance & Resource Isolation
 
