@@ -197,3 +197,14 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (options.body !== undefined) requestInit.body = JSON.stringify(options.body);
   return executeRawRequest<T>(url, requestInit, fetchFn, options.signal, timeoutMs);
 }
+
+/**
+ * Replaces :param segments inside shared route templates with URL-encoded identifiers.
+ */
+export function interpolateRoutePath(template: string, params: Record<string, string>): string {
+  let resolved = template;
+  for (const [key, value] of Object.entries(params)) {
+    resolved = resolved.replace(`:${key}`, encodeURIComponent(value));
+  }
+  return resolved;
+}
