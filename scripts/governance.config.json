@@ -26,7 +26,13 @@
     "tsconfig.base.json"
   ],
   "contractsAllowedExternalImports": ["zod"],
-  "serverCoreAllowedExternalImports": ["@printdesk/contracts", "cloudinary", "mongoose", "zod"],
+  "serverCoreAllowedExternalImports": [
+    "@aws-sdk/client-s3",
+    "@aws-sdk/s3-request-presigner",
+    "@printdesk/contracts",
+    "mongoose",
+    "zod"
+  ],
   "purePackages": ["editor-core", "print-engine"],
   "purePackageForbiddenImports": [
     "@printdesk/server-core",
@@ -36,11 +42,11 @@
     "express",
     "mongoose",
     "mongodb",
-    "cloudinary",
+    "@aws-sdk/*",
     "node:*"
   ],
-  "frontendForbiddenImports": ["cloudinary", "mongoose", "mongodb", "express", "node:*"],
-  "backendWorkerForbiddenImports": ["cloudinary", "react", "react-dom", "next", "next/*"],
+  "frontendForbiddenImports": ["@aws-sdk/*", "mongoose", "mongodb", "express", "node:*"],
+  "backendWorkerForbiddenImports": ["@aws-sdk/*", "react", "react-dom", "next", "next/*"],
   "envAccessAllowedFiles": ["packages/server-core/src/env.ts", "frontend/src/lib/env.ts"],
   "appWorkspaces": ["frontend", "backend", "worker"]
 }

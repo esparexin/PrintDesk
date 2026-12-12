@@ -2,18 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   ApiErrorSchema,
+  ASSET_SCAN_STATUSES,
+  AssetScanStatusSchema,
   AUTH_ROUTES,
   AuthSessionResponseSchema,
   buildPublicShopPath,
   buildPublicShopUrl,
+  computeOrderExpiryFromCompletion,
   CreateShopSchema,
   createPaginatedResponseSchema,
   DEFAULT_FILE_EXPIRY_HOURS,
   DEFERRED_FILE_FORMAT_GROUPS,
   EmailSchema,
+  FILE_UPLOAD_POLICY,
   HealthResponseSchema,
   LAYOUT_PRINT_STATUSES,
   LayoutPrintStatusSchema,
+  ORDER_ASSET_STAGES,
+  OrderAssetStageSchema,
   ORDER_STATUSES,
   OrderStatusSchema,
   OTP_POLICY,
@@ -48,6 +54,19 @@ describe('PrintDesk shared contracts', () => {
     expect(TargetV1FileExtensionSchema.parse('heic')).toBe('heic');
     expect(() => TargetV1FileExtensionSchema.parse('exe')).toThrow();
     expect(DEFERRED_FILE_FORMAT_GROUPS).toContain('office_documents');
+    expect(ORDER_ASSET_STAGES).toEqual(['originals', 'previews', 'additional', 'outputs']);
+    expect(OrderAssetStageSchema.parse('originals')).toBe('originals');
+    expect(ASSET_SCAN_STATUSES).toEqual(['PENDING_SCAN', 'CLEAN', 'INFECTED', 'FAILED']);
+    expect(AssetScanStatusSchema.parse('CLEAN')).toBe('CLEAN');
+    expect(FILE_UPLOAD_POLICY.maxPresignedUploadTtlSeconds).toBe(300);
+
+    const completedAt = new Date('2026-12-12T10:00:00.000Z');
+    expect(computeOrderExpiryFromCompletion(completedAt).toISOString()).toBe(
+      '2026-12-13T10:00:00.000Z',
+    );
+    expect(computeOrderExpiryFromCompletion(completedAt, 6).toISOString()).toBe(
+      '2026-12-12T16:00:00.000Z',
+    );
   });
 
   it('validates shared API error, pagination, and health schemas', () => {
