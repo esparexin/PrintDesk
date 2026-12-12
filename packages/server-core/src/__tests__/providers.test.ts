@@ -109,6 +109,33 @@ describe('server-core mongo, cloudinary, and msg91 adapters', () => {
     expect(streamResult.contentType).toBe('application/pdf');
     expect(streamFetch).toHaveBeenCalledTimes(1);
 
+    const crossSecondNow = new Date('2026-12-12T10:00:00.900Z');
+    const crossSecondExpiry = new Date('2026-12-12T10:00:01.200Z');
+    await adapter.fetchAuthenticatedAssetStream({
+      publicId: signed.publicId,
+      resourceType: 'image',
+      format: 'pdf',
+      expiresAt: crossSecondExpiry,
+      now: crossSecondNow,
+      fetchImpl: streamFetch,
+    });
+    const issuedUrl = new URL(String(streamFetch.mock.calls[1]?.[0]));
+    const issuedExpSec = Number(issuedUrl.searchParams.get('expires_at'));
+    expect(issuedExpSec).toBe(Math.floor(crossSecondExpiry.getTime() / 1000));
+    expect(issuedExpSec * 1000).toBeLessThanOrEqual(crossSecondExpiry.getTime());
+    expect(issuedExpSec).toBeGreaterThan(Math.floor(crossSecondNow.getTime() / 1000));
+
+    await expect(
+      adapter.fetchAuthenticatedAssetStream({
+        publicId: signed.publicId,
+        resourceType: 'image',
+        format: 'pdf',
+        expiresAt: new Date('2026-12-12T10:00:00.900Z'),
+        now: new Date('2026-12-12T10:00:00.100Z'),
+        fetchImpl: streamFetch,
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+
     const destroySpy = vi.spyOn(cloudinary.uploader, 'destroy').mockResolvedValue({ result: 'ok' });
     const del = await adapter.deleteAuthenticatedAsset(signed.publicId, 'image');
     expect(del.result).toBe('ok');

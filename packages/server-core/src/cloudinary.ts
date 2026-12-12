@@ -48,6 +48,10 @@ export function assertAssetAccessAllowed(expiresAt: Date, now: Date = new Date()
   }
 }
 
+/**
+ * Sanitizes a filename for Cloudinary context metadata transport only.
+ * Not authoritative: exact original filenames must be persisted in future order metadata.
+ */
 function sanitizeMetadataFilename(filename: string): string {
   const cleaned = filename
     .trim()
@@ -141,7 +145,10 @@ export function createCloudinaryAdapter(env: CloudinaryEnv) {
     assertAssetAccessAllowed(input.expiresAt, now);
 
     const nowSec = Math.floor(now.getTime() / 1000);
-    const orderExpSec = Math.ceil(input.expiresAt.getTime() / 1000);
+    const orderExpSec = Math.floor(input.expiresAt.getTime() / 1000);
+    if (orderExpSec <= nowSec) {
+      throw createForbiddenError('Asset access is locked because the order has expired');
+    }
     const shortExpSec = Math.min(nowSec + 60, orderExpSec);
 
     const internalUrl = cloudinary.utils.private_download_url(input.publicId, input.format, {
