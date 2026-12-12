@@ -2,19 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   ApiErrorSchema,
+  AUTH_ROUTES,
+  AuthSessionResponseSchema,
+  buildPublicShopPath,
+  buildPublicShopUrl,
+  CreateShopSchema,
   createPaginatedResponseSchema,
   DEFAULT_FILE_EXPIRY_HOURS,
   DEFERRED_FILE_FORMAT_GROUPS,
+  EmailSchema,
   HealthResponseSchema,
   LAYOUT_PRINT_STATUSES,
   LayoutPrintStatusSchema,
   ORDER_STATUSES,
   OrderStatusSchema,
+  OTP_POLICY,
+  OtpCodeSchema,
   PaginationQuerySchema,
+  PublicShopDtoSchema,
   READINESS_ROUTE_PATH,
   ReadinessResponseSchema,
+  RequestOtpSchema,
+  SESSION_POLICY,
+  SHOP_ROUTES,
+  ShopSlugSchema,
   TARGET_V1_FILE_EXTENSIONS,
   TargetV1FileExtensionSchema,
+  USER_ROLES,
 } from '../index.js';
 
 describe('PrintDesk shared contracts', () => {
@@ -81,5 +95,44 @@ describe('PrintDesk shared contracts', () => {
         message: 'Database unavailable',
       }),
     ).not.toThrow();
+  });
+
+  it('validates auth, OTP, session, and shop contracts', () => {
+    expect(USER_ROLES).toEqual(['OWNER', 'OPERATOR']);
+    expect(OTP_POLICY).toEqual({
+      length: 6,
+      expiryMinutes: 10,
+      maxAttempts: 5,
+      resendCooldownSeconds: 60,
+    });
+    expect(SESSION_POLICY.ttlDays).toBe(7);
+    expect(AUTH_ROUTES.requestOtp).toBe('/api/v1/auth/otp/request');
+    expect(SHOP_ROUTES.publicBySlug).toBe('/api/v1/public/shops/:shopSlug');
+
+    expect(EmailSchema.parse('  Owner@PrintDesk.Example ')).toBe('owner@printdesk.example');
+    expect(OtpCodeSchema.parse('012345')).toBe('012345');
+    expect(() => OtpCodeSchema.parse('12ab56')).toThrow();
+    expect(RequestOtpSchema.parse({ email: 'TEST@Example.com' }).email).toBe('test@example.com');
+
+    expect(ShopSlugSchema.parse('Quick-Print-01')).toBe('quick-print-01');
+    expect(() => ShopSlugSchema.parse('bad slug!')).toThrow();
+    expect(CreateShopSchema.parse({ name: 'City Print' }).name).toBe('City Print');
+    expect(buildPublicShopPath('city-print')).toBe('/s/city-print');
+    expect(buildPublicShopUrl('https://printdesk.vercel.app/', 'city-print')).toBe(
+      'https://printdesk.vercel.app/s/city-print',
+    );
+    expect(
+      PublicShopDtoSchema.parse({ name: 'City Print', slug: 'city-print', isActive: true }),
+    ).toEqual({ name: 'City Print', slug: 'city-print', isActive: true });
+
+    expect(
+      AuthSessionResponseSchema.parse({
+        authenticated: false,
+        user: null,
+        activeShopId: null,
+        memberships: [],
+        csrfToken: null,
+      }).authenticated,
+    ).toBe(false);
   });
 });

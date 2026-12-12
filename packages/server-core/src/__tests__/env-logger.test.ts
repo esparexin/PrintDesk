@@ -5,13 +5,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AppError,
   createLogger,
+  generateNumericOtp,
+  generateOpaqueToken,
+  hashOpaqueToken,
+  hashWithSecret,
   loadRootEnv,
+  parseAuthEnv,
   parseBackendEnv,
   parseCloudinaryEnv,
   parseMsg91Env,
   parseWorkerEnv,
   redactLogValue,
   toPublicErrorResponse,
+  verifyHmacHash,
 } from '../index.js';
 
 describe('server-core env and logging', () => {
@@ -166,5 +172,34 @@ describe('server-core env and logging', () => {
         fs.rmSync(tmpRoot, { recursive: true, force: true });
       }
     });
+  });
+
+  it('validates auth env policy and cryptographic helpers', () => {
+    expect(() => parseAuthEnv({ SESSION_SECRET: 'short' })).toThrowError(AppError);
+
+    const devAuth = parseAuthEnv({
+      NODE_ENV: 'development',
+      SESSION_SECRET: 'test-session-secret-with-at-least-32-chars',
+    });
+    expect(devAuth.otpLength).toBe(6);
+    expect(devAuth.sessionTtlDays).toBe(7);
+    expect(devAuth.cookieSameSite).toBe('lax');
+    expect(devAuth.cookieSecure).toBe(false);
+
+    const prodAuth = parseAuthEnv({
+      NODE_ENV: 'production',
+      SESSION_SECRET: 'test-session-secret-with-at-least-32-chars',
+    });
+    expect(prodAuth.cookieSameSite).toBe('none');
+    expect(prodAuth.cookieSecure).toBe(true);
+
+    const otp = generateNumericOtp(6);
+    expect(otp).toMatch(/^\d{6}$/);
+    const digest = hashWithSecret(otp, devAuth.sessionSecret);
+    expect(verifyHmacHash(otp, digest, devAuth.sessionSecret)).toBe(true);
+    expect(verifyHmacHash('000000', digest, devAuth.sessionSecret)).toBe(false);
+
+    const tok = generateOpaqueToken();
+    expect(hashOpaqueToken(tok)).toHaveLength(64);
   });
 });

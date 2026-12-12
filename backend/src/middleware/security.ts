@@ -18,5 +18,5 @@ function correlationMiddleware(req: Request, res: Response, next: NextFunction):
 }
 
 export function createSecurityMiddleware(): RequestHandler[] {
-  return [helmet(), correlationMiddleware, express.json({ limit: '1mb' })];
+  return [helmet(), correlationMiddleware, express.json({ limit: '64kb' })];
 }

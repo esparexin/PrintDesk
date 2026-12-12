@@ -1,4 +1,5 @@
 export * from './cloudinary.js';
+export * from './crypto.js';
 export * from './env.js';
 export * from './errors.js';
 export * from './lifecycle.js';

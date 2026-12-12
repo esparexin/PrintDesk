@@ -1,3 +1,4 @@
+import type { ZodType } from 'zod';
 import { ApiErrorSchema, type ApiError, type ErrorCode } from '@printdesk/contracts';
 
 export interface AppErrorOptions {
@@ -38,6 +39,30 @@ export function createForbiddenError(message: string): AppError {
   return new AppError({
     code: 'FORBIDDEN',
     statusCode: 403,
+    message,
+  });
+}
+
+export function createUnauthorizedError(message = 'Authentication required'): AppError {
+  return new AppError({
+    code: 'UNAUTHORIZED',
+    statusCode: 401,
+    message,
+  });
+}
+
+export function createNotFoundError(message = 'Resource not found'): AppError {
+  return new AppError({
+    code: 'NOT_FOUND',
+    statusCode: 404,
+    message,
+  });
+}
+
+export function createConflictError(message: string): AppError {
+  return new AppError({
+    code: 'CONFLICT',
+    statusCode: 409,
     message,
   });
 }
@@ -85,4 +110,16 @@ export function toPublicErrorResponse(
   const body = ApiErrorSchema.parse(requestId ? { code, message, requestId } : { code, message });
 
   return { statusCode, body };
+}
+
+/**
+ * Validates raw input against a shared Zod schema and throws a sanitized 400 AppError on failure.
+ */
+export function parseWithSchema<T>(schema: ZodType<T>, rawInput: unknown): T {
+  const result = schema.safeParse(rawInput);
+  if (!result.success) {
+    const firstIssue = result.error.issues[0]?.message ?? 'Invalid request input';
+    throw createValidationError(firstIssue, result.error);
+  }
+  return result.data;
 }

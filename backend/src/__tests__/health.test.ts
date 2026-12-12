@@ -1,6 +1,3 @@
-import http from 'node:http';
-import { PassThrough } from 'node:stream';
-import type { Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildBackendHealth,
@@ -8,57 +5,7 @@ import {
   createApp,
   startBackendServer,
 } from '../index.js';
-
-interface TestResponse {
-  status: number;
-  headers: http.OutgoingHttpHeaders;
-  json: () => unknown;
-}
-
-async function invokeApp(
-  app: ReturnType<typeof createApp>,
-  method: string,
-  url: string,
-  headers: Record<string, string> = {},
-): Promise<TestResponse> {
-  const socket = new PassThrough() as unknown as Socket;
-  const req = new http.IncomingMessage(socket);
-  req.method = method;
-  req.url = url;
-  req.headers = headers;
-
-  const res = new http.ServerResponse(req);
-  const chunks: Buffer[] = [];
-  const origWrite = res.write.bind(res);
-  const origEnd = res.end.bind(res);
-
-  res.write = ((chunk: unknown, ...rest: unknown[]) => {
-    if (chunk !== undefined) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-    }
-    return (origWrite as (...args: unknown[]) => boolean)(chunk, ...rest);
-  }) as typeof res.write;
-
-  await new Promise<void>((resolve) => {
-    res.end = ((chunk?: unknown, ...rest: unknown[]) => {
-      if (chunk !== undefined && typeof chunk !== 'function') {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-      }
-      const result = (origEnd as (...args: unknown[]) => typeof res)(chunk, ...rest);
-      resolve();
-      return result;
-    }) as typeof res.end;
-
-    app(req, res);
-    req.push(null);
-  });
-
-  return {
-    status: res.statusCode,
-    headers: res.getHeaders(),
-    json: () => JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown,
-  };
-}
+import { invokeApp } from './httpHelper.js';
 
 describe('backend infrastructure', () => {
   afterEach(() => {
@@ -86,7 +33,7 @@ describe('backend infrastructure', () => {
     expect(app.get('x-powered-by')).toBe(false);
 
     const liveRes = await invokeApp(app, 'GET', '/health', {
-      origin: 'https://shop.printdesk.example',
+      headers: { origin: 'https://shop.printdesk.example' },
     });
     expect(liveRes.status).toBe(200);
     expect(liveRes.headers['access-control-allow-origin']).toBe('https://shop.printdesk.example');
@@ -101,7 +48,7 @@ describe('backend infrastructure', () => {
     expect(notFoundRes.json()).toMatchObject({ code: 'NOT_FOUND' });
 
     const blockedCors = await invokeApp(app, 'GET', '/health', {
-      origin: 'https://evil.example',
+      headers: { origin: 'https://evil.example' },
     });
     expect(blockedCors.status).toBe(403);
     expect(blockedCors.json()).toMatchObject({ code: 'FORBIDDEN' });
@@ -119,6 +66,11 @@ describe('backend infrastructure', () => {
         FRONTEND_ORIGIN: 'https://shop.printdesk.example',
         MONGODB_URI: 'mongodb://127.0.0.1:27017',
         MONGODB_DB_NAME: 'printdesk_backend_test',
+        SESSION_SECRET: 'test_session_secret_at_least_32_characters_long',
+        MSG91_AUTH_KEY: 'test-msg91-key',
+        MSG91_EMAIL_TEMPLATE_ID: 'otp-template',
+        MSG91_SENDER_EMAIL: 'noreply@printdesk.example',
+        MSG91_EMAIL_DOMAIN: 'printdesk.example',
       },
       false,
       { connect: connectSpy, disconnect: disconnectSpy },
