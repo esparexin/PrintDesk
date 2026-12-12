@@ -1,0 +1,24 @@
+{
+  "lineBudgets": {
+    "pageShell": 100,
+    "customHook": 150,
+    "uiComponent": 150,
+    "backendHandler": 200,
+    "otherSource": 250
+  },
+  "excludedDirs": ["node_modules", ".git", ".next", "dist", "build", "out", "coverage", ".jscpd"],
+  "excludedFiles": ["package-lock.json", "next-env.d.ts"],
+  "sourceExtensions": [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".sh", ".css"],
+  "protectedGovernancePaths": [
+    "AGENTS.md",
+    "scripts/governance.config.json",
+    "scripts/check-line-budget.sh",
+    "scripts/check-ssot.mjs",
+    "scripts/check-hygiene.mjs",
+    ".github/workflows/",
+    "dangerfile.ts",
+    "eslint.config.mjs"
+  ],
+  "contractsAllowedExternalImports": ["zod"],
+  "appWorkspaces": ["frontend", "backend", "worker"]
+}

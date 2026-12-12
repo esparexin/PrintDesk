@@ -1,0 +1,49 @@
+{
+  "name": "printdesk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0 <25.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "frontend",
+    "backend",
+    "worker"
+  ],
+  "scripts": {
+    "dev:frontend": "npm run dev --workspace=@printdesk/frontend",
+    "dev:backend": "npm run dev --workspace=@printdesk/backend",
+    "dev:worker": "npm run dev --workspace=@printdesk/worker",
+    "build": "npm run build --workspace=@printdesk/contracts && npm run build --workspace=@printdesk/frontend --workspace=@printdesk/backend --workspace=@printdesk/worker",
+    "typecheck": "npm run build --workspace=@printdesk/contracts && npm run typecheck --workspaces --if-present && tsc --noEmit --target ES2023 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --types node dangerfile.ts",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:line-budget": "bash scripts/check-line-budget.sh",
+    "check:ssot": "node scripts/check-ssot.mjs",
+    "check:hygiene": "node scripts/check-hygiene.mjs",
+    "check:unused": "knip",
+    "check:duplicates": "jscpd .",
+    "check:secrets": "secretlint \"**/*\"",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build && npm run check:line-budget && npm run check:ssot && npm run check:hygiene && npm run check:unused && npm run check:duplicates && npm run check:secrets"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "danger": "14.2.0",
+    "eslint": "10.17.0",
+    "eslint-config-next": "16.5.1",
+    "jscpd": "5.4.3",
+    "knip": "6.55.0",
+    "prettier": "3.10.2",
+    "secretlint": "14.1.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}
