@@ -4,8 +4,8 @@
 
 ### Implemented (Phase 01–03)
 
-- `packages/contracts` (`@printdesk/contracts`): Browser-safe authoritative owner for shared API route paths (`AUTH_ROUTES`, `SHOP_ROUTES`, `HEALTH_ROUTES`), HTTP methods, request/response DTOs, Zod schemas (`auth.ts`, `shop.ts`, `api.ts`), inferred TypeScript types, error codes, role/status enums, pagination contracts, OTP/session policies, slug rules, and format/expiry constants.
-- `packages/server-core` (`@printdesk/server-core`): Server-only shared infrastructure consumed exclusively by `backend` and `worker` — centralized Zod env parsing (`parseAuthEnv`, `parseBackendEnv`, `parseS3Env`, `parseMsg91Env`, etc.), HMAC/opaque-token crypto utilities (`crypto.ts`), redacting JSON logger, `AppError` mapping, Mongoose connection pool manager, private AWS S3 storage/streaming/version-aware deletion adapter (`s3.ts`), and MSG91 Email API v5 delivery adapter.
+- `packages/contracts` (`@printdesk/contracts`): Browser-safe authoritative owner for shared API route paths (`AUTH_ROUTES`, `SHOP_ROUTES`, `ORDER_ROUTES`, `HEALTH_ROUTES`), HTTP methods, request/response DTOs, Zod schemas (`auth.ts`, `shop.ts`, `orders.ts`, `api.ts`), inferred TypeScript types, error codes, role/status enums, pagination contracts, OTP/session/upload policies (`20` files, `50 MB` file, `150 MB` order, `1/6/24/48/72h` presets), slug/order-number (`PD-1001`) rules, and format/expiry constants.
+- `packages/server-core` (`@printdesk/server-core`): Server-only shared infrastructure consumed exclusively by `backend` and `worker` — centralized Zod env parsing (`parseAuthEnv`, `parseBackendEnv`, `parseS3Env`, `parseMsg91Env`, etc.), HMAC/opaque-token crypto utilities (`crypto.ts`), redacting JSON logger, `AppError` mapping, Mongoose connection pool manager, shared order/upload/cleanup Mongoose models & repositories (`persistence/`: `UploadSession`, `ShopCounter`, `Order`, `OrderFile`, `OrderEvent`, `CleanupJob`), private AWS S3 storage/streaming/version-aware deletion adapter (`s3.ts`), and MSG91 Email API v5 delivery adapter.
 - `frontend` (`@printdesk/frontend`): Next.js App Router + Tailwind CSS v4 application (`Plus Jakarta Sans` via `next/font/google`) maintaining three independent presentation layouts:
   1. **Public Marketing Website** (`/` `[home]`, `/features`, `/how-it-works`, `/about`, `/faq`): `MarketingShell` with centralized desktop/mobile drawer navigation (`src/lib/site/navigation.ts`), responsive footer, original lightweight vector workflow illustrations, AEO FAQ accordion (`src/lib/site/faq.ts`), canonical metadata (`src/lib/seo/metadata.ts`), JSON-LD (`src/lib/seo/jsonLd.ts`), `/robots.txt`, `/sitemap.xml`, and meaningful `not-found.tsx`. Production canonical origin: `https://printdesk.palnadu.dev`; Search Console uses DNS TXT verification.
   2. **Customer QR Storefront** (`/s/[shopSlug]`): `AppShell` without marketing navigation, permanent `noindex`, public shop identification only.
@@ -23,7 +23,7 @@
 
 - `packages/editor-core`: Pure browser-safe image editing state, 9-point freeform crop and perspective transform commands, background/color/sharpen adjustments, layout arrangement math, and undo/redo history (operator image editor only; no PDF editor).
 - `packages/print-engine`: Pure physical-dimension scaling, multi-photo sheet imposition, and cutting-guide geometry helpers (PDFs use standard original preview and native browser printing).
-- Application modules: customer file uploads, `Orders`/`OrderFiles`/`SavedLayouts`/`PrintEvents`/`OrderEvents`/`CleanupJobs` models, SSE live order stream, Konva/Canvas/MediaPipe image editor, standard PDF preview and native browser printing, and worker malware/expiry cleanup jobs.
+- Application modules: Phase 06C–06E customer upload/tracking APIs, malware scan & verified expiry worker, storefront UI (`/s/[shopSlug]` upload & `/track/[token]`), Phase 07 operator live orders & SSE dashboard, Phase 08 native PDF/image printing, `SavedLayouts`/`PrintEvents` models, and Phase 09 Konva/Canvas/MediaPipe image editor.
 
 ## 2. Dependency Boundaries
 
@@ -39,7 +39,7 @@
 - **Frontend**: `Page -> Component -> Hook -> API Client -> Shared Contracts`
 - **Backend**: `Route -> Validation -> Controller -> Service -> Repository -> Model`
 - **Worker**: `Job -> Service -> Repository / Storage Adapter`
-- **Future MongoDB Collections**: `backend` + `worker` will share `Orders`, `OrderFiles`, `SavedLayouts`, `CleanupJobs`, plus event logs (`PrintEvents`, `OrderEvents`).
+- **Shared Persistence & Future Data Ownership**: Authoritative Mongoose models/repositories shared by `backend` and `worker` (`UploadSessions`, `ShopCounters`, `Orders`, `OrderFiles`, `OrderEvents`, `CleanupJobs`) live in `packages/server-core/src/persistence/`. Auth/shop-only models (`Users`, `Shops`, `Memberships`, `OtpVerifications`, `Sessions`, `AuditLogs`) remain in `backend`. Future phases will add `SavedLayouts` and `PrintEvents`.
 
 ## 4. Storage, Auth, File Lifecycle & Security Boundaries
 
