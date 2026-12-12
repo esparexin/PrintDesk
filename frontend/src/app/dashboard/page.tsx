@@ -59,7 +59,11 @@ export default function DashboardPage() {
   }
 
   return (
-    <AppShell userEmail={auth.session.user.email} onLogout={() => void auth.logout()}>
+    <AppShell
+      contentWidth="wide"
+      userEmail={auth.session.user.email}
+      onLogout={() => void auth.logout()}
+    >
       <ShopWorkspaceView
         session={auth.session}
         authError={auth.error}

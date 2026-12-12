@@ -98,6 +98,42 @@ function matchesQueueFilter(
   );
 }
 
+/** Returns true only when selectedOrderId exists in the current queue items. */
+export function shouldRetainSelectedOrder(
+  items: readonly OperatorOrderSummaryDto[],
+  selectedOrderId: string | null,
+): boolean {
+  return selectedOrderId !== null && items.some((item) => item.id === selectedOrderId);
+}
+
+/** Reconciles an updated order against active filters, preserving valid items and total counts. */
+export function reconcileQueueOrderUpdate(
+  current: readonly OperatorOrderSummaryDto[],
+  totalCount: number,
+  filter: OperatorQueueFilterState,
+  incoming: OperatorOrderSummaryDto,
+): { items: OperatorOrderSummaryDto[]; total: number } {
+  const exists = current.some((item) => item.id === incoming.id);
+  const matches = matchesQueueFilter(incoming, filter);
+  if (exists && !matches) {
+    return {
+      items: current.filter((item) => item.id !== incoming.id),
+      total: Math.max(0, totalCount - 1),
+    };
+  }
+  if (!exists) {
+    if (!matches || filter.page !== 1) return { items: [...current], total: totalCount };
+    return {
+      items: [incoming, ...current].slice(0, filter.limit),
+      total: totalCount + 1,
+    };
+  }
+  return {
+    items: current.map((item) => (item.id === incoming.id ? incoming : item)),
+    total: totalCount,
+  };
+}
+
 /**
  * Reconciles incoming SSE order events into the visible queue without duplicate rows.
  */
@@ -133,12 +169,8 @@ export function applySseEventToQueue(
       newOrderReceived: true,
     };
   }
-  const updatedList = exists
-    ? current.map((item) => (item.id === incoming.id ? incoming : item))
-    : [...current];
   return {
-    items: updatedList.filter((item) => matchesQueueFilter(item, filter)),
-    total: totalCount,
+    ...reconcileQueueOrderUpdate(current, totalCount, filter, incoming),
     newOrderReceived: false,
   };
 }

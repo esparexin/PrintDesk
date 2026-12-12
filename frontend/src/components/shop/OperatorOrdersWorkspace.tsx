@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import { useOperatorOrders } from '../../hooks/useOperatorOrders';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderDetailPanel } from './OrderDetailPanel';
@@ -11,14 +12,31 @@ export interface OperatorOrdersWorkspaceProps {
 }
 
 /**
- * Primary operational Print Requests workspace combining live SSE queue and request inspection.
+ * Primary operational Print Requests workspace combining live SSE queue, mobile scroll memory, and inspection.
  */
 export function OperatorOrdersWorkspace({ shopId }: OperatorOrdersWorkspaceProps) {
   const vm = useOperatorOrders(shopId);
   const showingMobileDetail = Boolean(vm.selectedOrderId);
+  const savedScrollYRef = useRef(0);
+
+  function handleSelectOrder(orderId: string) {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !showingMobileDetail) {
+      savedScrollYRef.current = window.scrollY;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    void vm.selectOrder(orderId);
+  }
+
+  function handleBackToQueue() {
+    vm.clearSelection();
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      const targetY = savedScrollYRef.current;
+      requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: 'instant' }));
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {vm.actionBanner && (
         <StatusBanner tone={vm.actionBanner.tone} message={vm.actionBanner.message} />
       )}
@@ -38,7 +56,7 @@ export function OperatorOrdersWorkspace({ shopId }: OperatorOrdersWorkspaceProps
         />
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
         <div className={`lg:col-span-7 ${showingMobileDetail ? 'hidden lg:block' : 'block'}`}>
           <OrderQueueList
             items={vm.orders}
@@ -48,7 +66,7 @@ export function OperatorOrdersWorkspace({ shopId }: OperatorOrdersWorkspaceProps
             loading={vm.loadingList}
             error={vm.listError}
             nowMs={vm.nowMs}
-            onSelectOrder={(id) => void vm.selectOrder(id)}
+            onSelectOrder={handleSelectOrder}
             onPageChange={vm.goToPage}
             onRetry={vm.refreshAll}
             onResetFilters={() => {
@@ -58,7 +76,11 @@ export function OperatorOrdersWorkspace({ shopId }: OperatorOrdersWorkspaceProps
           />
         </div>
 
-        <div className={`lg:col-span-5 ${showingMobileDetail ? 'block' : 'hidden lg:block'}`}>
+        <div
+          className={`lg:sticky lg:top-4 lg:col-span-5 ${
+            showingMobileDetail ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <OrderDetailPanel
             order={vm.selectedOrder}
             selectedFileIds={vm.selectedFileIds}
@@ -67,7 +89,7 @@ export function OperatorOrdersWorkspace({ shopId }: OperatorOrdersWorkspaceProps
             error={vm.detailError}
             nowMs={vm.nowMs}
             getFileStreamUrl={vm.getFileStreamUrl}
-            onBackToQueue={vm.clearSelection}
+            onBackToQueue={handleBackToQueue}
             onRetryDetail={() => {
               if (vm.selectedOrderId) void vm.selectOrder(vm.selectedOrderId);
             }}

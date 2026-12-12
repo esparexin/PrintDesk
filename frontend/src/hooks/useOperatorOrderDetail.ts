@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
-  OperatorOrderDetailDto,
   OperatorOrderSseEvent,
   OperatorOrderSummaryDto,
   OrderStatus,
@@ -13,136 +12,129 @@ import {
   updateShopOrderStatus,
 } from '../lib/api/operatorOrders';
 import { classifyApiErrorKind, isRequestAbortedError } from '../lib/apiClient';
-import {
-  applySseEventToDetail,
-  toOperatorErrorMessage,
-  toggleAllCleanFileSelection,
-  toggleSingleFileSelection,
-} from '../lib/operatorOrderState';
+import * as detailState from '../lib/operatorDetailState';
+import * as opState from '../lib/operatorOrderState';
 import { resolveAuthOrUiError } from '../lib/sessionStore';
 
-/**
- * Manages active order detail inspection, clean-file multi-selection, and status transition updates.
- */
+/** Manages active order detail inspection with async race guards and cross-shop isolation. */
 export function useOperatorOrderDetail(
   shopId: string,
   onOrderUpdated: (updated: OperatorOrderSummaryDto) => void,
   onBanner: (banner: { tone: 'success' | 'error' | 'info'; message: string } | null) => void,
 ) {
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [selectedOrder, setSelectedOrder] = useState<OperatorOrderDetailDto | null>(null);
-  const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [mutatingStatus, setMutatingStatus] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
-
-  const activeShopRef = useRef(shopId);
+  const [state, setState] = useState(() => detailState.createInitialDetailState(shopId));
+  const shopRef = useRef(shopId);
+  const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const mutatingRef = useRef(false);
 
   useEffect(() => {
-    activeShopRef.current = shopId;
+    shopRef.current = shopId;
+    seqRef.current += 1;
+    mutatingRef.current = false;
     return () => abortRef.current?.abort();
   }, [shopId]);
 
+  const isSameShop = state.shopId === shopId;
+  const selectedOrderId = isSameShop ? state.orderId : null;
+  const selectedOrder = isSameShop && state.order?.shopId === shopId ? state.order : null;
+
   const selectOrder = useCallback(
     async (orderId: string) => {
-      const targetShopId = activeShopRef.current;
+      const targetShop = shopRef.current;
+      const seq = ++seqRef.current;
       abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
-      setSelectedOrderId(orderId);
-      setSelectedFileIds([]);
-      setDetailError(null);
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      setState((prev) => detailState.beginDetailSelection(prev, targetShop, orderId));
       onBanner(null);
-      setLoadingDetail(true);
       try {
-        const detail = await getShopOrderDetail(targetShopId, orderId, {
-          signal: controller.signal,
-        });
-        if (!controller.signal.aborted && activeShopRef.current === targetShopId) {
-          setSelectedOrder(detail);
-        }
+        const res = await getShopOrderDetail(targetShop, orderId, { signal: ctrl.signal });
+        if (ctrl.signal.aborted || seqRef.current !== seq || shopRef.current !== targetShop) return;
+        if (res.id !== orderId || res.shopId !== targetShop) return;
+        setState((prev) => detailState.resolveDetailLoadedState(prev, res));
       } catch (err) {
-        if (!isRequestAbortedError(err) && !controller.signal.aborted) {
+        if (!isRequestAbortedError(err) && !ctrl.signal.aborted && seqRef.current === seq) {
           const msg = resolveAuthOrUiError(
             err,
-            toOperatorErrorMessage(err, 'Unable to load request details.'),
+            opState.toOperatorErrorMessage(err, 'Unable to load request details.'),
           );
-          if (msg) setDetailError(msg);
+          setState((prev) => detailState.resolveDetailErrorState(prev, msg));
         }
-      } finally {
-        if (!controller.signal.aborted) setLoadingDetail(false);
       }
     },
     [onBanner],
   );
 
   const clearSelection = useCallback(() => {
+    seqRef.current += 1;
     abortRef.current?.abort();
-    setSelectedOrderId(null);
-    setSelectedOrder(null);
-    setSelectedFileIds([]);
-    setDetailError(null);
+    setState(detailState.createInitialDetailState(shopRef.current));
   }, []);
-
-  const toggleFileSelection = useCallback((fileId: string) => {
-    setSelectedFileIds((prev) => toggleSingleFileSelection(prev, fileId));
-  }, []);
-
-  const toggleAllEligibleFiles = useCallback(() => {
-    setSelectedFileIds((prev) => toggleAllCleanFileSelection(selectedOrder, prev, Date.now()));
-  }, [selectedOrder]);
 
   const updateStatus = useCallback(
     async (toStatus: OrderStatus) => {
       if (!selectedOrder || mutatingRef.current) return;
-      const targetShopId = activeShopRef.current;
+      const targetShop = shopRef.current;
+      const targetOrderId = selectedOrder.id;
+      const seq = seqRef.current;
       mutatingRef.current = true;
-      setMutatingStatus(true);
+      setState((prev) => ({ ...prev, mutating: true }));
       onBanner(null);
       try {
-        const updated = await updateShopOrderStatus(targetShopId, selectedOrder.id, toStatus);
-        setSelectedOrder((prev) =>
-          prev && prev.id === updated.id ? { ...prev, ...updated } : prev,
-        );
+        const updated = await updateShopOrderStatus(targetShop, targetOrderId, toStatus);
+        if (shopRef.current !== targetShop || seqRef.current !== seq) return;
+        setState((prev) => detailState.applyDetailUpdatedSummary(prev, updated));
         onOrderUpdated(updated);
         onBanner({ tone: 'success', message: `${updated.orderNumber} updated.` });
       } catch (err) {
-        if (classifyApiErrorKind(err) === 'conflict') void selectOrder(selectedOrder.id);
+        if (shopRef.current !== targetShop) return;
+        if (classifyApiErrorKind(err) === 'conflict') void selectOrder(targetOrderId);
         const msg = resolveAuthOrUiError(
           err,
-          toOperatorErrorMessage(err, 'Unable to update status.'),
+          opState.toOperatorErrorMessage(err, 'Unable to update status.'),
         );
         if (msg) onBanner({ tone: 'error', message: msg });
       } finally {
         mutatingRef.current = false;
-        setMutatingStatus(false);
+        setState((prev) => ({ ...prev, mutating: false }));
       }
     },
     [onBanner, onOrderUpdated, selectOrder, selectedOrder],
   );
 
-  const reconcileDetailEvent = useCallback((event: OperatorOrderSseEvent) => {
-    setSelectedOrder((prev) => applySseEventToDetail(prev, event));
-  }, []);
-
   return {
     selectedOrderId,
     selectedOrder,
-    selectedFileIds,
-    loadingDetail,
-    mutatingStatus,
-    detailError,
+    selectedFileIds: isSameShop ? state.selectedFileIds : [],
+    loadingDetail: isSameShop ? state.loading : false,
+    mutatingStatus: isSameShop ? state.mutating : false,
+    detailError: isSameShop ? state.error : null,
     selectOrder,
     clearSelection,
-    toggleFileSelection,
-    toggleAllEligibleFiles,
+    toggleFileSelection: useCallback((fid: string) => {
+      setState((p) => ({
+        ...p,
+        selectedFileIds: opState.toggleSingleFileSelection(p.selectedFileIds, fid),
+      }));
+    }, []),
+    toggleAllEligibleFiles: useCallback(() => {
+      setState((p) => ({
+        ...p,
+        selectedFileIds: opState.toggleAllCleanFileSelection(
+          selectedOrder,
+          p.selectedFileIds,
+          Date.now(),
+        ),
+      }));
+    }, [selectedOrder]),
     updateStatus,
-    reconcileDetailEvent,
+    reconcileDetailEvent: useCallback((ev: OperatorOrderSseEvent) => {
+      setState((p) => ({ ...p, order: opState.applySseEventToDetail(p.order, ev) }));
+    }, []),
     getFileStreamUrl: useCallback(
-      (fileId: string) =>
-        selectedOrder ? buildOperatorOrderFileStreamUrl(shopId, selectedOrder.id, fileId) : '',
+      (fid: string) =>
+        selectedOrder ? buildOperatorOrderFileStreamUrl(shopId, selectedOrder.id, fid) : '',
       [selectedOrder, shopId],
     ),
   };
