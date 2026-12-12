@@ -1,0 +1,33 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { OrderTrackingView } from '../../../components/storefront/OrderTrackingView';
+import { AppShell } from '../../../components/ui/AppShell';
+import { ErrorStatePanel } from '../../../components/ui/ErrorStatePanel';
+import { LoadingState } from '../../../components/ui/LoadingState';
+import { useOrderTracking } from '../../../hooks/useOrderTracking';
+
+export default function CustomerOrderTrackingPage() {
+  const params = useParams<{ trackingToken: string }>();
+  const trackingToken = typeof params.trackingToken === 'string' ? params.trackingToken : '';
+  const { order, loading, refreshing, error, nowMs, refresh } = useOrderTracking(trackingToken);
+
+  return (
+    <AppShell>
+      <div className="mx-auto w-full max-w-lg">
+        {loading && <LoadingState message="Loading your print order status..." />}
+        {!loading && error && (
+          <ErrorStatePanel title="Order tracking unavailable" message={error} onRetry={refresh} />
+        )}
+        {!loading && order && (
+          <OrderTrackingView
+            order={order}
+            nowMs={nowMs}
+            refreshing={refreshing}
+            onRefresh={refresh}
+          />
+        )}
+      </div>
+    </AppShell>
+  );
+}

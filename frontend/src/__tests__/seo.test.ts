@@ -14,6 +14,7 @@ import { metadata as dashboardMetadata } from '../app/dashboard/layout';
 import { metadata as loginMetadata } from '../app/login/layout';
 import { metadata as registerMetadata } from '../app/register/layout';
 import { metadata as storefrontMetadata } from '../app/s/[shopSlug]/layout';
+import { metadata as trackMetadata } from '../app/track/[trackingToken]/layout';
 import {
   isProductionIndexingAllowed,
   resolveCanonicalOrigin,
@@ -73,6 +74,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(registerMetadata.robots).toEqual({ index: false, follow: false });
     expect(dashboardMetadata.robots).toEqual({ index: false, follow: false });
     expect(storefrontMetadata.robots).toEqual({ index: false, follow: false });
+    expect(trackMetadata.robots).toEqual({ index: false, follow: false });
   });
 
   it('generates accurate sitemap and robots rules excluding private and deferred routes', () => {
@@ -87,7 +89,9 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     ]);
     for (const entry of entries) {
       expect(entry.lastModified).toBeUndefined();
-      expect(entry.url).not.toMatch(/\/(login|register|dashboard|s\/|contact|privacy|terms)/);
+      expect(entry.url).not.toMatch(
+        /\/(login|register|dashboard|s\/|track\/|contact|privacy|terms)/,
+      );
     }
 
     const localRobots = robots();

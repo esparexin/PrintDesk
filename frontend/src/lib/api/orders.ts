@@ -1,0 +1,148 @@
+import {
+  ORDER_ROUTES,
+  type CreateOrderInput,
+  type CreateOrderResponse,
+  type InitUploadGrantDto,
+  type InitUploadSessionInput,
+  type InitUploadSessionResponse,
+  type PublicOrderTrackingDto,
+} from '@printdesk/contracts';
+import { ApiClientError, apiRequest, interpolateRoutePath } from '../apiClient';
+
+export interface PresignedUploadRequest {
+  grant: InitUploadGrantDto;
+  file: Blob;
+  signal?: AbortSignal | undefined;
+  timeoutMs?: number | undefined;
+  onProgress?: ((percent: number) => void) | undefined;
+}
+
+export type PresignedUploadTransport = (request: PresignedUploadRequest) => Promise<void>;
+
+const DEFAULT_UPLOAD_TIMEOUT_MS = 60_000;
+
+/**
+ * Initiates a temporary upload session and returns presigned S3 upload grants.
+ */
+export function initCustomerUploadSession(
+  shopSlug: string,
+  input: InitUploadSessionInput,
+  options?: { signal?: AbortSignal },
+): Promise<InitUploadSessionResponse> {
+  return apiRequest<InitUploadSessionResponse>(
+    interpolateRoutePath(ORDER_ROUTES.initUpload, { shopSlug }),
+    { method: 'POST', body: input, signal: options?.signal },
+  );
+}
+
+/**
+ * Finalizes staging verification and automatically creates the customer's print request.
+ */
+export function createCustomerOrder(
+  shopSlug: string,
+  input: CreateOrderInput,
+  options?: { signal?: AbortSignal },
+): Promise<CreateOrderResponse> {
+  return apiRequest<CreateOrderResponse>(
+    interpolateRoutePath(ORDER_ROUTES.createOrder, { shopSlug }),
+    { method: 'POST', body: input, signal: options?.signal },
+  );
+}
+
+/**
+ * Fetches private order tracking details without client deduplication or caching of tokens.
+ */
+export function getTrackedOrder(
+  trackingToken: string,
+  options?: { signal?: AbortSignal },
+): Promise<PublicOrderTrackingDto> {
+  return apiRequest<PublicOrderTrackingDto>(
+    interpolateRoutePath(ORDER_ROUTES.trackOrder, { trackingToken }),
+    { signal: options?.signal, dedupe: false },
+  );
+}
+
+/**
+ * Uploads one file directly to a server-signed URL with accurate byte progress and cancellation.
+ */
+export const uploadFileToPresignedUrl: PresignedUploadTransport = ({
+  grant,
+  file,
+  signal,
+  timeoutMs = DEFAULT_UPLOAD_TIMEOUT_MS,
+  onProgress,
+}) => {
+  if (signal?.aborted) {
+    return Promise.reject(new ApiClientError(0, 'ABORTED', 'Upload cancelled.'));
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+
+    const finishError = (error: ApiClientError) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      reject(error);
+    };
+
+    const onAbort = () => {
+      xhr.abort();
+      finishError(new ApiClientError(0, 'ABORTED', 'Upload cancelled.'));
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    xhr.open('PUT', grant.uploadUrl, true);
+    xhr.timeout = Math.max(1000, timeoutMs);
+
+    for (const [headerName, headerValue] of Object.entries(grant.requiredHeaders)) {
+      xhr.setRequestHeader(headerName, headerValue);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable || event.total <= 0) return;
+      onProgress?.(Math.min(100, Math.max(0, Math.round((event.loaded / event.total) * 100))));
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener('abort', onAbort);
+        onProgress?.(100);
+        resolve();
+        return;
+      }
+      if (xhr.status === 403 || xhr.status === 409 || xhr.status === 412) {
+        finishError(
+          new ApiClientError(
+            xhr.status,
+            'CONFLICT',
+            'Upload link expired or conflicted. Retry to request a fresh upload link.',
+          ),
+        );
+        return;
+      }
+      finishError(
+        new ApiClientError(
+          xhr.status || 503,
+          'SERVICE_UNAVAILABLE',
+          'File upload could not be completed. Please retry this file.',
+        ),
+      );
+    };
+
+    xhr.ontimeout = () => {
+      finishError(new ApiClientError(0, 'TIMEOUT', 'File upload timed out. Please retry.'));
+    };
+
+    xhr.onerror = () => {
+      finishError(
+        new ApiClientError(0, 'NETWORK_ERROR', 'Network error while uploading file. Please retry.'),
+      );
+    };
+
+    xhr.send(file);
+  });
+};
