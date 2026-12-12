@@ -64,4 +64,5 @@
 - Block new access, saves, and print requests and lock active editors at expiry.
 - Never persist private customer images in `localStorage`, `IndexedDB`, Service Worker caches, or persistent browser storage; cancel pending jobs and purge in-memory/temporary object URLs, bitmaps, and image caches on editor close or order expiry.
 - Version-aware verified deletion across originals, previews, staging uploads, added images, generated outputs, and saved layouts, retrying failures until deletion is verified before discarding cleanup references (with S3 lifecycle rules as secondary safeguards only).
+- Keep operator/editor/customer UI branding (`PrintDesk · Powered by Palnadu.dev` linking safely to `https://palnadu.dev`) strictly outside customer print output: never add watermarks or branding to printed documents, original uploaded files, exported PDFs, printed photos, or generated passport photo sheets.
 - Minimal pickup metadata retention requires separate owner confirmation. MongoDB TTL must not be the sole expiry enforcement mechanism. Limitations of previously downloaded/locally saved files must be documented.

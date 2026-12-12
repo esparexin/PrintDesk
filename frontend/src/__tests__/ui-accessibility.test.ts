@@ -46,6 +46,19 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
     expect(shellHtml).toContain('height="136"');
     expect(shellHtml).toContain('owner@sunrise.test');
     expect(shellHtml).toContain('Sign out');
+    expect(shellHtml).toContain('data-brand-footer="workspace"');
+    expect(shellHtml).toContain('href="https://palnadu.dev"');
+    expect(shellHtml).toContain('referrerPolicy="no-referrer"');
+
+    const customerShellHtml = renderToStaticMarkup(
+      createElement(AppShell, { footerVariant: 'customer' }, 'Storefront body'),
+    );
+    expect(customerShellHtml).toContain('data-brand-footer="customer"');
+    expect(customerShellHtml).toContain('Powered by');
+    expect(customerShellHtml).toContain('Palnadu.dev');
+    expect(customerShellHtml).toContain('rel="noopener noreferrer"');
+    expect(customerShellHtml).toContain('referrerPolicy="no-referrer"');
+    expect(customerShellHtml.match(/<footer\b/g)).toHaveLength(1);
     const icons = ROOT_LAYOUT_METADATA.icons as {
       icon: Array<{ url: string; sizes?: string }>;
       apple: Array<{ url: string; sizes?: string }>;

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BRANDING_ASSETS, BRANDING_METRICS } from '../../lib/branding';
 import { SITE_CONFIG } from '../../lib/seo/config';
 import { FOOTER_COLUMNS } from '../../lib/site/navigation';
+import { BrandAttributionFooter } from '../ui/BrandAttributionFooter';
 
 /**
  * Centralized responsive public website footer omitting unpublished Contact/Legal links.
@@ -49,12 +50,7 @@ export function MarketingFooter() {
         </div>
       </div>
 
-      <div className="border-t border-[var(--color-border-subtle)] bg-[var(--color-canvas)]">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[var(--color-text-secondary)] sm:px-6">
-          <span>PrintDesk — {SITE_CONFIG.tagline}</span>
-          <span>Browser-based printing software</span>
-        </div>
-      </div>
+      <BrandAttributionFooter variant="marketing" asBar />
     </footer>
   );
 }
