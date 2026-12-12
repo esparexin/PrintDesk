@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadGovernanceConfig, walkMatchingFiles } from './lib/governance.mjs';
@@ -24,13 +25,48 @@ const credentialPatterns = [
   /AKIA[0-9A-Z]{16}/,
 ];
 
+function getGitSets() {
+  try {
+    execFileSync('git', ['-C', rootDir, 'rev-parse', '--is-inside-work-tree'], { stdio: 'ignore' });
+    const tracked = new Set(
+      execFileSync('git', ['-C', rootDir, 'ls-files'], { encoding: 'utf8' })
+        .split('\n')
+        .filter(Boolean),
+    );
+    const staged = new Set(
+      execFileSync('git', ['-C', rootDir, 'diff', '--cached', '--name-only'], { encoding: 'utf8' })
+        .split('\n')
+        .filter(Boolean),
+    );
+    return { inGit: true, tracked, staged };
+  } catch {
+    return { inGit: false, tracked: new Set(), staged: new Set() };
+  }
+}
+
+function isGitIgnored(relPath) {
+  try {
+    execFileSync('git', ['-C', rootDir, 'check-ignore', '-q', '--', relPath], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const gitState = getGitSets();
 const files = walkMatchingFiles(rootDir, excludedDirs, () => true);
 
 for (const fullPath of files) {
   const rel = path.relative(rootDir, fullPath).split(path.sep).join('/');
   const base = path.basename(rel);
   if (base === '.env' || (base.startsWith('.env.') && base !== '.env.example')) {
-    errors.push(`Committed or local environment secret file not allowed: ${rel}`);
+    if (!gitState.inGit) {
+      errors.push(`Environment secret file not allowed outside ignored git repo: ${rel}`);
+    } else if (gitState.tracked.has(rel) || gitState.staged.has(rel)) {
+      errors.push(`Tracked or staged environment secret file prohibited: ${rel}`);
+    } else if (!isGitIgnored(rel)) {
+      errors.push(`Unignored environment secret file prohibited: ${rel}`);
+    }
     continue;
   }
 

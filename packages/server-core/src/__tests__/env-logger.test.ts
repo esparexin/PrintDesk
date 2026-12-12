@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AppError,
   createLogger,
+  loadRootEnv,
   parseBackendEnv,
   parseCloudinaryEnv,
   parseMsg91Env,
@@ -45,6 +49,14 @@ describe('server-core env and logging', () => {
     });
     expect(renderFallback.port).toBe(10000);
     expect(renderFallback.logLevel).toBe('info');
+
+    const cloudEnv = parseCloudinaryEnv({
+      CLOUDINARY_CLOUD_NAME: 'demo',
+      CLOUDINARY_API_KEY: 'key',
+      CLOUDINARY_API_SECRET: 'secret',
+      CLOUDINARY_FOLDER: 'printdesk',
+    });
+    expect(cloudEnv.folder).toBe('printdesk');
   });
 
   it('rejects missing or invalid configurations with sanitized errors', () => {
@@ -65,6 +77,14 @@ describe('server-core env and logging', () => {
     }
 
     expect(() => parseCloudinaryEnv({})).toThrowError(AppError);
+    expect(() =>
+      parseCloudinaryEnv({
+        CLOUDINARY_CLOUD_NAME: 'demo',
+        CLOUDINARY_API_KEY: 'key',
+        CLOUDINARY_API_SECRET: 'secret',
+        CLOUDINARY_FOLDER: '../escape',
+      }),
+    ).toThrowError(AppError);
     expect(() =>
       parseMsg91Env({
         MSG91_AUTH_KEY: 'key',
@@ -103,5 +123,48 @@ describe('server-core env and logging', () => {
     spy.mockRestore();
     expect(written).toContain('[REDACTED]');
     expect(written).not.toContain('fixture');
+  });
+
+  describe('root .env loading', () => {
+    const origNodeEnv = process.env['NODE_ENV'];
+    const origPort = process.env['BACKEND_PORT'];
+    const origFolder = process.env['CLOUDINARY_FOLDER'];
+
+    afterEach(() => {
+      process.env['NODE_ENV'] = origNodeEnv;
+      if (origPort === undefined) delete process.env['BACKEND_PORT'];
+      else process.env['BACKEND_PORT'] = origPort;
+      if (origFolder === undefined) delete process.env['CLOUDINARY_FOLDER'];
+      else process.env['CLOUDINARY_FOLDER'] = origFolder;
+    });
+
+    it('loads root .env in development without overwriting pre-set env vars and skips in test/prod', () => {
+      const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'printdesk-env-'));
+      try {
+        const backendDir = path.join(tmpRoot, 'backend');
+        fs.mkdirSync(backendDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(tmpRoot, 'package.json'),
+          JSON.stringify({ workspaces: ['backend'] }),
+        );
+        fs.writeFileSync(
+          path.join(tmpRoot, '.env'),
+          'BACKEND_PORT=4000\nCLOUDINARY_FOLDER=printdesk\n',
+        );
+
+        expect(loadRootEnv(backendDir)).toBeNull();
+
+        process.env['NODE_ENV'] = 'development';
+        process.env['BACKEND_PORT'] = '9999';
+        delete process.env['CLOUDINARY_FOLDER'];
+
+        const loadedPath = loadRootEnv(backendDir);
+        expect(loadedPath).toBe(path.join(tmpRoot, '.env'));
+        expect(process.env['BACKEND_PORT']).toBe('9999');
+        expect(process.env['CLOUDINARY_FOLDER']).toBe('printdesk');
+      } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+      }
+    });
   });
 });

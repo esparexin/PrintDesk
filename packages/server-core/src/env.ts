@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import { AppError } from './errors.js';
 import type { LogLevel } from './logger.js';
@@ -14,6 +16,13 @@ const MongoUriSchema = z
 
 const NonEmptyStringSchema = z.string().trim().min(1);
 
+const CloudinaryFolderSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-zA-Z0-9_-]{1,64}(?:\/[a-zA-Z0-9_-]{1,64})*$/, {
+    message: 'must be a valid Cloudinary folder path',
+  });
+
 const BooleanFlagSchema = z
   .enum(['true', 'false', '1', '0'])
   .default('false')
@@ -22,6 +31,45 @@ const BooleanFlagSchema = z
 function optionalTrimmed(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
+}
+
+function normalizeOptionalFields(
+  raw: Record<string, string | undefined>,
+  keys: readonly string[],
+): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = { ...raw };
+  for (const key of keys) {
+    out[key] = optionalTrimmed(raw[key]);
+  }
+  return out;
+}
+
+/**
+ * Loads the monorepo root .env file during local development without overriding existing env vars.
+ */
+export function loadRootEnv(startDir: string = process.cwd()): string | null {
+  const nodeEnv = optionalTrimmed(process.env['NODE_ENV']);
+  if (nodeEnv === 'production' || nodeEnv === 'test') {
+    return null;
+  }
+
+  let currentDir = path.resolve(startDir);
+  for (let depth = 0; depth < 6; depth += 1) {
+    const candidateEnv = path.join(currentDir, '.env');
+    const candidatePkg = path.join(currentDir, 'package.json');
+    if (fs.existsSync(candidateEnv) && fs.existsSync(candidatePkg)) {
+      const pkg = JSON.parse(fs.readFileSync(candidatePkg, 'utf8')) as { workspaces?: unknown };
+      if (Array.isArray(pkg.workspaces)) {
+        process.loadEnvFile(candidateEnv);
+        return candidateEnv;
+      }
+    }
+    const parentDir = path.dirname(currentDir);
+    if (parentDir === currentDir) break;
+    currentDir = parentDir;
+  }
+
+  return null;
 }
 
 function parseSchema<T extends z.ZodType>(
@@ -94,13 +142,8 @@ export interface BackendEnv {
 
 export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env): BackendEnv {
   const normalized = {
-    NODE_ENV: optionalTrimmed(raw['NODE_ENV']),
-    LOG_LEVEL: optionalTrimmed(raw['LOG_LEVEL']),
+    ...normalizeOptionalFields(raw, ['NODE_ENV', 'LOG_LEVEL', 'TRUST_PROXY']),
     BACKEND_PORT: optionalTrimmed(raw['BACKEND_PORT']) ?? optionalTrimmed(raw['PORT']),
-    FRONTEND_ORIGIN: raw['FRONTEND_ORIGIN'],
-    TRUST_PROXY: optionalTrimmed(raw['TRUST_PROXY']),
-    MONGODB_URI: raw['MONGODB_URI'],
-    MONGODB_DB_NAME: raw['MONGODB_DB_NAME'],
   };
   const parsed = parseSchema(BackendEnvSchema, normalized, 'backend');
   return {
@@ -133,18 +176,13 @@ export interface WorkerEnv {
 }
 
 export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env): WorkerEnv {
-  const parsed = parseSchema(
-    WorkerEnvSchema,
-    {
-      NODE_ENV: optionalTrimmed(raw['NODE_ENV']),
-      LOG_LEVEL: optionalTrimmed(raw['LOG_LEVEL']),
-      MONGODB_URI: raw['MONGODB_URI'],
-      MONGODB_DB_NAME: raw['MONGODB_DB_NAME'],
-      WORKER_CONCURRENCY: optionalTrimmed(raw['WORKER_CONCURRENCY']),
-      WORKER_POLL_INTERVAL_MS: optionalTrimmed(raw['WORKER_POLL_INTERVAL_MS']),
-    },
-    'worker',
-  );
+  const normalized = normalizeOptionalFields(raw, [
+    'NODE_ENV',
+    'LOG_LEVEL',
+    'WORKER_CONCURRENCY',
+    'WORKER_POLL_INTERVAL_MS',
+  ]);
+  const parsed = parseSchema(WorkerEnvSchema, normalized, 'worker');
   return {
     nodeEnv: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL,
@@ -159,12 +197,14 @@ const CloudinaryEnvSchema = z.object({
   CLOUDINARY_CLOUD_NAME: NonEmptyStringSchema,
   CLOUDINARY_API_KEY: NonEmptyStringSchema,
   CLOUDINARY_API_SECRET: NonEmptyStringSchema,
+  CLOUDINARY_FOLDER: CloudinaryFolderSchema,
 });
 
 export interface CloudinaryEnv {
   cloudName: string;
   apiKey: string;
   apiSecret: string;
+  folder: string;
 }
 
 export function parseCloudinaryEnv(raw: NodeJS.ProcessEnv = process.env): CloudinaryEnv {
@@ -173,6 +213,7 @@ export function parseCloudinaryEnv(raw: NodeJS.ProcessEnv = process.env): Cloudi
     cloudName: parsed.CLOUDINARY_CLOUD_NAME,
     apiKey: parsed.CLOUDINARY_API_KEY,
     apiSecret: parsed.CLOUDINARY_API_SECRET,
+    folder: parsed.CLOUDINARY_FOLDER,
   };
 }
 
@@ -195,10 +236,7 @@ export interface Msg91Env {
 export function parseMsg91Env(raw: NodeJS.ProcessEnv = process.env): Msg91Env {
   const parsed = parseSchema(
     Msg91EnvSchema,
-    {
-      ...raw,
-      MSG91_SENDER_NAME: optionalTrimmed(raw['MSG91_SENDER_NAME']),
-    },
+    normalizeOptionalFields(raw, ['MSG91_SENDER_NAME']),
     'msg91',
   );
   return {
