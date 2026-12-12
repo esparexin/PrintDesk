@@ -1,7 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUTH_ROUTES, type AuthSessionResponse, type ShopDetailDto } from '@printdesk/contracts';
+import {
+  AUTH_ROUTES,
+  ORDER_ROUTES,
+  type AuthSessionResponse,
+  type ShopDetailDto,
+} from '@printdesk/contracts';
 import { HeaderAuthActions } from '../components/marketing/HeaderAuthActions';
 import { MobileNavDrawer } from '../components/marketing/MobileNavDrawer';
 import { getPublicShop, getShopDetail } from '../lib/api/shops';
@@ -198,24 +203,31 @@ describe('frontend centralized request lifecycle and session store', () => {
     unsubscribe();
   });
 
-  it('renders desktop and mobile marketing auth actions consistently from shared auth state', () => {
-    const anonDesktop = renderToStaticMarkup(
-      createElement(HeaderAuthActions, { authenticated: false }),
-    );
-    const authDesktop = renderToStaticMarkup(
-      createElement(HeaderAuthActions, { authenticated: true }),
-    );
-    const anonMobile = renderToStaticMarkup(
-      createElement(MobileNavDrawer, { authenticated: false }),
-    );
-    const authMobile = renderToStaticMarkup(
-      createElement(MobileNavDrawer, { authenticated: true }),
-    );
+  it('renders marketing auth actions cleanly and never caches private tracking tokens sequentially', async () => {
+    const html = (comp: typeof HeaderAuthActions | typeof MobileNavDrawer, auth: boolean) =>
+      renderToStaticMarkup(createElement(comp, { authenticated: auth }));
 
-    expect(anonDesktop).toContain('Login');
-    expect(anonDesktop).toContain('Register Free');
-    expect(authDesktop).toContain('Open Dashboard');
-    expect(anonMobile).toContain('Register Free');
-    expect(authMobile).toContain('Dashboard');
+    expect(html(HeaderAuthActions, false)).toContain('Login');
+    expect(html(HeaderAuthActions, false)).toContain('Register Free');
+    expect(html(HeaderAuthActions, true)).toContain('Open Dashboard');
+    expect(html(MobileNavDrawer, false)).toContain('Register Free');
+    expect(html(MobileNavDrawer, true)).toContain('Dashboard');
+
+    let seq = 0;
+    const path = ORDER_ROUTES.trackOrder.replace(':trackingToken', 'tok_secret_32_chars');
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      seq += 1;
+      expect(String(input)).toContain(path);
+      return new Response(JSON.stringify({ status: seq === 1 ? 'RECEIVED' : 'READY_FOR_PICKUP' }), {
+        status: 200,
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const first = await apiRequest<{ status: string }>(path);
+    const second = await apiRequest<{ status: string }>(path);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(first.status).toBe('RECEIVED');
+    expect(second.status).toBe('READY_FOR_PICKUP');
   });
 });
