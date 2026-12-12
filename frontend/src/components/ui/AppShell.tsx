@@ -1,32 +1,48 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { BRANDING_ASSETS, BRANDING_METRICS } from '../../lib/branding';
 import { Button } from './Button';
 
 export interface AppShellProps {
   title?: string;
+  brandVariant?: 'header' | 'mark';
   userEmail?: string | null;
   onLogout?: () => void;
   children?: ReactNode;
 }
 
 /**
- * Shared Studio Paper application shell ensuring 44px touch targets and overflow-free layout.
+ * Shared Studio Paper application shell ensuring 44px touch targets and official PrintDesk branding.
  */
-export function AppShell({ title = 'PrintDesk', userEmail, onLogout, children }: AppShellProps) {
+export function AppShell({
+  title = 'PrintDesk',
+  brandVariant = 'header',
+  userEmail,
+  onLogout,
+  children,
+}: AppShellProps) {
+  const isMark = brandVariant === 'mark';
+  const metrics = isMark ? BRANDING_METRICS.mark : BRANDING_METRICS.header;
+  const assetSrc = isMark ? BRANDING_ASSETS.markSvg : BRANDING_ASSETS.headerSvg;
+
   return (
     <div className="min-h-screen bg-[var(--color-canvas)]">
       <header className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-2.5 rounded-[var(--radius-md)] px-1 text-base font-semibold tracking-tight text-[var(--color-text-primary)]"
+            className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-1"
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0" fill="none">
-              <rect width="24" height="24" rx="5" fill="#18181b" />
-              <path d="M7 5.5h7l3 3v10H7v-13z" fill="#ffffff" />
-              <path d="M14 5.5v3h3" fill="#1d4ed8" />
-            </svg>
-            <span>{title}</span>
+            <Image
+              src={assetSrc}
+              alt={title}
+              width={metrics.width}
+              height={metrics.height}
+              unoptimized
+              priority
+              className={isMark ? 'h-8 w-8' : 'h-8 w-auto'}
+            />
           </Link>
 
           {userEmail && (

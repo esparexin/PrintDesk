@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShopDetailDto } from '@printdesk/contracts';
+import { metadata } from '../app/layout';
 import { LoginOtpForm } from '../components/auth/LoginOtpForm';
 import { MemberManager } from '../components/shop/MemberManager';
 import { ShopQrCard } from '../components/shop/ShopQrCard';
@@ -10,6 +11,7 @@ import { AppShell } from '../components/ui/AppShell';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { FormField } from '../components/ui/FormField';
 import { SelectField } from '../components/ui/SelectField';
+import { BRANDING_ASSETS } from '../lib/branding';
 
 const noop = () => undefined;
 const asyncOk = async () => 'ok' as const;
@@ -39,8 +41,23 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
       createElement(AppShell, { userEmail: 'owner@sunrise.test', onLogout: noop }, 'Body'),
     );
     expect(shellHtml).toContain('min-h-11');
+    expect(shellHtml).toContain(BRANDING_ASSETS.headerSvg);
+    expect(shellHtml).toContain('width="529"');
+    expect(shellHtml).toContain('height="136"');
     expect(shellHtml).toContain('owner@sunrise.test');
     expect(shellHtml).toContain('Sign out');
+
+    const markShellHtml = renderToStaticMarkup(
+      createElement(AppShell, { brandVariant: 'mark' }, 'Home'),
+    );
+    expect(markShellHtml).toContain(BRANDING_ASSETS.markSvg);
+    expect(metadata.icons).toMatchObject({
+      icon: [
+        { url: BRANDING_ASSETS.markSvg, type: 'image/svg+xml' },
+        { url: BRANDING_ASSETS.faviconPng, type: 'image/png', sizes: '32x32' },
+      ],
+      apple: [{ url: BRANDING_ASSETS.appleTouchIconPng, type: 'image/png', sizes: '180x180' }],
+    });
 
     const fieldHtml = renderToStaticMarkup(
       createElement(FormField, {
