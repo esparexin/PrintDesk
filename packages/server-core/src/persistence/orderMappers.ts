@@ -35,6 +35,10 @@ export function mapOrderFile(doc: OrderFileDocument): OrderFileRecord {
     eTag: doc.eTag,
     versionId: doc.versionId,
     scanStatus: doc.scanStatus,
+    scanAttempts: doc.scanAttempts ?? 0,
+    scanClaimToken: doc.scanClaimToken ?? null,
+    scanLeaseUntil: doc.scanLeaseUntil ?? null,
+    nextScanRetryAt: doc.nextScanRetryAt ?? null,
     failureReason: doc.failureReason,
     createdAt: doc.createdAt,
   };

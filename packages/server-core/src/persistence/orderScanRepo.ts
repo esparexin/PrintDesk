@@ -15,6 +15,8 @@ export const mongoOrderEventAndScanMethods: Pick<
   | 'transitionOrderStatusScoped'
   | 'listOrderEventsScoped'
   | 'listPendingScanFiles'
+  | 'claimPendingScanFileAtomically'
+  | 'recordFileScanRetry'
   | 'updateFileScanOutcome'
 > = {
   async transitionOrderStatusScoped(input) {
@@ -67,18 +69,84 @@ export const mongoOrderEventAndScanMethods: Pick<
     return docs.map(mapOrderFile);
   },
 
+  async claimPendingScanFileAtomically(input) {
+    const doc = await OrderFileModel.findOneAndUpdate(
+      {
+        scanStatus: 'PENDING_SCAN',
+        $and: [
+          { $or: [{ nextScanRetryAt: null }, { nextScanRetryAt: { $lte: input.now } }] },
+          { $or: [{ scanLeaseUntil: null }, { scanLeaseUntil: { $lte: input.now } }] },
+        ],
+      },
+      {
+        $set: {
+          scanClaimToken: input.claimToken,
+          scanLeaseUntil: input.leaseUntil,
+        },
+      },
+      { sort: { createdAt: 1, _id: 1 }, returnDocument: 'after' },
+    ).lean<OrderFileDocument | null>();
+    return doc ? mapOrderFile(doc) : null;
+  },
+
+  async recordFileScanRetry(input) {
+    if (!Types.ObjectId.isValid(input.fileId) || !Types.ObjectId.isValid(input.shopId)) {
+      return 'CLAIM_LOST';
+    }
+    const updated = await OrderFileModel.findOneAndUpdate(
+      {
+        _id: new Types.ObjectId(input.fileId),
+        shopId: new Types.ObjectId(input.shopId),
+        scanStatus: 'PENDING_SCAN',
+        scanClaimToken: input.claimToken,
+      },
+      {
+        $inc: { scanAttempts: 1 },
+        $set: {
+          scanClaimToken: null,
+          scanLeaseUntil: null,
+          nextScanRetryAt: input.nextRetryAt,
+          failureReason: input.failureReason,
+        },
+      },
+      { returnDocument: 'after' },
+    ).lean<OrderFileDocument | null>();
+    if (!updated) return 'CLAIM_LOST';
+    if ((updated.scanAttempts ?? 0) >= input.maxAttempts) {
+      await OrderFileModel.updateOne(
+        { _id: updated._id, scanStatus: 'PENDING_SCAN' },
+        { $set: { scanStatus: 'FAILED', nextScanRetryAt: null } },
+      );
+      return 'EXHAUSTED';
+    }
+    return 'RETRY_SCHEDULED';
+  },
+
   async updateFileScanOutcome(input) {
     if (!Types.ObjectId.isValid(input.fileId) || !Types.ObjectId.isValid(input.shopId)) {
       return null;
     }
-    const patch: Record<string, unknown> = { scanStatus: input.scanStatus };
+    const patch: Record<string, unknown> = {
+      scanStatus: input.scanStatus,
+      scanClaimToken: null,
+      scanLeaseUntil: null,
+      nextScanRetryAt: null,
+    };
     if (input.stage !== undefined) patch['stage'] = input.stage;
     if (input.storageKey !== undefined) patch['storageKey'] = input.storageKey;
     if (input.stagingKey !== undefined) patch['stagingKey'] = input.stagingKey;
     if (input.failureReason !== undefined) patch['failureReason'] = input.failureReason;
 
+    const filter: Record<string, unknown> = {
+      _id: new Types.ObjectId(input.fileId),
+      shopId: new Types.ObjectId(input.shopId),
+    };
+    if (input.expectedClaimToken !== undefined) {
+      filter['scanClaimToken'] = input.expectedClaimToken;
+    }
+
     const updated = await OrderFileModel.findOneAndUpdate(
-      { _id: new Types.ObjectId(input.fileId), shopId: new Types.ObjectId(input.shopId) },
+      filter,
       { $set: patch },
       { returnDocument: 'after' },
     ).lean<OrderFileDocument | null>();

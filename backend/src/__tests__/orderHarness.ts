@@ -82,8 +82,7 @@ export function createOrderTestHarness(options?: {
           'originals',
           input.assetId,
         ),
-        eTag: input.expectedETag,
-        versionId: input.expectedVersionId ?? null,
+        stagingDeleted: true,
       };
     },
     async openAuthenticatedAssetStream() {

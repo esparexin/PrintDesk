@@ -90,6 +90,7 @@ export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env) {
   const n = normalizeOptionalFields(raw, [
     'NODE_ENV',
     'LOG_LEVEL',
+    'CUSTOMER_UPLOADS_ENABLED',
     'WORKER_CONCURRENCY',
     'WORKER_POLL_INTERVAL_MS',
   ]);
@@ -97,6 +98,7 @@ export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env) {
   return {
     nodeEnv: p.NODE_ENV,
     logLevel: p.LOG_LEVEL as LogLevel,
+    customerUploadsEnabled: p.CUSTOMER_UPLOADS_ENABLED,
     mongoUri: p.MONGODB_URI,
     mongoDbName: p.MONGODB_DB_NAME,
     concurrency: p.WORKER_CONCURRENCY,
@@ -117,6 +119,15 @@ export function parseS3Env(raw: NodeJS.ProcessEnv = process.env) {
   };
 }
 export type S3Env = ReturnType<typeof parseS3Env>;
+
+export function parseOptionalS3Env(raw: NodeJS.ProcessEnv = process.env): S3Env | null {
+  const hasAny = Boolean(
+    optionalTrimmed(raw['AWS_REGION']) ||
+    optionalTrimmed(raw['S3_BUCKET_NAME']) ||
+    optionalTrimmed(raw['S3_PREFIX']),
+  );
+  return hasAny ? parseS3Env(raw) : null;
+}
 
 export function parseMsg91Env(raw: NodeJS.ProcessEnv = process.env) {
   const p = parseSchema(

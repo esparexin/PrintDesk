@@ -10,6 +10,8 @@ export interface CleanupJobDocument {
   status: CleanupJobStatus;
   attempts: number;
   nextRetryAt: Date;
+  claimToken: string | null;
+  leaseUntil: Date | null;
   verifiedEmpty: boolean;
   completedAt: Date | null;
   lastErrorSafe: string | null;
@@ -25,6 +27,8 @@ const cleanupJobSchema = new Schema<CleanupJobDocument>(
     status: { type: String, enum: CLEANUP_JOB_STATUSES, required: true, default: 'PENDING' },
     attempts: { type: Number, required: true, default: 0 },
     nextRetryAt: { type: Date, required: true },
+    claimToken: { type: String, default: null },
+    leaseUntil: { type: Date, default: null },
     verifiedEmpty: { type: Boolean, required: true, default: false },
     completedAt: { type: Date, default: null },
     lastErrorSafe: { type: String, default: null },
@@ -34,6 +38,7 @@ const cleanupJobSchema = new Schema<CleanupJobDocument>(
 
 cleanupJobSchema.index({ orderId: 1 }, { unique: true });
 cleanupJobSchema.index({ status: 1, nextRetryAt: 1 });
+cleanupJobSchema.index({ status: 1, nextRetryAt: 1, leaseUntil: 1 });
 
 export const CleanupJobModel = registerSharedModel<CleanupJobDocument>(
   'CleanupJob',

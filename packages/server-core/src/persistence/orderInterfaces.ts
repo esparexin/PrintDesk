@@ -1,6 +1,5 @@
 import type {
   AssetScanStatus,
-  CleanupJobStatus,
   FileExpiryHours,
   OrderAssetStage,
   OrderEventActor,
@@ -69,6 +68,10 @@ export interface OrderFileCoreFields {
   eTag: string | null;
   versionId: string | null;
   scanStatus: AssetScanStatus;
+  scanAttempts?: number;
+  scanClaimToken?: string | null;
+  scanLeaseUntil?: Date | null;
+  nextScanRetryAt?: Date | null;
   failureReason: string | null;
   createdAt: Date;
 }
@@ -98,19 +101,6 @@ export interface OrderEventRecord {
   fromStatus: OrderStatus | null;
   toStatus: OrderStatus;
   createdAt: Date;
-}
-
-export interface CleanupJobRecord {
-  id: string;
-  shopId: string;
-  orderId: string;
-  orderPrefix: string;
-  status: CleanupJobStatus;
-  attempts: number;
-  nextRetryAt: Date;
-  verifiedEmpty: boolean;
-  completedAt: Date | null;
-  lastErrorSafe: string | null;
 }
 
 export interface CreateOrderWithFilesInput {
@@ -212,6 +202,19 @@ export interface OrderRepository {
   }): Promise<OrderRecord | null>;
   listOrderEventsScoped(shopId: string, orderId: string): Promise<OrderEventRecord[]>;
   listPendingScanFiles(limit: number): Promise<OrderFileRecord[]>;
+  claimPendingScanFileAtomically(input: {
+    now: Date;
+    leaseUntil: Date;
+    claimToken: string;
+  }): Promise<OrderFileRecord | null>;
+  recordFileScanRetry(input: {
+    fileId: string;
+    shopId: string;
+    claimToken: string;
+    nextRetryAt: Date;
+    maxAttempts: number;
+    failureReason: string;
+  }): Promise<'RETRY_SCHEDULED' | 'EXHAUSTED' | 'CLAIM_LOST'>;
   updateFileScanOutcome(input: {
     fileId: string;
     shopId: string;
@@ -220,18 +223,6 @@ export interface OrderRepository {
     storageKey?: string | null;
     stagingKey?: string | null;
     failureReason?: string | null;
+    expectedClaimToken?: string;
   }): Promise<OrderFileRecord | null>;
-}
-
-export interface CleanupJobRepository {
-  listExpiredOrdersNeedingCleanup(now: Date, limit: number): Promise<OrderRecord[]>;
-  enqueueCleanupJobIdempotent(input: {
-    shopId: string;
-    orderId: string;
-    orderPrefix: string;
-    runAt: Date;
-  }): Promise<CleanupJobRecord>;
-  claimDueCleanupJobs(now: Date, limit: number): Promise<CleanupJobRecord[]>;
-  recordCleanupRetry(jobId: string, errorSafe: string, nextRetryAt: Date): Promise<void>;
-  markCleanupVerified(jobId: string, orderId: string, completedAt: Date): Promise<void>;
 }

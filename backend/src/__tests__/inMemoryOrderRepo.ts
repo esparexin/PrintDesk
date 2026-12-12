@@ -136,12 +136,21 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
     async listPendingScanFiles() {
       return [];
     },
+    async claimPendingScanFileAtomically() {
+      return null;
+    },
+    async recordFileScanRetry() {
+      return 'CLAIM_LOST' as const;
+    },
     async updateFileScanOutcome() {
       return null;
     },
   };
 
   const cleanup: MongoOrderPersistence['cleanup'] = {
+    async listExpiredOrdersNeedingCleanup() {
+      return [];
+    },
     async enqueueCleanupJobIdempotent(input) {
       const existing = cleanupJobs.find((job) => job.orderId === input.orderId);
       if (existing) return existing;
@@ -160,14 +169,17 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
       cleanupJobs.push(created);
       return created;
     },
-    async claimDueCleanupJob() {
+    async claimDueCleanupJobs() {
+      return [];
+    },
+    async claimDueCleanupJobAtomically() {
       return null;
     },
-    async markCleanupJobRetry() {
-      return;
+    async recordCleanupRetry() {
+      return false;
     },
-    async markCleanupJobCompleted() {
-      return;
+    async markCleanupVerified() {
+      return false;
     },
   };
 
