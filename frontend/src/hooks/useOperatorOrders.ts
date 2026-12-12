@@ -1,146 +1,147 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  OperatorOrderSseEvent,
-  OperatorOrderSummaryDto,
-  PaginationMeta,
-} from '@printdesk/contracts';
-import { listShopOrders } from '../lib/api/operatorOrders';
-import { isRequestAbortedError } from '../lib/apiClient';
+import type { OperatorOrderSseEvent, OperatorOrderSummaryDto } from '@printdesk/contracts';
+import * as dState from '../lib/operatorDetailState';
 import * as opState from '../lib/operatorOrderState';
-import { resolveAuthOrUiError } from '../lib/sessionStore';
 import { useOperatorOrderDetail } from './useOperatorOrderDetail';
 import { useOperatorOrderEvents } from './useOperatorOrderEvents';
 
 /** Coordinates paginated shop print queue, live SSE stream, and active request details. */
 export function useOperatorOrders(shopId: string) {
   const [filter, setFilter] = useState(opState.INITIAL_OPERATOR_FILTER);
-  const [searchInput, setSearchInput] = useState('');
-  const [orders, setOrders] = useState<OperatorOrderSummaryDto[]>([]);
-  const [pagination, setPagination] = useState<PaginationMeta>(opState.INITIAL_OPERATOR_PAGINATION);
-  const [loadingList, setLoadingList] = useState(true);
-  const [listError, setListError] = useState<string | null>(null);
-  const [actionBanner, setActionBanner] = useState<{
-    tone: 'success' | 'error' | 'info';
-    message: string;
-  } | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [searchInput, setSearchInputState] = useState('');
+  const [actionBanner, setActionBanner] = useState<dState.OperatorBanner | null>(null);
+  const [queue, setQueue] = useState(() =>
+    dState.createInitialQueueSlice(opState.INITIAL_OPERATOR_PAGINATION),
+  );
+  const refs = useRef({
+    shopId,
+    seq: 0,
+    abort: null as AbortController | null,
+    filter,
+    search: '',
+    queue,
+    detail: null as ReturnType<typeof useOperatorOrderDetail> | null,
+  });
 
-  const activeShopRef = useRef(shopId);
-  const listAbortRef = useRef<AbortController | null>(null);
-  const filterRef = useRef(filter);
-  const ordersRef = useRef(orders);
-  const totalRef = useRef(pagination.total);
-
-  useEffect(() => {
-    activeShopRef.current = shopId;
-    filterRef.current = filter;
-    ordersRef.current = orders;
-    totalRef.current = pagination.total;
-  }, [shopId, filter, orders, pagination.total]);
-
-  const fetchQueue = useCallback(async (qFilter: opState.OperatorQueueFilterState) => {
-    const targetShopId = activeShopRef.current;
-    listAbortRef.current?.abort();
-    const controller = new AbortController();
-    listAbortRef.current = controller;
-    setLoadingList(true);
-    setListError(null);
-    try {
-      const res = await listShopOrders(targetShopId, opState.toOperatorListQuery(qFilter), {
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted || activeShopRef.current !== targetShopId) return;
-      setOrders(res.items);
-      setPagination(res.pagination);
-      setNowMs(Date.now());
-    } catch (err) {
-      if (!isRequestAbortedError(err) && !controller.signal.aborted) {
-        const msg = resolveAuthOrUiError(
-          err,
-          opState.toOperatorErrorMessage(err, 'Unable to load print requests.'),
-        );
-        if (msg) setListError(msg);
-      }
-    } finally {
-      if (!controller.signal.aborted) setLoadingList(false);
-    }
+  const syncQueueState = useCallback((items: OperatorOrderSummaryDto[], total?: number) => {
+    if (typeof total === 'number') setQueue((p) => dState.patchQueueSlice(p, items, total));
+    dState.clearStaleOrderSelection(refs.current.detail, items);
   }, []);
 
+  const onOrderUpdated = useCallback(
+    (updated: OperatorOrderSummaryDto) => {
+      const next = dState.resolveOrderStatusOutcome(
+        refs.current.queue,
+        refs.current.filter,
+        updated,
+      );
+      syncQueueState(next.items, next.total);
+    },
+    [syncQueueState],
+  );
+
+  const detail = useOperatorOrderDetail(shopId, onOrderUpdated, setActionBanner);
   useEffect(() => {
+    Object.assign(refs.current, { shopId, filter, queue, detail });
+  }, [shopId, filter, queue, detail]);
+
+  const fetchQueue = useCallback(
+    async (qFilter: opState.OperatorQueueFilterState) => {
+      const r = refs.current;
+      const targetShop = r.shopId;
+      const seq = ++r.seq;
+      r.abort?.abort();
+      const ctrl = new AbortController();
+      r.abort = ctrl;
+      setQueue((p) => ({ ...p, loadingList: true, listError: null }));
+      const outcome = await dState.fetchOperatorQueueResult(targetShop, qFilter, ctrl.signal);
+      if (
+        ctrl.signal.aborted ||
+        r.seq !== seq ||
+        r.shopId !== targetShop ||
+        outcome.kind === 'aborted'
+      )
+        return;
+      if (outcome.kind === 'error') {
+        setQueue((p) => dState.resolveQueueErrorSlice(p, outcome.message));
+        return;
+      }
+      setQueue(dState.resolveQueueLoadedSlice(outcome.data));
+      syncQueueState(outcome.data.items);
+    },
+    [syncQueueState],
+  );
+
+  useEffect(() => {
+    const r = refs.current;
     void Promise.resolve().then(() => fetchQueue(opState.INITIAL_OPERATOR_FILTER));
-    const timer = globalThis.setInterval(() => setNowMs(Date.now()), 30_000);
+    const timer = globalThis.setInterval(
+      () => setQueue((p) => ({ ...p, nowMs: Date.now() })),
+      30_000,
+    );
     return () => {
-      listAbortRef.current?.abort();
+      r.seq += 1;
+      r.abort?.abort();
       globalThis.clearInterval(timer);
     };
   }, [fetchQueue, shopId]);
 
-  const onOrderUpdated = useCallback((updated: OperatorOrderSummaryDto) => {
-    setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
-  }, []);
-  const detail = useOperatorOrderDetail(shopId, onOrderUpdated, setActionBanner);
-
   const handleSseEvent = useCallback(
-    (event: OperatorOrderSseEvent) => {
-      const next = opState.applySseEventToQueue(
-        ordersRef.current,
-        totalRef.current,
-        filterRef.current,
-        event,
-      );
-      setOrders(next.items);
-      if (next.total !== totalRef.current) setPagination((p) => ({ ...p, total: next.total }));
-      if (next.newOrderReceived && event.type === 'order.created') {
-        setActionBanner({
-          tone: 'info',
-          message: `New print request received: ${event.order.orderNumber}`,
-        });
-      }
-      detail.reconcileDetailEvent(event);
+    (ev: OperatorOrderSseEvent) => {
+      if (ev.shopId !== refs.current.shopId) return;
+      const out = dState.resolveSseQueueOutcome(refs.current.queue, refs.current.filter, ev);
+      if (out.banner) setActionBanner(out.banner);
+      detail.reconcileDetailEvent(ev);
+      syncQueueState(out.items, out.total);
     },
-    [detail],
+    [detail, syncQueueState],
   );
+
+  const refreshAll = useCallback(() => {
+    void fetchQueue(refs.current.filter);
+    const id = refs.current.detail?.selectedOrderId;
+    if (id) void refs.current.detail?.selectOrder(id);
+  }, [fetchQueue]);
 
   const sseState = useOperatorOrderEvents({
     shopId,
     enabled: Boolean(shopId),
     onEvent: handleSseEvent,
-    onReconnect: useCallback(() => void fetchQueue(filterRef.current), [fetchQueue]),
+    onReconnect: refreshAll,
   });
 
   const applyFilter = useCallback(
     (patch: Partial<opState.OperatorQueueFilterState>) => {
-      const next = { ...filterRef.current, ...patch };
+      const next = { ...refs.current.filter, ...patch };
+      refs.current.filter = next;
       setFilter(next);
       void fetchQueue(next);
     },
     [fetchQueue],
   );
 
+  const setSearchInput = useCallback((v: string) => {
+    refs.current.search = v;
+    setSearchInputState(v);
+  }, []);
+
   return {
     filter,
     searchInput,
-    setSearchInput,
-    orders,
-    pagination,
-    ...detail,
-    loadingList,
-    listError,
     actionBanner,
-    nowMs,
     sseState,
-    submitSearch: () => applyFilter({ q: searchInput.trim(), page: 1 }),
+    ...detail,
+    ...queue,
+    refreshAll,
+    setSearchInput,
+    submitSearch: () => applyFilter({ q: refs.current.search.trim(), page: 1 }),
     clearSearch: () => {
       setSearchInput('');
       applyFilter({ q: '', page: 1 });
     },
     setStatusFilter: (status: opState.OrderStatusFilterValue) => applyFilter({ status, page: 1 }),
     goToPage: (page: number) => applyFilter({ page }),
-    refreshAll: () => {
-      void fetchQueue(filterRef.current);
-      if (detail.selectedOrderId) void detail.selectOrder(detail.selectedOrderId);
-    },
   };
 }

@@ -14,6 +14,8 @@ import {
   applySseEventToQueue,
   getContextualStatusActions,
   isFileEligibleForSelection,
+  reconcileQueueOrderUpdate,
+  shouldRetainSelectedOrder,
 } from '../lib/operatorOrderState';
 
 const SUMMARY_1: OperatorOrderSummaryDto = {
@@ -210,5 +212,18 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
     const expiredDetailHtml = renderDetail([], nowExpired);
     expect(expiredDetailHtml).not.toContain('/files/f1/stream');
     expect(expiredDetailHtml).toContain('Expired');
+
+    expect(shouldRetainSelectedOrder([], 'ord_1')).toBe(false);
+    expect(shouldRetainSelectedOrder([SUMMARY_1], 'ord_other')).toBe(false);
+    expect(shouldRetainSelectedOrder([SUMMARY_1], 'ord_1')).toBe(true);
+
+    const movedOut = reconcileQueueOrderUpdate(
+      [SUMMARY_1],
+      1,
+      { page: 1, limit: 20, q: '', status: 'RECEIVED' },
+      { ...SUMMARY_1, status: 'IN_PROGRESS' },
+    );
+    expect(movedOut.items).toHaveLength(0);
+    expect(movedOut.total).toBe(0);
   });
 });
