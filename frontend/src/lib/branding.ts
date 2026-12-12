@@ -8,10 +8,12 @@ export const BRANDING_ASSETS = {
   markSvg: '/branding/mark.svg',
   faviconPng: '/branding/icon-32.png',
   appleTouchIconPng: '/branding/icon-180.png',
+  socialIconPng: '/branding/icon-512.png',
 } as const;
 
 export const BRANDING_METRICS = {
   header: { width: 529, height: 136, alt: 'PrintDesk' },
-  logo: { width: 529, height: 136, alt: 'PrintDesk — Upload. Verify. Print.' },
+  logo: { width: 529, height: 136, alt: 'PrintDesk — Share securely. Edit. Print.' },
   mark: { width: 96, height: 96, alt: 'PrintDesk' },
+  social: { width: 512, height: 512, alt: 'PrintDesk brand mark' },
 } as const;
