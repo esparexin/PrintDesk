@@ -6,7 +6,7 @@ import {
   type OperatorOrderSummaryDto,
   type OrderStatus,
 } from '@printdesk/contracts';
-import { apiRequest, buildApiUrl, interpolateRoutePath } from '../apiClient';
+import { apiFetchBlob, apiRequest, buildApiUrl, interpolateRoutePath } from '../apiClient';
 
 /** Fetches a paginated, filterable shop print request queue scoped to one active shop. */
 export function listShopOrders(
@@ -69,4 +69,15 @@ export function buildOperatorOrderFileStreamUrl(
   return buildApiUrl(
     interpolateRoutePath(ORDER_ROUTES.orderFileStream, { shopId, orderId, fileId }),
   );
+}
+
+/** Downloads an authorized order file stream into a short-lived in-memory Blob (no persistent cache). */
+export function fetchShopOrderFileBlob(
+  shopId: string,
+  orderId: string,
+  fileId: string,
+  options?: { signal?: AbortSignal | undefined },
+): Promise<{ blob: Blob; contentType: string }> {
+  const path = interpolateRoutePath(ORDER_ROUTES.orderFileStream, { shopId, orderId, fileId });
+  return apiFetchBlob(path, { signal: options?.signal });
 }

@@ -31,7 +31,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
-      <header className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
+      <header className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)] print:hidden">
         <div
           className={`mx-auto flex w-full ${maxWidthClass} items-center justify-between gap-2 px-3 py-1 sm:px-6`}
         >

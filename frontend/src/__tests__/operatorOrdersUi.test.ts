@@ -194,11 +194,13 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
           onToggleFile: () => undefined,
           onToggleAllFiles: () => undefined,
           onStatusTransition: () => undefined,
+          onOpenPrint: () => undefined,
         }),
       );
 
     const activeDetailHtml = renderDetail(['f1'], nowActive);
     expect(activeDetailHtml).toContain('Start Preparing');
+    expect(activeDetailHtml).toContain('Print Selected (1)');
     expect(activeDetailHtml).toContain('Clear selection');
     expect(activeDetailHtml).toContain('/files/f1/stream');
     expect(activeDetailHtml).not.toContain('/files/f2/stream');
