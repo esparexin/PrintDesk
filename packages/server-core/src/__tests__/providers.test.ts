@@ -75,6 +75,17 @@ describe('server-core mongo, cloudinary, and msg91 adapters', () => {
     );
     expect(signed.context).toBe('original_filename=photo_passport.jpg');
 
+    expect(() =>
+      adapter.prepareSignedUploadParams({
+        shopId: 'shop_1',
+        orderId: 'order_1',
+        stage: 'originals',
+        assetId: 'asset_2',
+        originalFilename: '   ',
+        resourceType: 'image',
+      }),
+    ).toThrowError(AppError);
+
     const now = new Date('2026-12-12T10:00:00.000Z');
     const expired = new Date('2026-12-12T09:59:59.000Z');
     expect(() => assertAssetAccessAllowed(expired, now)).toThrowError(AppError);

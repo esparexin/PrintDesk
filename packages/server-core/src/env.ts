@@ -19,6 +19,11 @@ const BooleanFlagSchema = z
   .default('false')
   .transform((val) => val === 'true' || val === '1');
 
+function optionalTrimmed(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : undefined;
+}
+
 function parseSchema<T extends z.ZodType>(
   schema: T,
   input: Record<string, unknown>,
@@ -89,11 +94,11 @@ export interface BackendEnv {
 
 export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env): BackendEnv {
   const normalized = {
-    NODE_ENV: raw['NODE_ENV'],
-    LOG_LEVEL: raw['LOG_LEVEL'],
-    BACKEND_PORT: raw['BACKEND_PORT'] ?? raw['PORT'],
+    NODE_ENV: optionalTrimmed(raw['NODE_ENV']),
+    LOG_LEVEL: optionalTrimmed(raw['LOG_LEVEL']),
+    BACKEND_PORT: optionalTrimmed(raw['BACKEND_PORT']) ?? optionalTrimmed(raw['PORT']),
     FRONTEND_ORIGIN: raw['FRONTEND_ORIGIN'],
-    TRUST_PROXY: raw['TRUST_PROXY'],
+    TRUST_PROXY: optionalTrimmed(raw['TRUST_PROXY']),
     MONGODB_URI: raw['MONGODB_URI'],
     MONGODB_DB_NAME: raw['MONGODB_DB_NAME'],
   };
@@ -128,7 +133,18 @@ export interface WorkerEnv {
 }
 
 export function parseWorkerEnv(raw: NodeJS.ProcessEnv = process.env): WorkerEnv {
-  const parsed = parseSchema(WorkerEnvSchema, raw, 'worker');
+  const parsed = parseSchema(
+    WorkerEnvSchema,
+    {
+      NODE_ENV: optionalTrimmed(raw['NODE_ENV']),
+      LOG_LEVEL: optionalTrimmed(raw['LOG_LEVEL']),
+      MONGODB_URI: raw['MONGODB_URI'],
+      MONGODB_DB_NAME: raw['MONGODB_DB_NAME'],
+      WORKER_CONCURRENCY: optionalTrimmed(raw['WORKER_CONCURRENCY']),
+      WORKER_POLL_INTERVAL_MS: optionalTrimmed(raw['WORKER_POLL_INTERVAL_MS']),
+    },
+    'worker',
+  );
   return {
     nodeEnv: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL,
@@ -177,7 +193,14 @@ export interface Msg91Env {
 }
 
 export function parseMsg91Env(raw: NodeJS.ProcessEnv = process.env): Msg91Env {
-  const parsed = parseSchema(Msg91EnvSchema, raw, 'msg91');
+  const parsed = parseSchema(
+    Msg91EnvSchema,
+    {
+      ...raw,
+      MSG91_SENDER_NAME: optionalTrimmed(raw['MSG91_SENDER_NAME']),
+    },
+    'msg91',
+  );
   return {
     authKey: parsed.MSG91_AUTH_KEY,
     templateId: parsed.MSG91_EMAIL_TEMPLATE_ID,

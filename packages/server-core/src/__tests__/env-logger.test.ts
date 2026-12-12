@@ -36,6 +36,15 @@ describe('server-core env and logging', () => {
     expect(worker.mongoDbName).toBe('printdesk_prod');
     expect(worker.concurrency).toBe(2);
     expect(worker.pollIntervalMs).toBe(5000);
+
+    const renderFallback = parseBackendEnv({
+      ...validBaseEnv,
+      BACKEND_PORT: '',
+      PORT: '10000',
+      LOG_LEVEL: '',
+    });
+    expect(renderFallback.port).toBe(10000);
+    expect(renderFallback.logLevel).toBe('info');
   });
 
   it('rejects missing or invalid configurations with sanitized errors', () => {

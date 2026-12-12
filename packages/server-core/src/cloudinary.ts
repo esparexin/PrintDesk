@@ -49,10 +49,15 @@ export function assertAssetAccessAllowed(expiresAt: Date, now: Date = new Date()
 }
 
 function sanitizeMetadataFilename(filename: string): string {
-  return filename
+  const cleaned = filename
+    .trim()
     .replace(/[|=]/g, '_')
     .replace(/[\r\n]/g, '')
     .slice(0, 180);
+  if (cleaned.length === 0) {
+    throw createValidationError('Original filename must not be empty');
+  }
+  return cleaned;
 }
 
 export interface SignedUploadInput {
@@ -136,7 +141,7 @@ export function createCloudinaryAdapter(env: CloudinaryEnv) {
     assertAssetAccessAllowed(input.expiresAt, now);
 
     const nowSec = Math.floor(now.getTime() / 1000);
-    const orderExpSec = Math.floor(input.expiresAt.getTime() / 1000);
+    const orderExpSec = Math.ceil(input.expiresAt.getTime() / 1000);
     const shortExpSec = Math.min(nowSec + 60, orderExpSec);
 
     const internalUrl = cloudinary.utils.private_download_url(input.publicId, input.format, {
