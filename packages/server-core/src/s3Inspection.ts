@@ -1,4 +1,5 @@
-import { GetObjectCommand, HeadObjectCommand, type S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import type { S3Env } from './env.js';
 import { createNotFoundError, createValidationError } from './errors.js';
 import {
   assertOrderStorageKey,
@@ -7,6 +8,16 @@ import {
   normalizeETag,
 } from './s3Keys.js';
 import type { HeadOrderAssetResult } from './s3Types.js';
+
+export function createS3Client(env: S3Env, injected?: S3Client): S3Client {
+  if (injected) return injected;
+  return new S3Client({
+    region: env.region,
+    ...(env.accessKeyId && env.secretAccessKey
+      ? { credentials: { accessKeyId: env.accessKeyId, secretAccessKey: env.secretAccessKey } }
+      : {}),
+  });
+}
 
 export async function inspectOrderAssetHead(
   client: S3Client,

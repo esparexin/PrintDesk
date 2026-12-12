@@ -161,8 +161,11 @@ describe('server-core private S3 upload, scan promotion, and streaming', () => {
     });
     expect(promoted.key).toBe('printdesk/development/shops/shop_1/orders/ord_1/originals/as_1');
     const copyCmd = sent.find((c) => c instanceof CopyObjectCommand) as CopyObjectCommand;
-    expect(copyCmd.input.CopySourceIfMatch).toBe('etag-clean-1');
-    expect(copyCmd.input.IfNoneMatch).toBe('*');
+    expect(copyCmd.input).toMatchObject({
+      CopySourceIfMatch: 'etag-clean-1',
+      IfNoneMatch: '*',
+      TaggingDirective: 'REPLACE',
+    });
     expect(copyCmd.input.CopySource).toContain('?versionId=ver-1');
 
     const stream = await adapter.openAuthenticatedAssetStream({
@@ -221,29 +224,26 @@ describe('server-core private S3 upload, scan promotion, and streaming', () => {
     );
     const now = new Date('2026-12-12T10:00:00.000Z');
     const expiresAt = new Date('2026-12-13T10:00:00.000Z');
-    const promoted = await adapter.promoteVerifiedUpload({
+    const base = {
       ...ORDER_REF,
       uploadId: 'up_batch',
       assetId: 'as_batch',
-      stagingKey: 'printdesk/development/shops/shop_1/orders/stg_batch1/staging/up_batch',
       expectedETag: 'etag-stg',
-      expectedVersionId: 'ver-stg',
-      scanStatus: 'CLEAN',
+      scanStatus: 'CLEAN' as const,
       expiresAt,
       now,
+    };
+    const promoted = await adapter.promoteVerifiedUpload({
+      ...base,
+      stagingKey: 'printdesk/development/shops/shop_1/orders/stg_batch1/staging/up_batch',
+      expectedVersionId: 'ver-stg',
     });
     expect(promoted.key).toBe('printdesk/development/shops/shop_1/orders/ord_1/originals/as_batch');
     expect(promoted.stagingDeleted).toBe(true);
     await expect(
       adapter.promoteVerifiedUpload({
-        ...ORDER_REF,
-        uploadId: 'up_batch',
-        assetId: 'as_batch',
+        ...base,
         stagingKey: 'printdesk/development/shops/shop_other/orders/stg_batch1/staging/up_batch',
-        expectedETag: 'etag-stg',
-        scanStatus: 'CLEAN',
-        expiresAt,
-        now,
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
   });

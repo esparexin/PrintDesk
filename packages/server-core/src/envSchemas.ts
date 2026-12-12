@@ -87,6 +87,7 @@ export const WorkerEnvSchema = z.object({
   NODE_ENV: NodeEnvSchema,
   LOG_LEVEL: LogLevelSchema,
   CUSTOMER_UPLOADS_ENABLED: BooleanFlagSchema,
+  MALWARE_SCANNER_PROVIDER: z.enum(['unconfigured', 'guardduty_s3']).default('unconfigured'),
   MONGODB_URI: MongoUriSchema,
   MONGODB_DB_NAME: NonEmptyStringSchema,
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(2),

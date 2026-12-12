@@ -3,7 +3,6 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
-  S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { FILE_UPLOAD_POLICY } from '@printdesk/contracts';
@@ -15,7 +14,7 @@ import {
   createValidationError,
 } from './errors.js';
 import { deleteOrderAssetVersionAware, deleteOrderPrefixVersionAware } from './s3Deletion.js';
-import { inspectOrderAssetHead, readStagingByteHeader } from './s3Inspection.js';
+import { createS3Client, inspectOrderAssetHead, readStagingByteHeader } from './s3Inspection.js';
 import {
   assertAssetAccessAllowed,
   assertAssetScanClean,
@@ -37,16 +36,6 @@ import type {
 } from './s3Types.js';
 
 const BYTE_RANGE_PATTERN = /^bytes=\d+-\d*$|^bytes=-\d+$/;
-
-function createS3Client(env: S3Env, injected?: S3Client): S3Client {
-  if (injected) return injected;
-  return new S3Client({
-    region: env.region,
-    ...(env.accessKeyId && env.secretAccessKey
-      ? { credentials: { accessKeyId: env.accessKeyId, secretAccessKey: env.secretAccessKey } }
-      : {}),
-  });
-}
 
 export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {}) {
   const rootPrefix = assertSafeS3Prefix(env.prefix);
@@ -159,6 +148,7 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
           CopySourceIfMatch: expectedETag,
           Key: targetKey,
           IfNoneMatch: '*',
+          TaggingDirective: 'REPLACE',
         }),
       );
       let stagingDeleted = false;
