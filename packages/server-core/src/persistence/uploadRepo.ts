@@ -1,0 +1,119 @@
+import { Types } from 'mongoose';
+import { createConflictError } from '../errors.js';
+import { UploadSessionModel, type UploadSessionDocument } from './models/index.js';
+import { isMongoDuplicateKey } from './models/sharedModel.js';
+import type { UploadSessionRecord, UploadSessionRepository } from './orderInterfaces.js';
+
+function mapUploadSession(doc: UploadSessionDocument): UploadSessionRecord {
+  return {
+    id: doc._id.toString(),
+    shopId: doc.shopId.toString(),
+    idempotencyKey: doc.idempotencyKey,
+    requestFingerprint: doc.requestFingerprint,
+    customerName: doc.customerName,
+    printInstructions: doc.printInstructions,
+    expiryHours: doc.expiryHours,
+    status: doc.status,
+    expectedFiles: doc.expectedFiles.map((f) => ({ ...f })),
+    orderId: doc.orderId ? doc.orderId.toString() : null,
+    expiresAt: doc.expiresAt,
+    completedAt: doc.completedAt,
+    createdAt: doc.createdAt,
+  };
+}
+
+export function createMongoUploadSessionRepository(): UploadSessionRepository {
+  return {
+    async createOrReuseUploadSession(input) {
+      const shopObjectId = new Types.ObjectId(input.shopId);
+      const now = input.now ?? new Date();
+      try {
+        const created = await UploadSessionModel.create({
+          shopId: shopObjectId,
+          idempotencyKey: input.idempotencyKey,
+          requestFingerprint: input.requestFingerprint,
+          customerName: input.customerName,
+          printInstructions: input.printInstructions,
+          expiryHours: input.expiryHours,
+          status: 'INITIATED',
+          expectedFiles: input.expectedFiles,
+          orderId: null,
+          expiresAt: input.expiresAt,
+          completedAt: null,
+        });
+        return { session: mapUploadSession(created), reused: false };
+      } catch (error) {
+        if (!isMongoDuplicateKey(error)) throw error;
+        const existing = await UploadSessionModel.findOne({
+          shopId: shopObjectId,
+          idempotencyKey: input.idempotencyKey,
+        }).lean<UploadSessionDocument | null>();
+
+        if (
+          existing &&
+          existing.status === 'INITIATED' &&
+          existing.requestFingerprint === input.requestFingerprint &&
+          existing.expiresAt.getTime() > now.getTime()
+        ) {
+          return { session: mapUploadSession(existing), reused: true };
+        }
+        throw createConflictError('Idempotency key has already been used for another upload');
+      }
+    },
+
+    async findUploadSessionById(shopId, sessionId) {
+      if (!Types.ObjectId.isValid(shopId) || !Types.ObjectId.isValid(sessionId)) return null;
+      const doc = await UploadSessionModel.findOne({
+        _id: new Types.ObjectId(sessionId),
+        shopId: new Types.ObjectId(shopId),
+      }).lean<UploadSessionDocument | null>();
+      return doc ? mapUploadSession(doc) : null;
+    },
+
+    async completeUploadSessionAtomically(shopId, sessionId, orderId, now) {
+      if (
+        !Types.ObjectId.isValid(shopId) ||
+        !Types.ObjectId.isValid(sessionId) ||
+        !Types.ObjectId.isValid(orderId)
+      ) {
+        return null;
+      }
+      const updated = await UploadSessionModel.findOneAndUpdate(
+        {
+          _id: new Types.ObjectId(sessionId),
+          shopId: new Types.ObjectId(shopId),
+          status: 'INITIATED',
+          expiresAt: { $gt: now },
+        },
+        {
+          $set: {
+            status: 'COMPLETED',
+            orderId: new Types.ObjectId(orderId),
+            completedAt: now,
+          },
+        },
+        { returnDocument: 'after' },
+      ).lean<UploadSessionDocument | null>();
+      return updated ? mapUploadSession(updated) : null;
+    },
+
+    async listExpiredOpenUploadSessions(now, limit) {
+      const docs = await UploadSessionModel.find({
+        status: 'INITIATED',
+        expiresAt: { $lte: now },
+      })
+        .sort({ expiresAt: 1 })
+        .limit(limit)
+        .lean<UploadSessionDocument[]>();
+      return docs.map(mapUploadSession);
+    },
+
+    async markUploadSessionStatus(sessionId, status) {
+      if (!Types.ObjectId.isValid(sessionId)) return;
+      await UploadSessionModel.updateOne(
+        { _id: new Types.ObjectId(sessionId) },
+        { $set: { status } },
+      );
+    },
+  };
+}
