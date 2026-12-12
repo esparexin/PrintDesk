@@ -3,8 +3,8 @@ import type { S3Env } from './env.js';
 import { createConflictError, createValidationError } from './errors.js';
 import { createS3Client } from './s3Inspection.js';
 import {
-  assertOrderStorageKey,
   assertSafeS3Prefix,
+  assertStagingStorageKey,
   mapS3ProviderFailure,
   matchesProviderError,
   normalizeETag,
@@ -83,10 +83,7 @@ export function createGuardDutyS3Inspector(env: S3Env, options: GuardDutyInspect
   async function inspectStagingScanTag(
     input: InspectGuardDutyScanInput,
   ): Promise<MalwareScanVerdict> {
-    assertOrderStorageKey(rootPrefix, input.stagingKey, true);
-    if (!input.stagingKey.includes('/staging/')) {
-      throw createValidationError('GuardDuty inspection requires a temporary staging key');
-    }
+    assertStagingStorageKey(rootPrefix, input.stagingKey);
     if (!normalizeETag(input.eTag)) {
       throw createValidationError('Staged object ETag is required for GuardDuty inspection');
     }

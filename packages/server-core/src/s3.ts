@@ -22,6 +22,7 @@ import {
   assertSafeS3Prefix,
   buildOrderAssetKey,
   buildTemporaryUploadKey,
+  extractTemporaryUploadOrderId,
   mapS3ProviderFailure,
   matchesProviderError,
   normalizeETag,
@@ -104,17 +105,17 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
       throw createValidationError('Scanned object ETag is required for promotion');
     }
     const stagingOrderSegment = input.stagingKey
-      ? (input.stagingKey.split('/').slice(-3, -2)[0] ?? '')
+      ? extractTemporaryUploadOrderId(rootPrefix, input.shopId, input.stagingKey, input.uploadId)
       : input.orderId;
+    if (!stagingOrderSegment) {
+      throw createValidationError('Staged asset key does not match expected shop upload path');
+    }
     const stagingKey = buildTemporaryUploadKey(
       rootPrefix,
       input.shopId,
       stagingOrderSegment,
       input.uploadId,
     );
-    if (input.stagingKey && input.stagingKey !== stagingKey) {
-      throw createValidationError('Staged asset key does not match expected shop upload path');
-    }
     const targetKey = buildOrderAssetKey(
       rootPrefix,
       input.shopId,

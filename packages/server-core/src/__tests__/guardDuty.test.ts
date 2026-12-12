@@ -1,7 +1,12 @@
 import { GetObjectTaggingCommand, S3Client } from '@aws-sdk/client-s3';
+import { ORDER_ASSET_STAGES } from '@printdesk/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   GUARDDUTY_SCAN_TAG_KEY,
+  buildOrderAssetKey,
+  buildShopBrandingPrefix,
+  buildStagingRootPrefix,
+  buildTemporaryUploadKey,
   createGuardDutyS3Inspector,
   mapGuardDutyScanTagValue,
 } from '../index.js';
@@ -56,14 +61,25 @@ describe('GuardDuty Malware Protection S3 inspection', () => {
       }),
     );
 
-    const stagingKey = 'printdesk/development/shops/shop_1/orders/ord_1/staging/up_1';
+    const prefix = 'printdesk/development';
+    const guardDutyPrefix = `${buildStagingRootPrefix(prefix)}/`;
+    const stagingKey = buildTemporaryUploadKey(prefix, 'shop_1', 'ord_1', 'up_1');
+    expect(stagingKey.startsWith(guardDutyPrefix)).toBe(true);
+    for (const stage of ORDER_ASSET_STAGES) {
+      expect(
+        buildOrderAssetKey(prefix, 'shop_1', 'ord_1', stage, 'as_1').startsWith(guardDutyPrefix),
+      ).toBe(false);
+    }
+    expect(buildShopBrandingPrefix(prefix, 'shop_1').startsWith(guardDutyPrefix)).toBe(false);
+    expect('printdesk/branding/v1/logo.svg'.startsWith(guardDutyPrefix)).toBe(false);
+
     expect(
       await inspector.inspectStagingScanTag({ stagingKey, eTag: 'etag-1', versionId: 'ver-1' }),
     ).toEqual({ status: 'CLEAN' });
     expect(sent[0]?.input.VersionId).toBe('ver-1');
 
     // Duplicate tags fail-closed
-    const dupKey = 'printdesk/development/shops/shop_1/orders/ord_1/staging/up_dup';
+    const dupKey = buildTemporaryUploadKey(prefix, 'shop_1', 'ord_1', 'up_dup');
     expect(
       (
         await inspector.inspectStagingScanTag({
@@ -108,9 +124,10 @@ describe('GuardDuty Malware Protection S3 inspection', () => {
     });
 
     const inspectorMissing = makeInspector(vi.fn(async () => Promise.reject(notFound)));
+    const stagingKey = buildTemporaryUploadKey('printdesk/development', 'shop_1', 'ord_1', 'up_1');
     await expect(
       inspectorMissing.inspectStagingScanTag({
-        stagingKey: 'printdesk/development/shops/shop_1/orders/ord_1/staging/up_1',
+        stagingKey,
         eTag: 'etag-1',
         versionId: 'ver-1',
       }),
@@ -119,7 +136,7 @@ describe('GuardDuty Malware Protection S3 inspection', () => {
     const inspectorSlow = makeInspector(vi.fn(async () => Promise.reject(unavailable)));
     await expect(
       inspectorSlow.inspectStagingScanTag({
-        stagingKey: 'printdesk/development/shops/shop_1/orders/ord_1/staging/up_1',
+        stagingKey,
         eTag: 'etag-1',
         versionId: 'ver-1',
       }),

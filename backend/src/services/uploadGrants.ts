@@ -9,6 +9,7 @@ import {
   buildTemporaryUploadKey,
   createConflictError,
   createValidationError,
+  extractTemporaryUploadOrderId,
   hashOpaqueToken,
   type ExpectedUploadFileInput,
   type OrderStorageAdapter,
@@ -79,8 +80,12 @@ export async function issuePresignedUploadGrants(
   const grants: InitUploadGrantDto[] = [];
 
   for (const expected of session.expectedFiles) {
-    const segments = expected.stagingKey.split('/');
-    const stagingOrderId = segments[segments.length - 3];
+    const stagingOrderId = extractTemporaryUploadOrderId(
+      storage.rootPrefix,
+      shopId,
+      expected.stagingKey,
+      expected.uploadId,
+    );
     if (!stagingOrderId) {
       throw createConflictError('Corrupted upload session staging reference');
     }

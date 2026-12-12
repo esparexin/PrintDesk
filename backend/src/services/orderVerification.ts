@@ -7,6 +7,7 @@ import {
 } from '@printdesk/contracts';
 import {
   buildTemporaryUploadKey,
+  extractTemporaryUploadOrderId,
   createConflictError,
   createForbiddenError,
   createNotFoundError,
@@ -92,8 +93,12 @@ export async function verifyStagingFilesForOrder(
   let totalBytes = 0;
 
   for (const expected of session.expectedFiles) {
-    const segments = expected.stagingKey.split('/');
-    const stagingOrderId = segments[segments.length - 3];
+    const stagingOrderId = extractTemporaryUploadOrderId(
+      storage.rootPrefix,
+      session.shopId,
+      expected.stagingKey,
+      expected.uploadId,
+    );
     if (
       !stagingOrderId ||
       buildTemporaryUploadKey(

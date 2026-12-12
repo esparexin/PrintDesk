@@ -1,3 +1,4 @@
+import { buildTemporaryUploadKey } from '@printdesk/server-core';
 import { describe, expect, it } from 'vitest';
 import { createUnconfiguredMalwareScanner, processNextPendingScanFile } from '../index.js';
 import { createWorkerTestHarness } from './workerHarness.js';
@@ -92,7 +93,12 @@ describe('Phase 06D malware scanning, promotion identity binding, and concurrenc
     expect(h.cleanupJobs.some((j) => j.orderId === 'ord_pre_exp')).toBe(true);
 
     const midExp = h.seedOrderWithFile({ orderId: 'ord_expire_mid', expiresInMs: 60_000 });
-    midExp.file.stagingKey = `${h.rootPrefix}/shops/shop_1/orders/stg_expire_mid/staging/up_expire_mid`;
+    midExp.file.stagingKey = buildTemporaryUploadKey(
+      h.rootPrefix,
+      'shop_1',
+      'stg_expire_mid',
+      'up_expire_mid',
+    );
     h.s3Objects.set(midExp.file.stagingKey, {
       eTag: midExp.file.eTag!,
       versionId: midExp.file.versionId,

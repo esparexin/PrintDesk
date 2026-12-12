@@ -11,6 +11,7 @@ import {
   assertOrderStorageKey,
   buildOrderAssetKey,
   buildShopBrandingPrefix,
+  buildStagingRootPrefix,
   buildTemporaryUploadKey,
   createS3StorageAdapter,
 } from '../index.js';
@@ -36,67 +37,58 @@ const makeAdapter = (send: ReturnType<typeof vi.fn>, signUrl?: ReturnType<typeof
 
 describe('server-core private S3 upload, scan promotion, and streaming', () => {
   it('enforces environment prefix isolation and protects permanent branding paths', () => {
-    expect(buildShopBrandingPrefix('printdesk/development', 'shop_1')).toBe(
-      'printdesk/development/shops/shop_1/branding',
+    const dev = 'printdesk/development';
+    expect(buildShopBrandingPrefix(dev, 'shop_1')).toBe(`${dev}/shops/shop_1/branding`);
+    expect(buildStagingRootPrefix(dev)).toBe(`${dev}/staging`);
+    const stagingKey = buildTemporaryUploadKey(dev, 'shop_1', 'ord_1', 'up_1');
+    const prodKey = buildOrderAssetKey(
+      'printdesk/production',
+      'shop_1',
+      'ord_1',
+      'originals',
+      'as_1',
     );
-    expect(buildTemporaryUploadKey('printdesk/development', 'shop_1', 'ord_1', 'up_1')).toBe(
-      'printdesk/development/shops/shop_1/orders/ord_1/staging/up_1',
-    );
-    expect(buildOrderAssetKey('printdesk/production', 'shop_1', 'ord_1', 'originals', 'as_1')).toBe(
-      'printdesk/production/shops/shop_1/orders/ord_1/originals/as_1',
-    );
+    expect(stagingKey).toBe(`${dev}/staging/shops/shop_1/orders/ord_1/up_1`);
+    expect(prodKey).toBe('printdesk/production/shops/shop_1/orders/ord_1/originals/as_1');
 
-    const brandingKey = 'printdesk/development/shops/shop_1/branding/logo.svg';
-    const prodKey = 'printdesk/production/shops/shop_1/orders/ord_1/originals/as_1';
-    const stagingKey = 'printdesk/development/shops/shop_1/orders/ord_1/staging/up_1';
-    expect(() => assertOrderStorageKey('printdesk/development', brandingKey, true)).toThrowError(
-      AppError,
-    );
-    expect(() => assertOrderStorageKey('printdesk/development', prodKey, false)).toThrowError(
-      AppError,
-    );
-    expect(() => assertOrderStorageKey('printdesk/development', stagingKey, false)).toThrowError(
-      AppError,
-    );
+    const brandingKey = `${dev}/shops/shop_1/branding/logo.svg`;
+    expect(stagingKey.startsWith(`${dev}/staging/`)).toBe(true);
+    expect(brandingKey.startsWith(`${dev}/staging/`)).toBe(false);
+    for (const [k, allow] of [
+      [brandingKey, true],
+      [prodKey, false],
+      [stagingKey, false],
+    ] as const) {
+      expect(() => assertOrderStorageKey(dev, k, allow)).toThrowError(AppError);
+    }
   });
 
   it('keeps upload authorization TTL independent before completion and honors existing order expiry', async () => {
     const signUrl = vi.fn(async () => 'https://example.invalid/signed-put');
     const adapter = makeAdapter(vi.fn(), signUrl);
     const now = new Date('2026-12-12T10:00:00.000Z');
+    const basePdf = { ...ORDER_REF, contentType: 'application/pdf', contentLengthBytes: 1024, now };
 
     const freshGrant = await adapter.createPresignedUpload({
-      ...ORDER_REF,
+      ...basePdf,
       uploadId: 'up_fresh',
-      contentType: 'application/pdf',
       contentLengthBytes: 2048,
       ttlSeconds: 600,
-      now,
     });
     expect(freshGrant.expiresInSeconds).toBe(300);
     expect(freshGrant.uploadExpiresAt.toISOString()).toBe('2026-12-12T10:05:00.000Z');
     expect((signUrl.mock.calls[0]?.[1] as PutObjectCommand).input.IfNoneMatch).toBe('*');
 
     const boundedGrant = await adapter.createPresignedUpload({
-      ...ORDER_REF,
+      ...basePdf,
       uploadId: 'up_1',
-      contentType: 'application/pdf',
-      contentLengthBytes: 1024,
       ttlSeconds: 300,
       orderExpiresAt: new Date('2026-12-12T10:00:45.000Z'),
-      now,
     });
     expect(boundedGrant.expiresInSeconds).toBe(45);
 
     await expect(
-      adapter.createPresignedUpload({
-        ...ORDER_REF,
-        uploadId: 'up_expired',
-        contentType: 'application/pdf',
-        contentLengthBytes: 1024,
-        orderExpiresAt: now,
-        now,
-      }),
+      adapter.createPresignedUpload({ ...basePdf, uploadId: 'up_expired', orderExpiresAt: now }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
   });
 
@@ -203,7 +195,7 @@ describe('server-core private S3 upload, scan promotion, and streaming', () => {
     );
 
     const header = await adapter.readStagingHeaderBytes({
-      key: 'printdesk/development/shops/shop_1/orders/ord_1/staging/up_1',
+      key: 'printdesk/development/staging/shops/shop_1/orders/ord_1/up_1',
     });
     expect(Array.from(header.slice(0, 4))).toEqual([0x25, 0x50, 0x44, 0x46]);
 
@@ -235,7 +227,7 @@ describe('server-core private S3 upload, scan promotion, and streaming', () => {
     };
     const promoted = await adapter.promoteVerifiedUpload({
       ...base,
-      stagingKey: 'printdesk/development/shops/shop_1/orders/stg_batch1/staging/up_batch',
+      stagingKey: 'printdesk/development/staging/shops/shop_1/orders/stg_batch1/up_batch',
       expectedVersionId: 'ver-stg',
     });
     expect(promoted.key).toBe('printdesk/development/shops/shop_1/orders/ord_1/originals/as_batch');
@@ -243,7 +235,7 @@ describe('server-core private S3 upload, scan promotion, and streaming', () => {
     await expect(
       adapter.promoteVerifiedUpload({
         ...base,
-        stagingKey: 'printdesk/development/shops/shop_other/orders/stg_batch1/staging/up_batch',
+        stagingKey: 'printdesk/development/staging/shops/shop_other/orders/stg_batch1/up_batch',
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 400 });
   });

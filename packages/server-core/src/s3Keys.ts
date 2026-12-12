@@ -37,13 +37,44 @@ export function buildOrderRootPrefix(prefix: string, shopId: string, orderId: st
   return `${assertSafeS3Prefix(prefix)}/shops/${assertSafeSegment(shopId, 'shopId')}/orders/${assertSafeSegment(orderId, 'orderId')}`;
 }
 
+export function buildStagingRootPrefix(prefix: string): string {
+  return `${assertSafeS3Prefix(prefix)}/staging`;
+}
+
 export function buildTemporaryUploadKey(
   prefix: string,
   shopId: string,
   orderId: string,
   uploadId: string,
 ): string {
-  return `${buildOrderRootPrefix(prefix, shopId, orderId)}/staging/${assertSafeSegment(uploadId, 'uploadId')}`;
+  return `${buildStagingRootPrefix(prefix)}/shops/${assertSafeSegment(shopId, 'shopId')}/orders/${assertSafeSegment(orderId, 'orderId')}/${assertSafeSegment(uploadId, 'uploadId')}`;
+}
+
+export function extractTemporaryUploadOrderId(
+  prefix: string,
+  shopId: string,
+  stagingKey: string,
+  uploadId: string,
+): string | null {
+  const head = `${buildStagingRootPrefix(prefix)}/shops/${assertSafeSegment(shopId, 'shopId')}/orders/`;
+  const tail = `/${assertSafeSegment(uploadId, 'uploadId')}`;
+  if (!stagingKey.startsWith(head) || !stagingKey.endsWith(tail)) return null;
+  const orderId = stagingKey.slice(head.length, stagingKey.length - tail.length);
+  return SAFE_SEGMENT.test(orderId) ? orderId : null;
+}
+
+export function isTemporaryUploadKey(prefix: string, key: string): boolean {
+  const stagingPrefix = `${buildStagingRootPrefix(prefix)}/shops/`;
+  if (!key.startsWith(stagingPrefix)) return false;
+  const parts = key.slice(stagingPrefix.length).split('/');
+  return (
+    parts.length === 4 &&
+    !parts.includes('branding') &&
+    SAFE_SEGMENT.test(parts[0] ?? '') &&
+    parts[1] === 'orders' &&
+    SAFE_SEGMENT.test(parts[2] ?? '') &&
+    SAFE_SEGMENT.test(parts[3] ?? '')
+  );
 }
 
 export function buildOrderAssetKey(
@@ -60,10 +91,16 @@ export function buildOrderAssetKey(
 }
 
 /**
- * Validates that a mutable storage key stays within an order scope and never touches branding.
+ * Validates that a mutable storage key stays within an order or staging scope and never touches branding.
  */
 export function assertOrderStorageKey(prefix: string, key: string, allowStaging = false): string {
   const safePrefix = assertSafeS3Prefix(prefix);
+  if (isTemporaryUploadKey(safePrefix, key)) {
+    if (!allowStaging) {
+      throw createForbiddenError('Temporary staging uploads cannot be streamed directly');
+    }
+    return key;
+  }
   if (!key.startsWith(`${safePrefix}/shops/`)) {
     throw createForbiddenError('Storage key is outside the configured environment prefix');
   }
@@ -71,19 +108,27 @@ export function assertOrderStorageKey(prefix: string, key: string, allowStaging 
   if (remainder.includes('branding')) {
     throw createForbiddenError('Permanent branding assets are isolated from order operations');
   }
-  const allowedStages: readonly string[] = allowStaging
-    ? [...ORDER_ASSET_STAGES, 'staging']
-    : ORDER_ASSET_STAGES;
   if (
     remainder.length !== 6 ||
     remainder[0] !== 'shops' ||
     remainder[2] !== 'orders' ||
     !SAFE_SEGMENT.test(remainder[1] ?? '') ||
     !SAFE_SEGMENT.test(remainder[3] ?? '') ||
-    !allowedStages.includes(remainder[4] ?? '') ||
+    !ORDER_ASSET_STAGES.includes((remainder[4] ?? '') as OrderAssetStage) ||
     !SAFE_SEGMENT.test(remainder[5] ?? '')
   ) {
     throw createForbiddenError('Invalid order storage object key');
+  }
+  return key;
+}
+
+/**
+ * Validates that a storage key strictly targets the isolated temporary GuardDuty staging prefix.
+ */
+export function assertStagingStorageKey(prefix: string, key: string): string {
+  assertOrderStorageKey(prefix, key, true);
+  if (!isTemporaryUploadKey(prefix, key)) {
+    throw createValidationError('Operation requires an isolated temporary staging key');
   }
   return key;
 }
