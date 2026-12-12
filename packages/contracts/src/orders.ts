@@ -68,14 +68,24 @@ export const UploadManifestFileInputSchema = z
 export type UploadManifestFileInput = z.infer<typeof UploadManifestFileInputSchema>;
 
 export const InitUploadSessionSchema = z.object({
-  customerName: z.string().trim().min(1).max(80),
-  printInstructions: z.string().trim().max(1000).default(''),
+  customerName: z
+    .string()
+    .trim()
+    .min(1, { message: 'Please enter your name.' })
+    .max(80, { message: 'Name must be 80 characters or fewer.' }),
+  printInstructions: z
+    .string()
+    .trim()
+    .max(1000, { message: 'Print instructions must be 1,000 characters or fewer.' })
+    .default(''),
   expiryHours: FileExpiryHoursSchema.default(DEFAULT_FILE_EXPIRY_HOURS),
   idempotencyKey: IdempotencyKeySchema,
   files: z
     .array(UploadManifestFileInputSchema)
-    .min(1)
-    .max(FILE_UPLOAD_POLICY.maxFilesPerOrder)
+    .min(1, { message: 'Select at least one PDF or photo to print.' })
+    .max(FILE_UPLOAD_POLICY.maxFilesPerOrder, {
+      message: `Maximum ${FILE_UPLOAD_POLICY.maxFilesPerOrder} files allowed per request.`,
+    })
     .superRefine((files, ctx) => {
       const totalBytes = files.reduce((sum, file) => sum + file.sizeBytes, 0);
       if (totalBytes > FILE_UPLOAD_POLICY.maxTotalOrderBytes) {
