@@ -1,0 +1,178 @@
+import {
+  DEFAULT_IMAGE_ADJUSTMENTS,
+  DEFAULT_IMAGE_TRANSFORM,
+  EDITOR_RESOURCE_LIMITS,
+  type LayoutPlacement,
+  type OperatorOrderFileDto,
+  type SavedLayoutDetailDto,
+  type SheetCanvasSpec,
+} from '@printdesk/contracts';
+import { computeProportionalFitSize } from '@printdesk/editor-core';
+import { clampPlacementToSheet, DEFAULT_SHEET_CANVAS_SPEC } from '@printdesk/print-engine';
+import { createOrderSavedLayout, updateOrderSavedLayout } from '../api/savedLayouts';
+import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
+import { printComposedSheetViaNativeDialog } from './canvasRenderer';
+import type { EditorImageResourcePool } from './imageResourcePool';
+
+export async function saveEditorLayoutDocument(input: {
+  shopId: string;
+  orderId: string;
+  orderNumber: string;
+  layoutId: string | null;
+  layoutName: string;
+  doc: EditorDocumentSnapshot;
+  asNew: boolean;
+}): Promise<SavedLayoutDetailDto> {
+  const trimmed = input.layoutName.trim() || `${input.orderNumber} Sheet`;
+  const nameToUse = input.asNew && input.layoutId ? `${trimmed} Copy` : trimmed;
+  return !input.asNew && input.layoutId
+    ? updateOrderSavedLayout(input.shopId, input.orderId, input.layoutId, {
+        name: nameToUse,
+        canvas: input.doc.canvasSpec,
+        items: input.doc.items,
+      })
+    : createOrderSavedLayout(input.shopId, input.orderId, {
+        name: nameToUse,
+        canvas: input.doc.canvasSpec,
+        items: input.doc.items,
+      });
+}
+
+export interface EditorDocumentSnapshot {
+  canvasSpec: SheetCanvasSpec;
+  items: LayoutPlacement[];
+}
+
+export const DEFAULT_SHEET_CANVAS = DEFAULT_SHEET_CANVAS_SPEC;
+
+export function createPlacementId(): string {
+  return `itm_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function preloadInitialEditorAssets(input: {
+  shopId: string;
+  orderId: string;
+  orderFiles: readonly OperatorOrderFileDto[];
+  initialFiles: readonly OperatorOrderFileDto[];
+  initialLayout: SavedLayoutDetailDto | null;
+  pool: EditorImageResourcePool;
+  signal: AbortSignal;
+}): Promise<EditorDocumentSnapshot> {
+  const needed = new Map<string, OperatorOrderFileDto>();
+  for (const f of input.initialFiles) needed.set(f.assetId, f);
+  if (input.initialLayout) {
+    for (const item of input.initialLayout.items) {
+      const matched = input.orderFiles.find(
+        (f) => f.id === item.fileId && f.scanStatus === 'CLEAN',
+      );
+      if (matched) needed.set(matched.assetId, matched);
+    }
+  }
+  for (const file of needed.values()) {
+    if (input.signal.aborted) break;
+    await input.pool.ensureAsset(input.shopId, input.orderId, file, input.signal);
+  }
+  return createInitialEditorSnapshot(input.initialFiles, input.pool, input.initialLayout);
+}
+
+export function buildPlacementFromFile(
+  file: OperatorOrderFileDto,
+  pool: EditorImageResourcePool,
+  canvasSpec: SheetCanvasSpec,
+  pageIndex: number,
+  indexOnPage: number,
+  zIndex: number,
+): LayoutPlacement {
+  const asset = pool.get(file.assetId);
+  const natW = asset?.naturalWidth ?? 1200;
+  const natH = asset?.naturalHeight ?? 900;
+  const fit = computeProportionalFitSize(natW, natH, DEFAULT_IMAGE_TRANSFORM.crop, 88, 120);
+  const col = indexOnPage % 2;
+  const row = Math.floor(indexOnPage / 2);
+  return clampPlacementToSheet(
+    {
+      id: createPlacementId(),
+      fileId: file.id,
+      assetId: file.assetId,
+      pageIndex,
+      xMm: canvasSpec.marginMm + col * (fit.width + canvasSpec.spacingMm),
+      yMm: canvasSpec.marginMm + row * (fit.height + canvasSpec.spacingMm),
+      widthMm: fit.width,
+      heightMm: fit.height,
+      zIndex,
+      transform: {
+        ...DEFAULT_IMAGE_TRANSFORM,
+        crop: { ...DEFAULT_IMAGE_TRANSFORM.crop },
+        perspective: {
+          tl: { ...DEFAULT_IMAGE_TRANSFORM.perspective.tl },
+          tr: { ...DEFAULT_IMAGE_TRANSFORM.perspective.tr },
+          br: { ...DEFAULT_IMAGE_TRANSFORM.perspective.br },
+          bl: { ...DEFAULT_IMAGE_TRANSFORM.perspective.bl },
+        },
+      },
+      adjustments: { ...DEFAULT_IMAGE_ADJUSTMENTS },
+    },
+    canvasSpec,
+  );
+}
+
+export function createInitialEditorSnapshot(
+  selectedImageFiles: readonly OperatorOrderFileDto[],
+  pool: EditorImageResourcePool,
+  initialLayout: SavedLayoutDetailDto | null,
+): EditorDocumentSnapshot {
+  if (initialLayout) {
+    return {
+      canvasSpec: initialLayout.canvas,
+      items: initialLayout.items.slice(0, EDITOR_RESOURCE_LIMITS.maxItemsPerLayout),
+    };
+  }
+  const perPage = 4;
+  const items = selectedImageFiles
+    .slice(0, EDITOR_RESOURCE_LIMITS.maxItemsPerLayout)
+    .map((file, idx) =>
+      buildPlacementFromFile(
+        file,
+        pool,
+        DEFAULT_SHEET_CANVAS,
+        Math.floor(idx / perPage),
+        idx % perPage,
+        idx,
+      ),
+    );
+  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
+  return {
+    canvasSpec: { ...DEFAULT_SHEET_CANVAS, pageCount },
+    items,
+  };
+}
+
+export async function executeLayoutSaveOrPrint(input: {
+  kind: 'saving' | 'printing';
+  asNew: boolean;
+  shopId: string;
+  orderId: string;
+  orderNumber: string;
+  layoutId: string | null;
+  layoutName: string;
+  doc: EditorDocumentSnapshot;
+  pool: EditorImageResourcePool;
+  workerPool: AdjustmentWorkerPool;
+}): Promise<{ saved: SavedLayoutDetailDto; notice: string | null; errorNotice?: boolean }> {
+  const saved = await saveEditorLayoutDocument(input);
+  if (input.kind === 'saving') {
+    return {
+      saved,
+      notice: input.asNew ? `Saved new layout "${saved.name}".` : null,
+    };
+  }
+  const outcome = await printComposedSheetViaNativeDialog({
+    canvasSpec: input.doc.canvasSpec,
+    items: input.doc.items,
+    pool: input.pool,
+    workerPool: input.workerPool,
+  });
+  return outcome === 'invoked'
+    ? { saved, notice: 'Layout saved and print dialog opened.' }
+    : { saved, notice: 'Saved layout, but native print could not start.', errorNotice: true };
+}
