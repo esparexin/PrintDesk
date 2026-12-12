@@ -8,7 +8,7 @@ export interface PresignedUploadInput {
   uploadId: string;
   contentType: string;
   contentLengthBytes: number;
-  expiresAt: Date;
+  orderExpiresAt?: Date;
   ttlSeconds?: number;
   maxSizeBytes?: number;
   now?: Date;
@@ -18,6 +18,7 @@ export interface PresignedUploadGrant {
   uploadUrl: string;
   key: string;
   expiresInSeconds: number;
+  uploadExpiresAt: Date;
   requiredHeaders: Record<string, string>;
 }
 
@@ -26,6 +27,8 @@ export interface PromoteUploadInput {
   orderId: string;
   uploadId: string;
   assetId: string;
+  expectedETag: string;
+  expectedVersionId?: string;
   stage?: Extract<OrderAssetStage, 'originals'>;
   scanStatus: AssetScanStatus;
   expiresAt: Date;
@@ -47,6 +50,18 @@ export interface S3AssetStreamResult {
   contentLength: number | null;
   contentRange: string | null;
   acceptRanges: string | null;
+}
+
+export interface HeadOrderAssetResult {
+  exists: boolean;
+  size: number | null;
+  eTag: string | null;
+  versionId: string | null;
+}
+
+export interface DeleteOrderAssetResult {
+  deletedCount: number;
+  verifiedEmpty: boolean;
 }
 
 export interface S3AdapterOptions {

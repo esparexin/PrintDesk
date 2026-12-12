@@ -63,3 +63,19 @@ export const FILE_UPLOAD_POLICY = {
   defaultPresignedUploadTtlSeconds: 120,
   maxPresignedUploadTtlSeconds: 300,
 } as const;
+
+/**
+ * Computes the immutable order expiry timestamp starting from successful upload completion.
+ */
+export function computeOrderExpiryFromCompletion(
+  uploadCompletedAt: Date,
+  retentionHours: number = DEFAULT_FILE_EXPIRY_HOURS,
+): Date {
+  if (Number.isNaN(uploadCompletedAt.getTime())) {
+    throw new RangeError('Upload completion timestamp must be valid');
+  }
+  if (!Number.isFinite(retentionHours) || retentionHours <= 0) {
+    throw new RangeError('Retention hours must be positive');
+  }
+  return new Date(uploadCompletedAt.getTime() + retentionHours * 60 * 60 * 1000);
+}

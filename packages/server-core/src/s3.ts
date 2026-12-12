@@ -9,7 +9,6 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { FILE_UPLOAD_POLICY } from '@printdesk/contracts';
 import type { S3Env } from './env.js';
 import {
-  AppError,
   createConflictError,
   createNotFoundError,
   createServiceUnavailableError,
@@ -23,9 +22,13 @@ import {
   assertSafeS3Prefix,
   buildOrderAssetKey,
   buildTemporaryUploadKey,
+  mapS3ProviderFailure,
+  matchesProviderError,
+  normalizeETag,
 } from './s3Keys.js';
 import type {
   AuthenticatedS3StreamInput,
+  HeadOrderAssetResult,
   PresignedUploadGrant,
   PresignedUploadInput,
   PromoteUploadInput,
@@ -34,20 +37,6 @@ import type {
 } from './s3Types.js';
 
 const BYTE_RANGE_PATTERN = /^bytes=\d+-\d*$|^bytes=-\d+$/;
-
-function matchesProviderError(error: unknown, httpStatus: number, ...names: string[]): boolean {
-  const errName = error instanceof Error ? error.name : '';
-  const status =
-    typeof error === 'object' && error !== null && '$metadata' in error
-      ? (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode
-      : undefined;
-  return status === httpStatus || names.includes(errName);
-}
-
-function mapProviderFailure(context: string, error: unknown): AppError {
-  if (error instanceof AppError) return error;
-  return createServiceUnavailableError(context, 'Storage service temporarily unavailable', error);
-}
 
 function createS3Client(env: S3Env, injected?: S3Client): S3Client {
   if (injected) return injected;
@@ -66,7 +55,9 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
 
   async function createPresignedUpload(input: PresignedUploadInput): Promise<PresignedUploadGrant> {
     const now = input.now ?? new Date();
-    assertAssetAccessAllowed(input.expiresAt, now);
+    if (input.orderExpiresAt) {
+      assertAssetAccessAllowed(input.orderExpiresAt, now);
+    }
 
     const maxBytes = input.maxSizeBytes ?? FILE_UPLOAD_POLICY.maxFileSizeBytes;
     if (
@@ -81,15 +72,15 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
       throw createValidationError('Content type must not be empty');
     }
 
-    const remainingSec = Math.floor((input.expiresAt.getTime() - now.getTime()) / 1000);
-    if (remainingSec < 1) {
-      assertAssetAccessAllowed(input.expiresAt, new Date(input.expiresAt.getTime()));
-    }
     const requestedTtl = input.ttlSeconds ?? FILE_UPLOAD_POLICY.defaultPresignedUploadTtlSeconds;
+    const orderCapSec = input.orderExpiresAt
+      ? Math.max(1, Math.floor((input.orderExpiresAt.getTime() - now.getTime()) / 1000))
+      : FILE_UPLOAD_POLICY.maxPresignedUploadTtlSeconds;
     const boundedTtl = Math.max(
       1,
-      Math.min(requestedTtl, FILE_UPLOAD_POLICY.maxPresignedUploadTtlSeconds, remainingSec),
+      Math.min(requestedTtl, FILE_UPLOAD_POLICY.maxPresignedUploadTtlSeconds, orderCapSec),
     );
+    const uploadExpiresAt = new Date(now.getTime() + boundedTtl * 1000);
     const key = buildTemporaryUploadKey(rootPrefix, input.shopId, input.orderId, input.uploadId);
     const command = new PutObjectCommand({
       Bucket: env.bucketName,
@@ -105,10 +96,11 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
         uploadUrl,
         key,
         expiresInSeconds: boundedTtl,
+        uploadExpiresAt,
         requiredHeaders: { 'content-type': contentType, 'if-none-match': '*' },
       };
     } catch (error) {
-      throw mapProviderFailure('S3 presigned upload initialization failed', error);
+      throw mapS3ProviderFailure('S3 presigned upload initialization failed', error);
     }
   }
 
@@ -116,6 +108,10 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
     assertAssetAccessAllowed(input.expiresAt, input.now ?? new Date());
     assertAssetScanClean(input.scanStatus);
 
+    const expectedETag = normalizeETag(input.expectedETag);
+    if (!expectedETag) {
+      throw createValidationError('Scanned object ETag is required for promotion');
+    }
     const stagingKey = buildTemporaryUploadKey(
       rootPrefix,
       input.shopId,
@@ -131,10 +127,28 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
     );
 
     try {
+      const head = await client.send(
+        new HeadObjectCommand({
+          Bucket: env.bucketName,
+          Key: stagingKey,
+          ...(input.expectedVersionId ? { VersionId: input.expectedVersionId } : {}),
+        }),
+      );
+      if (normalizeETag(head.ETag) !== expectedETag) {
+        throw createConflictError('Scanned staging object ETag changed before promotion');
+      }
+      if (input.expectedVersionId && head.VersionId !== input.expectedVersionId) {
+        throw createConflictError('Scanned staging object VersionId changed before promotion');
+      }
+
+      const encodedSource = input.expectedVersionId
+        ? `${env.bucketName}/${stagingKey}?versionId=${encodeURIComponent(input.expectedVersionId)}`
+        : `${env.bucketName}/${stagingKey}`;
       await client.send(
         new CopyObjectCommand({
           Bucket: env.bucketName,
-          CopySource: `${env.bucketName}/${stagingKey}`,
+          CopySource: encodedSource,
+          CopySourceIfMatch: expectedETag,
           Key: targetKey,
           IfNoneMatch: '*',
         }),
@@ -143,12 +157,12 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
       return { key: targetKey };
     } catch (error) {
       if (matchesProviderError(error, 412, 'PreconditionFailed')) {
-        throw createConflictError('Accepted asset already exists and cannot be overwritten');
+        throw createConflictError('Scanned source changed or accepted asset already exists');
       }
       if (matchesProviderError(error, 404, 'NoSuchKey', 'NotFound')) {
         throw createNotFoundError('Uploaded staging object not found');
       }
-      throw mapProviderFailure('S3 verified upload promotion failed', error);
+      throw mapS3ProviderFailure('S3 verified upload promotion failed', error);
     }
   }
 
@@ -189,24 +203,27 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
       if (matchesProviderError(error, 416, 'InvalidRange')) {
         throw createValidationError('Requested range is not satisfiable');
       }
-      throw mapProviderFailure('S3 authenticated streaming failed', error);
+      throw mapS3ProviderFailure('S3 authenticated streaming failed', error);
     }
   }
 
-  async function headOrderAsset(input: {
-    key: string;
-  }): Promise<{ exists: boolean; size: number | null }> {
+  async function headOrderAsset(input: { key: string }): Promise<HeadOrderAssetResult> {
     assertOrderStorageKey(rootPrefix, input.key, true);
     try {
       const res = await client.send(
         new HeadObjectCommand({ Bucket: env.bucketName, Key: input.key }),
       );
-      return { exists: true, size: res.ContentLength ?? null };
+      return {
+        exists: true,
+        size: res.ContentLength ?? null,
+        eTag: res.ETag ? normalizeETag(res.ETag) : null,
+        versionId: res.VersionId ?? null,
+      };
     } catch (error) {
       if (matchesProviderError(error, 404, 'NotFound', 'NoSuchKey')) {
-        return { exists: false, size: null };
+        return { exists: false, size: null, eTag: null, versionId: null };
       }
-      throw mapProviderFailure('S3 head object check failed', error);
+      throw mapS3ProviderFailure('S3 head object check failed', error);
     }
   }
 

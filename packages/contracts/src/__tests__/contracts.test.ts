@@ -8,6 +8,7 @@ import {
   AuthSessionResponseSchema,
   buildPublicShopPath,
   buildPublicShopUrl,
+  computeOrderExpiryFromCompletion,
   CreateShopSchema,
   createPaginatedResponseSchema,
   DEFAULT_FILE_EXPIRY_HOURS,
@@ -58,6 +59,14 @@ describe('PrintDesk shared contracts', () => {
     expect(ASSET_SCAN_STATUSES).toEqual(['PENDING_SCAN', 'CLEAN', 'INFECTED', 'FAILED']);
     expect(AssetScanStatusSchema.parse('CLEAN')).toBe('CLEAN');
     expect(FILE_UPLOAD_POLICY.maxPresignedUploadTtlSeconds).toBe(300);
+
+    const completedAt = new Date('2026-12-12T10:00:00.000Z');
+    expect(computeOrderExpiryFromCompletion(completedAt).toISOString()).toBe(
+      '2026-12-13T10:00:00.000Z',
+    );
+    expect(computeOrderExpiryFromCompletion(completedAt, 6).toISOString()).toBe(
+      '2026-12-12T16:00:00.000Z',
+    );
   });
 
   it('validates shared API error, pagination, and health schemas', () => {

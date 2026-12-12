@@ -1,31 +1,29 @@
 import {
-  DeleteObjectCommand,
   DeleteObjectsCommand,
   ListObjectVersionsCommand,
   type ObjectIdentifier,
   type S3Client,
 } from '@aws-sdk/client-s3';
-import { AppError, createServiceUnavailableError } from './errors.js';
-import { assertOrderDeletionPrefix, assertOrderStorageKey } from './s3Keys.js';
+import { createServiceUnavailableError } from './errors.js';
+import {
+  assertOrderDeletionPrefix,
+  assertOrderStorageKey,
+  mapS3ProviderFailure,
+} from './s3Keys.js';
+import type { DeleteOrderAssetResult } from './s3Types.js';
 
-function mapDeletionError(context: string, error: unknown): AppError {
-  if (error instanceof AppError) return error;
-  return createServiceUnavailableError(context, 'Storage service temporarily unavailable', error);
-}
-
-/**
- * Purges every object version and delete marker under a validated order key or prefix.
- */
-async function purgeVersionedObjects(
+async function listMatchingIdentifiers(
   client: S3Client,
   bucketName: string,
   rootPrefix: string,
   targetPrefix: string,
   exactKey?: string,
-): Promise<number> {
-  let deletedCount = 0;
+  maxPages?: number,
+): Promise<ObjectIdentifier[]> {
+  const identifiers: ObjectIdentifier[] = [];
   let keyMarker: string | undefined;
   let versionIdMarker: string | undefined;
+  let pages = 0;
 
   do {
     const listed = await client.send(
@@ -37,7 +35,6 @@ async function purgeVersionedObjects(
       }),
     );
 
-    const identifiers: ObjectIdentifier[] = [];
     for (const entry of [...(listed.Versions ?? []), ...(listed.DeleteMarkers ?? [])]) {
       if (entry.Key && (!exactKey || entry.Key === exactKey)) {
         assertOrderStorageKey(rootPrefix, entry.Key, true);
@@ -48,25 +45,63 @@ async function purgeVersionedObjects(
       }
     }
 
-    for (let i = 0; i < identifiers.length; i += 1000) {
-      const chunk = identifiers.slice(i, i + 1000);
-      const res = await client.send(
-        new DeleteObjectsCommand({
-          Bucket: bucketName,
-          Delete: { Objects: chunk, Quiet: true },
-        }),
-      );
-      if (res.Errors && res.Errors.length > 0) {
-        throw createServiceUnavailableError('S3 version-aware deletion reported partial errors');
-      }
-      deletedCount += chunk.length;
-    }
-
+    pages += 1;
     keyMarker = listed.IsTruncated ? listed.NextKeyMarker : undefined;
     versionIdMarker = listed.IsTruncated ? listed.NextVersionIdMarker : undefined;
-  } while (keyMarker);
+  } while (keyMarker && (!maxPages || pages < maxPages));
 
-  return deletedCount;
+  return identifiers;
+}
+
+/**
+ * Purges every object version and delete marker under a validated key/prefix and verifies emptiness.
+ */
+async function purgeAndVerifyTarget(
+  client: S3Client,
+  bucketName: string,
+  rootPrefix: string,
+  targetPrefix: string,
+  exactKey?: string,
+): Promise<DeleteOrderAssetResult> {
+  const identifiers = await listMatchingIdentifiers(
+    client,
+    bucketName,
+    rootPrefix,
+    targetPrefix,
+    exactKey,
+  );
+  if (identifiers.length === 0) {
+    return { deletedCount: 0, verifiedEmpty: true };
+  }
+
+  for (let i = 0; i < identifiers.length; i += 1000) {
+    const chunk = identifiers.slice(i, i + 1000);
+    const res = await client.send(
+      new DeleteObjectsCommand({
+        Bucket: bucketName,
+        Delete: { Objects: chunk, Quiet: true },
+      }),
+    );
+    if (res.Errors && res.Errors.length > 0) {
+      throw createServiceUnavailableError('S3 version-aware deletion reported partial errors');
+    }
+  }
+
+  const remaining = await listMatchingIdentifiers(
+    client,
+    bucketName,
+    rootPrefix,
+    targetPrefix,
+    exactKey,
+    1,
+  );
+  if (remaining.length > 0) {
+    throw createServiceUnavailableError(
+      'S3 deletion verification failed: remaining versions or delete markers detected',
+    );
+  }
+
+  return { deletedCount: identifiers.length, verifiedEmpty: true };
 }
 
 export async function deleteOrderAssetVersionAware(
@@ -74,17 +109,12 @@ export async function deleteOrderAssetVersionAware(
   bucketName: string,
   rootPrefix: string,
   key: string,
-): Promise<{ deletedCount: number }> {
+): Promise<DeleteOrderAssetResult> {
   assertOrderStorageKey(rootPrefix, key, true);
   try {
-    let deletedCount = await purgeVersionedObjects(client, bucketName, rootPrefix, key, key);
-    if (deletedCount === 0) {
-      await client.send(new DeleteObjectCommand({ Bucket: bucketName, Key: key }));
-      deletedCount = 1;
-    }
-    return { deletedCount };
+    return await purgeAndVerifyTarget(client, bucketName, rootPrefix, key, key);
   } catch (error) {
-    throw mapDeletionError('S3 asset deletion failed', error);
+    throw mapS3ProviderFailure('S3 asset deletion failed', error);
   }
 }
 
@@ -93,12 +123,11 @@ export async function deleteOrderPrefixVersionAware(
   bucketName: string,
   rootPrefix: string,
   orderPrefix: string,
-): Promise<{ deletedCount: number }> {
+): Promise<DeleteOrderAssetResult> {
   assertOrderDeletionPrefix(rootPrefix, orderPrefix);
   try {
-    const deletedCount = await purgeVersionedObjects(client, bucketName, rootPrefix, orderPrefix);
-    return { deletedCount };
+    return await purgeAndVerifyTarget(client, bucketName, rootPrefix, orderPrefix);
   } catch (error) {
-    throw mapDeletionError('S3 order prefix deletion failed', error);
+    throw mapS3ProviderFailure('S3 order prefix deletion failed', error);
   }
 }

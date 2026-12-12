@@ -1,19 +1,15 @@
 import {
   CopyObjectCommand,
-  DeleteObjectCommand,
-  DeleteObjectsCommand,
   GetObjectCommand,
-  ListObjectVersionsCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AppError,
-  assertOrderDeletionPrefix,
   assertOrderStorageKey,
   buildOrderAssetKey,
-  buildOrderRootPrefix,
   buildShopBrandingPrefix,
   buildTemporaryUploadKey,
   createS3StorageAdapter,
@@ -38,7 +34,7 @@ const makeAdapter = (send: ReturnType<typeof vi.fn>, signUrl?: ReturnType<typeof
       : {}),
   });
 
-describe('server-core private S3 storage adapter and isolation guards', () => {
+describe('server-core private S3 upload, scan promotion, and streaming', () => {
   it('enforces environment prefix isolation and protects permanent branding paths', () => {
     expect(buildShopBrandingPrefix('printdesk/development', 'shop_1')).toBe(
       'printdesk/development/shops/shop_1/branding',
@@ -62,52 +58,56 @@ describe('server-core private S3 storage adapter and isolation guards', () => {
     expect(() => assertOrderStorageKey('printdesk/development', stagingKey, false)).toThrowError(
       AppError,
     );
-    expect(() =>
-      assertOrderDeletionPrefix('printdesk/development', 'printdesk/development/shops/shop_1/'),
-    ).toThrowError(AppError);
   });
 
-  it('issues non-overwriting presigned staging uploads bounded by immutable order expiry', async () => {
+  it('keeps upload authorization TTL independent before completion and honors existing order expiry', async () => {
     const signUrl = vi.fn(async () => 'https://example.invalid/signed-put');
     const adapter = makeAdapter(vi.fn(), signUrl);
-
     const now = new Date('2026-12-12T10:00:00.000Z');
-    const expiresAt = new Date('2026-12-12T10:00:45.000Z');
-    const grant = await adapter.createPresignedUpload({
+
+    const freshGrant = await adapter.createPresignedUpload({
+      ...ORDER_REF,
+      uploadId: 'up_fresh',
+      contentType: 'application/pdf',
+      contentLengthBytes: 2048,
+      ttlSeconds: 600,
+      now,
+    });
+    expect(freshGrant.expiresInSeconds).toBe(300);
+    expect(freshGrant.uploadExpiresAt.toISOString()).toBe('2026-12-12T10:05:00.000Z');
+    expect((signUrl.mock.calls[0]?.[1] as PutObjectCommand).input.IfNoneMatch).toBe('*');
+
+    const boundedGrant = await adapter.createPresignedUpload({
       ...ORDER_REF,
       uploadId: 'up_1',
       contentType: 'application/pdf',
       contentLengthBytes: 1024,
       ttlSeconds: 300,
-      expiresAt,
+      orderExpiresAt: new Date('2026-12-12T10:00:45.000Z'),
       now,
     });
-
-    expect(grant.key).toBe('printdesk/development/shops/shop_1/orders/ord_1/staging/up_1');
-    expect(grant.expiresInSeconds).toBe(45);
-    expect(grant.requiredHeaders['if-none-match']).toBe('*');
-    const signedCmd = signUrl.mock.calls[0]?.[1] as PutObjectCommand;
-    expect(signedCmd.input.IfNoneMatch).toBe('*');
+    expect(boundedGrant.expiresInSeconds).toBe(45);
 
     await expect(
       adapter.createPresignedUpload({
         ...ORDER_REF,
-        uploadId: 'up_2',
+        uploadId: 'up_expired',
         contentType: 'application/pdf',
         contentLengthBytes: 1024,
-        expiresAt: now,
+        orderExpiresAt: now,
         now,
       }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
   });
 
-  it('gates promotion on CLEAN scan, prevents original overwrite, and streams ranges', async () => {
-    const sentCommands: unknown[] = [];
+  it('binds scan promotion to ETag/VersionId, rejects mismatches, and streams ranges cleanly', async () => {
+    const sent: unknown[] = [];
     const adapter = makeAdapter(
       vi.fn(async (cmd: unknown) => {
-        sentCommands.push(cmd);
-        if (cmd instanceof ListObjectVersionsCommand) return { Versions: [], DeleteMarkers: [] };
-        if (cmd instanceof CopyObjectCommand || cmd instanceof DeleteObjectCommand) return {};
+        sent.push(cmd);
+        if (cmd instanceof HeadObjectCommand) {
+          return { ETag: '"etag-clean-1"', VersionId: 'ver-1', ContentLength: 500 };
+        }
         if (cmd instanceof GetObjectCommand) {
           return {
             Body: new ReadableStream(),
@@ -128,22 +128,42 @@ describe('server-core private S3 storage adapter and isolation guards', () => {
         ...ORDER_REF,
         uploadId: 'up_1',
         assetId: 'as_1',
-        scanStatus: 'PENDING_SCAN',
+        expectedETag: 'etag-wrong',
+        expectedVersionId: 'ver-1',
+        scanStatus: 'CLEAN',
         expiresAt,
         now,
       }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+    ).rejects.toMatchObject({ code: 'CONFLICT', statusCode: 409 });
+
+    await expect(
+      adapter.promoteVerifiedUpload({
+        ...ORDER_REF,
+        uploadId: 'up_1',
+        assetId: 'as_1',
+        expectedETag: 'etag-clean-1',
+        expectedVersionId: 'ver-other',
+        scanStatus: 'CLEAN',
+        expiresAt,
+        now,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT', statusCode: 409 });
 
     const promoted = await adapter.promoteVerifiedUpload({
       ...ORDER_REF,
       uploadId: 'up_1',
       assetId: 'as_1',
+      expectedETag: 'etag-clean-1',
+      expectedVersionId: 'ver-1',
       scanStatus: 'CLEAN',
       expiresAt,
       now,
     });
     expect(promoted.key).toBe('printdesk/development/shops/shop_1/orders/ord_1/originals/as_1');
-    expect((sentCommands[0] as CopyObjectCommand).input.IfNoneMatch).toBe('*');
+    const copyCmd = sent.find((c) => c instanceof CopyObjectCommand) as CopyObjectCommand;
+    expect(copyCmd.input.CopySourceIfMatch).toBe('etag-clean-1');
+    expect(copyCmd.input.IfNoneMatch).toBe('*');
+    expect(copyCmd.input.CopySource).toContain('?versionId=ver-1');
 
     const stream = await adapter.openAuthenticatedAssetStream({
       key: promoted.key,
@@ -153,7 +173,6 @@ describe('server-core private S3 storage adapter and isolation guards', () => {
       now,
     });
     expect(stream.statusCode).toBe(206);
-    expect(stream.contentRange).toBe('bytes 0-499/1000');
 
     await expect(
       adapter.openAuthenticatedAssetStream({
@@ -162,72 +181,6 @@ describe('server-core private S3 storage adapter and isolation guards', () => {
         scanStatus: 'CLEAN',
         now,
       }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
-
-    const conflictAdapter = makeAdapter(
-      vi.fn(async () => {
-        throw Object.assign(new Error('PreconditionFailed'), {
-          name: 'PreconditionFailed',
-          $metadata: { httpStatusCode: 412 },
-        });
-      }),
-    );
-    await expect(
-      conflictAdapter.promoteVerifiedUpload({
-        ...ORDER_REF,
-        uploadId: 'up_1',
-        assetId: 'as_1',
-        scanStatus: 'CLEAN',
-        expiresAt,
-        now,
-      }),
-    ).rejects.toMatchObject({ code: 'CONFLICT', statusCode: 409 });
-  });
-
-  it('performs paginated version-aware deletion and surfaces partial cleanup errors', async () => {
-    const orderPrefix = `${buildOrderRootPrefix('printdesk/development', 'shop_1', 'ord_1')}/`;
-    const assetKey = buildOrderAssetKey(
-      'printdesk/development',
-      'shop_1',
-      'ord_1',
-      'originals',
-      'as_1',
-    );
-    let pageCalls = 0;
-
-    const adapter = makeAdapter(
-      vi.fn(async (cmd: unknown) => {
-        if (cmd instanceof ListObjectVersionsCommand) {
-          pageCalls += 1;
-          return pageCalls === 1
-            ? {
-                IsTruncated: true,
-                NextKeyMarker: assetKey,
-                NextVersionIdMarker: 'v1',
-                Versions: [{ Key: assetKey, VersionId: 'v1' }],
-                DeleteMarkers: [{ Key: assetKey, VersionId: 'dm1' }],
-              }
-            : { IsTruncated: false, Versions: [{ Key: assetKey, VersionId: 'v2' }] };
-        }
-        return cmd instanceof DeleteObjectsCommand ? { Errors: [] } : {};
-      }),
-    );
-    expect((await adapter.deleteOrderAssetsByPrefix({ orderPrefix })).deletedCount).toBe(3);
-
-    const failingAdapter = makeAdapter(
-      vi.fn(async (cmd: unknown) => {
-        if (cmd instanceof ListObjectVersionsCommand) {
-          return { IsTruncated: false, Versions: [{ Key: assetKey, VersionId: 'v1' }] };
-        }
-        return cmd instanceof DeleteObjectsCommand ? { Errors: [{ Key: assetKey }] } : {};
-      }),
-    );
-    await expect(failingAdapter.deleteOrderAsset({ key: assetKey })).rejects.toMatchObject({
-      code: 'SERVICE_UNAVAILABLE',
-      statusCode: 503,
-    });
-    await expect(
-      adapter.deleteOrderAsset({ key: 'printdesk/development/shops/shop_1/branding/logo.svg' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
   });
 });

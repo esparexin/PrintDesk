@@ -4,7 +4,12 @@ import {
   type AssetScanStatus,
   type OrderAssetStage,
 } from '@printdesk/contracts';
-import { createForbiddenError, createValidationError } from './errors.js';
+import {
+  AppError,
+  createForbiddenError,
+  createServiceUnavailableError,
+  createValidationError,
+} from './errors.js';
 
 const SAFE_SEGMENT = /^[a-zA-Z0-9_-]{1,64}$/;
 const SAFE_PREFIX = /^[a-zA-Z0-9_-]{1,64}(?:\/[a-zA-Z0-9_-]{1,64})*$/;
@@ -115,4 +120,26 @@ export function assertAssetScanClean(scanStatus: AssetScanStatus): void {
   if (!ASSET_SCAN_STATUSES.includes(scanStatus) || scanStatus !== 'CLEAN') {
     throw createForbiddenError('Asset cannot be accessed before malware scanning succeeds');
   }
+}
+
+export function normalizeETag(tag: string | undefined): string {
+  return (tag ?? '').trim().replace(/^"+|"+$/g, '');
+}
+
+export function matchesProviderError(
+  error: unknown,
+  httpStatus: number,
+  ...names: string[]
+): boolean {
+  const errName = error instanceof Error ? error.name : '';
+  const status =
+    typeof error === 'object' && error !== null && '$metadata' in error
+      ? (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode
+      : undefined;
+  return status === httpStatus || names.includes(errName);
+}
+
+export function mapS3ProviderFailure(context: string, error: unknown): AppError {
+  if (error instanceof AppError) return error;
+  return createServiceUnavailableError(context, 'Storage service temporarily unavailable', error);
 }
