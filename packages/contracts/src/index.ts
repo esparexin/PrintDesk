@@ -1,5 +1,6 @@
 export * from './api.js';
 export * from './auth.js';
+export * from './fileSignatures.js';
 export * from './formats.js';
 export * from './layoutGeometry.js';
 export * from './layouts.js';

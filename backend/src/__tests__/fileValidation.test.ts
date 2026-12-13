@@ -86,8 +86,14 @@ describe('V1 file signature and structural validation policy', () => {
         bytes: Uint8Array.from([0x1f, 0x8b, 0x08, 0x00]),
         totalSizeBytes: 512,
       },
-      { label: 'PNG bytes disguised as jpg', extension: 'jpg', bytes: MAGIC_HEADERS.png },
-      { label: 'JPEG bytes disguised as png', extension: 'png', bytes: MAGIC_HEADERS.jpg },
+      { label: 'PNG bytes disguised as pdf', extension: 'pdf', bytes: MAGIC_HEADERS.png },
+      { label: 'PDF bytes disguised as png', extension: 'png', bytes: MAGIC_HEADERS.pdf },
+      {
+        label: 'Truncated JPEG disguised as png',
+        extension: 'png',
+        bytes: Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]),
+        totalSizeBytes: 128,
+      },
       {
         label: 'PDF header-only without EOF/xref',
         extension: 'pdf',

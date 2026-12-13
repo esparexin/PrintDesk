@@ -1,5 +1,5 @@
 import type { TargetV1FileExtension } from '@printdesk/contracts';
-import { verifyFileMagicHeader } from './fileSignature.js';
+import { detectImageExtensionFromBytes, verifyFileMagicHeader } from './fileSignature.js';
 import {
   validateBmpStructure,
   validateGifStructure,
@@ -60,6 +60,18 @@ export function verifyUploadedFileStructure(
   input: FileStructureValidationInput,
 ): FileStructureValidationResult {
   const sig = verifyFileMagicHeader(input.headBytes, input.extension);
-  if (!sig.valid) return sig;
-  return STRUCTURE_VALIDATORS[input.extension](input);
+  if (sig.valid) {
+    const res = STRUCTURE_VALIDATORS[input.extension](input);
+    return res.valid ? { valid: true, resolvedExtension: input.extension } : res;
+  }
+  if (input.extension !== 'pdf') {
+    const detectedExtension = detectImageExtensionFromBytes(input.headBytes);
+    if (detectedExtension) {
+      const fallbackRes = STRUCTURE_VALIDATORS[detectedExtension](input);
+      return fallbackRes.valid
+        ? { valid: true, resolvedExtension: detectedExtension }
+        : fallbackRes;
+    }
+  }
+  return sig;
 }
