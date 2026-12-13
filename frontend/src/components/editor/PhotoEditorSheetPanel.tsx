@@ -97,7 +97,7 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
         unit={canvasSpec.unit}
         minMm={10}
         disabled={disabled}
-        onChange={(widthMm, heightMm) => props.onUpdateCanvas({ widthMm, heightMm })}
+        onChange={(axis, mm) => props.onUpdateCanvas({ [axis]: mm })}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">

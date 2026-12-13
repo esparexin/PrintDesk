@@ -111,33 +111,6 @@ export function snapCropToAspectRatio(
   };
 }
 
-/** Computes the uncropped full-image bounding rect on the sheet from a placement and its crop. */
-export function computeCropFullSheetRect(item: SheetRectMm, crop: NormalizedCropRect): SheetRectMm {
-  const cw = Math.max(MIN_SPAN, crop.width);
-  const ch = Math.max(MIN_SPAN, crop.height);
-  const widthMm = item.widthMm / cw;
-  const heightMm = item.heightMm / ch;
-  return {
-    xMm: item.xMm - crop.x * widthMm,
-    yMm: item.yMm - crop.y * heightMm,
-    widthMm,
-    heightMm,
-  };
-}
-
-/** Projects a normalized crop rect within a full-image sheet rect back into placement mm bounds. */
-export function computePlacementBoxFromCrop(
-  fullRect: SheetRectMm,
-  crop: NormalizedCropRect,
-): SheetRectMm {
-  return {
-    xMm: Number((fullRect.xMm + crop.x * fullRect.widthMm).toFixed(2)),
-    yMm: Number((fullRect.yMm + crop.y * fullRect.heightMm).toFixed(2)),
-    widthMm: Number(Math.max(5, crop.width * fullRect.widthMm).toFixed(2)),
-    heightMm: Number(Math.max(5, crop.height * fullRect.heightMm).toFixed(2)),
-  };
-}
-
 /**
  * Applies nine-point freeform drag deltas with optional aspect-ratio locking.
  * Dragging the center handle moves the crop window without resizing it.
@@ -188,25 +161,6 @@ export function applyNinePointCropDrag(
     y: Number(box.y.toFixed(6)),
     width: Number(box.width.toFixed(6)),
     height: Number(box.height.toFixed(6)),
-  };
-}
-
-/**
- * Computes proportional fit inside target dimensions without distorting image/facial proportions.
- */
-export function computeProportionalFitSize(
-  naturalWidth: number,
-  naturalHeight: number,
-  crop: NormalizedCropRect,
-  maxWidth: number,
-  maxHeight: number,
-): { width: number; height: number } {
-  const srcW = Math.max(1, naturalWidth * crop.width);
-  const srcH = Math.max(1, naturalHeight * crop.height);
-  const scale = Math.min(maxWidth / srcW, maxHeight / srcH);
-  return {
-    width: Number((srcW * scale).toFixed(2)),
-    height: Number((srcH * scale).toFixed(2)),
   };
 }
 

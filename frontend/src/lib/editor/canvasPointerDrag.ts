@@ -4,7 +4,7 @@ import type {
   MaskBrushStroke,
   SheetCanvasSpec,
 } from '@printdesk/contracts';
-import type { CropHandle, SheetRectMm } from '@printdesk/editor-core';
+import type { SheetRectMm } from '@printdesk/editor-core';
 
 function capturePointerSafely(el: Element | null, pointerId: number): void {
   try {
@@ -31,76 +31,48 @@ function attachPointerDragListeners(
   onFinish: (endEv: PointerEvent) => void,
 ): void {
   capturePointerSafely(targetEl, pointerId);
+  const onPointerMove = (ev: PointerEvent) => {
+    if (ev.pointerId === pointerId) onMove(ev);
+  };
   const onEnd = (endEv: PointerEvent) => {
-    window.removeEventListener('pointermove', onMove);
+    if (endEv.pointerId !== pointerId) return;
+    window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onEnd);
     window.removeEventListener('pointercancel', onEnd);
     releasePointerSafely(targetEl, pointerId);
     onFinish(endEv);
   };
-  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onEnd);
   window.addEventListener('pointercancel', onEnd);
 }
 
-export function startCanvasPlacementDrag(input: {
+export function startSheetFrameDrag(input: {
   ev: React.PointerEvent;
   surface: HTMLDivElement;
-  item: LayoutPlacement;
   canvasSpec: SheetCanvasSpec;
-  onMoveItem: (id: string, xMm: number, yMm: number, asGesture?: boolean) => void;
-  onClearGuides: () => void;
-  onGestureActive?: ((active: boolean) => void) | undefined;
+  onDrag: (dxMm: number, dyMm: number) => void;
+  onFinish: () => void;
 }): void {
-  input.onGestureActive?.(true);
   const rect = input.surface.getBoundingClientRect();
-  const startX = input.ev.clientX;
-  const startY = input.ev.clientY;
-  const origX = input.item.xMm;
-  const origY = input.item.yMm;
+  const { clientX, clientY, pointerId, currentTarget } = input.ev;
   attachPointerDragListeners(
-    input.ev.currentTarget as Element | null,
-    input.ev.pointerId,
-    (me) => {
-      const dxMm = ((me.clientX - startX) / Math.max(1, rect.width)) * input.canvasSpec.widthMm;
-      const dyMm = ((me.clientY - startY) / Math.max(1, rect.height)) * input.canvasSpec.heightMm;
-      input.onMoveItem(input.item.id, origX + dxMm, origY + dyMm, true);
-    },
-    () => {
-      input.onClearGuides();
-      input.onGestureActive?.(false);
-    },
+    currentTarget,
+    pointerId,
+    (me) =>
+      input.onDrag(
+        ((me.clientX - clientX) / rect.width) * input.canvasSpec.widthMm,
+        ((me.clientY - clientY) / rect.height) * input.canvasSpec.heightMm,
+      ),
+    input.onFinish,
   );
 }
 
-export function handlePlacementArrowKey(
+export function handleArrowKey(
   e: React.KeyboardEvent,
-  item: LayoutPlacement,
-  onMoveItem: (id: string, xMm: number, yMm: number) => void,
+  step: number,
+  onNudge: (dx: number, dy: number) => void,
 ): void {
-  const step = e.shiftKey ? 5 : 2;
-  if (e.key === 'ArrowRight') {
-    e.preventDefault();
-    onMoveItem(item.id, item.xMm + step, item.yMm);
-  } else if (e.key === 'ArrowLeft') {
-    e.preventDefault();
-    onMoveItem(item.id, item.xMm - step, item.yMm);
-  } else if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    onMoveItem(item.id, item.xMm, item.yMm + step);
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    onMoveItem(item.id, item.xMm, item.yMm - step);
-  }
-}
-
-export function handleCropHandleKeyDown(
-  e: React.KeyboardEvent,
-  handle: CropHandle,
-  imgRatio: number,
-  onNudgeCrop: (handle: CropHandle, dx: number, dy: number, imgRatio: number) => void,
-): void {
-  const step = e.shiftKey ? 0.05 : 0.01;
   let dx = 0;
   let dy = 0;
   if (e.key === 'ArrowRight') dx = step;
@@ -110,7 +82,7 @@ export function handleCropHandleKeyDown(
   else return;
   e.preventDefault();
   e.stopPropagation();
-  onNudgeCrop(handle, dx, dy, imgRatio);
+  onNudge(dx, dy);
 }
 
 export function startCanvasCropDrag(input: {
@@ -118,16 +90,8 @@ export function startCanvasCropDrag(input: {
   surface: HTMLDivElement;
   fullRect: SheetRectMm;
   canvasSpec: SheetCanvasSpec;
-  handle: CropHandle;
-  imgRatio: number;
-  onDragCrop: (
-    handle: CropHandle,
-    dx: number,
-    dy: number,
-    imgRatio: number,
-    fullRect: SheetRectMm,
-  ) => void;
-  onEndCrop?: (() => void) | undefined;
+  onDragCrop: (dx: number, dy: number) => void;
+  onEndCrop: () => void;
 }): void {
   const rect = input.surface.getBoundingClientRect();
   const fullPxW = Math.max(10, (input.fullRect.widthMm / input.canvasSpec.widthMm) * rect.width);
@@ -142,9 +106,9 @@ export function startCanvasCropDrag(input: {
       const dy = (me.clientY - lastY) / fullPxH;
       lastX = me.clientX;
       lastY = me.clientY;
-      input.onDragCrop(input.handle, dx, dy, input.imgRatio, input.fullRect);
+      input.onDragCrop(dx, dy);
     },
-    () => input.onEndCrop?.(),
+    input.onEndCrop,
   );
 }
 
@@ -204,7 +168,7 @@ export function dispatchCanvasItemPointerDown(
     setGestureActive: (active: boolean) => void;
   },
 ): void {
-  if (!surface) return;
+  if (!surface || !ev.isPrimary || ev.button !== 0) return;
   ev.stopPropagation();
   const mode = brush.mode ?? 'off';
   if (isSelected && mode !== 'off' && brush.onCommit) {
@@ -219,13 +183,15 @@ export function dispatchCanvasItemPointerDown(
     return;
   }
   editor.selectPlacement(item.id, ev.shiftKey || ev.metaKey || ev.ctrlKey);
-  startCanvasPlacementDrag({
+  editor.setGestureActive(true);
+  startSheetFrameDrag({
     ev,
     surface,
-    item,
     canvasSpec: editor.doc.canvasSpec,
-    onMoveItem: editor.moveItem,
-    onClearGuides: editor.clearGuides,
-    onGestureActive: editor.setGestureActive,
+    onDrag: (dx, dy) => editor.moveItem(item.id, item.xMm + dx, item.yMm + dy, true),
+    onFinish: () => {
+      editor.clearGuides();
+      editor.setGestureActive(false);
+    },
   });
 }

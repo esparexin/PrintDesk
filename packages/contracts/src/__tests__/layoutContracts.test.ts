@@ -5,6 +5,8 @@ import {
   DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
   LAYOUT_ROUTES,
+  LayoutPlacementSchema,
+  resolveSavedPlacementFit,
   STANDARD_PHOTO_PRESETS,
   STANDARD_SHEET_PRESETS,
   UpdateSavedLayoutStatusSchema,
@@ -48,6 +50,23 @@ describe('Phase 09.1 shared layout and editor geometry contracts', () => {
         },
       ],
     });
+    const legacy = parsed.items[0]!;
+    const locked = {
+      ...legacy,
+      transform: {
+        ...legacy.transform,
+        crop: { ...legacy.transform.crop, aspectLocked: true },
+      },
+    };
+    expect(resolveSavedPlacementFit(legacy)).toBe('fit');
+    expect(resolveSavedPlacementFit(locked)).toBe('fill');
+    const explicit = LayoutPlacementSchema.parse({
+      ...locked,
+      imageFit: 'fit',
+      resizeAspectLocked: true,
+    });
+    expect(resolveSavedPlacementFit(explicit)).toBe('fit');
+    expect(explicit.resizeAspectLocked).toBe(true);
     expect(parsed.items[0]?.transform.crop.width).toBe(1);
     expect(UpdateSavedLayoutStatusSchema.parse({ printStatus: 'PRINTED' }).printStatus).toBe(
       'PRINTED',

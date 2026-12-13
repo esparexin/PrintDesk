@@ -143,11 +143,11 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
       active: baseItem,
       canvasSpec: DEFAULT_SHEET_CANVAS,
     });
-    expect(aligned).not.toBeNull();
     const nextItem = aligned!.apply(baseItem);
-    expect(nextItem.transform.panX).toBe(0);
-    expect(nextItem.transform.panY).toBe(0);
-    expect(nextItem.transform.zoom).toBeGreaterThan(1.1);
+    expect(nextItem).toMatchObject({
+      imageFit: 'fill',
+      transform: { panX: 0, panY: 0, zoom: baseItem.transform.zoom },
+    });
 
     const makeCtx = () => ({
       fillStyle: '',
@@ -236,10 +236,15 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
     const workCanvas = createdCanvases.find(
       (c) => (c.ctx.scale as ReturnType<typeof vi.fn>).mock.calls.length > 0,
     )!;
-    expect(workCanvas.ctx.fillStyle).toBe('#dbeafe');
+    const [drawWidth, drawHeight] = workCanvas.ctx.drawImage.mock.calls[0]!.slice(-2);
+    const theta = Math.abs((nextItem.transform.rotationDeg * Math.PI) / 180);
+    const widthMargin =
+      drawWidth - nextItem.widthMm * Math.cos(theta) - nextItem.heightMm * Math.sin(theta);
+    const heightMargin =
+      drawHeight - nextItem.widthMm * Math.sin(theta) - nextItem.heightMm * Math.cos(theta);
+    expect(Math.min(widthMargin, heightMargin)).toBeGreaterThanOrEqual(-1e-8);
     expect(workCanvas.ctx.fillRect).toHaveBeenCalled();
-    expect(workCanvas.width).toBe(0);
-    expect(workCanvas.height).toBe(0);
+    expect(workCanvas).toMatchObject({ width: 0, height: 0, ctx: { fillStyle: '#dbeafe' } });
     workerPool.terminateAll();
   });
 });

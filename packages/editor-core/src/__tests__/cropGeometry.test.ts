@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_IMAGE_TRANSFORM } from '@printdesk/contracts';
 import {
   applyNinePointCropDrag,
-  computeCropFullSheetRect,
-  computePlacementBoxFromCrop,
   createEditorHistory,
   NINE_POINT_HANDLES,
   pushHistorySnapshot,
@@ -58,14 +56,7 @@ describe('editor-core nine-point crop geometry and gesture history', () => {
     expect((shifted.width * (4 / 3)) / shifted.height).toBeCloseTo(35 / 45, 2);
   });
 
-  it('projects crop sheet fullRect and placement box losslessly and supports gesture snapshots', () => {
-    const crop = { ...DEFAULT_IMAGE_TRANSFORM.crop, x: 0.2, y: 0.1, width: 0.5, height: 0.6 };
-    const box = { xMm: 20, yMm: 30, widthMm: 50, heightMm: 60 };
-    const full = computeCropFullSheetRect(box, crop);
-    expect(full.widthMm).toBeCloseTo(100, 2);
-    expect(full.heightMm).toBeCloseTo(100, 2);
-    expect(computePlacementBoxFromCrop(full, crop)).toEqual(box);
-
+  it('keeps one undo snapshot for a crop gesture', () => {
     let history = createEditorHistory({ count: 0 });
     history = pushHistorySnapshot(history, { count: 1 });
     history = replacePresentSnapshot(history, { count: 2 });

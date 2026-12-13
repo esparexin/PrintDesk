@@ -15,10 +15,8 @@ export function mapSelectedItemsInDoc(
 ): EditorDocumentSnapshot {
   if (selectedIds.length === 0) return doc;
   const set = new Set(selectedIds);
-  return {
-    ...doc,
-    items: doc.items.map((item) => (set.has(item.id) ? updater(item) : item)),
-  };
+  const items = doc.items.map((item) => (set.has(item.id) ? updater(item) : item));
+  return items.every((item, index) => item === doc.items[index]) ? doc : { ...doc, items };
 }
 
 export function applyCropDragToDoc(
@@ -28,18 +26,10 @@ export function applyCropDragToDoc(
   dx: number,
   dy: number,
   imgRatio: number,
-  fullRect?: ec.SheetRectMm,
 ): EditorDocumentSnapshot {
   return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
-    const prevFull = fullRect ?? ec.computeCropFullSheetRect(item, item.transform.crop);
-    const nextCrop = ec.applyNinePointCropDrag(item.transform.crop, handle, dx, dy, imgRatio);
-    const nextBox = nextCrop.aspectLocked
-      ? { xMm: item.xMm, yMm: item.yMm, widthMm: item.widthMm, heightMm: item.heightMm }
-      : pe.clampPlacementToSheet(
-          { ...item, ...ec.computePlacementBoxFromCrop(prevFull, nextCrop) },
-          doc.canvasSpec,
-        );
-    return { ...item, ...nextBox, transform: { ...item.transform, crop: nextCrop } };
+    const crop = ec.applyNinePointCropDrag(item.transform.crop, handle, dx, dy, imgRatio);
+    return { ...item, transform: { ...item.transform, crop } };
   });
 }
 
@@ -64,6 +54,7 @@ export function applyPresetToDoc(
     const clamped = pe.clampPlacementToSheet({ ...item, widthMm, heightMm }, doc.canvasSpec);
     return {
       ...clamped,
+      imageFit: 'fill',
       transform: {
         ...item.transform,
         crop: ec.snapCropToAspectRatio(
@@ -87,11 +78,14 @@ export function toggleAspectLockInDoc(
     transform: {
       ...item.transform,
       crop: locked
-        ? ec.snapCropToAspectRatio(
-            item.transform.crop,
-            item.widthMm / Math.max(1, item.heightMm),
-            imgRatio,
-          )
+        ? {
+            ...item.transform.crop,
+            aspectLocked: true,
+            targetAspectRatio: Math.min(
+              20,
+              (imgRatio * item.transform.crop.width) / item.transform.crop.height,
+            ),
+          }
         : {
             ...item.transform.crop,
             aspectLocked: false,
@@ -102,23 +96,22 @@ export function toggleAspectLockInDoc(
   }));
 }
 
-export function resizeSelectedInDoc(
+export function resizeItemInDoc(
   doc: EditorDocumentSnapshot,
-  selectedIds: readonly string[],
-  widthMm: number,
-  heightMm: number,
-  imgRatio: number,
+  id: string,
+  size: ec.SheetRectMm,
 ): EditorDocumentSnapshot {
-  return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
-    const clamped = pe.clampPlacementToSheet({ ...item, widthMm, heightMm }, doc.canvasSpec);
-    const crop = clamped.transform.crop.aspectLocked
-      ? ec.snapCropToAspectRatio(
-          clamped.transform.crop,
-          clamped.widthMm / Math.max(1, clamped.heightMm),
-          imgRatio,
-        )
-      : clamped.transform.crop;
-    return { ...clamped, transform: { ...clamped.transform, crop } };
+  return mapSelectedItemsInDoc(doc, [id], (current) => {
+    const { xMm, yMm, widthMm, heightMm } = pe.clampPlacementToSheet(
+      { ...current, ...size },
+      doc.canvasSpec,
+    );
+    return current.widthMm === widthMm &&
+      current.heightMm === heightMm &&
+      current.xMm === xMm &&
+      current.yMm === yMm
+      ? current
+      : { ...current, xMm, yMm, widthMm, heightMm };
   });
 }
 
