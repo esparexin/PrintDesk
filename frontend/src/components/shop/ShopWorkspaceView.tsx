@@ -2,12 +2,16 @@
 
 import { useState } from 'react';
 import type { AuthSessionResponse } from '@printdesk/contracts';
+import { useMyInvitations } from '../../hooks/useMyInvitations';
+import { useShopActivity } from '../../hooks/useShopActivity';
 import { useShopWorkspace } from '../../hooks/useShopWorkspace';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
 import { MemberManager } from './MemberManager';
 import { OperatorOrdersWorkspace } from './OperatorOrdersWorkspace';
+import { PendingMyInvitesBanner } from './PendingMyInvitesBanner';
+import { ShopActivityPanel } from './ShopActivityPanel';
 import { ShopOnboardingForm } from './ShopOnboardingForm';
 import { ShopQrCard } from './ShopQrCard';
 import { ShopSettingsPanel } from './ShopSettingsPanel';
@@ -19,12 +23,17 @@ export interface ShopWorkspaceViewProps {
   onSwitchShop: (shopId: string) => Promise<void>;
 }
 
-/** Coordinates unified shop workspace header, primary Print Requests queue, and Shop & QR management. */
+/** Coordinates unified shop workspace header, invitations, Print Requests queue, and Shop & Activity management. */
 export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWorkspaceViewProps) {
   const [showNewShopForm, setShowNewShopForm] = useState(false);
   const [activeTab, setActiveTab] = useState<'orders' | 'shop'>('orders');
   const workspace = useShopWorkspace(session.activeShopId);
+  const myInvites = useMyInvitations();
   const detail = workspace.shopDetail;
+  const activity = useShopActivity(
+    session.activeShopId,
+    activeTab === 'shop' && detail?.myRole === 'OWNER',
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -32,6 +41,16 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
         <StatusBanner tone="error" message={(authError ?? workspace.error) as string} />
       )}
       {workspace.notice && <StatusBanner tone="success" message={workspace.notice} />}
+
+      <PendingMyInvitesBanner
+        invitations={myInvites.invitations}
+        urlToken={myInvites.urlToken}
+        busy={myInvites.busy}
+        error={myInvites.error}
+        notice={myInvites.notice}
+        onAccept={myInvites.accept}
+        onDecline={myInvites.decline}
+      />
 
       {session.memberships.length === 0 ? (
         <ShopOnboardingForm
@@ -56,7 +75,8 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-4 py-3">
                 <p className="text-xs text-[var(--color-text-secondary)]">
-                  Manage shop profile, counter QR code, and team access.
+                  Manage shop lifecycle, counter QR code, 24h staff invitations, and activity
+                  history.
                 </p>
                 <Button variant="secondary" onClick={() => setShowNewShopForm((prev) => !prev)}>
                   {showNewShopForm ? 'Close new shop form' : 'Register another shop'}
@@ -80,19 +100,34 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
                   <ShopQrCard shop={detail} />
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <ShopSettingsPanel
-                      key={`${detail.id}:${detail.name}:${String(detail.isActive)}`}
+                      key={`${detail.id}:${detail.name}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
                       shop={detail}
                       busy={workspace.busy}
                       onSave={workspace.saveShopSettings}
                     />
                     <MemberManager
                       members={detail.members}
+                      invitations={workspace.invitations}
                       myRole={detail.myRole}
+                      archived={detail.archivedAt !== null}
                       busy={workspace.busy}
-                      onAddMember={workspace.inviteMember}
+                      onSendInvite={workspace.sendInvitation}
+                      onRevokeInvite={workspace.revokeInvitation}
+                      onUpdateRole={workspace.updateMemberRole}
                       onRemoveMember={workspace.removeMember}
                     />
                   </div>
+                  {detail.myRole === 'OWNER' && (
+                    <ShopActivityPanel
+                      items={activity.items}
+                      nextCursor={activity.nextCursor}
+                      loading={activity.loading}
+                      loadingMore={activity.loadingMore}
+                      error={activity.error}
+                      onRefresh={activity.refresh}
+                      onLoadMore={() => void activity.loadMore()}
+                    />
+                  )}
                 </>
               )}
             </div>

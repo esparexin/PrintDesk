@@ -1,3 +1,5 @@
+export * from './activity.repo.js';
 export * from './auth.repo.js';
 export * from './interfaces.js';
+export * from './invitation.repo.js';
 export * from './shop.repo.js';

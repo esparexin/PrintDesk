@@ -19,6 +19,7 @@ export function createInMemoryShopRepo(store: InMemoryAuthStore): ShopRepositori
         name: input.name,
         slug: input.slug,
         isActive: true,
+        archivedAt: null,
         createdAt: new Date(),
       };
       shops.set(shop.id, shop);
@@ -48,7 +49,8 @@ export function createInMemoryShopRepo(store: InMemoryAuthStore): ShopRepositori
       if (!shop) return null;
       if (patch.name !== undefined) shop.name = patch.name;
       if (patch.isActive !== undefined) shop.isActive = patch.isActive;
-      return shop;
+      if (patch.archivedAt !== undefined) shop.archivedAt = patch.archivedAt;
+      return { ...shop };
     },
 
     async listMembershipsForUser(userId) {

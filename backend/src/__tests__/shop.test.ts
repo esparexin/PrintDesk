@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SESSION_POLICY } from '@printdesk/contracts';
-import { createTestHarness, signInTestUser } from './authHarness.js';
+import { createTestHarness, inviteAndAcceptMember, signInTestUser } from './authHarness.js';
 import { invokeApp } from './httpHelper.js';
 
 describe('phase 03 multi-shop RBAC, slug stability, isolation, and public QR lookup', () => {
   it('enforces slug stability, duplicate protection, role permissions, cross-shop isolation, and public access', async () => {
-    const { app, sentOtps, loggedErrors } = createTestHarness();
+    const { app, sentOtps, sentInvites, loggedErrors } = createTestHarness();
 
     const owner = await signInTestUser(app, sentOtps, 'owner@shop.test');
     const createRes = await invokeApp(app, 'POST', '/api/v1/shops', {
@@ -46,13 +46,26 @@ describe('phase 03 multi-shop RBAC, slug stability, isolation, and public QR loo
     );
     expect(removeLastOwner.status).toBe(409);
 
-    const addOp = await invokeApp(app, 'POST', `/api/v1/shops/${createdShop.id}/members`, {
-      headers: { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken },
-      body: { email: 'staff@shop.test', role: 'OPERATOR' },
-    });
-    expect(addOp.status).toBe(200);
+    const directAddRejected = await invokeApp(
+      app,
+      'POST',
+      `/api/v1/shops/${createdShop.id}/members`,
+      {
+        headers: { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken },
+        body: { email: 'staff@shop.test', role: 'OPERATOR' },
+      },
+    );
+    expect(directAddRejected.status).toBe(409);
 
     const staff = await signInTestUser(app, sentOtps, 'staff@shop.test');
+    await inviteAndAcceptMember({
+      app,
+      sentInvites,
+      owner,
+      invitee: { ...staff, email: 'staff@shop.test' },
+      shopId: createdShop.id,
+      role: 'OPERATOR',
+    });
     expect(
       (
         await invokeApp(app, 'GET', `/api/v1/shops/${createdShop.id}`, {

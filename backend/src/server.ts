@@ -16,7 +16,12 @@ import {
   type MongoLifecycle,
 } from '@printdesk/server-core';
 import { createApp } from './app.js';
-import { createMongoAuthRepositories, createMongoShopRepositories } from './repositories/index.js';
+import {
+  createMongoAuthRepositories,
+  createMongoInvitationRepositories,
+  createMongoShopActivityRepository,
+  createMongoShopRepositories,
+} from './repositories/index.js';
 import {
   createAccountService,
   createAuthService,
@@ -25,6 +30,7 @@ import {
   createOrderService,
   createSavedLayoutService,
   createShopService,
+  createStaffInvitationService,
   type AccountService,
   type AuthService,
   type OperatorOrderService,
@@ -32,6 +38,7 @@ import {
   type OrderService,
   type SavedLayoutService,
   type ShopService,
+  type StaffInvitationService,
 } from './services/index.js';
 
 export interface RunningBackendServer {
@@ -45,6 +52,7 @@ export interface BackendServerDeps {
   authService?: AuthService;
   accountService?: AccountService;
   shopService?: ShopService;
+  invitationService?: StaffInvitationService;
   orderService?: OrderService;
   operatorOrderService?: OperatorOrderService;
   savedLayoutService?: SavedLayoutService;
@@ -58,6 +66,7 @@ function createProductionServices(
   authService: AuthService;
   accountService: AccountService;
   shopService: ShopService;
+  invitationService: StaffInvitationService;
   orderService: OrderService;
   operatorOrderService: OperatorOrderService;
   savedLayoutService: SavedLayoutService;
@@ -67,6 +76,8 @@ function createProductionServices(
   const msg91Client = createMsg91EmailClient(parseMsg91Env(rawEnv));
   const authRepos = createMongoAuthRepositories();
   const shopRepos = createMongoShopRepositories();
+  const invitationRepos = createMongoInvitationRepositories();
+  const activityRepos = createMongoShopActivityRepository();
   const orderPersistence = createMongoOrderPersistence();
   const storage = env.customerUploadsEnabled ? createS3StorageAdapter(parseS3Env(rawEnv)) : null;
   const orderEventsBroker = createOrderEventsBroker({ orders: orderPersistence.orders });
@@ -100,7 +111,25 @@ function createProductionServices(
     config: authEnv,
   });
 
-  const shopService = createShopService({ shopRepos, authRepos });
+  const shopService = createShopService({ shopRepos, activityRepos, authRepos });
+  const invitationService = createStaffInvitationService({
+    shopRepos,
+    invitationRepos,
+    authRepos,
+    sendInvitationEmail: async ({ email, shopName, role, inviteUrl, expiresInHours }) => {
+      await msg91Client.sendTemplateEmail({
+        toEmail: email,
+        variables: {
+          shopName,
+          role,
+          inviteUrl,
+          expiresInHours: String(expiresInHours),
+        },
+      });
+    },
+    tokenSecret: authEnv.sessionSecret,
+    appBaseUrl: env.frontendOrigins[0] ?? 'http://localhost:3000',
+  });
   const orderService = createOrderService({
     shopRepos,
     orderPersistence,
@@ -122,6 +151,7 @@ function createProductionServices(
     authService,
     accountService,
     shopService,
+    invitationService,
     orderService,
     operatorOrderService,
     savedLayoutService,
@@ -148,6 +178,7 @@ export async function startBackendServer(
           authService: resolvedDeps.authService,
           accountService: resolvedDeps.accountService,
           shopService: resolvedDeps.shopService,
+          invitationService: resolvedDeps.invitationService,
           orderService: resolvedDeps.orderService,
           operatorOrderService: resolvedDeps.operatorOrderService,
           savedLayoutService: resolvedDeps.savedLayoutService,

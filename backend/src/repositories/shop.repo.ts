@@ -16,6 +16,7 @@ function mapShop(doc: ShopDocument): ShopRecord {
     name: doc.name,
     slug: doc.slug,
     isActive: doc.isActive,
+    archivedAt: doc.archivedAt ?? null,
     createdAt: doc.createdAt,
   };
 }

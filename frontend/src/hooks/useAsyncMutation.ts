@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isRequestAbortedError } from '../lib/apiClient';
 import { resolveAuthOrUiError } from '../lib/sessionStore';
 
@@ -35,4 +35,34 @@ export function useAsyncMutation() {
   }, []);
 
   return { busy, error, notice, setError, setNotice, runMutation };
+}
+
+/**
+ * Runs a cancellable async load effect whenever enabled and deps change.
+ */
+export function useAbortableLoad(options: {
+  enabled: boolean;
+  fallbackError: string;
+  onError: (msg: string) => void;
+  onDone?: () => void;
+  load: (signal: AbortSignal) => Promise<void>;
+}) {
+  const { enabled, fallbackError, onError, onDone, load } = options;
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        await load(controller.signal);
+      } catch (err) {
+        if (!isRequestAbortedError(err) && !controller.signal.aborted) {
+          const msg = resolveAuthOrUiError(err, fallbackError);
+          if (msg) onError(msg);
+        }
+      } finally {
+        if (!controller.signal.aborted) onDone?.();
+      }
+    })();
+    return () => controller.abort();
+  }, [enabled, fallbackError, onError, onDone, load]);
 }

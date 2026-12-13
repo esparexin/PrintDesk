@@ -1,0 +1,97 @@
+import type { InvitationStatus, StaffInvitationDto, UserRole } from '@printdesk/contracts';
+import {
+  createForbiddenError,
+  createNotFoundError,
+  generateOpaqueToken,
+  hashWithSecret,
+} from '@printdesk/server-core';
+import type {
+  ShopRecord,
+  ShopRepositories,
+  StaffInvitationRecord,
+} from '../repositories/interfaces.js';
+
+/**
+ * Verifies active shop membership and optional role requirement for the caller.
+ */
+export async function requireShopMembershipRole(
+  shopRepos: Pick<ShopRepositories, 'findMembership'>,
+  shopId: string,
+  actorUserId: string,
+  requiredRole?: UserRole,
+): Promise<UserRole> {
+  const membership = await shopRepos.findMembership(shopId, actorUserId);
+  if (!membership || !membership.isActive) {
+    throw createForbiddenError('Shop membership required');
+  }
+  if (requiredRole && membership.role !== requiredRole) {
+    throw createForbiddenError('Owner permission required');
+  }
+  return membership.role;
+}
+
+/**
+ * Verifies owner membership and loads the authoritative shop record.
+ */
+export async function requireOwnedShop(
+  shopRepos: Pick<ShopRepositories, 'findMembership' | 'findShopById'>,
+  shopId: string,
+  actorUserId: string,
+): Promise<ShopRecord> {
+  await requireShopMembershipRole(shopRepos, shopId, actorUserId, 'OWNER');
+  const shop = await shopRepos.findShopById(shopId);
+  if (!shop) {
+    throw createNotFoundError('Shop not found');
+  }
+  return shop;
+}
+
+/**
+ * Generates an initial normalized URL slug candidate for newly registered shops.
+ */
+export async function resolveNewShopSlug(
+  shopRepos: Pick<ShopRepositories, 'findShopBySlug'>,
+  name: string,
+  requestedSlug?: string,
+): Promise<string> {
+  if (requestedSlug) return requestedSlug;
+  const base = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const candidate = base.length >= 2 ? base.slice(0, 56) : 'print-shop';
+  const existing = await shopRepos.findShopBySlug(candidate);
+  if (!existing) return candidate;
+  const suffix =
+    generateOpaqueToken(4)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .slice(0, 4) || 'shop';
+  return `${candidate}-${suffix}`;
+}
+
+/** Hashes an opaque invitation token using HMAC-SHA256 bound to server secret. */
+export function hashInviteToken(rawToken: string, secret: string): string {
+  return hashWithSecret(`staff-invite:${rawToken}`, secret);
+}
+
+/** Maps a stored staff invitation record to its public-safe DTO with live expiry status. */
+export function toInvitationDto(rec: StaffInvitationRecord, currentTime: Date): StaffInvitationDto {
+  const status: InvitationStatus =
+    rec.status === 'PENDING' && rec.expiresAt.getTime() <= currentTime.getTime()
+      ? 'EXPIRED'
+      : rec.status;
+  return {
+    id: rec.id,
+    shopId: rec.shopId,
+    shopName: rec.shopName,
+    shopSlug: rec.shopSlug,
+    email: rec.email,
+    role: rec.role,
+    invitedByEmail: rec.invitedByEmail,
+    status,
+    expiresAt: rec.expiresAt.toISOString(),
+    createdAt: rec.createdAt.toISOString(),
+  };
+}
