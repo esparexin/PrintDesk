@@ -14,6 +14,7 @@ export function createS3Client(env: S3Env, injected?: S3Client): S3Client {
   if (injected) return injected;
   return new S3Client({
     region: env.region,
+    requestChecksumCalculation: 'WHEN_REQUIRED',
     ...(env.accessKeyId && env.secretAccessKey
       ? { credentials: { accessKeyId: env.accessKeyId, secretAccessKey: env.secretAccessKey } }
       : {}),
