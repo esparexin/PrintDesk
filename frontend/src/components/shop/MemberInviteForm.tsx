@@ -14,13 +14,14 @@ import { SelectField } from '../ui/SelectField';
 
 export interface MemberInviteFormProps {
   busy: boolean;
+  disabled?: boolean;
   onAddMember: (input: AddShopMemberInput) => Promise<boolean>;
 }
 
 /**
- * Owner-only inline form to grant OWNER or OPERATOR shop access by email.
+ * Owner-only inline form to email a 24-hour staff invitation for OWNER or OPERATOR access.
  */
-export function MemberInviteForm({ busy, onAddMember }: MemberInviteFormProps) {
+export function MemberInviteForm({ busy, disabled = false, onAddMember }: MemberInviteFormProps) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('OPERATOR');
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -52,11 +53,12 @@ export function MemberInviteForm({ busy, onAddMember }: MemberInviteFormProps) {
         <FormField
           ref={emailRef}
           id="member-email-input"
-          label="Grant access by email"
+          label="Invite staff by email (24h link)"
           type="email"
           inputMode="email"
           placeholder="operator@printshop.in"
           value={email}
+          disabled={disabled || busy}
           onChange={(e) => {
             setEmail(e.target.value);
             setEmailError(null);
@@ -69,11 +71,12 @@ export function MemberInviteForm({ busy, onAddMember }: MemberInviteFormProps) {
         id="member-role-select"
         label="Role"
         value={role}
+        disabled={disabled || busy}
         onChange={(e) => setRole(e.target.value as UserRole)}
         options={USER_ROLES.map((r) => ({ value: r, label: r }))}
       />
-      <Button type="submit" disabled={busy}>
-        Add member
+      <Button type="submit" disabled={disabled || busy}>
+        Send 24h invite
       </Button>
     </form>
   );

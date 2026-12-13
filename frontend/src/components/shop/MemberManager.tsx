@@ -1,28 +1,42 @@
 'use client';
 
 import { useState } from 'react';
-import type { AddShopMemberInput, ShopMemberDto, UserRole } from '@printdesk/contracts';
+import type {
+  AddShopMemberInput,
+  ShopMemberDto,
+  StaffInvitationDto,
+  UserRole,
+} from '@printdesk/contracts';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Panel } from '../ui/Panel';
 import { MemberInviteForm } from './MemberInviteForm';
+import { PendingInvitationsList } from './PendingInvitationsList';
 
 export interface MemberManagerProps {
   members: ShopMemberDto[];
+  invitations: StaffInvitationDto[];
   myRole: UserRole;
+  archived?: boolean;
   busy: boolean;
-  onAddMember: (input: AddShopMemberInput) => Promise<boolean>;
+  onSendInvite: (input: AddShopMemberInput) => Promise<boolean>;
+  onRevokeInvite: (invitationId: string) => Promise<boolean>;
+  onUpdateRole?: (input: AddShopMemberInput) => Promise<boolean>;
   onRemoveMember: (memberId: string) => Promise<void>;
 }
 
 /**
- * Displays shop team access in an accessible table with confirmation before removing members.
+ * Displays shop team access, pending 24h email invitations, and owner role/removal actions.
  */
 export function MemberManager({
   members,
+  invitations,
   myRole,
+  archived = false,
   busy,
-  onAddMember,
+  onSendInvite,
+  onRevokeInvite,
+  onUpdateRole,
   onRemoveMember,
 }: MemberManagerProps) {
   const [pendingRemoval, setPendingRemoval] = useState<ShopMemberDto | null>(null);
@@ -51,34 +65,55 @@ export function MemberManager({
               </th>
               {isOwner && (
                 <th scope="col" className="py-2 text-right font-medium">
-                  Action
+                  Actions
                 </th>
               )}
             </tr>
           </thead>
           <tbody>
-            {members.map((member) => (
-              <tr key={member.memberId} className="border-b border-[var(--color-border-subtle)]">
-                <td className="py-3 pr-4 text-[var(--color-text-primary)]">{member.email}</td>
-                <td className="py-3 pr-4 text-[var(--color-text-secondary)]">{member.role}</td>
-                {isOwner && (
-                  <td className="py-3 text-right">
-                    <Button
-                      variant="danger"
-                      disabled={busy}
-                      onClick={() => setPendingRemoval(member)}
-                    >
-                      Remove
-                    </Button>
-                  </td>
-                )}
-              </tr>
-            ))}
+            {members.map((member) => {
+              const nextRole: UserRole = member.role === 'OWNER' ? 'OPERATOR' : 'OWNER';
+              return (
+                <tr key={member.memberId} className="border-b border-[var(--color-border-subtle)]">
+                  <td className="py-3 pr-4 text-[var(--color-text-primary)]">{member.email}</td>
+                  <td className="py-3 pr-4 text-[var(--color-text-secondary)]">{member.role}</td>
+                  {isOwner && (
+                    <td className="py-3 text-right">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {onUpdateRole && (
+                          <Button
+                            variant="secondary"
+                            disabled={busy || archived}
+                            onClick={() =>
+                              void onUpdateRole({ email: member.email, role: nextRole })
+                            }
+                          >
+                            Make {nextRole}
+                          </Button>
+                        )}
+                        <Button
+                          variant="danger"
+                          disabled={busy || archived}
+                          onClick={() => setPendingRemoval(member)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {isOwner && <MemberInviteForm busy={busy} onAddMember={onAddMember} />}
+      {isOwner && (
+        <>
+          <MemberInviteForm busy={busy} disabled={archived} onAddMember={onSendInvite} />
+          <PendingInvitationsList invitations={invitations} busy={busy} onRevoke={onRevokeInvite} />
+        </>
+      )}
 
       <ConfirmDialog
         open={pendingRemoval !== null}

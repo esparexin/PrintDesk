@@ -22,6 +22,7 @@ const SAMPLE_SHOP: ShopDetailDto = {
   name: 'Sunrise Print',
   slug: 'sunrise-print',
   isActive: true,
+  archivedAt: null,
   myRole: 'OWNER',
   members: [
     {
@@ -162,9 +163,11 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
     const memberHtml = renderToStaticMarkup(
       createElement(MemberManager, {
         members: SAMPLE_SHOP.members,
+        invitations: [],
         myRole: 'OWNER',
         busy: false,
-        onAddMember: async () => true,
+        onSendInvite: async () => true,
+        onRevokeInvite: async () => true,
         onRemoveMember: vi.fn(),
       }),
     );

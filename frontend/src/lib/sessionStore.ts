@@ -1,4 +1,8 @@
-import type { AuthSessionResponse, ShopDetailDto } from '@printdesk/contracts';
+import type {
+  AuthSessionResponse,
+  MembershipSummaryDto,
+  ShopDetailDto,
+} from '@printdesk/contracts';
 import { getAuthSession } from './api/auth';
 import {
   ApiClientError,
@@ -104,32 +108,32 @@ export function resolveAuthOrUiError(err: unknown, fallback: string): string | n
   return toUiErrorMessage(err, fallback);
 }
 
-export function updateShopSummaryInSession(updated: ShopDetailDto): void {
+export function upsertMembershipInSession(
+  membership: MembershipSummaryDto,
+  preferredShopId?: string,
+): void {
   if (!snapshot.session) return;
-  const exists = snapshot.session.memberships.some((m) => m.shopId === updated.id);
+  const exists = snapshot.session.memberships.some((m) => m.shopId === membership.shopId);
   const memberships = exists
-    ? snapshot.session.memberships.map((m) =>
-        m.shopId === updated.id
-          ? { ...m, shopName: updated.name, shopSlug: updated.slug, shopActive: updated.isActive }
-          : m,
-      )
-    : [
-        ...snapshot.session.memberships,
-        {
-          shopId: updated.id,
-          shopName: updated.name,
-          shopSlug: updated.slug,
-          role: updated.myRole,
-          shopActive: updated.isActive,
-        },
-      ];
+    ? snapshot.session.memberships.map((m) => (m.shopId === membership.shopId ? membership : m))
+    : [...snapshot.session.memberships, membership];
   emitSnapshot({
     ...snapshot,
     session: {
       ...snapshot.session,
-      activeShopId: exists ? snapshot.session.activeShopId : updated.id,
+      activeShopId: preferredShopId ?? (exists ? snapshot.session.activeShopId : membership.shopId),
       memberships,
     },
+  });
+}
+
+export function updateShopSummaryInSession(updated: ShopDetailDto): void {
+  upsertMembershipInSession({
+    shopId: updated.id,
+    shopName: updated.name,
+    shopSlug: updated.slug,
+    role: updated.myRole,
+    shopActive: updated.isActive,
   });
 }
 

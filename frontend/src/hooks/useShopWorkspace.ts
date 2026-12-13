@@ -18,9 +18,10 @@ import {
 import { isRequestAbortedError } from '../lib/apiClient';
 import { resolveAuthOrUiError, updateShopSummaryInSession } from '../lib/sessionStore';
 import { useAsyncMutation } from './useAsyncMutation';
+import { useShopInvitations } from './useShopInvitations';
 
 /**
- * Coordinates shop registration, settings updates, and team management with cancellation and mutation reuse.
+ * Coordinates shop registration, settings/lifecycle updates, invitations, and team management.
  */
 export function useShopWorkspace(activeShopId: string | null) {
   const [shopDetail, setShopDetail] = useState<ShopDetailDto | null>(null);
@@ -75,6 +76,14 @@ export function useShopWorkspace(activeShopId: string | null) {
     return () => controller.abort();
   }, [activeShopId, setError]);
 
+  const inviteState = useShopInvitations({
+    shopId: activeShopId,
+    enabled: shopDetail?.id === activeShopId && shopDetail.myRole === 'OWNER',
+    runMutation,
+    onError: setError,
+    onNotice: setNotice,
+  });
+
   const registerShop = useCallback(
     (input: CreateShopInput) =>
       runMutation(async () => {
@@ -87,21 +96,26 @@ export function useShopWorkspace(activeShopId: string | null) {
   const saveShopSettings = useCallback(
     async (input: UpdateShopInput) => {
       if (!activeShopId) return;
-      await runMutation(
-        async () => commitDetail(await updateShop(activeShopId, input), 'Shop settings updated.'),
-        'Unable to update shop settings.',
-      );
+      await runMutation(async () => {
+        const msg =
+          input.archived === true
+            ? 'Shop archived.'
+            : input.archived === false
+              ? 'Shop restored.'
+              : 'Shop settings updated.';
+        commitDetail(await updateShop(activeShopId, input), msg);
+      }, 'Unable to update shop settings.');
     },
     [activeShopId, commitDetail, runMutation],
   );
 
-  const inviteMember = useCallback(
+  const updateMemberRole = useCallback(
     async (input: AddShopMemberInput) => {
       if (!activeShopId) return false;
       return runMutation(async () => {
         const members = await addShopMember(activeShopId, input);
-        commitMembers(members, `Saved access for ${input.email}.`);
-      }, 'Unable to add shop member.');
+        commitMembers(members, `Updated role for ${input.email} to ${input.role}.`);
+      }, 'Unable to update member role.');
     },
     [activeShopId, commitMembers, runMutation],
   );
@@ -123,9 +137,12 @@ export function useShopWorkspace(activeShopId: string | null) {
     busy,
     error,
     notice,
+    invitations: inviteState.invitations,
     registerShop,
     saveShopSettings,
-    inviteMember,
+    sendInvitation: inviteState.sendInvitation,
+    revokeInvitation: inviteState.revokeInvitation,
+    updateMemberRole,
     removeMember,
   };
 }
