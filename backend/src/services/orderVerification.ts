@@ -1,4 +1,5 @@
 import {
+  EXTENSION_MIME_ALLOWLIST,
   FILE_UPLOAD_POLICY,
   isAssetReadyForAccess,
   isExtensionMatchingMimeType,
@@ -104,8 +105,18 @@ export async function verifyStagingFilesForOrder(
       throw createValidationError(sig.reason ?? 'Unsupported or corrupted file structure');
     }
 
+    const resolvedExtension = sig.resolvedExtension ?? expected.extension;
+    const resolvedMimeType =
+      resolvedExtension === expected.extension
+        ? expected.mimeType
+        : (EXTENSION_MIME_ALLOWLIST[resolvedExtension][0] ?? expected.mimeType);
+
     verified.push({
-      expected,
+      expected: {
+        ...expected,
+        extension: resolvedExtension,
+        mimeType: resolvedMimeType,
+      },
       sizeBytes: head.size,
       eTag: head.eTag,
       versionId: head.versionId,

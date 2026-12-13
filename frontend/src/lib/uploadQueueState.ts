@@ -1,5 +1,9 @@
 import {
   DEFAULT_FILE_EXPIRY_HOURS,
+  detectDisallowedFileSignature,
+  detectImageExtensionFromBytes,
+  extractSupportedFileExtension,
+  verifyFileMagicHeader,
   type FileExpiryHours,
   type InitUploadGrantDto,
   type SupportedUploadMimeType,
@@ -184,4 +188,45 @@ export function patchQueueItem(
   patch: Partial<UploadQueueItem>,
 ): UploadQueueItem[] {
   return current.map((item) => (item.clientFileId === clientFileId ? { ...item, ...patch } : item));
+}
+
+/**
+ * Checks leading file magic bytes in the browser before requesting upload grants so corrupt or disallowed files fail fast.
+ */
+export async function validateQueueItemsMagicHeaders(
+  items: readonly UploadQueueItem[],
+): Promise<string | null> {
+  for (const item of items) {
+    if (typeof item.file?.slice !== 'function') continue;
+    const slice = item.file.slice(0, 64);
+    if (typeof slice.arrayBuffer !== 'function') continue;
+    const bytes = new Uint8Array(await slice.arrayBuffer());
+    const disallowed = detectDisallowedFileSignature(bytes);
+    if (disallowed) return `"${item.originalFilename}": ${disallowed}.`;
+    if (item.isPdf) {
+      if (!verifyFileMagicHeader(bytes, 'pdf').valid) {
+        return `"${item.originalFilename}" does not appear to be a valid PDF file.`;
+      }
+      continue;
+    }
+    const ext = extractSupportedFileExtension(item.originalFilename);
+    if (ext && !verifyFileMagicHeader(bytes, ext).valid && !detectImageExtensionFromBytes(bytes)) {
+      return `"${item.originalFilename}" does not appear to be a valid image file or is corrupted.`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns true when an error invalidates the active staging upload session and requires re-initializing grants.
+ */
+export function shouldResetUploadSession(
+  statusCode: number | null,
+  failureKind: string,
+  commitStarted: boolean,
+): boolean {
+  return (
+    failureKind === 'expired' ||
+    (commitStarted && (failureKind === 'validation' || statusCode === 404))
+  );
 }
