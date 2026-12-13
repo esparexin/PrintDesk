@@ -14,6 +14,7 @@ import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { StickyActionFooter } from '../ui/StickyActionFooter';
+import { EditorAiFeedback } from './EditorAiFeedback';
 import { PhotoEditorCanvasStage } from './PhotoEditorCanvasStage';
 import { PhotoEditorHeader } from './PhotoEditorHeader';
 import { PhotoEditorInspector } from './PhotoEditorInspector';
@@ -52,7 +53,7 @@ export function PhotoEditorWorkspace({
   });
   const activeAsset = vm.editor.activeItem ? vm.pool.get(vm.editor.activeItem.assetId) : undefined;
   const locked = expired || vm.busyAction !== null || vm.loadingAssets;
-  const ai = useEditorAiTools({ editor: vm.editor, pool: vm.pool, locked, onNotice: vm.setNotice });
+  const ai = useEditorAiTools({ editor: vm.editor, pool: vm.pool, locked, notices: vm });
 
   return (
     <Panel className="flex flex-col gap-3 p-3 sm:p-4">
@@ -83,6 +84,7 @@ export function PhotoEditorWorkspace({
       {vm.statusNotice && (
         <StatusBanner tone={vm.statusNotice.tone} message={vm.statusNotice.message} />
       )}
+      <EditorAiFeedback ai={ai} locked={locked} />
       {vm.loadingAssets ? (
         <LoadingState message="Loading secure customer photos…" />
       ) : (

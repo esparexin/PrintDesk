@@ -98,6 +98,8 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       }),
     updateSelected: (up: (item: LayoutPlacement) => LayoutPlacement, asGesture = false) =>
       applyForSelected((p, ids) => actions.mapSelectedItemsInDoc(p, ids, up), asGesture),
+    updatePlacements: (ids: readonly string[], up: (item: LayoutPlacement) => LayoutPlacement) =>
+      applyForSelected((p) => actions.mapSelectedItemsInDoc(p, ids, up)),
     updateSelectedTransform: (patch: Partial<ImageTransform>, asGesture = false) =>
       applyForSelected((p, ids) => actions.updateTransformInDoc(p, ids, patch), asGesture),
     dragActiveCrop: (id: string, h: ec.CropHandle, dx: number, dy: number, r: number) =>

@@ -7,7 +7,6 @@ import {
   type OperatorOrderFileDto,
 } from '@printdesk/contracts';
 import { AdjustmentWorkerPool } from '../lib/editor/adjustmentWorkerClient';
-import { getSharedAiRuntime } from '../lib/editor/aiRuntimeManager';
 import { renderSheetPageCanvas } from '../lib/editor/canvasRenderer';
 import {
   DEFAULT_SHEET_CANVAS,
@@ -64,50 +63,6 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
     const allowedLocal = await guardedFetch('/vendor/mediapipe/wasm/vision_wasm_internal.wasm');
     expect(allowedLocal.status).toBe(200);
     expect(baseFetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('rejects worker unavailability and cancellation without falling back to main-thread AI', async () => {
-    const rt = getSharedAiRuntime();
-    const fakeCanvas = {
-      width: 64,
-      height: 64,
-      getContext: () => ({ drawImage: vi.fn() }),
-    } as unknown as HTMLCanvasElement;
-
-    vi.stubGlobal('document', {
-      createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage: vi.fn() }) }),
-    });
-    vi.stubGlobal('Worker', undefined);
-    await expect(rt.detectFaces(fakeCanvas)).rejects.toThrow(/Web Worker/);
-
-    const terminate = vi.fn();
-    vi.stubGlobal(
-      'createImageBitmap',
-      vi.fn().mockResolvedValue({ width: 64, height: 64, close: vi.fn() }),
-    );
-    vi.stubGlobal(
-      'Worker',
-      class {
-        private errHandlers: Array<(e: unknown) => void> = [];
-        addEventListener(type: string, fn: (e: unknown) => void) {
-          if (type === 'error') this.errHandlers.push(fn);
-        }
-        removeEventListener = vi.fn();
-        postMessage() {
-          queueMicrotask(() => this.errHandlers.forEach((fn) => fn({ message: 'worker_crashed' })));
-        }
-        terminate = terminate;
-      },
-    );
-    await expect(rt.detectFaces(fakeCanvas)).rejects.toThrow(/worker_crashed/);
-    expect(terminate).toHaveBeenCalledTimes(1);
-
-    const ctrl = new AbortController();
-    ctrl.abort();
-    await expect(rt.segmentPortrait(fakeCanvas, ctrl.signal)).rejects.toMatchObject({
-      name: 'AbortError',
-    });
-    rt.disposeAll();
   });
 
   it('resets prior pan on passport align and renders rotated high-res export without blank edges', async () => {

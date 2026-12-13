@@ -60,22 +60,14 @@ export function PhotoEditorInspector({
       ) : null}
       {tab === 'crop' && activeItem && (
         <div className="flex flex-col gap-3">
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={locked || ai.aiBusy !== null}
-              onClick={() => void ai.runPassportFaceAlign()}
-              className="flex-1"
-            >
-              {ai.aiBusy === 'face' ? 'Detecting face…' : 'Passport Face Align'}
-            </Button>
-            {ai.aiBusy === 'face' && (
-              <Button variant="secondary" size="sm" onClick={ai.cancelAi}>
-                Cancel
-              </Button>
-            )}
-          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={locked || ai.aiBusy}
+            onClick={() => void ai.runPassportFaceAlign()}
+          >
+            Passport Face Align
+          </Button>
           <PhotoEditorCropPanel
             item={activeItem}
             unit={editor.doc.canvasSpec.unit}

@@ -198,15 +198,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   return executeRawRequest<T>(url, requestInit, fetchFn, options.signal, timeoutMs);
 }
 
-/** Fetches a same-origin static text asset (e.g. self-hosted WASM loader) through centralized timeout/abort logic. */
+/** Fetches a same-origin static text asset within the calling worker task’s deadline. */
 export async function fetchSameOriginText(path: string, signal?: AbortSignal): Promise<string> {
-  const response = await executeRawFetch(
-    path,
-    { method: 'GET', headers: {} },
-    fetch,
-    signal,
-    30_000,
-  );
+  const response = await executeRawFetch(path, { method: 'GET', headers: {} }, fetch, signal, 0);
   if (!response.ok)
     throw new ApiClientError(response.status, 'SERVICE_UNAVAILABLE', 'Asset unavailable');
   return response.text();

@@ -1,6 +1,7 @@
 import type { FaceDetector, ImageSegmenter, WasmFileset } from '@mediapipe/tasks-vision';
 import type { NormalizedFaceDetection, SegmentationConfidenceMask } from '@printdesk/editor-core';
 import { fetchSameOriginText } from '../apiClient';
+import type { AiTaskKind } from './aiTaskState';
 import { isAllowedSameOriginAssetUrl } from './workerFetchGuard';
 
 const WASM_LOADER_BIN_PATH = '/vendor/mediapipe/wasm/vision_wasm_internal.bin';
@@ -9,6 +10,7 @@ const FACE_MODEL_PATH = '/vendor/mediapipe/models/blaze_face_short_range.tflite'
 const SEGMENTER_MODEL_PATH = '/vendor/mediapipe/models/selfie_segmenter.tflite';
 
 export interface LoadedMediaPipeSession {
+  prepare(kind: AiTaskKind): Promise<void>;
   detectFaces(
     source: ImageBitmap | HTMLCanvasElement | OffscreenCanvas,
     width: number,
@@ -17,7 +19,6 @@ export interface LoadedMediaPipeSession {
   segmentPortrait(
     source: ImageBitmap | HTMLCanvasElement | OffscreenCanvas,
   ): Promise<SegmentationConfidenceMask>;
-  close(): void;
 }
 
 function resolveValidatedAssetUrl(assetPath: string, origin: string): string {
@@ -108,6 +109,9 @@ export async function createMediaPipeSession(): Promise<LoadedMediaPipeSession> 
   };
 
   return {
+    async prepare(kind) {
+      await (kind === 'detect_face' ? getFaceDetector() : getSegmenter());
+    },
     async detectFaces(source, width, height) {
       if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
         throw new Error('Valid frame dimensions are required for face detection.');
@@ -145,14 +149,6 @@ export async function createMediaPipeSession(): Promise<LoadedMediaPipeSession> 
           }
         });
       });
-    },
-    close() {
-      faceDetector?.close();
-      segmenter?.close();
-      filesetHandle?.revoke();
-      faceDetector = null;
-      segmenter = null;
-      filesetHandle = null;
     },
   };
 }

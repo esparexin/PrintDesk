@@ -187,7 +187,9 @@ export async function renderSheetPageCanvas(input: {
         item.background &&
         item.background.mode !== 'original'
       ) {
-        const mask = await input.pool.ensureSegmentationMask(item.assetId, input.signal);
+        const mask = await input.pool.ensureSegmentationMask(item.assetId, {
+          signal: input.signal,
+        });
         mattedCanvas = createMattedSourceCanvas(
           rawSource,
           rawW,

@@ -6,6 +6,7 @@ import {
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
 import { summarizeSegmentationMaskQuality } from '@printdesk/editor-core';
+import type { AiTaskOptions } from './aiTaskState';
 import { resolvePassportAlignedPlacement } from './editorDocHelpers';
 import type { EditorImageResourcePool, LoadedEditorSourceAsset } from './imageResourcePool';
 
@@ -29,10 +30,10 @@ export async function runPassportFaceAlignTask(input: {
   asset: LoadedEditorSourceAsset;
   canvasSpec: SheetCanvasSpec;
   pool: EditorImageResourcePool;
-  signal: AbortSignal;
+  options: AiTaskOptions;
 }): Promise<{ notice: string; apply?: (item: LayoutPlacement) => LayoutPlacement }> {
-  const faces = await input.pool.detectFacesForAsset(input.asset.file.assetId, input.signal);
-  if (input.signal.aborted) return { notice: '' };
+  const faces = await input.pool.detectFacesForAsset(input.asset.file.assetId, input.options);
+  if (input.options.signal?.aborted) return { notice: '' };
   const aligned = resolvePassportAlignedPlacement({
     faces,
     imageWidth: input.asset.naturalWidth,
@@ -50,17 +51,16 @@ export async function runPassportFaceAlignTask(input: {
 }
 
 export async function runBackgroundRemovalTask(input: {
-  active: LayoutPlacement;
-  asset: LoadedEditorSourceAsset;
+  assetIds: string[];
   pool: EditorImageResourcePool;
-  signal: AbortSignal;
-}): Promise<{ notice: string; fillColor: string }> {
-  const mask = await input.pool.ensureSegmentationMask(input.asset.file.assetId, input.signal);
-  const summary = summarizeSegmentationMaskQuality(mask);
-  return {
-    fillColor: input.active.background?.fillColor ?? '#ffffff',
-    notice: summary.usable
-      ? 'Background removed locally. Use the brush or sliders to refine edges.'
-      : 'Subject edges may need manual brush refinement.',
-  };
+  options: AiTaskOptions;
+}): Promise<string> {
+  let usable = true;
+  for (const assetId of input.assetIds) {
+    const mask = await input.pool.ensureSegmentationMask(assetId, input.options);
+    usable &&= summarizeSegmentationMaskQuality(mask).usable;
+  }
+  return usable
+    ? 'Background removed locally. Use the brush or sliders to refine edges.'
+    : 'Subject edges may need manual brush refinement.';
 }

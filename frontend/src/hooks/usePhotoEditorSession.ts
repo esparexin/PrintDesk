@@ -128,6 +128,7 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     setLayoutName,
     statusNotice,
     setNotice,
+    clearNotice,
     editor,
     addFileToSheet,
     saveAndClose: (asNew: boolean) => runAction('saving', asNew),

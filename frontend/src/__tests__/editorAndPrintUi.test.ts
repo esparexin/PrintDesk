@@ -109,7 +109,8 @@ const makeMockEditor = (activeItem: LayoutPlacement | null) =>
   }) as unknown as ReturnType<typeof usePhotoEditorState>;
 
 const MOCK_AI = {
-  aiBusy: null,
+  aiBusy: false,
+  feedback: null,
   brushMode: 'off',
   brushRadiusNorm: 0.04,
   setBrushMode: noop,

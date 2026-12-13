@@ -62,6 +62,10 @@ A saved placement stores the physical print frame, a normalized source crop, ima
 
 `packages/editor-core` computes proportional image fitting in physical units. The editor preview and 300 DPI sheet export use the same renderer, and cutting guides mark the physical frame edges in both. The native composed-sheet print document gives the raster the saved sheet width and height in millimeters.
 
+### Local portrait tools
+
+Background removal, Solid and Transparent backdrop choices, and Passport Face Align start through the editor AI hook. The worker loads the same-origin runtime and the requested model on demand. Runtime and model initialization share a 90-second deadline. A worker readiness message starts a separate 25-second analysis deadline. Cancel or failure tears down the current worker, and a retry can start a fresh one. The image resource pool shares in-flight segmentation and caches bounded masks per source for preview, refinements, and export.
+
 ## 5. Planned Advanced Editor Performance & Isolation Architecture
 
 - **Bundle & Route Isolation**: Keep future `packages/editor-core`, `packages/print-engine`, Konva, MediaPipe, WASM, and image-processing Web Workers strictly isolated behind on-demand dynamic imports on explicit editor routes. Non-editor routes (marketing, auth, storefront `/s/[shopSlug]`, tracking `/track/[token]`, dashboard, PDF preview/printing, and direct photo printing) must avoid importing, prefetching, or transitively bundling editor dependencies through shared barrels (`0` off-route editor downloads).
