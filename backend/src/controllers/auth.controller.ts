@@ -15,7 +15,23 @@ import {
 } from '../middleware/auth.js';
 import type { AccountService } from '../services/account.service.js';
 import type { AuthService } from '../services/auth.service.js';
-import { asyncHandler, readRouteParam, sendValidatedJson } from './http.js';
+import {
+  applyPrivateNoStoreHeaders,
+  asyncHandler,
+  readRouteParam,
+  sendValidatedJson,
+  type ResponseSchema,
+} from './http.js';
+
+function sendNoStoreJson<T>(
+  res: Response,
+  status: number,
+  schema: ResponseSchema<T>,
+  payload: unknown,
+): void {
+  applyPrivateNoStoreHeaders(res);
+  sendValidatedJson(res, status, schema, payload);
+}
 
 /**
  * Creates Express controllers for OTP delivery, verification, session queries, account controls, and logout.
@@ -30,19 +46,19 @@ export function createAuthController(authService: AuthService, accountService?: 
   return {
     requestOtp: asyncHandler(async (req: Request, res: Response) => {
       const result = await authService.requestOtp(req.body);
-      sendValidatedJson(res, 200, RequestOtpResponseSchema, result);
+      sendNoStoreJson(res, 200, RequestOtpResponseSchema, result);
     }),
 
     verifyOtp: asyncHandler(async (req: Request, res: Response) => {
       const { sessionToken, response } = await authService.verifyOtp(req.body);
       attachSessionCookie(res, sessionToken, authService.config);
-      sendValidatedJson(res, 200, AuthSessionResponseSchema, response);
+      sendNoStoreJson(res, 200, AuthSessionResponseSchema, response);
     }),
 
     getMe: asyncHandler(async (req: Request, res: Response) => {
       const token = readSessionCookie(req);
       const context = await authService.resolveSession(token);
-      sendValidatedJson(res, 200, AuthSessionResponseSchema, {
+      sendNoStoreJson(res, 200, AuthSessionResponseSchema, {
         authenticated: context.authenticated,
         user: context.user,
         activeShopId: context.activeShopId,
@@ -54,7 +70,7 @@ export function createAuthController(authService: AuthService, accountService?: 
     selectShop: asyncHandler(async (req: Request, res: Response) => {
       const { session } = getAuthenticatedState(res);
       const updated = await authService.selectActiveShop(session, req.body);
-      sendValidatedJson(res, 200, AuthSessionResponseSchema, updated);
+      sendNoStoreJson(res, 200, AuthSessionResponseSchema, updated);
     }),
 
     logout: asyncHandler(async (req: Request, res: Response) => {
@@ -62,19 +78,20 @@ export function createAuthController(authService: AuthService, accountService?: 
       const { user } = getAuthenticatedState(res);
       await authService.logout(token, user.id);
       clearSessionCookie(res, authService.config);
+      applyPrivateNoStoreHeaders(res);
       res.status(200).json({ ok: true });
     }),
 
     updateProfile: asyncHandler(async (req: Request, res: Response) => {
       const { user } = getAuthenticatedState(res);
       const result = await requireAccount().updateProfile(user.id, req.body);
-      sendValidatedJson(res, 200, AuthUserDtoSchema, result);
+      sendNoStoreJson(res, 200, AuthUserDtoSchema, result);
     }),
 
     requestEmailChange: asyncHandler(async (req: Request, res: Response) => {
       const { user } = getAuthenticatedState(res);
       const result = await requireAccount().requestEmailChange(user.id, req.body);
-      sendValidatedJson(res, 200, RequestEmailChangeResponseSchema, result);
+      sendNoStoreJson(res, 200, RequestEmailChangeResponseSchema, result);
     }),
 
     confirmEmailChange: asyncHandler(async (req: Request, res: Response) => {
@@ -84,26 +101,26 @@ export function createAuthController(authService: AuthService, accountService?: 
         req.body,
       );
       attachSessionCookie(res, sessionToken, authService.config);
-      sendValidatedJson(res, 200, AuthSessionResponseSchema, response);
+      sendNoStoreJson(res, 200, AuthSessionResponseSchema, response);
     }),
 
     listSessions: asyncHandler(async (_req: Request, res: Response) => {
       const { session, user } = getAuthenticatedState(res);
       const result = await requireAccount().listSessions(user.id, session.id);
-      sendValidatedJson(res, 200, SessionListResponseSchema, result);
+      sendNoStoreJson(res, 200, SessionListResponseSchema, result);
     }),
 
     revokeSession: asyncHandler(async (req: Request, res: Response) => {
       const { session, user } = getAuthenticatedState(res);
       const targetSessionId = readRouteParam(req, 'sessionId');
       const result = await requireAccount().revokeSession(user.id, session.id, targetSessionId);
-      sendValidatedJson(res, 200, RevokeSessionsResponseSchema, result);
+      sendNoStoreJson(res, 200, RevokeSessionsResponseSchema, result);
     }),
 
     revokeOtherSessions: asyncHandler(async (_req: Request, res: Response) => {
       const { session, user } = getAuthenticatedState(res);
       const result = await requireAccount().revokeOtherSessions(user.id, session.id);
-      sendValidatedJson(res, 200, RevokeSessionsResponseSchema, result);
+      sendNoStoreJson(res, 200, RevokeSessionsResponseSchema, result);
     }),
   };
 }
