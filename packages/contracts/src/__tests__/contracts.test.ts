@@ -56,7 +56,14 @@ describe('PrintDesk shared contracts', () => {
     expect(DEFERRED_FILE_FORMAT_GROUPS).toContain('office_documents');
     expect(ORDER_ASSET_STAGES).toEqual(['originals', 'previews', 'additional', 'outputs']);
     expect(OrderAssetStageSchema.parse('originals')).toBe('originals');
-    expect(ASSET_SCAN_STATUSES).toEqual(['PENDING_SCAN', 'CLEAN', 'INFECTED', 'FAILED']);
+    expect(ASSET_SCAN_STATUSES).toEqual([
+      'PENDING_SCAN',
+      'VALIDATED',
+      'CLEAN',
+      'INFECTED',
+      'FAILED',
+    ]);
+    expect(AssetScanStatusSchema.parse('VALIDATED')).toBe('VALIDATED');
     expect(AssetScanStatusSchema.parse('CLEAN')).toBe('CLEAN');
     expect(FILE_UPLOAD_POLICY.maxPresignedUploadTtlSeconds).toBe(300);
 

@@ -79,6 +79,9 @@ export function createWorkerTestHarness(options?: {
     async readStagingHeaderBytes() {
       return new Uint8Array();
     },
+    async readStagingByteRange() {
+      return new Uint8Array();
+    },
     async deleteOrderAsset({ key }) {
       if (key.includes('/branding/')) throw createForbiddenError('Branding protected');
       if (partialDeleteKey === key) return { deletedCount: 0, verifiedEmpty: false };

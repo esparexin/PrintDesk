@@ -40,10 +40,12 @@ describe('server-core env and logging', () => {
       'https://admin.printdesk.example',
     ]);
     expect(backend.trustProxy).toBe(true);
+    expect(backend.malwareScannerProvider).toBe('none');
     expect(backend.mongoDbName).toBe('printdesk_prod');
 
     const worker = parseWorkerEnv(validBaseEnv);
     expect(worker.mongoDbName).toBe('printdesk_prod');
+    expect(worker.malwareScannerProvider).toBe('none');
     expect(worker.concurrency).toBe(2);
     expect(worker.pollIntervalMs).toBe(5000);
 

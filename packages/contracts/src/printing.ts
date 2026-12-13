@@ -1,4 +1,5 @@
 import {
+  isAssetReadyForAccess,
   SUPPORTED_UPLOAD_MIME_TYPES,
   type AssetScanStatus,
   type SupportedUploadMimeType,
@@ -16,13 +17,15 @@ export const BROWSER_PREVIEWABLE_IMAGE_MIME_TYPES: readonly SupportedUploadMimeT
 const SUPPORTED_PRINT_MIME_SET = new Set<string>(SUPPORTED_UPLOAD_MIME_TYPES);
 const PREVIEWABLE_IMAGE_SET = new Set<string>(BROWSER_PREVIEWABLE_IMAGE_MIME_TYPES);
 
-/** Returns true only when an order file is clean, unexpired, and a supported printable format. */
+/** Returns true only when an order file is validated/clean, unexpired, and a supported printable format. */
 export function isOrderFileEligibleForPrint(
   file: { mimeType: SupportedUploadMimeType; scanStatus: AssetScanStatus },
   orderExpired: boolean,
 ): boolean {
   return (
-    !orderExpired && file.scanStatus === 'CLEAN' && SUPPORTED_PRINT_MIME_SET.has(file.mimeType)
+    !orderExpired &&
+    isAssetReadyForAccess(file.scanStatus) &&
+    SUPPORTED_PRINT_MIME_SET.has(file.mimeType)
   );
 }
 

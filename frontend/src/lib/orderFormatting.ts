@@ -6,6 +6,7 @@ import {
   SUPPORTED_UPLOAD_MIME_TYPES,
   TARGET_V1_FILE_EXTENSIONS,
   extractSupportedFileExtension,
+  isAssetReadyForAccess,
   isExtensionMatchingMimeType,
   type AssetScanStatus,
   type FileExpiryHours,
@@ -47,6 +48,7 @@ export const ORDER_STATUS_INFO: Record<OrderStatus, { label: string; summary: st
 
 export const FILE_SCAN_LABELS: Record<AssetScanStatus, string> = {
   PENDING_SCAN: 'Security check in progress',
+  VALIDATED: 'Validated · ready',
   CLEAN: 'Verified ready',
   INFECTED: 'Blocked by security scan',
   FAILED: 'Could not be verified',
@@ -65,13 +67,13 @@ export function canPreviewFileThumbnail(mimeType: SupportedUploadMimeType): bool
   return PREVIEWABLE_IMAGE_MIMES.has(mimeType);
 }
 
-/** Returns CLEAN customer image files matching optional selectedFileIds (or all CLEAN images). */
+/** Returns ready (VALIDATED or CLEAN) customer image files matching optional selectedFileIds. */
 export function selectEditableOrderImages<
-  T extends { id: string; scanStatus: string; mimeType: string },
+  T extends { id: string; scanStatus: AssetScanStatus; mimeType: string },
 >(files: readonly T[], selectedIds?: readonly string[]): T[] {
   return files.filter(
     (f) =>
-      f.scanStatus === 'CLEAN' &&
+      isAssetReadyForAccess(f.scanStatus) &&
       f.mimeType !== 'application/pdf' &&
       (!selectedIds || selectedIds.includes(f.id)),
   );

@@ -1,5 +1,8 @@
+import { createValidationError } from './errors.js';
 import type { Logger } from './logger.js';
 import { connectMongo, disconnectMongo } from './mongo.js';
+import type { OrderFileRecord, OrderRepository } from './persistence/orderInterfaces.js';
+import type { OrderStorageAdapter } from './s3.js';
 
 export interface MongoLifecycle {
   connect: typeof connectMongo;
@@ -59,4 +62,44 @@ export function createShutdownHandler(
   }
 
   return shutdown;
+}
+
+/**
+ * Promotes a verified staged object to permanent order storage and records the outcome atomically.
+ */
+export async function promoteAndRecordVerifiedFile(input: {
+  storage: OrderStorageAdapter;
+  orders: Pick<OrderRepository, 'updateFileScanOutcome'>;
+  file: OrderFileRecord;
+  expiresAt: Date;
+  scanStatus: 'VALIDATED' | 'CLEAN';
+  now: Date;
+  expectedClaimToken?: string;
+}): Promise<OrderFileRecord | null> {
+  if (!input.file.stagingKey || !input.file.eTag) {
+    throw createValidationError('Staged file identity metadata is missing');
+  }
+  const promoted = await input.storage.promoteVerifiedUpload({
+    shopId: input.file.shopId,
+    orderId: input.file.orderId,
+    uploadId: input.file.uploadId,
+    assetId: input.file.assetId,
+    stagingKey: input.file.stagingKey,
+    expectedETag: input.file.eTag,
+    ...(input.file.versionId ? { expectedVersionId: input.file.versionId } : {}),
+    stage: 'originals',
+    scanStatus: input.scanStatus,
+    expiresAt: input.expiresAt,
+    now: input.now,
+  });
+  return input.orders.updateFileScanOutcome({
+    fileId: input.file.id,
+    shopId: input.file.shopId,
+    scanStatus: input.scanStatus,
+    stage: 'originals',
+    storageKey: promoted.key,
+    ...(promoted.stagingDeleted ? { stagingKey: null } : {}),
+    failureReason: null,
+    ...(input.expectedClaimToken ? { expectedClaimToken: input.expectedClaimToken } : {}),
+  });
 }

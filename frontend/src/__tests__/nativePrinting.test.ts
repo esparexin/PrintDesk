@@ -32,7 +32,7 @@ const makeFile = (
   extension,
   mimeType,
   sizeBytes: 120_000,
-  stage: scanStatus === 'CLEAN' ? 'originals' : null,
+  stage: scanStatus === 'CLEAN' || scanStatus === 'VALIDATED' ? 'originals' : null,
   scanStatus,
   failureReason: null,
 });
@@ -50,7 +50,7 @@ const SAMPLE_ORDER: OperatorOrderDetailDto = {
   createdAt: '2026-12-12T10:00:00.000Z',
   printInstructions: '3 copies, 4x6 landscape black and white duplex actual size',
   files: [
-    makeFile('f1', 'photo.png', 'png', 'image/png', 'CLEAN'),
+    makeFile('f1', 'photo.png', 'png', 'image/png', 'VALIDATED'),
     makeFile('f2', 'doc.pdf', 'pdf', 'application/pdf', 'CLEAN'),
     makeFile('f3', 'scan-pending.jpg', 'jpg', 'image/jpeg', 'PENDING_SCAN'),
     makeFile('f4', 'raw-phone.heic', 'heic', 'image/heic', 'CLEAN'),

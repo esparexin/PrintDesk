@@ -1,29 +1,21 @@
 import {
-  computeOrderExpiryFromCompletion,
   FILE_UPLOAD_POLICY,
+  isAssetReadyForAccess,
   isExtensionMatchingMimeType,
-  type CreateOrderResponse,
-  type PublicOrderTrackingDto,
 } from '@printdesk/contracts';
 import {
   buildTemporaryUploadKey,
-  extractTemporaryUploadOrderId,
-  createConflictError,
   createForbiddenError,
   createNotFoundError,
   createValidationError,
-  decryptOpaqueSecret,
-  encryptOpaqueSecret,
-  generateOpaqueToken,
-  hashOpaqueToken,
+  extractTemporaryUploadOrderId,
   type ExpectedUploadFileInput,
   type MongoOrderPersistence,
   type OrderFileRecord,
   type OrderStorageAdapter,
-  type PublicTrackedOrderRecord,
   type UploadSessionRecord,
 } from '@printdesk/server-core';
-import { verifyFileMagicHeader } from './fileSignature.js';
+import { verifyUploadedFileStructure } from './fileStructure.js';
 
 export interface VerifiedStagingFile {
   expected: ExpectedUploadFileInput;
@@ -32,58 +24,8 @@ export interface VerifiedStagingFile {
   versionId: string | null;
 }
 
-export function buildOrderTrackingPath(trackingToken: string): string {
-  return `/track/${trackingToken}`;
-}
-
-export function toPublicOrderTrackingDto(
-  shopName: string,
-  shopSlug: string,
-  tracked: PublicTrackedOrderRecord,
-): PublicOrderTrackingDto {
-  return {
-    shopName,
-    shopSlug,
-    orderNumber: tracked.orderNumber,
-    status: tracked.status,
-    filesCount: tracked.filesCount,
-    files: tracked.files,
-    submittedAt: tracked.submittedAt.toISOString(),
-    expiresAt: tracked.expiresAt.toISOString(),
-  };
-}
-
-export function tryRecoverCompletedOrderResponse(
-  session: UploadSessionRecord,
-  idempotencyKey: string,
-  trackingTokenSecret: string,
-  existingOrder: {
-    order: { orderNumber: string; status: CreateOrderResponse['status']; expiresAt: Date };
-    files: unknown[];
-  } | null,
-): CreateOrderResponse | null {
-  if (session.status !== 'COMPLETED' || !existingOrder) {
-    return null;
-  }
-  if (session.commitIdempotencyKey !== idempotencyKey || !session.recoveryTokenCiphertext) {
-    throw createConflictError('Upload session has already been submitted');
-  }
-  const trackingToken = decryptOpaqueSecret(session.recoveryTokenCiphertext, trackingTokenSecret);
-  if (!trackingToken) {
-    throw createConflictError('Order recovery token is no longer available');
-  }
-  return {
-    orderNumber: existingOrder.order.orderNumber,
-    status: existingOrder.order.status,
-    trackingToken,
-    trackingPath: buildOrderTrackingPath(trackingToken),
-    expiresAt: existingOrder.order.expiresAt.toISOString(),
-    filesCount: existingOrder.files.length,
-  };
-}
-
 /**
- * Verifies every expected staging object against S3 metadata, bounds, MIME rules, and magic bytes.
+ * Verifies every expected staging object against S3 metadata, bounds, MIME rules, signature, and structure.
  */
 export async function verifyStagingFilesForOrder(
   storage: OrderStorageAdapter,
@@ -134,10 +76,32 @@ export async function verifyStagingFilesForOrder(
       throw createValidationError('Combined order size exceeds the 150 MB limit');
     }
 
-    const headerBytes = await storage.readStagingHeaderBytes({ key: expected.stagingKey });
-    const sig = verifyFileMagicHeader(headerBytes, expected.extension);
+    const rangeBinding = {
+      key: expected.stagingKey,
+      expectedETag: head.eTag,
+      expectedVersionId: head.versionId,
+    };
+    const headBytes =
+      head.size <= 8192
+        ? await storage.readStagingByteRange({ ...rangeBinding, start: 0, end: head.size - 1 })
+        : await storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 });
+    const tailBytes =
+      head.size <= 8192
+        ? headBytes
+        : await storage.readStagingByteRange({
+            ...rangeBinding,
+            start: head.size - 2048,
+            end: head.size - 1,
+          });
+    const sig = verifyUploadedFileStructure({
+      headBytes,
+      tailBytes,
+      totalSizeBytes: head.size,
+      extension: expected.extension,
+    });
     if (!sig.valid) {
-      throw createValidationError(sig.reason ?? 'Unsupported or corrupted file header');
+      await storage.deleteOrderAsset({ key: expected.stagingKey }).catch(() => undefined);
+      throw createValidationError(sig.reason ?? 'Unsupported or corrupted file structure');
     }
 
     verified.push({
@@ -152,9 +116,9 @@ export async function verifyStagingFilesForOrder(
 }
 
 /**
- * Verifies expiry and CLEAN malware scan state before any operator file preview or download.
+ * Verifies expiry and file verification state before any operator preview or download.
  */
-export async function assertOrderFileCleanAndUnexpired(
+export async function assertOrderFileReadyAndUnexpired(
   orders: MongoOrderPersistence['orders'],
   shopId: string,
   orderId: string,
@@ -172,75 +136,8 @@ export async function assertOrderFileCleanAndUnexpired(
   if (!file) {
     throw createNotFoundError('Order file not found');
   }
-  if (file.scanStatus !== 'CLEAN') {
+  if (!isAssetReadyForAccess(file.scanStatus)) {
     throw createForbiddenError('File cannot be accessed before security verification succeeds');
   }
   return file;
-}
-
-export function prepareCommitTrackingSecret(
-  session: UploadSessionRecord,
-  trackingTokenSecret: string,
-): {
-  trackingToken: string;
-  trackingTokenHash: string;
-  cipherText: string;
-  alreadyStoredCipher: boolean;
-} {
-  const recovered = session.recoveryTokenCiphertext
-    ? decryptOpaqueSecret(session.recoveryTokenCiphertext, trackingTokenSecret)
-    : null;
-  if (recovered && session.recoveryTokenCiphertext) {
-    return {
-      trackingToken: recovered,
-      trackingTokenHash: hashOpaqueToken(recovered),
-      cipherText: session.recoveryTokenCiphertext,
-      alreadyStoredCipher: true,
-    };
-  }
-  const trackingToken = generateOpaqueToken(32);
-  return {
-    trackingToken,
-    trackingTokenHash: hashOpaqueToken(trackingToken),
-    cipherText: encryptOpaqueSecret(trackingToken, trackingTokenSecret),
-    alreadyStoredCipher: false,
-  };
-}
-
-export async function createOrLoadCommittedOrder(
-  orders: MongoOrderPersistence['orders'],
-  storage: OrderStorageAdapter,
-  lockedSession: UploadSessionRecord,
-  trackingTokenHash: string,
-  now: Date,
-) {
-  const existing = await orders.findOrderByUploadSessionId(lockedSession.shopId, lockedSession.id);
-  if (existing) {
-    return existing;
-  }
-  const verifiedFiles = await verifyStagingFilesForOrder(storage, lockedSession);
-  const orderNumber = await orders.allocateOrderNumber(lockedSession.shopId);
-  const expiresAt = computeOrderExpiryFromCompletion(now, lockedSession.expiryHours);
-  return orders.createOrderWithFiles({
-    shopId: lockedSession.shopId,
-    uploadSessionId: lockedSession.id,
-    orderNumber,
-    customerName: lockedSession.customerName,
-    printInstructions: lockedSession.printInstructions,
-    trackingTokenHash,
-    retentionHours: lockedSession.expiryHours,
-    uploadCompletedAt: now,
-    expiresAt,
-    files: verifiedFiles.map((item) => ({
-      assetId: item.expected.assetId,
-      uploadId: item.expected.uploadId,
-      originalFilename: item.expected.originalFilename,
-      extension: item.expected.extension,
-      mimeType: item.expected.mimeType,
-      sizeBytes: item.sizeBytes,
-      stagingKey: item.expected.stagingKey,
-      eTag: item.eTag,
-      versionId: item.versionId,
-    })),
-  });
 }

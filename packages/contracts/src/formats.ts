@@ -48,11 +48,26 @@ export const OrderAssetStageSchema = z.enum(ORDER_ASSET_STAGES);
 export type OrderAssetStage = z.infer<typeof OrderAssetStageSchema>;
 
 /**
- * Malware and validation status gating operator asset access.
+ * Validation and malware-scan lifecycle status gating operator asset access.
+ * VALIDATED indicates server-side format/signature/structural checks passed without external malware scanning.
+ * CLEAN is reserved exclusively for assets verified by an active external malware scanner.
  */
-export const ASSET_SCAN_STATUSES = ['PENDING_SCAN', 'CLEAN', 'INFECTED', 'FAILED'] as const;
+export const ASSET_SCAN_STATUSES = [
+  'PENDING_SCAN',
+  'VALIDATED',
+  'CLEAN',
+  'INFECTED',
+  'FAILED',
+] as const;
 export const AssetScanStatusSchema = z.enum(ASSET_SCAN_STATUSES);
 export type AssetScanStatus = z.infer<typeof AssetScanStatusSchema>;
+
+/**
+ * Returns true when an asset has passed its required verification (VALIDATED or malware-scanned CLEAN).
+ */
+export function isAssetReadyForAccess(scanStatus: AssetScanStatus): boolean {
+  return scanStatus === 'VALIDATED' || scanStatus === 'CLEAN';
+}
 
 export const FILE_EXPIRY_HOURS_OPTIONS = [1, 6, 24, 48, 72] as const;
 export const FileExpiryHoursSchema = z.union([

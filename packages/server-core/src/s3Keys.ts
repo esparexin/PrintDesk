@@ -1,5 +1,6 @@
 import {
   ASSET_SCAN_STATUSES,
+  isAssetReadyForAccess,
   ORDER_ASSET_STAGES,
   type AssetScanStatus,
   type OrderAssetStage,
@@ -123,7 +124,7 @@ export function assertOrderStorageKey(prefix: string, key: string, allowStaging 
 }
 
 /**
- * Validates that a storage key strictly targets the isolated temporary GuardDuty staging prefix.
+ * Validates that a storage key strictly targets the isolated temporary staging prefix.
  */
 export function assertStagingStorageKey(prefix: string, key: string): string {
   assertOrderStorageKey(prefix, key, true);
@@ -135,10 +136,10 @@ export function assertStagingStorageKey(prefix: string, key: string): string {
 
 export function assertOrderDeletionPrefix(prefix: string, orderPrefix: string): string {
   const safePrefix = assertSafeS3Prefix(prefix);
-  const parts = orderPrefix.slice(safePrefix.length + 1).split('/');
+  const normalized = orderPrefix.endsWith('/') ? orderPrefix : `${orderPrefix}/`;
+  const parts = normalized.slice(safePrefix.length + 1).split('/');
   if (
-    !orderPrefix.startsWith(`${safePrefix}/shops/`) ||
-    !orderPrefix.endsWith('/') ||
+    !normalized.startsWith(`${safePrefix}/shops/`) ||
     parts.includes('branding') ||
     parts.length !== 5 ||
     parts[0] !== 'shops' ||
@@ -149,7 +150,7 @@ export function assertOrderDeletionPrefix(prefix: string, orderPrefix: string): 
   ) {
     throw createForbiddenError('Deletion prefix must target a single order scope');
   }
-  return orderPrefix;
+  return normalized;
 }
 
 /**
@@ -161,9 +162,9 @@ export function assertAssetAccessAllowed(expiresAt: Date, now: Date = new Date()
   }
 }
 
-export function assertAssetScanClean(scanStatus: AssetScanStatus): void {
-  if (!ASSET_SCAN_STATUSES.includes(scanStatus) || scanStatus !== 'CLEAN') {
-    throw createForbiddenError('Asset cannot be accessed before malware scanning succeeds');
+export function assertAssetReadyForAccess(scanStatus: AssetScanStatus): void {
+  if (!ASSET_SCAN_STATUSES.includes(scanStatus) || !isAssetReadyForAccess(scanStatus)) {
+    throw createForbiddenError('Asset cannot be accessed before file verification succeeds');
   }
 }
 

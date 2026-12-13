@@ -1,6 +1,6 @@
 import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { S3Env } from './env.js';
-import { createNotFoundError } from './errors.js';
+import { createConflictError, createNotFoundError } from './errors.js';
 import {
   assertOrderStorageKey,
   assertStagingStorageKey,
@@ -43,6 +43,63 @@ export async function inspectOrderAssetHead(
   }
 }
 
+const MAX_RANGE_VALIDATION_BYTES = 8192;
+
+/**
+ * Reads a bounded byte range from a temporary staging object for server-side file validation.
+ */
+export async function readStagingByteRange(
+  client: S3Client,
+  bucketName: string,
+  rootPrefix: string,
+  key: string,
+  start: number,
+  end: number,
+  binding?: {
+    expectedETag?: string | null | undefined;
+    expectedVersionId?: string | null | undefined;
+  },
+): Promise<Uint8Array> {
+  assertStagingStorageKey(rootPrefix, key);
+  const safeStart = Math.max(0, Math.floor(start));
+  const safeEnd = Math.max(
+    safeStart,
+    Math.min(Math.floor(end), safeStart + MAX_RANGE_VALIDATION_BYTES - 1),
+  );
+  const expectedETag = binding?.expectedETag ? normalizeETag(binding.expectedETag) : undefined;
+  const expectedVersionId = binding?.expectedVersionId ?? undefined;
+  try {
+    const res = await client.send(
+      new GetObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        Range: `bytes=${safeStart}-${safeEnd}`,
+        ...(expectedETag ? { IfMatch: expectedETag } : {}),
+        ...(expectedVersionId ? { VersionId: expectedVersionId } : {}),
+      }),
+    );
+    if (expectedETag && res.ETag && normalizeETag(res.ETag) !== expectedETag) {
+      throw createConflictError('Staged object ETag changed during validation');
+    }
+    if (expectedVersionId && res.VersionId && res.VersionId !== expectedVersionId) {
+      throw createConflictError('Staged object VersionId changed during validation');
+    }
+    if (!res.Body) return new Uint8Array(0);
+    return await res.Body.transformToByteArray();
+  } catch (error) {
+    if (matchesProviderError(error, 412, 'PreconditionFailed')) {
+      throw createConflictError('Staged object ETag changed during validation');
+    }
+    if (matchesProviderError(error, 404, 'NotFound', 'NoSuchKey', 'NoSuchVersion')) {
+      throw createNotFoundError('Uploaded staging object not found');
+    }
+    if (matchesProviderError(error, 416, 'InvalidRange')) {
+      return new Uint8Array(0);
+    }
+    throw mapS3ProviderFailure('S3 staging range read failed', error);
+  }
+}
+
 /**
  * Reads only the leading bytes of a staging object for server-side file signature verification.
  */
@@ -53,21 +110,6 @@ export async function readStagingByteHeader(
   key: string,
   maxBytes = 64,
 ): Promise<Uint8Array> {
-  assertStagingStorageKey(rootPrefix, key);
   const capped = Math.max(1, Math.min(maxBytes, 512));
-  try {
-    const res = await client.send(
-      new GetObjectCommand({ Bucket: bucketName, Key: key, Range: `bytes=0-${capped - 1}` }),
-    );
-    if (!res.Body) return new Uint8Array(0);
-    return await res.Body.transformToByteArray();
-  } catch (error) {
-    if (matchesProviderError(error, 404, 'NotFound', 'NoSuchKey')) {
-      throw createNotFoundError('Uploaded staging object not found');
-    }
-    if (matchesProviderError(error, 416, 'InvalidRange')) {
-      return new Uint8Array(0);
-    }
-    throw mapS3ProviderFailure('S3 staging header read failed', error);
-  }
+  return readStagingByteRange(client, bucketName, rootPrefix, key, 0, capped - 1);
 }

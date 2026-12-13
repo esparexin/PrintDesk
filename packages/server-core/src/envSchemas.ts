@@ -70,6 +70,10 @@ function parseOrigins(raw: string): string[] {
   return origins;
 }
 
+export const MalwareScannerProviderSchema = z
+  .enum(['none', 'validation_only', 'unconfigured', 'guardduty_s3'])
+  .default('none');
+
 export const BackendEnvSchema = z.object({
   NODE_ENV: NodeEnvSchema,
   LOG_LEVEL: LogLevelSchema,
@@ -79,6 +83,7 @@ export const BackendEnvSchema = z.object({
   }),
   TRUST_PROXY: BooleanFlagSchema,
   CUSTOMER_UPLOADS_ENABLED: BooleanFlagSchema,
+  MALWARE_SCANNER_PROVIDER: MalwareScannerProviderSchema,
   MONGODB_URI: MongoUriSchema,
   MONGODB_DB_NAME: NonEmptyStringSchema,
 });
@@ -87,7 +92,7 @@ export const WorkerEnvSchema = z.object({
   NODE_ENV: NodeEnvSchema,
   LOG_LEVEL: LogLevelSchema,
   CUSTOMER_UPLOADS_ENABLED: BooleanFlagSchema,
-  MALWARE_SCANNER_PROVIDER: z.enum(['unconfigured', 'guardduty_s3']).default('unconfigured'),
+  MALWARE_SCANNER_PROVIDER: MalwareScannerProviderSchema,
   MONGODB_URI: MongoUriSchema,
   MONGODB_DB_NAME: NonEmptyStringSchema,
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(2),

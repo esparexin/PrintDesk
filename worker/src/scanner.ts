@@ -22,8 +22,8 @@ export interface MalwareScanner {
 }
 
 /**
- * Safe default scanner used before an external provider is selected and activated.
- * Never approves or promotes files as CLEAN without a real scan verdict.
+ * Safe default scanner used in V1 validation-only mode or when no external provider is configured.
+ * Never approves or promotes unscanned files as CLEAN without a real external scan verdict.
  */
 export function createUnconfiguredMalwareScanner(): MalwareScanner {
   return {

@@ -58,7 +58,9 @@
 
 ## 8. Privacy, Security & File Lifecycle
 
-- Private authenticated AWS S3 customer storage with server-authorized presigned staging upload, backend authenticated streaming access, content/type/size validation, and malware scanning before staff visibility or staging promotion.
+- Private authenticated AWS S3 customer storage with server-authorized presigned staging upload, backend authenticated streaming access, and server-side validation (approved V1 extension allowlist, MIME-to-extension matching, size limits, executable/script/archive rejection, magic-byte signature verification, and format structural validation) before staging promotion (`VALIDATED`) and staff visibility for preview, editing, downloading, or printing.
+- External malware scanning (including AWS GuardDuty) is not required for V1 (`MALWARE_SCANNER_PROVIDER=none`). Unscanned validated files are marked `VALIDATED` and must never be falsely classified as `CLEAN` or malware-scanned; future external malware scanner integration remains preserved via configuration without mandatory runtime dependencies.
+- Documented V1 residual risks: validation-only mode verifies format identity and structure without signature/heuristic antivirus scanning of embedded payloads inside structurally valid PDFs or images, and files already downloaded or saved locally on operator devices remain outside automatic S3 expiry deletion.
 - Strict shop-level, order-level, and environment-prefix isolation keeping permanent branding assets separate.
 - One immutable expiry timestamp per order; editing, printing, and saving never reset expiry.
 - Block new access, saves, and print requests and lock active editors at expiry.

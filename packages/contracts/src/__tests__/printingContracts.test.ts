@@ -4,6 +4,12 @@ import { isDirectBrowserPreviewSupported, isOrderFileEligibleForPrint } from '..
 describe('PrintDesk Phase 08 print contracts', () => {
   it('enforces clean/unexpired gating and browser preview codec boundaries', () => {
     expect(
+      isOrderFileEligibleForPrint({ mimeType: 'application/pdf', scanStatus: 'VALIDATED' }, false),
+    ).toBe(true);
+    expect(
+      isOrderFileEligibleForPrint({ mimeType: 'application/pdf', scanStatus: 'VALIDATED' }, true),
+    ).toBe(false);
+    expect(
       isOrderFileEligibleForPrint({ mimeType: 'application/pdf', scanStatus: 'CLEAN' }, false),
     ).toBe(true);
     expect(

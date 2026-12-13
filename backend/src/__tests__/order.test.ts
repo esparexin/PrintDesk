@@ -108,7 +108,8 @@ describe('Phase 06C customer upload init, validation, and print request creation
       'photo.jpg',
       'photo.jpg',
     ]);
-    expect(dto.files[0]?.scanStatus).toBe('PENDING_SCAN');
+    expect(dto.files[0]?.scanStatus).toBe('VALIDATED');
+    expect(dto.files.every((f) => f.scanStatus === 'VALIDATED')).toBe(true);
 
     const initB = await invokeApp(h.app, 'POST', '/api/v1/public/shops/sai-digital/uploads/init', {
       body: makeSingleFileInitBody('idem_init_shop_b_0001', {

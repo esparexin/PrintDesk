@@ -186,35 +186,37 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
         .slice(0, limit);
     },
 
-    async listOrderEventsScoped() {
-      return [];
-    },
-    async listPendingScanFiles() {
-      return [];
-    },
-    async claimPendingScanFileAtomically() {
-      return null;
-    },
-    async recordFileScanRetry() {
-      return 'CLAIM_LOST' as const;
-    },
-    async updateFileScanOutcome() {
+    listOrderEventsScoped: async () => [],
+    listPendingScanFiles: async () => [],
+    claimPendingScanFileAtomically: async () => null,
+    recordFileScanRetry: async () => 'CLAIM_LOST' as const,
+    async updateFileScanOutcome(input) {
+      for (const entry of orders) {
+        if (entry.order.shopId !== input.shopId) continue;
+        const match = entry.files.find((f) => f.id === input.fileId);
+        if (!match) continue;
+        Object.assign(match, {
+          scanStatus: input.scanStatus,
+          ...(input.stage !== undefined ? { stage: input.stage } : {}),
+          ...(input.storageKey !== undefined ? { storageKey: input.storageKey } : {}),
+          ...(input.stagingKey !== undefined ? { stagingKey: input.stagingKey } : {}),
+          ...(input.failureReason !== undefined ? { failureReason: input.failureReason } : {}),
+          updatedAt: new Date(),
+        });
+        return { ...match };
+      }
       return null;
     },
   };
 
   const cleanup: MongoOrderPersistence['cleanup'] = {
-    async listExpiredOrdersNeedingCleanup() {
-      return [];
-    },
+    listExpiredOrdersNeedingCleanup: async () => [],
     async enqueueCleanupJobIdempotent(input) {
       const existing = cleanupJobs.find((job) => job.orderId === input.orderId);
       if (existing) return existing;
       const created: CleanupJobRecord = {
         id: nextId(),
-        shopId: input.shopId,
-        orderId: input.orderId,
-        orderPrefix: input.orderPrefix,
+        ...input,
         status: 'PENDING',
         attempts: 0,
         nextRetryAt: input.runAt,
@@ -225,18 +227,10 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
       cleanupJobs.push(created);
       return created;
     },
-    async claimDueCleanupJobs() {
-      return [];
-    },
-    async claimDueCleanupJobAtomically() {
-      return null;
-    },
-    async recordCleanupRetry() {
-      return false;
-    },
-    async markCleanupVerified() {
-      return false;
-    },
+    claimDueCleanupJobs: async () => [],
+    claimDueCleanupJobAtomically: async () => null,
+    recordCleanupRetry: async () => false,
+    markCleanupVerified: async () => false,
   };
 
   return {
