@@ -3,6 +3,7 @@
 import type { OperatorOrderDetailDto } from '@printdesk/contracts';
 import * as fmt from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface OrderDetailMetaSummaryProps {
   order: OperatorOrderDetailDto;
@@ -30,10 +31,10 @@ export function OrderDetailMetaSummary({
           </h2>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--color-accent)]">
+          <StatusBadge tone={fmt.ORDER_STATUS_BADGE_TONE[order.status]}>
             {fmt.ORDER_STATUS_INFO[order.status].label}
-          </span>
-          <Button variant="secondary" onClick={onBackToQueue} className="lg:hidden">
+          </StatusBadge>
+          <Button variant="secondary" size="sm" onClick={onBackToQueue} className="lg:hidden">
             Back
           </Button>
         </div>

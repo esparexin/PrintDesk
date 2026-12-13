@@ -46,6 +46,16 @@ export const ORDER_STATUS_INFO: Record<OrderStatus, { label: string; summary: st
   },
 };
 
+export const ORDER_STATUS_BADGE_TONE: Record<
+  OrderStatus,
+  'accent' | 'warning' | 'success' | 'neutral'
+> = {
+  RECEIVED: 'accent',
+  IN_PROGRESS: 'warning',
+  READY_FOR_PICKUP: 'success',
+  COLLECTED: 'neutral',
+};
+
 export const FILE_SCAN_LABELS: Record<AssetScanStatus, string> = {
   PENDING_SCAN: 'Security check in progress',
   VALIDATED: 'Validated · ready',

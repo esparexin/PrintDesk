@@ -2,6 +2,7 @@
 
 import { DEFAULT_IMAGE_ADJUSTMENTS, type ImageAdjustments } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { RangeField } from '../ui/RangeField';
 
 export interface PhotoEditorAdjustPanelProps {
   adjustments: ImageAdjustments;
@@ -73,25 +74,15 @@ export function PhotoEditorAdjustPanel(props: PhotoEditorAdjustPanelProps) {
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {SLIDER_FIELDS.map((field) => (
-          <label
+          <RangeField
             key={field.key}
-            className="flex flex-col gap-0.5 font-medium text-[var(--color-text-secondary)]"
-          >
-            <span className="flex justify-between">
-              <span>{field.label}</span>
-              <span className="tabular-nums text-[var(--color-text-primary)]">
-                {adjustments[field.key]}
-              </span>
-            </span>
-            <input
-              type="range"
-              min={field.min}
-              max={field.max}
-              disabled={disabled}
-              value={adjustments[field.key]}
-              onChange={(e) => onChange({ [field.key]: Number(e.target.value) })}
-            />
-          </label>
+            label={field.label}
+            min={field.min}
+            max={field.max}
+            disabled={disabled}
+            value={adjustments[field.key]}
+            onChange={(val) => onChange({ [field.key]: val })}
+          />
         ))}
       </div>
     </div>

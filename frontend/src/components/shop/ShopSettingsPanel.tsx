@@ -4,9 +4,11 @@ import { useRef, useState, type FormEvent } from 'react';
 import { UpdateShopSchema, type ShopDetailDto, type UpdateShopInput } from '@printdesk/contracts';
 import { validateWithSchema } from '../../lib/validation';
 import { Button } from '../ui/Button';
+import { CheckboxField } from '../ui/CheckboxField';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { FormField } from '../ui/FormField';
 import { Panel } from '../ui/Panel';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface ShopSettingsPanelProps {
   shop: ShopDetailDto;
@@ -42,9 +44,9 @@ export function ShopSettingsPanel({ shop, busy, onSave }: ShopSettingsPanelProps
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Shop settings</h2>
-        <span className="text-xs font-medium text-[var(--color-text-secondary)]">
+        <StatusBadge tone={isArchived ? 'warning' : 'neutral'}>
           {isArchived ? 'Archived' : isOwner ? 'Owner controls' : 'Operator view only'}
-        </span>
+        </StatusBadge>
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 flex flex-col gap-4" noValidate>
@@ -68,16 +70,13 @@ export function ShopSettingsPanel({ shop, busy, onSave }: ShopSettingsPanelProps
           unchanged when display name updates)
         </p>
 
-        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-[var(--color-text-primary)]">
-          <input
-            type="checkbox"
-            checked={isActive}
-            onChange={(e) => setIsActive(e.target.checked)}
-            disabled={!isOwner || busy || isArchived}
-            className="h-4 w-4 accent-[var(--color-accent)]"
-          />
-          <span>Storefront link active</span>
-        </label>
+        <CheckboxField
+          id="shop-storefront-active"
+          label="Storefront link active"
+          checked={isActive}
+          disabled={!isOwner || busy || isArchived}
+          onChange={setIsActive}
+        />
 
         {isOwner ? (
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

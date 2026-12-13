@@ -5,6 +5,7 @@ import type { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { LoadedEditorSourceAsset } from '../../lib/editor/imageResourcePool';
 import { Button } from '../ui/Button';
+import { TabList } from '../ui/TabList';
 import { PhotoEditorAdjustPanel } from './PhotoEditorAdjustPanel';
 import { PhotoEditorBackgroundPanel } from './PhotoEditorBackgroundPanel';
 import { PhotoEditorCropPanel } from './PhotoEditorCropPanel';
@@ -33,18 +34,20 @@ export function PhotoEditorInspector({
 
   return (
     <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3">
-      <div className="flex flex-wrap gap-1.5">
-        {(['crop', 'adjust', 'backdrop', 'sheet'] as const).map((t) => (
-          <Button
-            key={t}
-            variant={tab === t ? 'primary' : 'secondary'}
-            onClick={() => switchTab(t)}
-            className="flex-1 capitalize"
-          >
-            {t}
-          </Button>
-        ))}
-      </div>
+      <TabList
+        label="Photo editor tools"
+        variant="segmented"
+        size="sm"
+        value={tab}
+        onChange={switchTab}
+        items={[
+          { value: 'crop', label: 'Crop' },
+          { value: 'adjust', label: 'Adjust' },
+          { value: 'backdrop', label: 'Backdrop' },
+          { value: 'sheet', label: 'Sheet' },
+        ]}
+        className="grid grid-cols-4"
+      />
       {tab === 'crop' && activeItem && (
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">

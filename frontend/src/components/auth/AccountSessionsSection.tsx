@@ -4,8 +4,10 @@ import { useState } from 'react';
 import type { SessionSummaryDto } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface AccountSessionsSectionProps {
   sessions: SessionSummaryDto[];
@@ -62,7 +64,7 @@ export function AccountSessionsSection({
       {loading ? (
         <LoadingState message="Loading active sessions..." />
       ) : sessions.length === 0 ? (
-        <p className="text-sm text-[var(--color-text-secondary)]">No active sessions found.</p>
+        <EmptyState bordered={false} description="No active sessions found." />
       ) : (
         <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
           {sessions.map((item) => (
@@ -80,7 +82,7 @@ export function AccountSessionsSection({
                 </p>
               </div>
               {item.isCurrent ? (
-                <span className="text-xs font-medium text-[var(--color-accent)]">Current</span>
+                <StatusBadge tone="accent">Current</StatusBadge>
               ) : (
                 <Button variant="secondary" disabled={busy} onClick={() => setConfirmTarget(item)}>
                   Sign out device

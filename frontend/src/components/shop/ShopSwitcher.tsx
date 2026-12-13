@@ -2,6 +2,7 @@
 
 import type { MembershipSummaryDto, ShopDetailDto } from '@printdesk/contracts';
 import { SelectField } from '../ui/SelectField';
+import { TabList } from '../ui/TabList';
 
 export interface ShopSwitcherProps {
   memberships: MembershipSummaryDto[];
@@ -59,28 +60,17 @@ export function ShopSwitcher({
         )}
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Workspace sections"
-        className="grid grid-cols-2 gap-1.5 sm:inline-flex"
-      >
-        {(['orders', 'shop'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab}
-            onClick={() => onSelectTab(tab)}
-            className={`min-h-11 cursor-pointer rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
-              activeTab === tab
-                ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-accent-foreground)]'
-                : 'border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)]'
-            }`}
-          >
-            {tab === 'orders' ? 'Print Requests' : 'Shop & QR'}
-          </button>
-        ))}
-      </div>
+      <TabList
+        label="Workspace sections"
+        variant="solid"
+        value={activeTab}
+        onChange={onSelectTab}
+        items={[
+          { value: 'orders', label: 'Print Requests' },
+          { value: 'shop', label: 'Shop & QR' },
+        ]}
+        className="grid grid-cols-2 sm:inline-flex"
+      />
     </div>
   );
 }

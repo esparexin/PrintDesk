@@ -8,6 +8,8 @@ import {
   type SseConnectionState,
 } from '../../lib/operatorOrderState';
 import { Button } from '../ui/Button';
+import { SearchInput } from '../ui/SearchInput';
+import { TabList } from '../ui/TabList';
 
 export interface OrderQueueFiltersProps {
   searchInput: string;
@@ -52,50 +54,29 @@ export function OrderQueueFilters({
   return (
     <div className="flex flex-col gap-2">
       <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
-        <input
-          type="search"
-          aria-label="Search by request ID or customer name"
+        <SearchInput
+          label="Search by request ID or customer name"
           placeholder="Search customer or PD-1001"
           value={searchInput}
-          onChange={(e) => onSearchInputChange(e.target.value)}
-          className="min-h-11 min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-1.5 text-base text-[var(--color-text-primary)] sm:text-sm"
+          onChange={onSearchInputChange}
+          onClear={activeQuery || searchInput ? onClearSearch : undefined}
         />
         <Button type="submit" variant="secondary" className="shrink-0">
           Search
         </Button>
-        {activeQuery && (
-          <Button type="button" variant="secondary" onClick={onClearSearch} className="shrink-0">
-            Clear
-          </Button>
-        )}
       </form>
 
       <div className="flex items-center justify-between gap-2">
-        <div
-          role="tablist"
-          aria-label="Filter print requests by status"
-          className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto sm:flex-wrap"
-        >
-          {OPERATOR_STATUS_FILTERS.map((opt) => {
-            const active = activeStatus === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onStatusChange(opt.value)}
-                className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-md)] border px-2.5 py-1 text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)]'
-                    : 'border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <TabList
+          label="Filter print requests by status"
+          variant="subtle"
+          size="sm"
+          scrollable
+          items={OPERATOR_STATUS_FILTERS}
+          value={activeStatus}
+          onChange={onStatusChange}
+          className="flex-1"
+        />
 
         <div className="flex shrink-0 items-center gap-2">
           <span

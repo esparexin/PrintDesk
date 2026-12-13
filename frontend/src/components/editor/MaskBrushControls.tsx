@@ -2,6 +2,7 @@
 
 import type { MaskBrushMode } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { RangeField } from '../ui/RangeField';
 
 export interface MaskBrushControlsProps {
   brushMode: 'off' | MaskBrushMode;
@@ -40,18 +41,16 @@ export function MaskBrushControls({
         ))}
       </div>
       {brushMode !== 'off' && (
-        <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-          Brush size ({Math.round(brushRadiusNorm * 100)}%)
-          <input
-            type="range"
-            min={0.01}
-            max={0.12}
-            step={0.01}
-            disabled={disabled}
-            value={brushRadiusNorm}
-            onChange={(e) => onRadiusChange(Number(e.target.value))}
-          />
-        </label>
+        <RangeField
+          label="Brush size"
+          value={brushRadiusNorm}
+          displayValue={`${Math.round(brushRadiusNorm * 100)}%`}
+          min={0.01}
+          max={0.12}
+          step={0.01}
+          disabled={disabled}
+          onChange={onRadiusChange}
+        />
       )}
       {strokeCount > 0 && (
         <Button variant="secondary" disabled={disabled} onClick={onClearStrokes}>
