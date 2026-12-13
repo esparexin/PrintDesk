@@ -2,8 +2,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_BACKGROUND_SPEC,
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
+  LayoutPlacementSchema,
   type OperatorOrderDetailDto,
   type SavedLayoutDetailDto,
 } from '@printdesk/contracts';
@@ -137,16 +139,35 @@ describe('PR 09.2 centralized photo editor, saved layouts, workers, and expiry l
       ),
     );
     vi.stubGlobal('fetch', fetchSpy);
+    const pool = new EditorImageResourcePool();
+    const baseSnapshot = createInitialEditorSnapshot([ORDER.files[0]!], pool, null);
     await saveEditorLayoutDocument({
       shopId: 'shop_1',
       orderId: 'ord_ed_1',
       orderNumber: 'PD-1055',
       layoutId: null,
       layoutName: 'Sheet 2',
-      doc: { canvasSpec: DEFAULT_SHEET_CANVAS, items: [] },
+      doc: {
+        canvasSpec: DEFAULT_SHEET_CANVAS,
+        items: [
+          LayoutPlacementSchema.parse({
+            ...baseSnapshot.items[0]!,
+            id: 'itm_bg_1',
+            background: {
+              ...DEFAULT_BACKGROUND_SPEC,
+              mode: 'solid',
+              fillColor: '#dbeafe',
+              brushStrokes: [{ mode: 'keep', radiusNorm: 0.04, points: [{ x: 0.5, y: 0.4 }] }],
+            },
+          }),
+        ],
+      },
       asNew: true,
     });
+    pool.disposeAll();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const bodyText = String(fetchSpy.mock.calls[0]?.[1]?.body ?? '');
+    expect(bodyText).toContain('#dbeafe');
     vi.restoreAllMocks();
   });
 });

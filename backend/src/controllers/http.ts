@@ -19,6 +19,10 @@ export function readRouteParam(req: Request, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+export interface ResponseSchema<T> {
+  parse(input: unknown): T;
+}
+
 /**
  * Sets strict no-store cache headers and content-sniffing protections on private endpoints.
  */
@@ -27,4 +31,16 @@ export function applyPrivateNoStoreHeaders(res: Response): void {
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+}
+
+/**
+ * Validates an outgoing payload against its authoritative shared contract schema before sending JSON.
+ */
+export function sendValidatedJson<T>(
+  res: Response,
+  status: number,
+  schema: ResponseSchema<T>,
+  payload: unknown,
+): void {
+  res.status(status).json(schema.parse(payload));
 }

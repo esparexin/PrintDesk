@@ -52,6 +52,7 @@ export async function connectMongo(config: MongoConnectionConfig): Promise<typeo
           serverSelectionTimeoutMS: 5000,
           socketTimeoutMS: 45000,
           autoIndex: config.nodeEnv !== 'production',
+          ignoreUndefined: true,
         });
         config.logger?.info('MongoDB connection established', {
           dbName: config.dbName,

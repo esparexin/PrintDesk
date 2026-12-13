@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { Types } from 'mongoose';
+import {
+  DEFAULT_IMAGE_ADJUSTMENTS,
+  DEFAULT_IMAGE_TRANSFORM,
+  LayoutPlacementSchema,
+  SheetCanvasSpecSchema,
+} from '@printdesk/contracts';
+import { describe, expect, it, vi } from 'vitest';
 import { hashOpaqueToken } from '../crypto.js';
 import {
   CleanupJobModel,
@@ -8,6 +15,9 @@ import {
   SavedLayoutModel,
   ShopCounterModel,
   UploadSessionModel,
+  createMongoSavedLayoutRepository,
+  normalizeOptionalFields,
+  nullToUndefined,
 } from '../index.js';
 
 function indexSummary(model: {
@@ -119,5 +129,68 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
     expect(hashA).toBe(hashB);
     expect(hashA).not.toContain(rawToken);
     expect(hashA).toHaveLength(64);
+  });
+
+  it('normalizes legacy null values on optional repository fields to undefined', async () => {
+    expect(nullToUndefined(null)).toBeUndefined();
+    expect(nullToUndefined('solid')).toBe('solid');
+    const normalized = normalizeOptionalFields(
+      { id: 'pl_1', background: null as unknown as undefined },
+      ['background'],
+    );
+    expect('background' in normalized).toBe(false);
+    expect(normalized.background).toBeUndefined();
+
+    const shopId = new Types.ObjectId();
+    const orderId = new Types.ObjectId();
+    const layoutId = new Types.ObjectId();
+    const userId = new Types.ObjectId();
+    const now = new Date('2026-12-13T00:00:00.000Z');
+    const findOneSpy = vi.spyOn(SavedLayoutModel, 'findOne').mockReturnValue({
+      lean: async () => ({
+        _id: layoutId,
+        shopId,
+        orderId,
+        name: 'Legacy Null Layout',
+        printStatus: 'PENDING_PRINT',
+        canvas: SheetCanvasSpecSchema.parse({}),
+        items: [
+          {
+            id: 'pl_legacy_1',
+            fileId: 'file_legacy_1',
+            assetId: 'as_legacy_1',
+            pageIndex: 0,
+            xMm: 10,
+            yMm: 10,
+            widthMm: 35,
+            heightMm: 45,
+            zIndex: 0,
+            transform: DEFAULT_IMAGE_TRANSFORM,
+            adjustments: DEFAULT_IMAGE_ADJUSTMENTS,
+            background: null,
+          },
+        ],
+        createdByUserId: userId,
+        updatedByUserId: userId,
+        lastPrintedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    } as never);
+
+    try {
+      const repo = createMongoSavedLayoutRepository();
+      const loaded = await repo.findByIdScoped(
+        shopId.toString(),
+        orderId.toString(),
+        layoutId.toString(),
+      );
+      expect(loaded).not.toBeNull();
+      const firstItem = loaded!.items[0]!;
+      expect('background' in firstItem).toBe(false);
+      expect(() => LayoutPlacementSchema.parse(firstItem)).not.toThrow();
+    } finally {
+      findOneSpy.mockRestore();
+    }
   });
 });

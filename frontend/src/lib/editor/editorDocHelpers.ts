@@ -2,12 +2,18 @@ import {
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
+  STANDARD_PHOTO_PRESETS,
   type LayoutPlacement,
   type OperatorOrderFileDto,
   type SavedLayoutDetailDto,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
-import { computeProportionalFitSize } from '@printdesk/editor-core';
+import {
+  clampImageTransform,
+  computePassportFaceAlignment,
+  computeProportionalFitSize,
+  type NormalizedFaceDetection,
+} from '@printdesk/editor-core';
 import { clampPlacementToSheet, DEFAULT_SHEET_CANVAS_SPEC } from '@printdesk/print-engine';
 import { createOrderSavedLayout, updateOrderSavedLayout } from '../api/savedLayouts';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
@@ -175,4 +181,48 @@ export async function executeLayoutSaveOrPrint(input: {
   return outcome === 'invoked'
     ? { saved, notice: 'Layout saved and print dialog opened.' }
     : { saved, notice: 'Saved layout, but native print could not start.', errorNotice: true };
+}
+
+/** Computes passport-aligned crop/rotation/preset updates cleanly for one placement. */
+export function resolvePassportAlignedPlacement(input: {
+  faces: readonly NormalizedFaceDetection[];
+  imageWidth: number;
+  imageHeight: number;
+  active: LayoutPlacement;
+  canvasSpec: SheetCanvasSpec;
+}): {
+  advisory: string | null;
+  apply: (item: LayoutPlacement) => LayoutPlacement;
+} | null {
+  const useDefaultPassport = input.active.transform.crop.presetId === 'freeform';
+  const preset = STANDARD_PHOTO_PRESETS.find((p) => p.id === 'passport_35x45');
+  const targetW = useDefaultPassport && preset?.widthMm ? preset.widthMm : input.active.widthMm;
+  const targetH = useDefaultPassport && preset?.heightMm ? preset.heightMm : input.active.heightMm;
+  const suggestion = computePassportFaceAlignment({
+    faces: input.faces,
+    imageWidth: input.imageWidth,
+    imageHeight: input.imageHeight,
+    targetWidthMm: targetW,
+    targetHeightMm: targetH,
+    presetId: useDefaultPassport ? 'passport_35x45' : input.active.transform.crop.presetId,
+  });
+  if (!suggestion) return null;
+  return {
+    advisory: suggestion.advisory,
+    apply: (item) =>
+      clampPlacementToSheet(
+        {
+          ...item,
+          widthMm: useDefaultPassport ? targetW : item.widthMm,
+          heightMm: useDefaultPassport ? targetH : item.heightMm,
+          transform: clampImageTransform({
+            ...item.transform,
+            crop: suggestion.crop,
+            rotationDeg: suggestion.rotationDeg,
+            zoom: Math.max(item.transform.zoom, suggestion.recommendedZoom),
+          }),
+        },
+        input.canvasSpec,
+      ),
+  };
 }

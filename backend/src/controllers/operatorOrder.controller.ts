@@ -1,11 +1,22 @@
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import type { Request, Response } from 'express';
-import type { OperatorOrderSseEvent } from '@printdesk/contracts';
+import {
+  OperatorOrderDetailDtoSchema,
+  OperatorOrderListResponseSchema,
+  OperatorOrderSseEventSchema,
+  OperatorOrderSummaryDtoSchema,
+  type OperatorOrderSseEvent,
+} from '@printdesk/contracts';
 import type { OperatorOrderService } from '../services/operatorOrder.service.js';
 import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
 import { getAuthenticatedState } from '../middleware/auth.js';
-import { applyPrivateNoStoreHeaders, asyncHandler, readRouteParam } from './http.js';
+import {
+  applyPrivateNoStoreHeaders,
+  asyncHandler,
+  readRouteParam,
+  sendValidatedJson,
+} from './http.js';
 
 const SSE_PING_INTERVAL_MS = 25_000;
 
@@ -26,7 +37,8 @@ function toNodeReadable(body: unknown): Readable {
 
 function writeSseEvent(res: Response, event: OperatorOrderSseEvent): void {
   if (res.writableEnded) return;
-  res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+  const validated = OperatorOrderSseEventSchema.parse(event);
+  res.write(`event: ${validated.type}\ndata: ${JSON.stringify(validated)}\n\n`);
 }
 
 /**
@@ -41,7 +53,7 @@ export function createOperatorOrderController(
       applyPrivateNoStoreHeaders(res);
       const shopId = readRouteParam(req, 'shopId');
       const result = await operatorService.listShopOrders(shopId, req.query);
-      res.status(200).json(result);
+      sendValidatedJson(res, 200, OperatorOrderListResponseSchema, result);
     }),
 
     getOrderDetail: asyncHandler(async (req: Request, res: Response) => {
@@ -50,7 +62,7 @@ export function createOperatorOrderController(
         readRouteParam(req, 'shopId'),
         readRouteParam(req, 'orderId'),
       );
-      res.status(200).json(detail);
+      sendValidatedJson(res, 200, OperatorOrderDetailDtoSchema, detail);
     }),
 
     updateOrderStatus: asyncHandler(async (req: Request, res: Response) => {
@@ -62,7 +74,7 @@ export function createOperatorOrderController(
         user.id,
         req.body,
       );
-      res.status(200).json(updated);
+      sendValidatedJson(res, 200, OperatorOrderSummaryDtoSchema, updated);
     }),
 
     streamOrderFile: asyncHandler(async (req: Request, res: Response) => {
