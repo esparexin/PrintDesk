@@ -1,4 +1,9 @@
-import type { MembershipSummaryDto, ShopMemberDto, UserRole } from '@printdesk/contracts';
+import type {
+  MembershipSummaryDto,
+  ShopActivityItemDto,
+  ShopMemberDto,
+  UserRole,
+} from '@printdesk/contracts';
 
 export interface UserRecord {
   id: string;
@@ -48,6 +53,25 @@ export interface ShopRecord {
   name: string;
   slug: string;
   isActive: boolean;
+  archivedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface StaffInvitationRecord {
+  id: string;
+  shopId: string;
+  shopName: string;
+  shopSlug: string;
+  email: string;
+  role: UserRole;
+  tokenHash: string;
+  invitedByUserId: string;
+  invitedByEmail: string | null;
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED';
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  acceptedByUserId: string | null;
+  revokedAt: Date | null;
   createdAt: Date;
 }
 
@@ -119,7 +143,7 @@ export interface ShopRepositories {
   findShopBySlug(slug: string): Promise<ShopRecord | null>;
   updateShopById(
     shopId: string,
-    patch: { name?: string; isActive?: boolean },
+    patch: { name?: string; isActive?: boolean; archivedAt?: Date | null },
   ): Promise<ShopRecord | null>;
   listMembershipsForUser(userId: string): Promise<MembershipSummaryDto[]>;
   findMembership(shopId: string, userId: string): Promise<MembershipRecord | null>;
@@ -133,4 +157,35 @@ export interface ShopRepositories {
   countActiveOwners(shopId: string): Promise<number>;
   removeMembershipById(shopId: string, memberId: string): Promise<boolean>;
   clearActiveShopOnSessions(userId: string, shopId: string): Promise<void>;
+}
+
+export interface StaffInvitationRepositories {
+  create(input: {
+    shopId: string;
+    email: string;
+    role: UserRole;
+    tokenHash: string;
+    invitedByUserId: string;
+    expiresAt: Date;
+  }): Promise<StaffInvitationRecord>;
+  countPendingByShop(shopId: string, now: Date): Promise<number>;
+  findPendingByShopAndEmail(
+    shopId: string,
+    email: string,
+    now: Date,
+  ): Promise<StaffInvitationRecord | null>;
+  findById(invitationId: string): Promise<StaffInvitationRecord | null>;
+  findByTokenHash(tokenHash: string): Promise<StaffInvitationRecord | null>;
+  listByShop(shopId: string): Promise<StaffInvitationRecord[]>;
+  listPendingByEmail(email: string, now: Date): Promise<StaffInvitationRecord[]>;
+  consumeAtomically(invitationId: string, userId: string, now: Date): Promise<boolean>;
+  revokeById(invitationId: string, now: Date): Promise<boolean>;
+  deletePendingById(invitationId: string): Promise<void>;
+}
+
+export interface ShopActivityRepositories {
+  listShopActivity(
+    shopId: string,
+    options: { limit: number; cursor?: string },
+  ): Promise<{ items: ShopActivityItemDto[]; nextCursor: string | null }>;
 }

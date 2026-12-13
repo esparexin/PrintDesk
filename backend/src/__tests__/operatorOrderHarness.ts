@@ -12,9 +12,14 @@ import {
   createOrderService,
   createSavedLayoutService,
   createShopService,
+  createStaffInvitationService,
 } from '../services/index.js';
-import { createHarnessAuthService } from './authHarness.js';
+import { createHarnessAuthService, type SentInviteRecord } from './authHarness.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
+import {
+  createInMemoryActivityRepo,
+  createInMemoryInvitationRepo,
+} from './inMemoryInvitationRepo.js';
 import { createInMemorySavedLayoutRepo } from './inMemoryLayoutRepo.js';
 import { createInMemoryOrderStore } from './inMemoryOrderRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
@@ -25,6 +30,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
   const orderStore = createInMemoryOrderStore();
   const layoutRepo = createInMemorySavedLayoutRepo();
   const sentOtps: Array<{ email: string; code: string }> = [];
+  const sentInvites: SentInviteRecord[] = [];
   const sseEvents: OperatorOrderSseEvent[] = [];
   let nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
 
@@ -71,7 +77,24 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
     sentOtps,
     getNowMs: () => nowMs,
   });
-  const shopService = createShopService({ shopRepos, authRepos: authStore.authRepos });
+  const invitationRepos = createInMemoryInvitationRepo(authStore, shopRepos, () => nowMs);
+  const activityRepos = createInMemoryActivityRepo(authStore, orderStore);
+  const shopService = createShopService({
+    shopRepos,
+    activityRepos,
+    authRepos: authStore.authRepos,
+  });
+  const invitationService = createStaffInvitationService({
+    shopRepos,
+    invitationRepos,
+    authRepos: authStore.authRepos,
+    sendInvitationEmail: async (payload) => {
+      sentInvites.push(payload);
+    },
+    tokenSecret: 'test_secret_with_more_than_thirty_two_characters',
+    appBaseUrl: 'https://printdesk.test',
+    now: () => new Date(nowMs),
+  });
   const operatorOrderService = createOperatorOrderService({
     orders: orderStore.persistence.orders,
     storage: storage as OrderStorageAdapter,
@@ -99,6 +122,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
   const app = createApp({
     authService,
     shopService,
+    invitationService,
     orderService,
     operatorOrderService,
     savedLayoutService,
@@ -108,6 +132,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
   return {
     app,
     sentOtps,
+    sentInvites,
     orderStore,
     eventsBroker,
     sseEvents,

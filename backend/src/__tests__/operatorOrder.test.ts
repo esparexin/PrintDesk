@@ -7,7 +7,7 @@ import {
   type PublicOrderTrackingDto,
 } from '@printdesk/contracts';
 import { buildOrderAssetKey } from '@printdesk/server-core';
-import { signInTestUser } from './authHarness.js';
+import { inviteAndAcceptMember, signInTestUser } from './authHarness.js';
 import { invokeApp } from './httpHelper.js';
 import { createDashboardHarness } from './operatorOrderHarness.js';
 
@@ -30,9 +30,13 @@ describe('Phase 07 operator order queue, status workflow, SSE broker, and file s
         body: { name: 'Shop A', slug: 'shop-a' },
       })
     ).json<{ id: string }>().id;
-    await invokeApp(h.app, 'POST', routePath(SHOP_ROUTES.members, { shopId: shopAId }), {
-      headers: { cookie: ownerA.cookie, 'x-csrf-token': ownerA.csrfToken },
-      body: { email: 'operator-a@printdesk.test', role: 'OPERATOR' },
+    await inviteAndAcceptMember({
+      app: h.app,
+      sentInvites: h.sentInvites,
+      owner: ownerA,
+      invitee: { ...opA, email: 'operator-a@printdesk.test' },
+      shopId: shopAId,
+      role: 'OPERATOR',
     });
     const shopBId = (
       await invokeApp(h.app, 'POST', SHOP_ROUTES.create, {

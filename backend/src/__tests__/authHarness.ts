@@ -1,10 +1,32 @@
 import { expect } from 'vitest';
-import { AUTH_ROUTES, type AuthSessionResponse } from '@printdesk/contracts';
+import {
+  AUTH_ROUTES,
+  SHOP_ROUTES,
+  type AuthSessionResponse,
+  type UserRole,
+} from '@printdesk/contracts';
 import { createApp } from '../app.js';
-import { createAccountService, createAuthService, createShopService } from '../services/index.js';
+import {
+  createAccountService,
+  createAuthService,
+  createShopService,
+  createStaffInvitationService,
+} from '../services/index.js';
 import { invokeApp } from './httpHelper.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
+import {
+  createInMemoryActivityRepo,
+  createInMemoryInvitationRepo,
+} from './inMemoryInvitationRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
+
+export interface SentInviteRecord {
+  email: string;
+  shopName: string;
+  role: UserRole;
+  inviteUrl: string;
+  expiresInHours: number;
+}
 
 function harnessAuthConfig(cookieOverrides?: {
   cookieSecure: boolean;
@@ -49,8 +71,11 @@ export function createTestHarness(cookieOverrides?: {
   const store = createInMemoryAuthStore();
   const shopRepos = createInMemoryShopRepo(store);
   const sentOtps: Array<{ email: string; code: string }> = [];
+  const sentInvites: SentInviteRecord[] = [];
   const loggedErrors: unknown[] = [];
   let nowMs = Date.UTC(2026, 5, 1, 10, 0, 0);
+  const invitationRepos = createInMemoryInvitationRepo(store, shopRepos, () => nowMs);
+  const activityRepos = createInMemoryActivityRepo(store);
 
   const stampRecord = <TInput, TRec extends { id: string; createdAt: Date }>(
     createFn: (input: TInput) => Promise<TRec>,
@@ -96,11 +121,28 @@ export function createTestHarness(cookieOverrides?: {
     now: () => new Date(nowMs),
   });
 
-  const shopService = createShopService({ shopRepos, authRepos: store.authRepos });
+  const shopService = createShopService({
+    shopRepos,
+    activityRepos,
+    authRepos: store.authRepos,
+    now: () => new Date(nowMs),
+  });
+  const invitationService = createStaffInvitationService({
+    shopRepos,
+    invitationRepos,
+    authRepos: store.authRepos,
+    sendInvitationEmail: async (payload) => {
+      sentInvites.push(payload);
+    },
+    tokenSecret: harnessAuthConfig(cookieOverrides).sessionSecret,
+    appBaseUrl: 'https://printdesk.test',
+    now: () => new Date(nowMs),
+  });
   const app = createApp({
     authService,
     accountService,
     shopService,
+    invitationService,
     logger: {
       debug: () => undefined,
       info: () => undefined,
@@ -114,11 +156,41 @@ export function createTestHarness(cookieOverrides?: {
   return {
     app,
     sentOtps,
+    sentInvites,
     loggedErrors,
     advanceMs: (ms: number) => {
       nowMs += ms;
     },
   };
+}
+
+export async function inviteAndAcceptMember(input: {
+  app: ReturnType<typeof createApp>;
+  sentInvites: SentInviteRecord[];
+  owner: { cookie: string; csrfToken: string };
+  invitee: { cookie: string; csrfToken: string; email: string };
+  shopId: string;
+  role?: UserRole;
+}) {
+  const inviteRes = await invokeApp(
+    input.app,
+    'POST',
+    SHOP_ROUTES.invitations.replace(':shopId', input.shopId),
+    {
+      headers: { cookie: input.owner.cookie, 'x-csrf-token': input.owner.csrfToken },
+      body: { email: input.invitee.email, role: input.role ?? 'OPERATOR' },
+    },
+  );
+  expect(inviteRes.status).toBe(201);
+  const sent = input.sentInvites.filter((i) => i.email === input.invitee.email).pop();
+  const token = new URL(sent?.inviteUrl ?? 'https://x/?invite=').searchParams.get('invite') ?? '';
+  expect(token.length).toBeGreaterThan(15);
+  const acceptRes = await invokeApp(input.app, 'POST', SHOP_ROUTES.acceptInvitation, {
+    headers: { cookie: input.invitee.cookie, 'x-csrf-token': input.invitee.csrfToken },
+    body: { token },
+  });
+  expect(acceptRes.status).toBe(200);
+  return { invite: inviteRes.json<{ id: string }>(), token, accepted: acceptRes.json() };
 }
 
 export async function signInTestUser(

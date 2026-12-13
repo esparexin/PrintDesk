@@ -14,6 +14,7 @@ import type { OrderEventsBroker } from './services/orderEventsBroker.js';
 import type { OrderService } from './services/order.service.js';
 import type { SavedLayoutService } from './services/savedLayout.service.js';
 import type { ShopService } from './services/shop.service.js';
+import type { StaffInvitationService } from './services/staffInvitation.service.js';
 
 export interface CreateAppOptions {
   allowedOrigins?: readonly string[];
@@ -22,6 +23,7 @@ export interface CreateAppOptions {
   authService?: AuthService;
   accountService?: AccountService | undefined;
   shopService?: ShopService;
+  invitationService?: StaffInvitationService | undefined;
   orderService?: OrderService;
   operatorOrderService?: OperatorOrderService | undefined;
   savedLayoutService?: SavedLayoutService | undefined;
@@ -47,7 +49,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     app.use(createAuthRouter(options.authService, options.accountService));
   }
   if (options.authService && options.shopService) {
-    app.use(createShopRouter(options.authService, options.shopService));
+    app.use(createShopRouter(options.authService, options.shopService, options.invitationService));
   }
   if (options.orderService) {
     app.use(

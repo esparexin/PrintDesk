@@ -6,6 +6,7 @@ export interface ShopDocument {
   name: string;
   slug: string;
   isActive: boolean;
+  archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -15,6 +16,7 @@ const shopSchema = new Schema<ShopDocument>(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, trim: true, lowercase: true },
     isActive: { type: Boolean, required: true, default: true },
+    archivedAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false },
 );

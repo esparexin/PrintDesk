@@ -7,13 +7,23 @@ import type {
   UserRecord,
 } from '../repositories/interfaces.js';
 
+export interface InMemoryAuditEntry {
+  id: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  shopId?: string | null;
+  actorUserId?: string | null;
+  createdAt: Date;
+}
+
 export interface InMemoryAuthStore {
   authRepos: AuthRepositories;
   users: Map<string, UserRecord>;
   otps: OtpRecord[];
   emailChanges: EmailChangeChallengeRecord[];
   sessions: Map<string, SessionRecord>;
-  audits: Array<{ action: string; shopId?: string | null; actorUserId?: string | null }>;
+  audits: InMemoryAuditEntry[];
   nextId: (prefix: string) => string;
 }
 
@@ -24,7 +34,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
   const otps: OtpRecord[] = [];
   const emailChanges: EmailChangeChallengeRecord[] = [];
   const sessions = new Map<string, SessionRecord>();
-  const audits: Array<{ action: string; shopId?: string | null; actorUserId?: string | null }> = [];
+  const audits: InMemoryAuditEntry[] = [];
 
   const findUserNormalized = (email: string): UserRecord | null => {
     const normalized = email.trim().toLowerCase();
@@ -224,7 +234,15 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
     },
 
     async recordAudit(input) {
-      audits.push({ action: input.action, shopId: input.shopId, actorUserId: input.actorUserId });
+      audits.push({
+        id: nextId('audit'),
+        action: input.action,
+        targetType: input.targetType,
+        targetId: input.targetId ?? null,
+        shopId: input.shopId,
+        actorUserId: input.actorUserId,
+        createdAt: new Date(),
+      });
     },
   };
 
