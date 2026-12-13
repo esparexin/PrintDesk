@@ -8,6 +8,7 @@ import { ProfileMenu } from './ProfileMenu';
 export interface AppShellProps {
   title?: string;
   userEmail?: string | null;
+  onOpenAccount?: () => void;
   onLogout?: () => void;
   footerVariant?: 'customer' | 'workspace';
   contentWidth?: 'standard' | 'wide';
@@ -20,6 +21,7 @@ export interface AppShellProps {
 export function AppShell({
   title = 'PrintDesk',
   userEmail,
+  onOpenAccount,
   onLogout,
   footerVariant = 'workspace',
   contentWidth = 'standard',
@@ -50,7 +52,9 @@ export function AppShell({
             />
           </Link>
 
-          {userEmail && <ProfileMenu userEmail={userEmail} onLogout={onLogout} />}
+          {userEmail && (
+            <ProfileMenu userEmail={userEmail} onOpenAccount={onOpenAccount} onLogout={onLogout} />
+          )}
         </div>
       </header>
       <main className={`mx-auto w-full ${maxWidthClass} flex-1 ${mainPaddingClass}`}>

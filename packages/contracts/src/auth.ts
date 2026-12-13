@@ -23,6 +23,12 @@ export const AUTH_ROUTES = {
   logout: '/api/v1/auth/logout',
   me: '/api/v1/auth/me',
   selectShop: '/api/v1/auth/session/shop',
+  profile: '/api/v1/auth/profile',
+  requestEmailChange: '/api/v1/auth/email-change/request',
+  confirmEmailChange: '/api/v1/auth/email-change/confirm',
+  sessions: '/api/v1/auth/sessions',
+  sessionById: '/api/v1/auth/sessions/:sessionId',
+  revokeOtherSessions: '/api/v1/auth/sessions/revoke-others',
 } as const;
 
 export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
@@ -79,3 +85,54 @@ export const SelectShopSchema = z.object({
   shopId: z.string().trim().min(1),
 });
 export type SelectShopInput = z.infer<typeof SelectShopSchema>;
+
+export const UserDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Please enter your name.')
+  .max(80, 'Name must be 80 characters or fewer.');
+
+export const UpdateProfileSchema = z.object({
+  name: UserDisplayNameSchema,
+});
+export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
+
+export const RequestEmailChangeSchema = z.object({
+  newEmail: EmailSchema,
+});
+export type RequestEmailChangeInput = z.infer<typeof RequestEmailChangeSchema>;
+
+export const RequestEmailChangeResponseSchema = z.object({
+  accepted: z.literal(true),
+  newEmail: EmailSchema,
+  expiresInSeconds: z.number().int().positive(),
+  resendCooldownSeconds: z.number().int().positive(),
+});
+export type RequestEmailChangeResponse = z.infer<typeof RequestEmailChangeResponseSchema>;
+
+export const ConfirmEmailChangeSchema = z.object({
+  newEmail: EmailSchema,
+  currentEmailCode: OtpCodeSchema,
+  newEmailCode: OtpCodeSchema,
+});
+export type ConfirmEmailChangeInput = z.infer<typeof ConfirmEmailChangeSchema>;
+
+export const SessionSummaryDtoSchema = z.object({
+  id: z.string().min(1),
+  activeShopId: z.string().min(1).nullable(),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  isCurrent: z.boolean(),
+});
+export type SessionSummaryDto = z.infer<typeof SessionSummaryDtoSchema>;
+
+export const SessionListResponseSchema = z.object({
+  items: z.array(SessionSummaryDtoSchema),
+});
+export type SessionListResponse = z.infer<typeof SessionListResponseSchema>;
+
+export const RevokeSessionsResponseSchema = z.object({
+  ok: z.literal(true),
+  revokedCount: z.number().int().nonnegative(),
+});
+export type RevokeSessionsResponse = z.infer<typeof RevokeSessionsResponseSchema>;

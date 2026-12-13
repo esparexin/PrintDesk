@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 
 export interface ProfileMenuProps {
   userEmail: string;
+  onOpenAccount?: (() => void) | undefined;
   onLogout?: (() => void) | undefined;
 }
 
-/** Compact header account dropdown keeping email and Sign out accessible without wrapping header rows. */
-export function ProfileMenu({ userEmail, onLogout }: ProfileMenuProps) {
+/** Compact header account dropdown keeping account access and Sign out accessible cleanly. */
+export function ProfileMenu({ userEmail, onOpenAccount, onLogout }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -56,6 +57,19 @@ export function ProfileMenu({ userEmail, onLogout }: ProfileMenuProps) {
         <p className="truncate border-b border-[var(--color-border-subtle)] px-2 py-1.5 text-xs text-[var(--color-text-secondary)]">
           {userEmail}
         </p>
+        {onOpenAccount && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onOpenAccount();
+            }}
+            className="mt-1 flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius-md)] px-2.5 text-left text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)]"
+          >
+            Account &amp; security
+          </button>
+        )}
         {onLogout && (
           <button
             type="button"

@@ -1,18 +1,32 @@
 import type { Request, Response } from 'express';
-import { AuthSessionResponseSchema, RequestOtpResponseSchema } from '@printdesk/contracts';
+import {
+  AuthSessionResponseSchema,
+  AuthUserDtoSchema,
+  RequestEmailChangeResponseSchema,
+  RequestOtpResponseSchema,
+  RevokeSessionsResponseSchema,
+  SessionListResponseSchema,
+} from '@printdesk/contracts';
 import {
   attachSessionCookie,
   clearSessionCookie,
   getAuthenticatedState,
   readSessionCookie,
 } from '../middleware/auth.js';
+import type { AccountService } from '../services/account.service.js';
 import type { AuthService } from '../services/auth.service.js';
-import { asyncHandler, sendValidatedJson } from './http.js';
+import { asyncHandler, readRouteParam, sendValidatedJson } from './http.js';
 
 /**
- * Creates Express controllers for OTP delivery, verification, session queries, and logout.
+ * Creates Express controllers for OTP delivery, verification, session queries, account controls, and logout.
  */
-export function createAuthController(authService: AuthService) {
+export function createAuthController(authService: AuthService, accountService?: AccountService) {
+  const requireAccount = (): AccountService => {
+    if (!accountService) {
+      throw new Error('Account service is not configured');
+    }
+    return accountService;
+  };
   return {
     requestOtp: asyncHandler(async (req: Request, res: Response) => {
       const result = await authService.requestOtp(req.body);
@@ -49,6 +63,47 @@ export function createAuthController(authService: AuthService) {
       await authService.logout(token, user.id);
       clearSessionCookie(res, authService.config);
       res.status(200).json({ ok: true });
+    }),
+
+    updateProfile: asyncHandler(async (req: Request, res: Response) => {
+      const { user } = getAuthenticatedState(res);
+      const result = await requireAccount().updateProfile(user.id, req.body);
+      sendValidatedJson(res, 200, AuthUserDtoSchema, result);
+    }),
+
+    requestEmailChange: asyncHandler(async (req: Request, res: Response) => {
+      const { user } = getAuthenticatedState(res);
+      const result = await requireAccount().requestEmailChange(user.id, req.body);
+      sendValidatedJson(res, 200, RequestEmailChangeResponseSchema, result);
+    }),
+
+    confirmEmailChange: asyncHandler(async (req: Request, res: Response) => {
+      const { session } = getAuthenticatedState(res);
+      const { sessionToken, response } = await requireAccount().confirmEmailChange(
+        session,
+        req.body,
+      );
+      attachSessionCookie(res, sessionToken, authService.config);
+      sendValidatedJson(res, 200, AuthSessionResponseSchema, response);
+    }),
+
+    listSessions: asyncHandler(async (_req: Request, res: Response) => {
+      const { session, user } = getAuthenticatedState(res);
+      const result = await requireAccount().listSessions(user.id, session.id);
+      sendValidatedJson(res, 200, SessionListResponseSchema, result);
+    }),
+
+    revokeSession: asyncHandler(async (req: Request, res: Response) => {
+      const { session, user } = getAuthenticatedState(res);
+      const targetSessionId = readRouteParam(req, 'sessionId');
+      const result = await requireAccount().revokeSession(user.id, session.id, targetSessionId);
+      sendValidatedJson(res, 200, RevokeSessionsResponseSchema, result);
+    }),
+
+    revokeOtherSessions: asyncHandler(async (_req: Request, res: Response) => {
+      const { session, user } = getAuthenticatedState(res);
+      const result = await requireAccount().revokeOtherSessions(user.id, session.id);
+      sendValidatedJson(res, 200, RevokeSessionsResponseSchema, result);
     }),
   };
 }

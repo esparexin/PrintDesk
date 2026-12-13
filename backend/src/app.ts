@@ -7,6 +7,7 @@ import { createAuthRouter } from './routes/auth.routes.js';
 import { createHealthRouter } from './routes/health.js';
 import { createOrderRouter, type OrderRateLimitOptions } from './routes/order.routes.js';
 import { createShopRouter } from './routes/shop.routes.js';
+import type { AccountService } from './services/account.service.js';
 import type { AuthService } from './services/auth.service.js';
 import type { OperatorOrderService } from './services/operatorOrder.service.js';
 import type { OrderEventsBroker } from './services/orderEventsBroker.js';
@@ -19,6 +20,7 @@ export interface CreateAppOptions {
   trustProxy?: boolean;
   logger?: Logger;
   authService?: AuthService;
+  accountService?: AccountService | undefined;
   shopService?: ShopService;
   orderService?: OrderService;
   operatorOrderService?: OperatorOrderService | undefined;
@@ -42,7 +44,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createHealthRouter());
 
   if (options.authService) {
-    app.use(createAuthRouter(options.authService));
+    app.use(createAuthRouter(options.authService, options.accountService));
   }
   if (options.authService && options.shopService) {
     app.use(createShopRouter(options.authService, options.shopService));

@@ -1,5 +1,5 @@
 import { Schema, type Types } from 'mongoose';
-import { getOrCreateModel } from './defineModel.js';
+import { CHALLENGE_LIFECYCLE_FIELDS, getOrCreateModel } from './defineModel.js';
 
 export interface OtpVerificationDocument {
   _id: Types.ObjectId;
@@ -17,10 +17,7 @@ const otpVerificationSchema = new Schema<OtpVerificationDocument>(
   {
     email: { type: String, required: true, trim: true, lowercase: true },
     codeHash: { type: String, required: true },
-    attempts: { type: Number, required: true, default: 0 },
-    maxAttempts: { type: Number, required: true },
-    expiresAt: { type: Date, required: true },
-    consumedAt: { type: Date, default: null },
+    ...CHALLENGE_LIFECYCLE_FIELDS,
   },
   { timestamps: true, versionKey: false },
 );

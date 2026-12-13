@@ -216,6 +216,17 @@ export async function ensureAuthSession(options?: {
   return promise;
 }
 
+export function updateAuthUserInSession(user: NonNullable<AuthSessionResponse['user']>): void {
+  if (!snapshot.session) return;
+  emitSnapshot({
+    ...snapshot,
+    session: {
+      ...snapshot.session,
+      user,
+    },
+  });
+}
+
 export function resetAuthSessionStoreForTests(): void {
   sessionEpoch += 1;
   inFlightController?.abort();

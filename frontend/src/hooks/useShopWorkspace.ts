@@ -17,6 +17,7 @@ import {
 } from '../lib/api/shops';
 import { isRequestAbortedError } from '../lib/apiClient';
 import { resolveAuthOrUiError, updateShopSummaryInSession } from '../lib/sessionStore';
+import { useAsyncMutation } from './useAsyncMutation';
 
 /**
  * Coordinates shop registration, settings updates, and team management with cancellation and mutation reuse.
@@ -24,27 +25,30 @@ import { resolveAuthOrUiError, updateShopSummaryInSession } from '../lib/session
 export function useShopWorkspace(activeShopId: string | null) {
   const [shopDetail, setShopDetail] = useState<ShopDetailDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const mutatingRef = useRef(false);
+  const { busy, error, notice, setError, setNotice, runMutation } = useAsyncMutation();
   const authoritativeRef = useRef<ShopDetailDto | null>(null);
 
-  const commitDetail = useCallback((next: ShopDetailDto, message?: string) => {
-    authoritativeRef.current = next;
-    setShopDetail(next);
-    updateShopSummaryInSession(next);
-    if (message) setNotice(message);
-  }, []);
+  const commitDetail = useCallback(
+    (next: ShopDetailDto, message?: string) => {
+      authoritativeRef.current = next;
+      setShopDetail(next);
+      updateShopSummaryInSession(next);
+      if (message) setNotice(message);
+    },
+    [setNotice],
+  );
 
-  const commitMembers = useCallback((members: ShopMemberDto[], message: string) => {
-    setShopDetail((prev) => {
-      const next = prev ? { ...prev, members } : prev;
-      if (next) authoritativeRef.current = next;
-      return next;
-    });
-    setNotice(message);
-  }, []);
+  const commitMembers = useCallback(
+    (members: ShopMemberDto[], message: string) => {
+      setShopDetail((prev) => {
+        const next = prev ? { ...prev, members } : prev;
+        if (next) authoritativeRef.current = next;
+        return next;
+      });
+      setNotice(message);
+    },
+    [setNotice],
+  );
 
   useEffect(() => {
     if (!activeShopId || authoritativeRef.current?.id === activeShopId) return;
@@ -69,26 +73,7 @@ export function useShopWorkspace(activeShopId: string | null) {
       }
     })();
     return () => controller.abort();
-  }, [activeShopId]);
-
-  const runMutation = useCallback(async (action: () => Promise<void>, fallback: string) => {
-    if (mutatingRef.current) return false;
-    mutatingRef.current = true;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await action();
-      return true;
-    } catch (err) {
-      const msg = resolveAuthOrUiError(err, fallback);
-      if (msg) setError(msg);
-      return false;
-    } finally {
-      mutatingRef.current = false;
-      setBusy(false);
-    }
-  }, []);
+  }, [activeShopId, setError]);
 
   const registerShop = useCallback(
     (input: CreateShopInput) =>
