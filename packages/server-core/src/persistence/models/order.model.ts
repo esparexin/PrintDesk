@@ -18,6 +18,8 @@ export interface OrderDocument {
   printInstructions: string;
   trackingTokenHash: string;
   status: OrderStatus;
+  downloadAuthorized: boolean;
+  downloadConsentUpdatedAt: Date | null;
   retentionHours: FileExpiryHours;
   uploadCompletedAt: Date;
   expiresAt: Date;
@@ -35,6 +37,8 @@ const orderSchema = new Schema<OrderDocument>(
     printInstructions: { type: String, default: '' },
     trackingTokenHash: { type: String, required: true },
     status: { type: String, enum: ORDER_STATUSES, required: true, default: 'RECEIVED' },
+    downloadAuthorized: { type: Boolean, required: true, default: false },
+    downloadConsentUpdatedAt: { type: Date, default: null },
     retentionHours: { type: Number, enum: FILE_EXPIRY_HOURS_OPTIONS, required: true },
     uploadCompletedAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true },

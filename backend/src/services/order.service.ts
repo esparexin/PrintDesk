@@ -14,20 +14,23 @@ import {
   createNotFoundError,
   createRateLimitedError,
   createServiceUnavailableError,
-  hashOpaqueToken,
   parseWithSchema,
   type MongoOrderPersistence,
   type OrderFileRecord,
   type OrderStorageAdapter,
 } from '@printdesk/server-core';
-import type { ShopRepositories } from '../repositories/interfaces.js';
+import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
 import {
   buildOrderTrackingPath,
   createOrLoadCommittedOrder,
   prepareCommitTrackingSecret,
-  toPublicOrderTrackingDto,
   tryRecoverCompletedOrderResponse,
 } from './orderCommit.js';
+import {
+  executeCustomerDownloadConsentUpdate,
+  executeTrackCustomerOrder,
+  recordOrderDownloadConsentAudit,
+} from './orderTracking.js';
 import { assertOrderFileReadyAndUnexpired } from './orderVerification.js';
 import {
   buildCandidateUploadFiles,
@@ -38,6 +41,7 @@ import { toOperatorOrderSummaryDto } from './operatorOrder.service.js';
 
 export interface OrderServiceDeps {
   shopRepos: Pick<ShopRepositories, 'findShopBySlug' | 'findShopById'>;
+  authRepos?: Pick<AuthRepositories, 'recordAudit'>;
   orderPersistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
   storage: OrderStorageAdapter | null;
   uploadsEnabled: boolean;
@@ -52,6 +56,10 @@ export interface OrderService {
   initCustomerUpload(shopSlug: string, rawInput: unknown): Promise<InitUploadSessionResponse>;
   createCustomerOrder(shopSlug: string, rawInput: unknown): Promise<CreateOrderResponse>;
   trackCustomerOrder(rawToken: string): Promise<PublicOrderTrackingDto>;
+  updateCustomerDownloadConsent(
+    rawToken: string,
+    rawInput: unknown,
+  ): Promise<PublicOrderTrackingDto>;
   assertOrderFileAccessibleForOperator(
     shopId: string,
     orderId: string,
@@ -66,6 +74,7 @@ const DEFAULT_MAX_ACTIVE_SESSIONS_PER_SHOP = 100;
  */
 export function createOrderService(deps: OrderServiceDeps): OrderService {
   const getNow = deps.now ?? (() => new Date());
+  const { uploads, orders, cleanup } = deps.orderPersistence;
   const maxActiveSessions = deps.maxActiveSessionsPerShop ?? DEFAULT_MAX_ACTIVE_SESSIONS_PER_SHOP;
 
   function requireUploadsReady(): OrderStorageAdapter {
@@ -94,10 +103,7 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       const parsed = parseWithSchema(InitUploadSessionSchema, rawInput);
       const now = getNow();
 
-      const activeSessions = await deps.orderPersistence.uploads.countActiveUploadSessionsForShop(
-        shop.id,
-        now,
-      );
+      const activeSessions = await uploads.countActiveUploadSessionsForShop(shop.id, now);
       if (activeSessions >= maxActiveSessions) {
         throw createRateLimitedError('Shop upload session quota exceeded');
       }
@@ -106,13 +112,14 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       const sessionExpiresAt = new Date(
         now.getTime() + FILE_UPLOAD_POLICY.uploadSessionTtlMinutes * 60 * 1000,
       );
-      const { session } = await deps.orderPersistence.uploads.createOrReuseUploadSession({
+      const { session } = await uploads.createOrReuseUploadSession({
         shopId: shop.id,
         idempotencyKey: parsed.idempotencyKey,
         requestFingerprint: buildUploadSessionFingerprint(shop.id, parsed),
         customerName: parsed.customerName,
         printInstructions: parsed.printInstructions,
         expiryHours: parsed.expiryHours,
+        downloadAuthorized: parsed.downloadAuthorized,
         expectedFiles: candidateFiles,
         expiresAt: sessionExpiresAt,
         now,
@@ -132,18 +139,10 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       const parsed = parseWithSchema(CreateOrderSchema, rawInput);
       const now = getNow();
 
-      const existingSession = await deps.orderPersistence.uploads.findUploadSessionById(
-        shop.id,
-        parsed.uploadSessionId,
-      );
-      if (!existingSession) {
-        throw createNotFoundError('Upload session not found');
-      }
+      const existingSession = await uploads.findUploadSessionById(shop.id, parsed.uploadSessionId);
+      if (!existingSession) throw createNotFoundError('Upload session not found');
 
-      const existingOrder = await deps.orderPersistence.orders.findOrderByUploadSessionId(
-        shop.id,
-        existingSession.id,
-      );
+      const existingOrder = await orders.findOrderByUploadSessionId(shop.id, existingSession.id);
       const recovered = tryRecoverCompletedOrderResponse(
         existingSession,
         parsed.idempotencyKey,
@@ -153,7 +152,7 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       if (recovered) return recovered;
 
       const secret = prepareCommitTrackingSecret(existingSession, deps.trackingTokenSecret);
-      const lockedSession = await deps.orderPersistence.uploads.beginUploadSessionCommit(
+      const lockedSession = await uploads.beginUploadSessionCommit(
         shop.id,
         parsed.uploadSessionId,
         parsed.idempotencyKey,
@@ -168,26 +167,35 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
 
       try {
         const createdOrder = await createOrLoadCommittedOrder(
-          deps.orderPersistence.orders,
+          orders,
           storage,
           lockedSession,
           secret.trackingTokenHash,
           now,
           Boolean(deps.externalMalwareScanEnabled),
         );
-        await deps.orderPersistence.cleanup.enqueueCleanupJobIdempotent({
+        await cleanup.enqueueCleanupJobIdempotent({
           shopId: shop.id,
           orderId: createdOrder.order.id,
           orderPrefix: buildOrderRootPrefix(storage.rootPrefix, shop.id, createdOrder.order.id),
           runAt: createdOrder.order.expiresAt,
         });
-        await deps.orderPersistence.uploads.finalizeUploadSessionCommit(
+        await uploads.finalizeUploadSessionCommit(
           shop.id,
           lockedSession.id,
           createdOrder.order.id,
           secret.cipherText,
           now,
         );
+
+        if (createdOrder.order.downloadAuthorized) {
+          await recordOrderDownloadConsentAudit(
+            deps.authRepos,
+            shop.id,
+            createdOrder.order.id,
+            true,
+          );
+        }
 
         deps.onOrderEvent?.({
           type: 'order.created',
@@ -204,37 +212,29 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
           filesCount: createdOrder.files.length,
         };
       } catch (error) {
-        await deps.orderPersistence.uploads.rollbackUploadSessionCommit(shop.id, lockedSession.id);
+        await uploads.rollbackUploadSessionCommit(shop.id, lockedSession.id);
         throw error;
       }
     },
 
     async trackCustomerOrder(rawToken): Promise<PublicOrderTrackingDto> {
-      const token = rawToken.trim();
-      if (token.length < 32) {
-        throw createNotFoundError('Order tracking link not found');
-      }
-      const tracked = await deps.orderPersistence.orders.findOrderByTrackingTokenHash(
-        hashOpaqueToken(token),
-      );
-      if (!tracked) {
-        throw createNotFoundError('Order tracking link not found');
-      }
-      const shop = await deps.shopRepos.findShopById(tracked.shopId);
-      if (!shop || !shop.isActive) {
-        throw createNotFoundError('Order tracking link not found');
-      }
-      return toPublicOrderTrackingDto(shop.name, shop.slug, tracked);
+      return executeTrackCustomerOrder(rawToken, orders, deps.shopRepos);
+    },
+
+    async updateCustomerDownloadConsent(rawToken, rawInput): Promise<PublicOrderTrackingDto> {
+      return executeCustomerDownloadConsentUpdate({
+        rawToken,
+        rawInput,
+        orders,
+        shopRepos: deps.shopRepos,
+        ...(deps.authRepos ? { authRepos: deps.authRepos } : {}),
+        ...(deps.onOrderEvent ? { onOrderEvent: deps.onOrderEvent } : {}),
+        now: getNow(),
+      });
     },
 
     async assertOrderFileAccessibleForOperator(shopId, orderId, fileId): Promise<OrderFileRecord> {
-      return assertOrderFileReadyAndUnexpired(
-        deps.orderPersistence.orders,
-        shopId,
-        orderId,
-        fileId,
-        getNow(),
-      );
+      return assertOrderFileReadyAndUnexpired(orders, shopId, orderId, fileId, getNow());
     },
   };
 }

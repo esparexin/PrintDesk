@@ -31,6 +31,7 @@ export interface UploadSessionRecord {
   customerName: string;
   printInstructions: string;
   expiryHours: FileExpiryHours;
+  downloadAuthorized: boolean;
   status: UploadSessionStatus;
   expectedFiles: ExpectedUploadFileInput[];
   orderId: string | null;
@@ -48,6 +49,8 @@ export interface OrderRecord {
   customerName: string;
   printInstructions: string;
   status: OrderStatus;
+  downloadAuthorized: boolean;
+  downloadConsentUpdatedAt: Date | null;
   retentionHours: FileExpiryHours;
   uploadCompletedAt: Date;
   expiresAt: Date;
@@ -86,6 +89,8 @@ export interface PublicTrackedOrderRecord {
   shopId: string;
   orderNumber: string;
   status: OrderStatus;
+  downloadAuthorized: boolean;
+  downloadConsentUpdatedAt: Date | null;
   filesCount: number;
   files: PublicOrderFileDto[];
   submittedAt: Date;
@@ -110,6 +115,7 @@ export interface CreateOrderWithFilesInput {
   customerName: string;
   printInstructions: string;
   trackingTokenHash: string;
+  downloadAuthorized?: boolean;
   retentionHours: FileExpiryHours;
   uploadCompletedAt: Date;
   expiresAt: Date;
@@ -126,8 +132,10 @@ export interface CreateOrderWithFilesInput {
   }>;
 }
 
+export type OrderRecordWithFileCount = OrderRecord & { filesCount: number };
+
 export interface OrderListResult {
-  items: Array<OrderRecord & { filesCount: number }>;
+  items: OrderRecordWithFileCount[];
   pagination: PaginationMeta;
 }
 
@@ -139,6 +147,7 @@ export interface UploadSessionRepository {
     customerName: string;
     printInstructions: string;
     expiryHours: FileExpiryHours;
+    downloadAuthorized?: boolean;
     expectedFiles: ExpectedUploadFileInput[];
     expiresAt: Date;
     now?: Date;
@@ -170,25 +179,20 @@ export interface UploadSessionRepository {
   markUploadSessionStatus(sessionId: string, status: UploadSessionStatus): Promise<void>;
 }
 
+export type OrderWithFilesRecord = { order: OrderRecord; files: OrderFileRecord[] };
+
 export interface OrderRepository {
   allocateOrderNumber(shopId: string): Promise<string>;
-  createOrderWithFiles(
-    input: CreateOrderWithFilesInput,
-  ): Promise<{ order: OrderRecord; files: OrderFileRecord[] }>;
+  createOrderWithFiles(input: CreateOrderWithFilesInput): Promise<OrderWithFilesRecord>;
   findOrderByTrackingTokenHash(trackingTokenHash: string): Promise<PublicTrackedOrderRecord | null>;
-  findOrderByUploadSessionId(
-    shopId: string,
-    uploadSessionId: string,
-  ): Promise<{ order: OrderRecord; files: OrderFileRecord[] } | null>;
-  findOrderByIdScoped(
-    shopId: string,
-    orderId: string,
-  ): Promise<{ order: OrderRecord; files: OrderFileRecord[] } | null>;
-  findOrderFileScoped(
-    shopId: string,
-    orderId: string,
-    fileId: string,
-  ): Promise<OrderFileRecord | null>;
+  updateOrderDownloadConsentByTrackingTokenHash(
+    hash: string,
+    ok: boolean,
+    now: Date,
+  ): Promise<OrderRecord | null>;
+  findOrderByUploadSessionId(sid: string, usid: string): Promise<OrderWithFilesRecord | null>;
+  findOrderByIdScoped(shopId: string, orderId: string): Promise<OrderWithFilesRecord | null>;
+  findOrderFileScoped(sid: string, oid: string, fid: string): Promise<OrderFileRecord | null>;
   listOrdersByShop(
     shopId: string,
     query: { page: number; limit: number; q?: string; status?: OrderStatus },
@@ -205,7 +209,7 @@ export interface OrderRepository {
     shopId: string,
     since: Date,
     limit: number,
-  ): Promise<Array<OrderRecord & { filesCount: number }>>;
+  ): Promise<OrderRecordWithFileCount[]>;
   listUpdatedOrderFilesSince(
     shopId: string,
     since: Date,

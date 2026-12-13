@@ -34,6 +34,7 @@ async function findShopUpdatedSince<TDoc>(
 
 export const mongoOrderEventAndScanMethods: Pick<
   OrderRepository,
+  | 'updateOrderDownloadConsentByTrackingTokenHash'
   | 'transitionOrderStatusScoped'
   | 'listUpdatedOrdersSince'
   | 'listUpdatedOrderFilesSince'
@@ -43,6 +44,19 @@ export const mongoOrderEventAndScanMethods: Pick<
   | 'recordFileScanRetry'
   | 'updateFileScanOutcome'
 > = {
+  async updateOrderDownloadConsentByTrackingTokenHash(
+    trackingTokenHash,
+    downloadAuthorized,
+    updatedAt,
+  ) {
+    const updated = await OrderModel.findOneAndUpdate(
+      { trackingTokenHash, expiresAt: { $gt: updatedAt } },
+      { $set: { downloadAuthorized, downloadConsentUpdatedAt: updatedAt } },
+      { returnDocument: 'after' },
+    ).lean<OrderDocument | null>();
+    return updated ? mapOrderRecord(updated) : null;
+  },
+
   async transitionOrderStatusScoped(input) {
     if (!Types.ObjectId.isValid(input.shopId) || !Types.ObjectId.isValid(input.orderId)) {
       return null;

@@ -16,6 +16,7 @@ import { StatusBanner } from '../ui/StatusBanner';
 import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { TextareaField } from '../ui/TextareaField';
 import { TransferProgressBar } from '../ui/TransferProgressBar';
+import { DownloadConsentControl } from './DownloadConsentControl';
 import { FileDropzone } from './FileDropzone';
 import { OrderConfirmationView } from './OrderConfirmationView';
 import { SelectedFileList } from './SelectedFileList';
@@ -113,6 +114,12 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
             onChange={(e) =>
               state.updateField('expiryHours', parseExpiryHoursValue(e.target.value))
             }
+          />
+          <DownloadConsentControl
+            mode="checkbox"
+            authorized={state.form.downloadAuthorized}
+            disabled={state.isBusy}
+            onChange={(checked) => state.updateField('downloadAuthorized', checked)}
           />
           {state.bannerMessage && <StatusBanner tone={bannerTone} message={state.bannerMessage} />}
           <StickyActionFooter

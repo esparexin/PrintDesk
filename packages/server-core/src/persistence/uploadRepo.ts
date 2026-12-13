@@ -13,6 +13,7 @@ function mapUploadSession(doc: UploadSessionDocument): UploadSessionRecord {
     customerName: doc.customerName,
     printInstructions: doc.printInstructions,
     expiryHours: doc.expiryHours,
+    downloadAuthorized: Boolean(doc.downloadAuthorized),
     status: doc.status,
     expectedFiles: doc.expectedFiles.map((f) => ({
       clientFileId: f.clientFileId,
@@ -61,6 +62,7 @@ export function createMongoUploadSessionRepository(): UploadSessionRepository {
           customerName: input.customerName,
           printInstructions: input.printInstructions,
           expiryHours: input.expiryHours,
+          downloadAuthorized: Boolean(input.downloadAuthorized),
           status: 'INITIATED',
           expectedFiles: input.expectedFiles,
           orderId: null,

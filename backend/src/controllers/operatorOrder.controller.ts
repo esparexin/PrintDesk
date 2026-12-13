@@ -8,6 +8,8 @@ import {
   OperatorOrderSummaryDtoSchema,
   type OperatorOrderSseEvent,
 } from '@printdesk/contracts';
+import type { OrderFileRecord, S3AssetStreamResult } from '@printdesk/server-core';
+import { buildOrderContentDisposition } from '../services/orderDownload.js';
 import type { OperatorOrderService } from '../services/operatorOrder.service.js';
 import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
 import { getAuthenticatedState } from '../middleware/auth.js';
@@ -20,10 +22,47 @@ import {
 
 const SSE_PING_INTERVAL_MS = 25_000;
 
-function buildInlineContentDisposition(originalFilename: string): string {
-  const asciiFallback = originalFilename.replace(/["\\\r\n\0]/g, '_').replace(/[^\x20-\x7e]/g, '_');
-  const encoded = encodeURIComponent(originalFilename);
-  return `inline; filename="${asciiFallback || 'document'}"; filename*=UTF-8''${encoded}`;
+function pipeOrderAssetStream(
+  res: Response,
+  file: OrderFileRecord,
+  stream: S3AssetStreamResult,
+  dispositionType: 'inline' | 'attachment',
+  onStreamOutcome?: (completed: boolean) => void,
+): void {
+  res.status(stream.statusCode);
+  res.setHeader('Content-Type', file.mimeType || stream.contentType);
+  res.setHeader(
+    'Content-Disposition',
+    buildOrderContentDisposition(dispositionType, file.originalFilename),
+  );
+  if (dispositionType === 'attachment') {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  }
+  if (stream.acceptRanges) res.setHeader('Accept-Ranges', stream.acceptRanges);
+  if (stream.contentLength !== null) res.setHeader('Content-Length', String(stream.contentLength));
+  if (stream.contentRange) res.setHeader('Content-Range', stream.contentRange);
+
+  const nodeStream = toNodeReadable(stream.body);
+  let settled = false;
+  const finish = (completed: boolean) => {
+    if (settled) return;
+    settled = true;
+    onStreamOutcome?.(completed);
+  };
+  res.once('finish', () => finish(true));
+  if (!res.socket) {
+    nodeStream.once('end', () => finish(true));
+  }
+  res.once('close', () => {
+    if (!nodeStream.destroyed) nodeStream.destroy();
+    finish(res.writableFinished || res.writableEnded);
+  });
+  nodeStream.once('error', () => {
+    finish(false);
+    if (!res.headersSent) res.status(502).end();
+    else if (!res.writableEnded) res.end();
+  });
+  nodeStream.pipe(res);
 }
 
 function toNodeReadable(body: unknown): Readable {
@@ -86,29 +125,33 @@ export function createOperatorOrderController(
         readRouteParam(req, 'fileId'),
         rawRange,
       );
+      pipeOrderAssetStream(res, file, stream, 'inline');
+    }),
 
-      res.status(stream.statusCode);
-      res.setHeader('Content-Type', file.mimeType || stream.contentType);
-      res.setHeader('Content-Disposition', buildInlineContentDisposition(file.originalFilename));
-      if (stream.acceptRanges) {
-        res.setHeader('Accept-Ranges', stream.acceptRanges);
-      }
-      if (stream.contentLength !== null) {
-        res.setHeader('Content-Length', String(stream.contentLength));
-      }
-      if (stream.contentRange) {
-        res.setHeader('Content-Range', stream.contentRange);
-      }
-
-      const nodeStream = toNodeReadable(stream.body);
-      res.once('close', () => {
-        if (!nodeStream.destroyed) nodeStream.destroy();
+    downloadOrderFile: asyncHandler(async (req: Request, res: Response) => {
+      applyPrivateNoStoreHeaders(res);
+      const shopId = readRouteParam(req, 'shopId');
+      const orderId = readRouteParam(req, 'orderId');
+      const fileId = readRouteParam(req, 'fileId');
+      const { user, context } = getAuthenticatedState(res);
+      const fallbackRole = context.memberships.find((m) => m.shopId === shopId)?.role;
+      const result = await operatorService.openShopOrderFileDownload({
+        shopId,
+        orderId,
+        fileId,
+        actorUserId: user.id,
+        ...(fallbackRole ? { fallbackRole } : {}),
       });
-      nodeStream.once('error', () => {
-        if (!res.headersSent) res.status(502).end();
-        else if (!res.writableEnded) res.end();
+      pipeOrderAssetStream(res, result.file, result.stream, 'attachment', (completed) => {
+        void operatorService.recordDownloadStreamOutcome({
+          shopId,
+          orderId,
+          fileId,
+          actorUserId: result.actorUserId,
+          actorRole: result.actorRole,
+          completed,
+        });
       });
-      nodeStream.pipe(res);
     }),
 
     streamEvents: (req: Request, res: Response): void => {

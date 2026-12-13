@@ -6,6 +6,7 @@ import {
   type InitUploadSessionInput,
   type InitUploadSessionResponse,
   type PublicOrderTrackingDto,
+  type UpdateOrderDownloadConsentInput,
 } from '@printdesk/contracts';
 import { ApiClientError, apiRequest, interpolateRoutePath } from '../apiClient';
 
@@ -52,6 +53,20 @@ export function createCustomerOrder(
   return apiRequest<CreateOrderResponse>(
     interpolateRoutePath(ORDER_ROUTES.createOrder, { shopSlug }),
     { method: 'POST', body: input, signal: options?.signal },
+  );
+}
+
+/**
+ * Updates customer download consent on a tracking order using the centralized contract.
+ */
+export function updateOrderDownloadConsent(
+  trackingToken: string,
+  input: UpdateOrderDownloadConsentInput,
+  options?: { signal?: AbortSignal },
+): Promise<PublicOrderTrackingDto> {
+  return apiRequest<PublicOrderTrackingDto>(
+    interpolateRoutePath(ORDER_ROUTES.updateTrackingDownloadConsent, { trackingToken }),
+    { method: 'PATCH', body: input, signal: options?.signal },
   );
 }
 

@@ -127,6 +127,9 @@ export interface AuthRepositories {
   recordAudit(input: {
     shopId?: string | null;
     actorUserId?: string | null;
+    actorRole?: string | null;
+    orderId?: string | null;
+    fileId?: string | null;
     action: string;
     targetType: string;
     targetId?: string | null;

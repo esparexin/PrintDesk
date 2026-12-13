@@ -41,5 +41,14 @@ export function createOrderController(orderService: OrderService) {
       const tracked = await orderService.trackCustomerOrder(readRouteParam(req, 'trackingToken'));
       sendValidatedJson(res, 200, PublicOrderTrackingDtoSchema, tracked);
     }),
+
+    updateDownloadConsent: asyncHandler(async (req: Request, res: Response) => {
+      applyPrivateOrderHeaders(res);
+      const tracked = await orderService.updateCustomerDownloadConsent(
+        readRouteParam(req, 'trackingToken'),
+        req.body,
+      );
+      sendValidatedJson(res, 200, PublicOrderTrackingDtoSchema, tracked);
+    }),
   };
 }

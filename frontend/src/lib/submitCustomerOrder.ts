@@ -27,6 +27,7 @@ export interface SubmitCustomerOrderParams {
   customerName: string;
   printInstructions: string;
   expiryHours: FileExpiryHours;
+  downloadAuthorized?: boolean;
   items: readonly UploadQueueItem[];
   activeSession: ActiveUploadSession | null;
   signal: AbortSignal;
@@ -72,11 +73,13 @@ function offlineErrorResult(): SubmitCustomerOrderResult {
 export async function executeCustomerOrderSubmission(
   params: SubmitCustomerOrderParams,
 ): Promise<SubmitCustomerOrderResult> {
+  const downloadAuthorized = params.downloadAuthorized ?? false;
   params.onPhaseChange('validating');
   const validation = validateCustomerOrderForm({
     customerName: params.customerName,
     printInstructions: params.printInstructions,
     expiryHours: params.expiryHours,
+    downloadAuthorized,
     idempotencyKey: 'validation_placeholder_key',
     files: toManifestFiles(params.items),
   });
@@ -96,6 +99,7 @@ export async function executeCustomerOrderSubmission(
     customerName: params.customerName,
     printInstructions: params.printInstructions,
     expiryHours: params.expiryHours,
+    downloadAuthorized,
     items: params.items,
   });
 
@@ -113,6 +117,7 @@ export async function executeCustomerOrderSubmission(
           customerName: params.customerName.trim(),
           printInstructions: params.printInstructions.trim(),
           expiryHours: params.expiryHours,
+          downloadAuthorized,
           idempotencyKey: initIdempotencyKey,
           files: toManifestFiles(params.items),
         },
@@ -234,13 +239,10 @@ export async function executeCustomerOrderSubmission(
     if (isRequestAbortedError(err) || params.signal.aborted) return { outcome: 'aborted' };
     const failureKind = classifyUploadFailure(err);
     if (failureKind === 'expired') params.onSessionExpired?.();
-    return {
-      outcome: 'error',
-      failureKind,
-      message: formatFailureMessage(
-        err,
-        'Unable to send print request right now. Please try again.',
-      ),
-    };
+    const message = formatFailureMessage(
+      err,
+      'Unable to send print request right now. Please try again.',
+    );
+    return { outcome: 'error', failureKind, message };
   }
 }

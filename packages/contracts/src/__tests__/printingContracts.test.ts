@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isDirectBrowserPreviewSupported, isOrderFileEligibleForPrint } from '../index.js';
+import {
+  isDirectBrowserPreviewSupported,
+  isOrderFileDownloadAuthorized,
+  isOrderFileEligibleForPrint,
+  sanitizeDownloadFilename,
+} from '../index.js';
 
 describe('PrintDesk Phase 08 print contracts', () => {
   it('enforces clean/unexpired gating and browser preview codec boundaries', () => {
@@ -25,5 +30,80 @@ describe('PrintDesk Phase 08 print contracts', () => {
     expect(isDirectBrowserPreviewSupported('image/png')).toBe(true);
     expect(isDirectBrowserPreviewSupported('image/tiff')).toBe(false);
     expect(isDirectBrowserPreviewSupported('image/heic')).toBe(false);
+  });
+
+  it('enforces canonical download authorization and filename sanitization', () => {
+    const future = new Date(Date.now() + 60_000).toISOString();
+    const past = new Date(Date.now() - 1_000).toISOString();
+    const ownerActor = { isActiveUser: true, hasActiveMembership: true, role: 'OWNER' as const };
+    const operatorActor = {
+      isActiveUser: true,
+      hasActiveMembership: true,
+      role: 'OPERATOR' as const,
+    };
+
+    for (const actor of [ownerActor, operatorActor]) {
+      expect(
+        isOrderFileDownloadAuthorized({
+          order: { downloadAuthorized: true, expiresAt: future, storageCleanupStatus: 'NONE' },
+          file: { scanStatus: 'VALIDATED', deletedAt: null },
+          actor,
+        }),
+      ).toBe(true);
+    }
+
+    const deniedCases = [
+      {
+        order: { downloadAuthorized: false, expiresAt: future },
+        file: { scanStatus: 'VALIDATED' as const },
+        actor: ownerActor,
+      },
+      {
+        order: { expiresAt: future },
+        file: { scanStatus: 'VALIDATED' as const },
+        actor: ownerActor,
+      },
+      {
+        order: { downloadAuthorized: true, expiresAt: past },
+        file: { scanStatus: 'VALIDATED' as const },
+        actor: ownerActor,
+      },
+      {
+        order: {
+          downloadAuthorized: true,
+          expiresAt: future,
+          storageCleanupStatus: 'VERIFIED' as const,
+        },
+        file: { scanStatus: 'VALIDATED' as const },
+        actor: ownerActor,
+      },
+      {
+        order: { downloadAuthorized: true, expiresAt: future },
+        file: { scanStatus: 'PENDING_SCAN' as const },
+        actor: ownerActor,
+      },
+      {
+        order: { downloadAuthorized: true, expiresAt: future },
+        file: { scanStatus: 'VALIDATED' as const, deletedAt: new Date() },
+        actor: ownerActor,
+      },
+      {
+        order: { downloadAuthorized: true, expiresAt: future },
+        file: { scanStatus: 'VALIDATED' as const },
+        actor: { isActiveUser: true, hasActiveMembership: false, role: 'OPERATOR' as const },
+      },
+      {
+        order: { downloadAuthorized: true, expiresAt: future },
+        file: { scanStatus: 'VALIDATED' as const },
+        actor: { isActiveUser: false, hasActiveMembership: true, role: 'OWNER' as const },
+      },
+    ];
+    for (const c of deniedCases) {
+      expect(isOrderFileDownloadAuthorized(c)).toBe(false);
+    }
+
+    expect(sanitizeDownloadFilename('../../secret/passport.pdf')).toBe('passport.pdf');
+    expect(sanitizeDownloadFilename('C:\\Users\\test\\doc\r\nname";.jpg')).toBe('doc__name__.jpg');
+    expect(sanitizeDownloadFilename('...')).toBe('document');
   });
 });

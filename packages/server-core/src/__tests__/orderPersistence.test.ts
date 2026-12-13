@@ -233,6 +233,7 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
         expiresAt: doc.expiresAt,
       });
       expect(session.expectedFiles).toEqual(expected);
+      expect(session.downloadAuthorized).toBe(false);
       expect('$__' in session.expectedFiles[0]!).toBe(false);
     } finally {
       createSpy.mockRestore();

@@ -132,6 +132,7 @@ function createProductionServices(
   });
   const orderService = createOrderService({
     shopRepos,
+    authRepos,
     orderPersistence,
     storage,
     uploadsEnabled: env.customerUploadsEnabled,
@@ -142,6 +143,8 @@ function createProductionServices(
   const operatorOrderService = createOperatorOrderService({
     orders: orderPersistence.orders,
     storage,
+    authRepos,
+    shopRepos,
     onOrderEvent: (event) => orderEventsBroker.publish(event),
   });
   const savedLayoutService = createSavedLayoutService({

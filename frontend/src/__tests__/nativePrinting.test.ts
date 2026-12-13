@@ -43,6 +43,8 @@ const SAMPLE_ORDER: OperatorOrderDetailDto = {
   orderNumber: 'PD-1012',
   customerName: 'Kalyan Rao',
   status: 'RECEIVED',
+  downloadAuthorized: false,
+  downloadConsentUpdatedAt: null,
   filesCount: 4,
   storageCleanupStatus: 'NONE',
   uploadCompletedAt: '2026-12-12T10:00:00.000Z',

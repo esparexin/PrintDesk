@@ -11,9 +11,8 @@ import { OrderQueueFilters } from './OrderQueueFilters';
 import { OrderQueueList } from './OrderQueueList';
 import { PrintWorkspacePanel } from './PrintWorkspacePanel';
 
-const scrollTopInstant = () => {
-  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
-};
+const scrollWindowY = (top = 0) =>
+  typeof window !== 'undefined' && window.scrollTo({ top, behavior: 'instant' });
 
 /** Primary operational Print Requests workspace combining live SSE queue, printing, and lazy editor. */
 export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
@@ -39,7 +38,7 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
     setEditorState(null);
     if (typeof window !== 'undefined' && window.innerWidth < 1024 && !showingMobileDetail) {
       savedScrollYRef.current = window.scrollY;
-      scrollTopInstant();
+      scrollWindowY();
     }
     void vm.selectOrder(orderId);
   }
@@ -48,13 +47,12 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
     setEditorState(null);
     vm.clearSelection();
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      const y = savedScrollYRef.current;
-      requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' }));
+      requestAnimationFrame(() => scrollWindowY(savedScrollYRef.current));
     }
   }
   const openWorkspace = (mode: 'print' | 'edit', layout?: SavedLayoutDetailDto) => {
     if (!activeOrder) return;
-    scrollTopInstant();
+    scrollWindowY();
     if (mode === 'print') setPrintingOrderId(activeOrder.id);
     else setEditorState({ orderId: activeOrder.id, layout: layout ?? null });
   };
@@ -132,7 +130,9 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
                 mutatingStatus={vm.mutatingStatus}
                 error={vm.detailError}
                 nowMs={vm.nowMs}
+                downloadActor={vm.downloadActor}
                 getFileStreamUrl={vm.getFileStreamUrl}
+                getFileDownloadUrl={vm.getFileDownloadUrl}
                 onBackToQueue={handleBackToQueue}
                 onRetryDetail={() => vm.selectedOrderId && void vm.selectOrder(vm.selectedOrderId)}
                 onToggleFile={vm.toggleFileSelection}

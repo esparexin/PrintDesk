@@ -34,6 +34,7 @@ export function createInMemoryUploadRepo(
         completedAt: null,
         createdAt: input.now ?? new Date(),
         ...input,
+        downloadAuthorized: Boolean(input.downloadAuthorized),
       };
       sessions.push(created);
       return { session: { ...created }, reused: false };

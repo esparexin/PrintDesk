@@ -14,6 +14,9 @@ export interface InMemoryAuditEntry {
   targetId: string | null;
   shopId?: string | null;
   actorUserId?: string | null;
+  actorRole?: string | null;
+  orderId?: string | null;
+  fileId?: string | null;
   createdAt: Date;
 }
 
@@ -58,10 +61,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       return created;
     },
 
-    findUserById: async (userId) => {
-      const target = users.get(userId);
-      return target ? { ...target } : null;
-    },
+    findUserById: async (userId) => (users.has(userId) ? { ...users.get(userId)! } : null),
     findUserByEmail: async (email) => {
       const target = findUserNormalized(email);
       return target ? { ...target } : null;
@@ -90,7 +90,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
     async findLatestOtpByEmail(email) {
       const normalized = email.trim().toLowerCase();
       const matching = otps.filter((o) => o.email === normalized);
-      return matching.length > 0 ? (matching[matching.length - 1] ?? null) : null;
+      return matching.at(-1) ?? null;
     },
 
     async createOtp(input) {
@@ -194,10 +194,8 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
     },
 
     async revokeSessionByTokenHash(tokenHash, now) {
-      for (const session of sessions.values()) {
-        if (session.tokenHash === tokenHash && session.revokedAt === null) {
-          session.revokedAt = now;
-        }
+      for (const s of sessions.values()) {
+        if (s.tokenHash === tokenHash && s.revokedAt === null) s.revokedAt = now;
       }
     },
 
@@ -226,10 +224,8 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
     },
 
     async revokeAllSessionsForUser(userId, now) {
-      for (const session of sessions.values()) {
-        if (session.userId === userId && session.revokedAt === null) {
-          session.revokedAt = now;
-        }
+      for (const s of sessions.values()) {
+        if (s.userId === userId && s.revokedAt === null) s.revokedAt = now;
       }
     },
 
@@ -241,6 +237,9 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
         targetId: input.targetId ?? null,
         shopId: input.shopId,
         actorUserId: input.actorUserId,
+        actorRole: input.actorRole ?? null,
+        orderId: input.orderId ?? null,
+        fileId: input.fileId ?? null,
         createdAt: new Date(),
       });
     },

@@ -1,20 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type {
   OperatorOrderSseEvent,
   OperatorOrderSummaryDto,
   OrderStatus,
 } from '@printdesk/contracts';
-import {
-  buildOperatorOrderFileStreamUrl,
-  getShopOrderDetail,
-  updateShopOrderStatus,
-} from '../lib/api/operatorOrders';
+import * as api from '../lib/api/operatorOrders';
 import { classifyApiErrorKind, isRequestAbortedError } from '../lib/apiClient';
 import * as detailState from '../lib/operatorDetailState';
 import * as opState from '../lib/operatorOrderState';
-import { resolveAuthOrUiError } from '../lib/sessionStore';
+import * as sessionStore from '../lib/sessionStore';
 
 /** Manages active order detail inspection with async race guards and cross-shop isolation. */
 export function useOperatorOrderDetail(
@@ -23,6 +19,11 @@ export function useOperatorOrderDetail(
   onBanner: (banner: { tone: 'success' | 'error' | 'info'; message: string } | null) => void,
 ) {
   const [state, setState] = useState(() => detailState.createInitialDetailState(shopId));
+  const authSnapshot = useSyncExternalStore(
+    sessionStore.subscribeAuthSession,
+    sessionStore.getAuthSessionSnapshot,
+    sessionStore.getAuthSessionSnapshot,
+  );
   const shopRef = useRef(shopId);
   const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -49,13 +50,13 @@ export function useOperatorOrderDetail(
       setState((prev) => detailState.beginDetailSelection(prev, targetShop, orderId));
       onBanner(null);
       try {
-        const res = await getShopOrderDetail(targetShop, orderId, { signal: ctrl.signal });
+        const res = await api.getShopOrderDetail(targetShop, orderId, { signal: ctrl.signal });
         if (ctrl.signal.aborted || seqRef.current !== seq || shopRef.current !== targetShop) return;
         if (res.id !== orderId || res.shopId !== targetShop) return;
         setState((prev) => detailState.resolveDetailLoadedState(prev, res));
       } catch (err) {
         if (!isRequestAbortedError(err) && !ctrl.signal.aborted && seqRef.current === seq) {
-          const msg = resolveAuthOrUiError(
+          const msg = sessionStore.resolveAuthOrUiError(
             err,
             opState.toOperatorErrorMessage(err, 'Unable to load request details.'),
           );
@@ -82,7 +83,7 @@ export function useOperatorOrderDetail(
       setState((prev) => ({ ...prev, mutating: true }));
       onBanner(null);
       try {
-        const updated = await updateShopOrderStatus(targetShop, targetOrderId, toStatus);
+        const updated = await api.updateShopOrderStatus(targetShop, targetOrderId, toStatus);
         if (shopRef.current !== targetShop || seqRef.current !== seq) return;
         setState((prev) => detailState.applyDetailUpdatedSummary(prev, updated));
         onOrderUpdated(updated);
@@ -90,7 +91,7 @@ export function useOperatorOrderDetail(
       } catch (err) {
         if (shopRef.current !== targetShop) return;
         if (classifyApiErrorKind(err) === 'conflict') void selectOrder(targetOrderId);
-        const msg = resolveAuthOrUiError(
+        const msg = sessionStore.resolveAuthOrUiError(
           err,
           opState.toOperatorErrorMessage(err, 'Unable to update status.'),
         );
@@ -103,6 +104,11 @@ export function useOperatorOrderDetail(
     [onBanner, onOrderUpdated, selectOrder, selectedOrder],
   );
 
+  const accessors = useMemo(
+    () => detailState.createOrderFileAccessors(shopId, selectedOrder?.id, authSnapshot.session),
+    [authSnapshot.session, selectedOrder?.id, shopId],
+  );
+
   return {
     selectedOrderId,
     selectedOrder,
@@ -112,30 +118,28 @@ export function useOperatorOrderDetail(
     detailError: isSameShop ? state.error : null,
     selectOrder,
     clearSelection,
-    toggleFileSelection: useCallback((fid: string) => {
-      setState((p) => ({
-        ...p,
-        selectedFileIds: opState.toggleSingleFileSelection(p.selectedFileIds, fid),
-      }));
-    }, []),
-    toggleAllEligibleFiles: useCallback(() => {
-      setState((p) => ({
-        ...p,
-        selectedFileIds: opState.toggleAllCleanFileSelection(
-          selectedOrder,
-          p.selectedFileIds,
-          Date.now(),
-        ),
-      }));
-    }, [selectedOrder]),
-    updateStatus,
-    reconcileDetailEvent: useCallback((ev: OperatorOrderSseEvent) => {
-      setState((p) => ({ ...p, order: opState.applySseEventToDetail(p.order, ev) }));
-    }, []),
-    getFileStreamUrl: useCallback(
+    toggleFileSelection: useCallback(
       (fid: string) =>
-        selectedOrder ? buildOperatorOrderFileStreamUrl(shopId, selectedOrder.id, fid) : '',
-      [selectedOrder, shopId],
+        setState((p) => ({
+          ...p,
+          selectedFileIds: opState.toggleSingleFileSelection(p.selectedFileIds, fid),
+        })),
+      [],
     ),
+    toggleAllEligibleFiles: useCallback(() => {
+      const next = opState.toggleAllCleanFileSelection(
+        selectedOrder,
+        state.selectedFileIds,
+        Date.now(),
+      );
+      setState((p) => ({ ...p, selectedFileIds: next }));
+    }, [selectedOrder, state.selectedFileIds]),
+    updateStatus,
+    reconcileDetailEvent: useCallback(
+      (ev: OperatorOrderSseEvent) =>
+        setState((p) => ({ ...p, order: opState.applySseEventToDetail(p.order, ev) })),
+      [],
+    ),
+    ...accessors,
   };
 }

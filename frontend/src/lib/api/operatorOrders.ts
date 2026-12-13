@@ -71,6 +71,17 @@ export function buildOperatorOrderFileStreamUrl(
   );
 }
 
+/** Builds the authenticated shop-scoped original file download URL (authorized backend enforcement). */
+export function buildOperatorOrderFileDownloadUrl(
+  shopId: string,
+  orderId: string,
+  fileId: string,
+): string {
+  return buildApiUrl(
+    interpolateRoutePath(ORDER_ROUTES.orderFileDownload, { shopId, orderId, fileId }),
+  );
+}
+
 /** Downloads an authorized order file stream into a short-lived in-memory Blob (no persistent cache). */
 export function fetchShopOrderFileBlob(
   shopId: string,

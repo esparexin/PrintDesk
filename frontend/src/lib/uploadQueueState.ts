@@ -26,12 +26,14 @@ export interface CustomerOrderFormFields {
   customerName: string;
   printInstructions: string;
   expiryHours: FileExpiryHours;
+  downloadAuthorized: boolean;
 }
 
 export const INITIAL_CUSTOMER_FORM_FIELDS: CustomerOrderFormFields = {
   customerName: '',
   printInstructions: '',
   expiryHours: DEFAULT_FILE_EXPIRY_HOURS,
+  downloadAuthorized: false,
 };
 
 export function omitFieldError(
@@ -118,6 +120,7 @@ export function buildCustomerOrderFingerprint(params: {
   customerName: string;
   printInstructions: string;
   expiryHours: FileExpiryHours;
+  downloadAuthorized?: boolean;
   items: readonly UploadQueueItem[];
 }): string {
   return JSON.stringify({
@@ -125,6 +128,7 @@ export function buildCustomerOrderFingerprint(params: {
     n: params.customerName.trim(),
     p: params.printInstructions.trim(),
     e: params.expiryHours,
+    d: Boolean(params.downloadAuthorized),
     f: params.items.map((item) => [
       item.clientFileId,
       item.originalFilename,

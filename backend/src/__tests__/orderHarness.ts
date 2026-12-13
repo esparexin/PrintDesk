@@ -117,6 +117,7 @@ export function createOrderTestHarness(options?: {
 
   const orderService = createOrderService({
     shopRepos,
+    authRepos: authStore.authRepos,
     orderPersistence: orderStore.persistence,
     storage,
     uploadsEnabled: options?.uploadsEnabled ?? true,
@@ -143,6 +144,7 @@ export function createOrderTestHarness(options?: {
 
   return {
     app,
+    authStore,
     shopRepos,
     orderStore,
     orderService,

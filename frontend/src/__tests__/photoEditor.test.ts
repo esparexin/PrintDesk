@@ -24,6 +24,8 @@ const ORDER: OperatorOrderDetailDto = {
   orderNumber: 'PD-1055',
   customerName: 'Lakshmi',
   status: 'RECEIVED',
+  downloadAuthorized: false,
+  downloadConsentUpdatedAt: null,
   filesCount: 2,
   storageCleanupStatus: 'NONE',
   uploadCompletedAt: '2026-12-12T08:00:00.000Z',

@@ -1,32 +1,43 @@
 'use client';
 
-import {
-  isAssetReadyForAccess,
-  ORDER_STATUSES,
-  type PublicOrderTrackingDto,
-} from '@printdesk/contracts';
+import { ORDER_STATUSES, type PublicOrderTrackingDto } from '@printdesk/contracts';
 import {
   FILE_SCAN_LABELS,
   ORDER_STATUS_INFO,
+  describeTrackingStatusBanner,
   formatLocalDateTime,
   formatRemainingCountdown,
+  getTrackingFileToneClass,
+  getTrackingStepClassName,
 } from '../../lib/orderFormatting';
 import { Button, LinkButton } from '../ui/Button';
 import { FileMetaSummary } from '../ui/FileMetaSummary';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
+import { DownloadConsentControl } from './DownloadConsentControl';
 
 export interface OrderTrackingViewProps {
   order: PublicOrderTrackingDto;
   nowMs: number;
   refreshing: boolean;
+  consentBusy?: boolean;
+  consentError?: string | null;
   onRefresh: () => void;
+  onToggleDownloadConsent?: (nextAuthorized: boolean) => void;
 }
 
 /**
  * Private customer order tracking view displaying pickup progress, file states, and expiry countdown.
  */
-export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: OrderTrackingViewProps) {
+export function OrderTrackingView({
+  order,
+  nowMs,
+  refreshing,
+  consentBusy = false,
+  consentError = null,
+  onRefresh,
+  onToggleDownloadConsent,
+}: OrderTrackingViewProps) {
   const statusInfo = ORDER_STATUS_INFO[order.status];
   const currentStepIdx = ORDER_STATUSES.indexOf(order.status);
   const countdown = formatRemainingCountdown(order.expiresAt, nowMs);
@@ -57,13 +68,7 @@ export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: Order
               <li
                 key={step}
                 aria-current={current ? 'step' : undefined}
-                className={`rounded-[var(--radius-md)] border px-3 py-2 text-xs ${
-                  current
-                    ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)] font-semibold text-[var(--color-accent)]'
-                    : done
-                      ? 'border-[var(--color-success-border)] bg-[var(--color-success-bg)] font-medium text-[var(--color-success)]'
-                      : 'border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[var(--color-text-secondary)]'
-                }`}
+                className={`rounded-[var(--radius-md)] border px-3 py-2 text-xs ${getTrackingStepClassName(done, current)}`}
               >
                 {ORDER_STATUS_INFO[step].label}
               </li>
@@ -74,13 +79,12 @@ export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: Order
 
       <StatusBanner
         tone={isExpired ? 'info' : 'success'}
-        message={
-          isExpired
-            ? `Files expired on ${formatLocalDateTime(order.expiresAt)} and are removed automatically.`
-            : hasPendingScan
-              ? `Request received. Files are queued for security verification and auto-delete in ${countdown} (${formatLocalDateTime(order.expiresAt)}).`
-              : `Files auto-delete in ${countdown} (${formatLocalDateTime(order.expiresAt)}).`
-        }
+        message={describeTrackingStatusBanner(
+          order.expiresAt,
+          countdown,
+          isExpired,
+          hasPendingScan,
+        )}
       />
 
       <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -109,17 +113,23 @@ export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: Order
                 filename={file.originalFilename}
                 sizeBytes={file.sizeBytes}
                 statusLabel={FILE_SCAN_LABELS[file.scanStatus]}
-                statusToneClassName={
-                  file.scanStatus === 'INFECTED' || file.scanStatus === 'FAILED'
-                    ? 'font-medium text-[var(--color-danger)]'
-                    : isAssetReadyForAccess(file.scanStatus)
-                      ? 'text-[var(--color-success)]'
-                      : undefined
-                }
+                statusToneClassName={getTrackingFileToneClass(file.scanStatus)}
               />
             </li>
           ))}
         </ul>
+      )}
+
+      {onToggleDownloadConsent && (
+        <DownloadConsentControl
+          mode="tracking"
+          authorized={order.downloadAuthorized}
+          updatedAt={order.downloadConsentUpdatedAt}
+          expired={isExpired}
+          disabled={consentBusy}
+          errorMessage={consentError}
+          onChange={onToggleDownloadConsent}
+        />
       )}
 
       <div className="flex flex-wrap gap-3">
