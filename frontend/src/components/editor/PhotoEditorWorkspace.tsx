@@ -9,11 +9,11 @@ import { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import { usePhotoEditorSession } from '../../hooks/usePhotoEditorSession';
 import { isOrderExpired } from '../../lib/operatorOrderState';
 import { selectEditableOrderImages } from '../../lib/orderFormatting';
-import { StickyActionFooter } from '../ui/StickyActionFooter';
-import { StatusBanner } from '../ui/StatusBanner';
-import { Panel } from '../ui/Panel';
-import { LoadingState } from '../ui/LoadingState';
 import { Button } from '../ui/Button';
+import { LoadingState } from '../ui/LoadingState';
+import { Panel } from '../ui/Panel';
+import { StatusBanner } from '../ui/StatusBanner';
+import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { PhotoEditorCanvasStage } from './PhotoEditorCanvasStage';
 import { PhotoEditorHeader } from './PhotoEditorHeader';
 import { PhotoEditorInspector } from './PhotoEditorInspector';
@@ -30,36 +30,40 @@ export interface PhotoEditorWorkspaceProps {
 }
 
 /** Lazy-loaded centralized photo editor and multi-image sheet composer workspace. */
-export function PhotoEditorWorkspace(props: PhotoEditorWorkspaceProps) {
-  const expired = isOrderExpired(props.order.expiresAt, props.nowMs);
-  const cleanImages = selectEditableOrderImages(props.order.files);
+export function PhotoEditorWorkspace({
+  shopId,
+  order,
+  initialFiles,
+  initialLayout,
+  nowMs,
+  onSaved,
+  onClose,
+}: PhotoEditorWorkspaceProps) {
+  const expired = isOrderExpired(order.expiresAt, nowMs);
+  const cleanImages = selectEditableOrderImages(order.files);
   const vm = usePhotoEditorSession({
-    shopId: props.shopId,
-    order: props.order,
-    initialFiles: props.initialFiles,
-    initialLayout: props.initialLayout,
+    shopId,
+    order,
+    initialFiles,
+    initialLayout,
     orderExpired: expired,
-    onSaved: props.onSaved,
-    onClose: props.onClose,
+    onSaved,
+    onClose,
   });
   const activeAsset = vm.editor.activeItem ? vm.pool.get(vm.editor.activeItem.assetId) : undefined;
   const locked = expired || vm.busyAction !== null || vm.loadingAssets;
-  const ai = useEditorAiTools({
-    editor: vm.editor,
-    pool: vm.pool,
-    locked,
-    onNotice: vm.setNotice,
-  });
+  const ai = useEditorAiTools({ editor: vm.editor, pool: vm.pool, locked, onNotice: vm.setNotice });
 
   return (
-    <Panel className="flex flex-col gap-4">
+    <Panel className="flex flex-col gap-3 p-3 sm:p-4">
       <PhotoEditorHeader
-        orderNumber={props.order.orderNumber}
-        customerName={props.order.customerName}
-        expiresAt={props.order.expiresAt}
-        nowMs={props.nowMs}
+        orderNumber={order.orderNumber}
+        customerName={order.customerName}
+        expiresAt={order.expiresAt}
+        nowMs={nowMs}
         expired={expired}
         layoutName={vm.layoutName}
+        hasUnsavedChanges={vm.hasUnsavedChanges}
         locked={locked}
         canUndo={vm.editor.canUndo}
         canRedo={vm.editor.canRedo}
@@ -68,7 +72,7 @@ export function PhotoEditorWorkspace(props: PhotoEditorWorkspaceProps) {
         onUndo={vm.editor.undo}
         onRedo={vm.editor.redo}
         onToggleBefore={vm.editor.toggleBeforeMode}
-        onClose={props.onClose}
+        onClose={onClose}
       />
       {expired && (
         <StatusBanner
@@ -82,36 +86,30 @@ export function PhotoEditorWorkspace(props: PhotoEditorWorkspaceProps) {
       {vm.loadingAssets ? (
         <LoadingState message="Loading secure customer photos…" />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-2">
-            <PhotoEditorSourceRail
-              files={cleanImages}
-              printInstructions={props.order.printInstructions}
-              expired={locked}
-              onAddFile={vm.addFileToSheet}
-            />
-          </div>
-          <div className="lg:col-span-6">
-            <PhotoEditorCanvasStage
-              editor={vm.editor}
-              orderFiles={props.order.files}
-              pool={vm.pool}
-              workerPool={vm.workerPool}
-              assetVersion={vm.assetVersion}
-              disabled={locked}
-              brushMode={ai.brushMode}
-              brushRadiusNorm={ai.brushRadiusNorm}
-              onCommitBrushStroke={ai.appendBrushStroke}
-            />
-          </div>
-          <div className="lg:col-span-4">
-            <PhotoEditorInspector
-              editor={vm.editor}
-              ai={ai}
-              activeAsset={activeAsset}
-              locked={locked}
-            />
-          </div>
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[210px_minmax(0,1fr)_316px] xl:grid-cols-[232px_minmax(0,1fr)_340px]">
+          <PhotoEditorSourceRail
+            files={cleanImages}
+            printInstructions={order.printInstructions}
+            expired={locked}
+            onAddFile={vm.addFileToSheet}
+          />
+          <PhotoEditorCanvasStage
+            editor={vm.editor}
+            orderFiles={order.files}
+            pool={vm.pool}
+            workerPool={vm.workerPool}
+            assetVersion={vm.assetVersion}
+            disabled={locked}
+            brushMode={ai.brushMode}
+            brushRadiusNorm={ai.brushRadiusNorm}
+            onCommitBrushStroke={ai.appendBrushStroke}
+          />
+          <PhotoEditorInspector
+            editor={vm.editor}
+            ai={ai}
+            activeAsset={activeAsset}
+            locked={locked}
+          />
         </div>
       )}
       <StickyActionFooter

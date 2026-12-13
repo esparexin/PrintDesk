@@ -110,9 +110,10 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         disabled={disabled}
         onChange={setTilt}
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-3 gap-1.5 pt-1">
         <Button
           variant="secondary"
+          size="sm"
           disabled={disabled}
           onClick={() => onUpdateTransform({ flipX: !item.transform.flipX })}
         >
@@ -120,6 +121,7 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         </Button>
         <Button
           variant="secondary"
+          size="sm"
           disabled={disabled}
           onClick={() => onUpdateTransform({ flipY: !item.transform.flipY })}
         >
@@ -127,6 +129,7 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         </Button>
         <Button
           variant="secondary"
+          size="sm"
           disabled={disabled}
           onClick={() => onUpdateTransform(DEFAULT_IMAGE_TRANSFORM)}
         >

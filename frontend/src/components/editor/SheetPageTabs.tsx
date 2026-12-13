@@ -21,10 +21,11 @@ export function SheetPageTabs({ pageCount, activePageIndex, onSelectPage }: Shee
       label="Sheet pages"
       variant="subtle"
       size="sm"
+      scrollable
       items={items}
       value={String(activePageIndex)}
       onChange={(val) => onSelectPage(Number(val))}
-      className="justify-center"
+      className="max-w-full justify-center pb-0.5"
     />
   );
 }

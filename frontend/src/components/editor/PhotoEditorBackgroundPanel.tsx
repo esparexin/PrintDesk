@@ -33,9 +33,10 @@ export function PhotoEditorBackgroundPanel({
 
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <div className="flex gap-2">
+      <div className="flex gap-1.5">
         <Button
           variant="primary"
+          size="sm"
           disabled={disabled || ai.aiBusy !== null}
           onClick={() => void ai.runBackgroundRemoval()}
           className="flex-1"
@@ -43,7 +44,7 @@ export function PhotoEditorBackgroundPanel({
           {ai.aiBusy === 'segment' ? 'Removing background…' : 'Remove Background'}
         </Button>
         {ai.aiBusy !== null && (
-          <Button variant="secondary" onClick={ai.cancelAi}>
+          <Button variant="secondary" size="sm" onClick={ai.cancelAi}>
             Cancel
           </Button>
         )}
@@ -54,6 +55,7 @@ export function PhotoEditorBackgroundPanel({
           <Button
             key={mode}
             variant={bg.mode === mode ? 'primary' : 'secondary'}
+            size="sm"
             disabled={disabled || ai.aiBusy !== null}
             onClick={() => ai.updateBackground({ mode })}
             className="capitalize"
@@ -71,6 +73,7 @@ export function PhotoEditorBackgroundPanel({
                 <Button
                   key={p.hex}
                   variant={bg.fillColor === p.hex ? 'primary' : 'secondary'}
+                  size="sm"
                   disabled={disabled}
                   onClick={() => ai.updateBackground({ fillColor: p.hex })}
                 >
@@ -83,7 +86,7 @@ export function PhotoEditorBackgroundPanel({
                 disabled={disabled}
                 value={bg.fillColor}
                 onChange={(e) => ai.updateBackground({ fillColor: e.target.value })}
-                className="ml-auto h-9 w-9 cursor-pointer rounded border border-[var(--color-border-subtle)] bg-transparent p-0.5"
+                className="ml-auto h-9 w-9 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-transparent p-0.5"
               />
             </div>
           )}
