@@ -1,9 +1,11 @@
+import express from 'express';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
   LAYOUT_ROUTES,
   SHOP_ROUTES,
+  SavedLayoutDetailDtoSchema,
   type OperatorOrderDetailDto,
   type SavedLayoutDetailDto,
   type SavedLayoutListResponse,
@@ -12,6 +14,8 @@ import {
 import { signInTestUser } from './authHarness.js';
 import { invokeApp } from './httpHelper.js';
 import { createDashboardHarness } from './operatorOrderHarness.js';
+import { sendValidatedJson } from '../controllers/http.js';
+import { createErrorHandler } from '../middleware/errorHandler.js';
 
 function fillRoute(template: string, values: Record<string, string>): string {
   return Object.entries(values).reduce((acc, [k, v]) => acc.replace(`:${k}`, v), template);
@@ -149,5 +153,24 @@ describe('Phase 09.1 SavedLayout API isolation, gating, and expiry lock', () => 
         })
       ).status,
     ).toBe(403);
+  });
+
+  it('rejects out-of-contract backend responses via Schema.parse without leaking raw payloads', async () => {
+    const app = express();
+    app.get('/invalid-layout', (_req, res, next) => {
+      try {
+        sendValidatedJson(res, 200, SavedLayoutDetailDtoSchema, { id: 'bad-payload' });
+      } catch (err) {
+        next(err);
+      }
+    });
+    app.use(createErrorHandler());
+
+    const res = await invokeApp(app, 'GET', '/invalid-layout');
+    expect(res.status).toBe(500);
+    expect(res.json<{ code: string; message: string }>()).toEqual({
+      code: 'INTERNAL_ERROR',
+      message: 'An unexpected internal error occurred',
+    });
   });
 });

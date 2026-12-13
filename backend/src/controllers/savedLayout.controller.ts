@@ -1,20 +1,32 @@
 import type { Request, Response } from 'express';
+import {
+  SavedLayoutDetailDtoSchema,
+  SavedLayoutListResponseSchema,
+  SavedLayoutSummaryDtoSchema,
+} from '@printdesk/contracts';
 import { getAuthenticatedState } from '../middleware/auth.js';
 import type { SavedLayoutService } from '../services/savedLayout.service.js';
-import { applyPrivateNoStoreHeaders, asyncHandler, readRouteParam } from './http.js';
+import {
+  applyPrivateNoStoreHeaders,
+  asyncHandler,
+  readRouteParam,
+  sendValidatedJson,
+  type ResponseSchema,
+} from './http.js';
 
 /**
  * Creates Express HTTP handlers for authenticated shop-scoped SavedLayout workflows.
  */
 export function createSavedLayoutController(savedLayoutService: SavedLayoutService) {
-  function onLayoutMutation(
+  function onLayoutMutation<TResponse>(
+    schema: ResponseSchema<TResponse>,
     exec: (
       shopId: string,
       orderId: string,
       layoutId: string,
       userId: string,
       body: unknown,
-    ) => Promise<unknown>,
+    ) => Promise<TResponse>,
   ) {
     return asyncHandler(async (req: Request, res: Response) => {
       applyPrivateNoStoreHeaders(res);
@@ -26,7 +38,7 @@ export function createSavedLayoutController(savedLayoutService: SavedLayoutServi
         user.id,
         req.body,
       );
-      res.status(200).json(result);
+      sendValidatedJson(res, 200, schema, result);
     });
   }
 
@@ -37,7 +49,7 @@ export function createSavedLayoutController(savedLayoutService: SavedLayoutServi
         readRouteParam(req, 'shopId'),
         readRouteParam(req, 'orderId'),
       );
-      res.status(200).json(result);
+      sendValidatedJson(res, 200, SavedLayoutListResponseSchema, result);
     }),
 
     getLayout: asyncHandler(async (req: Request, res: Response) => {
@@ -47,7 +59,7 @@ export function createSavedLayoutController(savedLayoutService: SavedLayoutServi
         readRouteParam(req, 'orderId'),
         readRouteParam(req, 'layoutId'),
       );
-      res.status(200).json(detail);
+      sendValidatedJson(res, 200, SavedLayoutDetailDtoSchema, detail);
     }),
 
     createLayout: asyncHandler(async (req: Request, res: Response) => {
@@ -59,15 +71,19 @@ export function createSavedLayoutController(savedLayoutService: SavedLayoutServi
         user.id,
         req.body,
       );
-      res.status(201).json(created);
+      sendValidatedJson(res, 201, SavedLayoutDetailDtoSchema, created);
     }),
 
-    updateLayout: onLayoutMutation((shopId, orderId, layoutId, userId, body) =>
-      savedLayoutService.updateLayout(shopId, orderId, layoutId, userId, body),
+    updateLayout: onLayoutMutation(
+      SavedLayoutDetailDtoSchema,
+      (shopId, orderId, layoutId, userId, body) =>
+        savedLayoutService.updateLayout(shopId, orderId, layoutId, userId, body),
     ),
 
-    updateLayoutStatus: onLayoutMutation((shopId, orderId, layoutId, userId, body) =>
-      savedLayoutService.updateLayoutStatus(shopId, orderId, layoutId, userId, body),
+    updateLayoutStatus: onLayoutMutation(
+      SavedLayoutSummaryDtoSchema,
+      (shopId, orderId, layoutId, userId, body) =>
+        savedLayoutService.updateLayoutStatus(shopId, orderId, layoutId, userId, body),
     ),
 
     deleteLayout: asyncHandler(async (req: Request, res: Response) => {

@@ -20,22 +20,22 @@ describe('server-core mongo and msg91 adapters', () => {
     const disconnectSpy = vi.spyOn(mongoose, 'disconnect').mockResolvedValue();
 
     const sampleUri = 'mongodb://127.0.0.1:27017';
+    const mongoOpts = { uri: sampleUri, dbName: 'printdesk_test', nodeEnv: 'test' } as const;
     Object.defineProperty(mongoose.connection, 'readyState', { value: 0, configurable: true });
-    await connectMongo({
-      uri: sampleUri,
-      dbName: 'printdesk_test',
-      nodeEnv: 'test',
-      maxRetries: 0,
-    });
+    await connectMongo({ ...mongoOpts, maxRetries: 0 });
     expect(connectSpy).toHaveBeenCalledTimes(1);
+    expect(connectSpy).toHaveBeenCalledWith(
+      sampleUri,
+      expect.objectContaining({ dbName: 'printdesk_test', ignoreUndefined: true }),
+    );
 
     Object.defineProperty(mongoose.connection, 'readyState', { value: 1, configurable: true });
-    await connectMongo({
-      uri: sampleUri,
-      dbName: 'printdesk_test',
-      nodeEnv: 'test',
-    });
+    await connectMongo(mongoOpts);
     expect(connectSpy).toHaveBeenCalledTimes(1);
+    expect(connectSpy).toHaveBeenCalledWith(
+      sampleUri,
+      expect.objectContaining({ dbName: 'printdesk_test', ignoreUndefined: true }),
+    );
 
     await disconnectMongo();
     expect(disconnectSpy).toHaveBeenCalledTimes(1);

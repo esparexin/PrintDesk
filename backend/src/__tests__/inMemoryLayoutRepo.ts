@@ -1,8 +1,12 @@
 import {
   createConflictError,
+  normalizeOptionalFields,
   type SavedLayoutRecord,
   type SavedLayoutRepository,
 } from '@printdesk/server-core';
+
+const sanitizeItems = (items: SavedLayoutRecord['items']) =>
+  items.map((item) => normalizeOptionalFields(item, ['background']));
 
 function assertUniqueLayoutName(
   rows: readonly SavedLayoutRecord[],
@@ -52,7 +56,7 @@ export function createInMemorySavedLayoutRepo(): SavedLayoutRepository {
         name: input.name,
         printStatus: 'PENDING_PRINT',
         canvas: input.canvas,
-        items: input.items,
+        items: sanitizeItems(input.items),
         createdByUserId: input.actorUserId,
         updatedByUserId: input.actorUserId,
         lastPrintedAt: null,
@@ -71,7 +75,7 @@ export function createInMemorySavedLayoutRepo(): SavedLayoutRepository {
         target.name = input.name;
       }
       target.canvas = input.canvas;
-      target.items = input.items;
+      target.items = sanitizeItems(input.items);
       target.updatedByUserId = input.actorUserId;
       target.updatedAt = new Date();
       return target;

@@ -1,6 +1,11 @@
 import type { Request, Response } from 'express';
+import {
+  CreateOrderResponseSchema,
+  InitUploadSessionResponseSchema,
+  PublicOrderTrackingDtoSchema,
+} from '@printdesk/contracts';
 import type { OrderService } from '../services/order.service.js';
-import { asyncHandler, readRouteParam } from './http.js';
+import { asyncHandler, readRouteParam, sendValidatedJson } from './http.js';
 
 function applyPrivateOrderHeaders(res: Response): void {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -19,7 +24,7 @@ export function createOrderController(orderService: OrderService) {
         readRouteParam(req, 'shopSlug'),
         req.body,
       );
-      res.status(200).json(session);
+      sendValidatedJson(res, 200, InitUploadSessionResponseSchema, session);
     }),
 
     createOrder: asyncHandler(async (req: Request, res: Response) => {
@@ -28,13 +33,13 @@ export function createOrderController(orderService: OrderService) {
         readRouteParam(req, 'shopSlug'),
         req.body,
       );
-      res.status(201).json(order);
+      sendValidatedJson(res, 201, CreateOrderResponseSchema, order);
     }),
 
     trackOrder: asyncHandler(async (req: Request, res: Response) => {
       applyPrivateOrderHeaders(res);
       const tracked = await orderService.trackCustomerOrder(readRouteParam(req, 'trackingToken'));
-      res.status(200).json(tracked);
+      sendValidatedJson(res, 200, PublicOrderTrackingDtoSchema, tracked);
     }),
   };
 }

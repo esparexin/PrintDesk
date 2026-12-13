@@ -2,7 +2,11 @@ import { Types } from 'mongoose';
 import { createConflictError } from '../errors.js';
 import type { SavedLayoutRecord, SavedLayoutRepository } from './layoutInterfaces.js';
 import { SavedLayoutModel, type SavedLayoutDocument } from './models/index.js';
-import { isMongoDuplicateKey } from './models/sharedModel.js';
+import { isMongoDuplicateKey, normalizeOptionalFields } from './models/sharedModel.js';
+
+function sanitizeLayoutItems(items: SavedLayoutRecord['items']): SavedLayoutRecord['items'] {
+  return items.map((item) => normalizeOptionalFields(item, ['background']));
+}
 
 function mapSavedLayoutRecord(doc: SavedLayoutDocument): SavedLayoutRecord {
   return {
@@ -12,7 +16,7 @@ function mapSavedLayoutRecord(doc: SavedLayoutDocument): SavedLayoutRecord {
     name: doc.name,
     printStatus: doc.printStatus,
     canvas: doc.canvas,
-    items: doc.items,
+    items: sanitizeLayoutItems(doc.items),
     createdByUserId: doc.createdByUserId.toString(),
     updatedByUserId: doc.updatedByUserId.toString(),
     lastPrintedAt: doc.lastPrintedAt,
@@ -96,7 +100,7 @@ export function createMongoSavedLayoutRepository(): SavedLayoutRepository {
           name: input.name,
           printStatus: 'PENDING_PRINT',
           canvas: input.canvas,
-          items: input.items,
+          items: sanitizeLayoutItems(input.items),
           createdByUserId: actorId,
           updatedByUserId: actorId,
           lastPrintedAt: null,
@@ -115,7 +119,7 @@ export function createMongoSavedLayoutRepository(): SavedLayoutRepository {
       if (!filter) return null;
       return patchLayoutDoc(filter, {
         canvas: input.canvas,
-        items: input.items,
+        items: sanitizeLayoutItems(input.items),
         updatedByUserId: new Types.ObjectId(input.actorUserId),
         ...(input.name !== undefined ? { name: input.name } : {}),
       });

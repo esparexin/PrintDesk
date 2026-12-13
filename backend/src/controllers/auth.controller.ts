@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { AuthSessionResponseSchema, RequestOtpResponseSchema } from '@printdesk/contracts';
 import {
   attachSessionCookie,
   clearSessionCookie,
@@ -6,7 +7,7 @@ import {
   readSessionCookie,
 } from '../middleware/auth.js';
 import type { AuthService } from '../services/auth.service.js';
-import { asyncHandler } from './http.js';
+import { asyncHandler, sendValidatedJson } from './http.js';
 
 /**
  * Creates Express controllers for OTP delivery, verification, session queries, and logout.
@@ -15,19 +16,19 @@ export function createAuthController(authService: AuthService) {
   return {
     requestOtp: asyncHandler(async (req: Request, res: Response) => {
       const result = await authService.requestOtp(req.body);
-      res.status(200).json(result);
+      sendValidatedJson(res, 200, RequestOtpResponseSchema, result);
     }),
 
     verifyOtp: asyncHandler(async (req: Request, res: Response) => {
       const { sessionToken, response } = await authService.verifyOtp(req.body);
       attachSessionCookie(res, sessionToken, authService.config);
-      res.status(200).json(response);
+      sendValidatedJson(res, 200, AuthSessionResponseSchema, response);
     }),
 
     getMe: asyncHandler(async (req: Request, res: Response) => {
       const token = readSessionCookie(req);
       const context = await authService.resolveSession(token);
-      res.status(200).json({
+      sendValidatedJson(res, 200, AuthSessionResponseSchema, {
         authenticated: context.authenticated,
         user: context.user,
         activeShopId: context.activeShopId,
@@ -39,7 +40,7 @@ export function createAuthController(authService: AuthService) {
     selectShop: asyncHandler(async (req: Request, res: Response) => {
       const { session } = getAuthenticatedState(res);
       const updated = await authService.selectActiveShop(session, req.body);
-      res.status(200).json(updated);
+      sendValidatedJson(res, 200, AuthSessionResponseSchema, updated);
     }),
 
     logout: asyncHandler(async (req: Request, res: Response) => {
