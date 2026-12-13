@@ -10,10 +10,10 @@ export function isAllowedSameOriginAssetUrl(rawUrl: string, currentOrigin: strin
   }
 }
 
-/** Restricts dedicated Web Worker fetches to same-origin assets without touching global window.fetch. */
+/** Restricts dedicated Web Worker fetches to same-origin assets without referencing browser window globals. */
 export function installWorkerSameOriginGuard(): void {
   if (typeof self === 'undefined' || typeof self.fetch !== 'function' || !self.location) return;
-  if (typeof window !== 'undefined' && (self as unknown) === (window as unknown)) return;
+  if ((self as { document?: unknown }).document !== undefined) return;
   const baseFetch = self.fetch.bind(self);
   const currentOrigin = self.location.origin;
   self.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

@@ -46,13 +46,15 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
     expect(isAllowedSameOriginAssetUrl('blob:https://evil.example/uuid', origin)).toBe(false);
     expect(isAllowedSameOriginAssetUrl('', origin)).toBe(false);
 
-    const baseFetch = vi.fn().mockResolvedValue(new Response('ok', { status: 200 }));
     const windowFetch = vi.fn();
-    vi.stubGlobal('window', { fetch: windowFetch, location: { origin } });
+    vi.stubGlobal('self', { fetch: windowFetch, location: { origin }, document: {} });
+    installWorkerSameOriginGuard();
+    expect((globalThis.self as unknown as { fetch: typeof fetch }).fetch).toBe(windowFetch);
+
+    const baseFetch = vi.fn().mockResolvedValue(new Response('ok', { status: 200 }));
     vi.stubGlobal('self', { fetch: baseFetch, location: { origin } });
 
     installWorkerSameOriginGuard();
-    expect(window.fetch).toBe(windowFetch);
 
     const guardedFetch = (globalThis.self as unknown as { fetch: typeof fetch }).fetch;
     const blockedPrefix = await guardedFetch(`${origin}.evil.example/beacon`);
@@ -147,26 +149,30 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
     expect(nextItem.transform.panY).toBe(0);
     expect(nextItem.transform.zoom).toBeGreaterThan(1.1);
 
-    const createdCanvases: Array<{ width: number; height: number; ctx: Record<string, unknown> }> =
-      [];
+    const makeCtx = () => ({
+      fillStyle: '',
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn(),
+      restore: vi.fn(),
+      getImageData: vi.fn(() => ({ data: new Uint8ClampedArray(64) })),
+      putImageData: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+    });
+    const createdCanvases: Array<{
+      width: number;
+      height: number;
+      ctx: ReturnType<typeof makeCtx>;
+    }> = [];
     vi.stubGlobal('document', {
       createElement: () => {
-        const ctx = {
-          fillStyle: '',
-          fillRect: vi.fn(),
-          save: vi.fn(),
-          translate: vi.fn(),
-          rotate: vi.fn(),
-          scale: vi.fn(),
-          drawImage: vi.fn(),
-          restore: vi.fn(),
-          getImageData: vi.fn(() => ({ data: new Uint8ClampedArray(64) })),
-          putImageData: vi.fn(),
-          beginPath: vi.fn(),
-          moveTo: vi.fn(),
-          lineTo: vi.fn(),
-          stroke: vi.fn(),
-        };
+        const ctx = makeCtx();
         const c = { width: 0, height: 0, getContext: () => ctx, ctx };
         createdCanvases.push(c);
         return c;
@@ -208,21 +214,10 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
       }),
     } as unknown as EditorImageResourcePool;
 
-    const targetCtx = {
-      fillStyle: '',
-      fillRect: vi.fn(),
-      drawImage: vi.fn(),
-      save: vi.fn(),
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      stroke: vi.fn(),
-      restore: vi.fn(),
-    };
     const targetCanvas = {
       width: 0,
       height: 0,
-      getContext: () => targetCtx,
+      getContext: makeCtx,
     } as unknown as HTMLCanvasElement;
     const workerPool = new AdjustmentWorkerPool();
 
