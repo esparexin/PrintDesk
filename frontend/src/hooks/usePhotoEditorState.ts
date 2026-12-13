@@ -1,19 +1,21 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import type {
-  ImageAdjustments,
-  ImageTransform,
-  LayoutPlacement,
-  SheetCanvasSpec,
+import {
+  type ImageAdjustments,
+  type ImageTransform,
+  type LayoutPlacement,
+  type SheetCanvasSpec,
 } from '@printdesk/contracts';
 import * as ec from '@printdesk/editor-core';
 import * as pe from '@printdesk/print-engine';
 import type { EditorDocumentSnapshot } from '../lib/editor/editorDocHelpers';
+import { createCropDraftControls } from '../lib/editor/editorCropDraft';
 import * as actions from '../lib/editor/editorStateActions';
 import {
   commitEditorHookStep,
   createEditorHookState,
+  selectionOnPage,
   stepEditorHookHistory,
 } from '../lib/editor/editorStateHistory';
 
@@ -21,25 +23,22 @@ import {
 export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
   const [state, setState] = useState(() => createEditorHookState(initial));
   const [clipboard, setClipboard] = useState<LayoutPlacement[]>([]);
-  const [activePageIndex, setActivePageIndex] = useState(0);
   const [beforeMode, setBeforeMode] = useState(false);
-  const [cropMode, setCropMode] = useState(false);
 
-  const { history, selectedIds, guides: snapGuides } = state;
+  const { history, selectedIds, activePageIndex, cropDraft, guides: snapGuides } = state;
   const doc = history.present;
   const selectedItems = useMemo(
     () => doc.items.filter((i) => selectedIds.includes(i.id)),
     [doc.items, selectedIds],
   );
-  const activeItem =
-    selectedItems[0] ?? doc.items.find((i) => i.pageIndex === activePageIndex) ?? null;
+  const activeItem = selectedItems[0] ?? null;
 
   const commitDoc = useCallback(
     (
       fn: (
         p: EditorDocumentSnapshot,
         ids: readonly string[],
-      ) => { doc: EditorDocumentSnapshot; guides?: pe.SnapGuideLine[]; ids?: string[] },
+      ) => Parameters<typeof commitEditorHookStep>[1],
       asGesture = false,
     ) => setState((s) => commitEditorHookStep(s, fn(s.history.present, s.selectedIds), asGesture)),
     [],
@@ -59,21 +58,21 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     selectedIds,
     selectedItems,
     clipboardCount: clipboard.length,
-    activePageIndex: Math.min(activePageIndex, doc.canvasSpec.pageCount - 1),
+    activePageIndex,
     beforeMode,
-    cropMode,
-    setCropMode,
+    cropDraft,
+    arrangeLimited: state.arrangeLimited,
+    ...createCropDraftControls(setState, activeItem, () => setBeforeMode(false)),
     snapGuides,
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
-    setActivePageIndex: (page: number) => {
-      setCropMode(false);
-      setActivePageIndex(page);
-    },
-    toggleBeforeMode: () => {
-      setCropMode(false);
-      setBeforeMode((b) => !b);
-    },
+    setActivePageIndex: (page: number) =>
+      setState((s) => ({
+        ...s,
+        ...selectionOnPage(s.history.present, page, s.selectedIds),
+        guides: [],
+      })),
+    toggleBeforeMode: () => setBeforeMode((b) => !b),
     clearGuides: () => setState((s) => (s.guides.length ? { ...s, guides: [] } : s)),
     setGestureActive: useCallback(
       (active: boolean) => setState((s) => ({ ...s, gestureActive: active, gesturePushed: false })),
@@ -81,8 +80,6 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     ),
     replaceDoc: useCallback((next: EditorDocumentSnapshot) => {
       setState(createEditorHookState(next));
-      setCropMode(false);
-      setActivePageIndex(0);
     }, []),
     selectPlacement: (id: string, additive = false) =>
       setState((s) => ({
@@ -102,12 +99,8 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p) => actions.mapSelectedItemsInDoc(p, ids, up)),
     updateSelectedTransform: (patch: Partial<ImageTransform>, asGesture = false) =>
       applyForSelected((p, ids) => actions.updateTransformInDoc(p, ids, patch), asGesture),
-    dragActiveCrop: (id: string, h: ec.CropHandle, dx: number, dy: number, r: number) =>
-      applyForSelected((p) => actions.applyCropDragToDoc(p, [id], h, dx, dy, r), true),
     applyPhotoPreset: (pId: string, w: number | null, h: number | null, r: number) =>
       applyForSelected((p, ids) => actions.applyPresetToDoc(p, ids, pId, w, h, r)),
-    toggleCropAspectLock: (locked: boolean, r: number) =>
-      applyForSelected((p, ids) => actions.toggleAspectLockInDoc(p, ids, locked, r)),
     updateSelectedAdjustments: (patch: Partial<ImageAdjustments>) =>
       applyForSelected((p, ids) => actions.updateAdjustmentsInDoc(p, ids, patch)),
     resizePlacement: (id: string, size: ec.SheetRectMm, asGesture = false) =>
@@ -136,10 +129,8 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     copySelected: () => setClipboard(selectedItems),
     pasteClipboard: () => commitDoc((p) => actions.cloneIntoDoc(p, clipboard, activePageIndex)),
     deleteSelected: () => commitDoc((p, ids) => actions.deleteSelectedInDoc(p, ids)),
-    autoArrange: (mode: { kind: 'count'; copiesPerTemplate: number } | { kind: 'fill_page' }) => {
-      commitDoc((p, ids) => actions.autoArrangeInDoc(p, ids, mode));
-      setActivePageIndex(0);
-    },
+    autoArrange: (mode: pe.SheetArrangeMode) =>
+      commitDoc((p, ids) => actions.autoArrangeInDoc(p, ids, mode, activePageIndex)),
     updateCanvasSpec: (patch: Partial<SheetCanvasSpec>) =>
       commitDoc((p) => ({ doc: actions.updateCanvasSpecInDoc(p, patch) })),
   };

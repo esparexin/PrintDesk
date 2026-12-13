@@ -165,14 +165,17 @@ export const DEFAULT_IMAGE_TRANSFORM: ImageTransform = {
   perspective: DEFAULT_PERSPECTIVE_QUAD,
 };
 
+export const SHEET_DIMENSION_MM_SCHEMA = z.number().min(10).max(1000);
+export const SHEET_SPACING_MM_SCHEMA = z.number().min(0).max(30);
+
 export const SheetCanvasSpecSchema = z.object({
   presetId: z.string().trim().min(1).max(40).default('sheet_a4'),
-  widthMm: z.number().min(10).max(1000).default(210),
-  heightMm: z.number().min(10).max(1000).default(297),
+  widthMm: SHEET_DIMENSION_MM_SCHEMA.default(210),
+  heightMm: SHEET_DIMENSION_MM_SCHEMA.default(297),
   unit: PhysicalDimensionUnitSchema.default('mm'),
   showCuttingGuides: z.boolean().default(true),
   snapEnabled: z.boolean().default(true),
-  spacingMm: z.number().min(0).max(30).default(3),
+  spacingMm: SHEET_SPACING_MM_SCHEMA.default(3),
   marginMm: z.number().min(0).max(50).default(5),
   pageCount: z.number().int().min(1).max(EDITOR_RESOURCE_LIMITS.maxPagesPerLayout).default(1),
 });
@@ -182,6 +185,7 @@ export const IMAGE_FIT_MODES = ['fit', 'fill'] as const;
 export type ImageFitMode = (typeof IMAGE_FIT_MODES)[number];
 
 export const MIN_PHOTO_FRAME_MM = 5;
+export const PHOTO_FRAME_MM_SCHEMA = z.number().min(MIN_PHOTO_FRAME_MM).max(1000);
 
 export const LayoutPlacementSchema = z.object({
   id: z.string().trim().min(1).max(64),
@@ -194,8 +198,8 @@ export const LayoutPlacementSchema = z.object({
     .max(EDITOR_RESOURCE_LIMITS.maxPagesPerLayout - 1),
   xMm: z.number().min(-500).max(1500),
   yMm: z.number().min(-500).max(1500),
-  widthMm: z.number().min(MIN_PHOTO_FRAME_MM).max(1000),
-  heightMm: z.number().min(MIN_PHOTO_FRAME_MM).max(1000),
+  widthMm: PHOTO_FRAME_MM_SCHEMA,
+  heightMm: PHOTO_FRAME_MM_SCHEMA,
   zIndex: z.number().int().min(0).max(1000),
   transform: ImageTransformSchema,
   adjustments: ImageAdjustmentsSchema,

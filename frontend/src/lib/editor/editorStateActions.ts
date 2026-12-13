@@ -19,20 +19,6 @@ export function mapSelectedItemsInDoc(
   return items.every((item, index) => item === doc.items[index]) ? doc : { ...doc, items };
 }
 
-export function applyCropDragToDoc(
-  doc: EditorDocumentSnapshot,
-  selectedIds: readonly string[],
-  handle: ec.CropHandle,
-  dx: number,
-  dy: number,
-  imgRatio: number,
-): EditorDocumentSnapshot {
-  return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
-    const crop = ec.applyNinePointCropDrag(item.transform.crop, handle, dx, dy, imgRatio);
-    return { ...item, transform: { ...item.transform, crop } };
-  });
-}
-
 export function applyPresetToDoc(
   doc: EditorDocumentSnapshot,
   selectedIds: readonly string[],
@@ -65,35 +51,6 @@ export function applyPresetToDoc(
       },
     };
   });
-}
-
-export function toggleAspectLockInDoc(
-  doc: EditorDocumentSnapshot,
-  selectedIds: readonly string[],
-  locked: boolean,
-  imgRatio: number,
-): EditorDocumentSnapshot {
-  return mapSelectedItemsInDoc(doc, selectedIds, (item) => ({
-    ...item,
-    transform: {
-      ...item.transform,
-      crop: locked
-        ? {
-            ...item.transform.crop,
-            aspectLocked: true,
-            targetAspectRatio: Math.min(
-              20,
-              (imgRatio * item.transform.crop.width) / item.transform.crop.height,
-            ),
-          }
-        : {
-            ...item.transform.crop,
-            aspectLocked: false,
-            targetAspectRatio: null,
-            presetId: 'freeform',
-          },
-    },
-  }));
 }
 
 export function resizeItemInDoc(
@@ -134,14 +91,20 @@ export function moveItemInDoc(
 export function autoArrangeInDoc(
   doc: EditorDocumentSnapshot,
   selectedIds: readonly string[],
-  mode: { kind: 'count'; copiesPerTemplate: number } | { kind: 'fill_page' },
-): { doc: EditorDocumentSnapshot; ids: string[] } {
-  const selected = doc.items.filter((i) => selectedIds.includes(i.id));
-  const templates = selected.length > 0 ? selected : doc.items;
-  const next = pe.autoArrangeItemsOnSheet(templates, doc.canvasSpec, mode, createPlacementId);
+  mode: pe.SheetArrangeMode,
+  pageIndex: number,
+) {
+  const next = pe.autoArrangeItemsOnSheet(
+    doc.items,
+    doc.canvasSpec,
+    mode,
+    createPlacementId,
+    pageIndex,
+    selectedIds,
+  );
   return {
     doc: { canvasSpec: { ...doc.canvasSpec, pageCount: next.pageCount }, items: next.items },
-    ids: next.items[0] ? [next.items[0].id] : [],
+    arrangeLimited: next.limited,
   };
 }
 

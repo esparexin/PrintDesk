@@ -105,7 +105,7 @@ const makeMockEditor = (activeItem: LayoutPlacement | null) =>
     clearGuides: noop,
     selectPlacement: noop,
     moveItem: noop,
-    dragActiveCrop: noop,
+    dragCropDraft: noop,
   }) as unknown as ReturnType<typeof usePhotoEditorState>;
 
 const MOCK_AI = {
@@ -163,7 +163,7 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
       disabled: false,
     });
     expect(stageHtml).toContain('data-canvas-surface="true"');
-    expect(stageHtml).toContain('A4 · 210×297 mm');
+    expect(stageHtml).toContain('210×297 mm sheet');
     expect(stageHtml).toContain('Selected 35×45 mm');
     expect(stageHtml).toContain('Resize handle nw');
     expect(stageHtml).toContain('Page 2');

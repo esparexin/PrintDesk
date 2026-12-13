@@ -61,16 +61,17 @@ test('manual crop changes source content while preserving the physical frame', a
   const beforePan = (await center.boundingBox())!;
   await dragBy(page, center, -12, 0);
   expect((await center.boundingBox())!.x).toBeLessThan(beforePan.x - 5);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  expect((await center.boundingBox())!.x).toBeCloseTo(beforePan.x, 1);
-
-  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Rotate' })).toHaveCount(0);
+  await center.press('Escape');
+  await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([220, 40, 40]);
+  await page.getByRole('button', { name: 'Crop photo' }).click();
+  await page.getByRole('button', { name: 'Reset crop', exact: true }).click();
   const west = cropHandle(page, 'w');
   const sourceWidth =
     (await cropHandle(page, 'e').boundingBox())!.x - (await west.boundingBox())!.x;
   await dragBy(page, west, sourceWidth * 0.51, 0);
   await west.press('ArrowRight');
-  await page.getByRole('button', { name: 'Done cropping' }).click();
+  await west.press('Enter');
   await expect(page.getByText('Selected 88×88 mm')).toBeVisible();
   await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([40, 200, 40]);
   await page.getByRole('button', { name: 'Before / After' }).click();
@@ -80,6 +81,7 @@ test('manual crop changes source content while preserving the physical frame', a
   await page.getByLabel('Photo preset').selectOption('passport_35x45');
   await page.getByRole('button', { name: 'Crop photo' }).click();
   await expect(page.getByLabel('Lock crop aspect ratio')).toBeChecked();
+  await page.getByRole('button', { name: 'Apply crop' }).click();
   expect(await saveAndClose(page, getSaved)).toMatchObject({
     widthMm: 35,
     heightMm: 45,
@@ -99,7 +101,7 @@ test('supports touch crop dragging on a mobile viewport', async ({ browser }) =>
     const after = (await handle.boundingBox())!;
     expect(after.x).toBeLessThan(before.x - 10);
     expect(after.y).toBeLessThan(before.y - 10);
-    await page.getByRole('button', { name: 'Done cropping' }).click();
+    await page.getByRole('button', { name: 'Apply crop' }).click();
     await expect(page.getByText('Selected 88×88 mm')).toBeVisible();
   });
 });

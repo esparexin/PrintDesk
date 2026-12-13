@@ -140,7 +140,7 @@ export function useEditorAiTools({
     runPassportFaceAlign: () => runAiTask('face'),
     runBackgroundRemoval: (mode: 'solid' | 'transparent' = 'solid') => runAiTask(mode),
     updateBackground,
-    appendBrushStroke: (stroke: MaskBrushStroke) =>
-      editor.updateSelected((i) => appendPlacementBrushStroke(i, stroke)),
+    appendBrushStroke: (itemId: string, stroke: MaskBrushStroke) =>
+      editor.updatePlacements([itemId], (i) => appendPlacementBrushStroke(i, stroke)),
   };
 }

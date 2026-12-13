@@ -1,3 +1,4 @@
+import type { NormalizedCropRect } from '@printdesk/contracts';
 import * as ec from '@printdesk/editor-core';
 import type { SnapGuideLine } from '@printdesk/print-engine';
 import type { EditorDocumentSnapshot } from './editorDocHelpers';
@@ -5,15 +6,22 @@ import type { EditorDocumentSnapshot } from './editorDocHelpers';
 export interface EditorHookState {
   history: ec.EditorHistoryState<EditorDocumentSnapshot>;
   selectedIds: string[];
+  activePageIndex: number;
+  cropDraft: { itemId: string; crop: NormalizedCropRect } | null;
+  arrangeLimited: boolean;
   gestureActive: boolean;
   gesturePushed: boolean;
   guides: SnapGuideLine[];
 }
 
 export function createEditorHookState(initial: EditorDocumentSnapshot): EditorHookState {
+  const first = initial.items.find((item) => item.pageIndex === 0);
   return {
     history: ec.createEditorHistory(initial),
-    selectedIds: initial.items[0] ? [initial.items[0].id] : [],
+    selectedIds: first ? [first.id] : [],
+    activePageIndex: 0,
+    cropDraft: null,
+    arrangeLimited: false,
     gestureActive: false,
     gesturePushed: false,
     guides: [],
@@ -22,15 +30,23 @@ export function createEditorHookState(initial: EditorDocumentSnapshot): EditorHo
 
 export function commitEditorHookStep(
   state: EditorHookState,
-  res: { doc: EditorDocumentSnapshot; guides?: SnapGuideLine[]; ids?: string[] },
+  res: {
+    doc: EditorDocumentSnapshot;
+    guides?: SnapGuideLine[];
+    ids?: string[];
+    arrangeLimited?: boolean;
+  },
   asGesture: boolean,
 ): EditorHookState {
   const guides = res.guides ?? state.guides;
   const selectedIds = res.ids ?? state.selectedIds;
+  const arrangeLimited = res.arrangeLimited ?? false;
   if (res.doc === state.history.present) {
-    return guides === state.guides && selectedIds === state.selectedIds
+    return guides === state.guides &&
+      selectedIds === state.selectedIds &&
+      arrangeLimited === state.arrangeLimited
       ? state
-      : { ...state, guides, selectedIds };
+      : { ...state, guides, selectedIds, arrangeLimited };
   }
   const useReplace = asGesture && state.gestureActive && state.gesturePushed;
   const history = useReplace
@@ -39,7 +55,8 @@ export function commitEditorHookStep(
   return {
     ...state,
     guides,
-    selectedIds,
+    ...selectionOnPage(res.doc, state.activePageIndex, selectedIds),
+    arrangeLimited,
     gesturePushed: state.gestureActive ? true : state.gesturePushed,
     history,
   };
@@ -50,7 +67,21 @@ export function stepEditorHookHistory(
   hFn: typeof ec.undoHistorySnapshot<EditorDocumentSnapshot>,
 ): EditorHookState {
   const history = hFn(state.history);
-  const valid = state.selectedIds.filter((id) => history.present.items.some((i) => i.id === id));
-  const fallback = history.present.items[0] ? [history.present.items[0].id] : [];
-  return { ...state, history, selectedIds: valid.length ? valid : fallback, guides: [] };
+  return {
+    ...state,
+    history,
+    ...selectionOnPage(history.present, state.activePageIndex, state.selectedIds),
+    guides: [],
+    arrangeLimited: false,
+  };
+}
+
+export function selectionOnPage(doc: EditorDocumentSnapshot, page: number, ids: readonly string[]) {
+  const activePageIndex = Math.min(page, doc.canvasSpec.pageCount - 1);
+  const pageItems = doc.items.filter((item) => item.pageIndex === activePageIndex);
+  const valid = ids.filter((id) => pageItems.some((item) => item.id === id));
+  return {
+    activePageIndex,
+    selectedIds: valid.length || !pageItems[0] ? valid : [pageItems[0].id],
+  };
 }

@@ -1,5 +1,4 @@
 import {
-  EDITOR_RESOURCE_LIMITS,
   MIN_PHOTO_FRAME_MM,
   type LayoutPlacement,
   type SheetCanvasSpec,
@@ -90,82 +89,6 @@ export function reorderPlacementLayer(
   const rest = items.filter((i) => i.id !== id).sort((a, b) => a.zIndex - b.zIndex);
   const ordered = action === 'front' ? [...rest, target] : [target, ...rest];
   return ordered.map((item, idx) => ({ ...item, zIndex: idx }));
-}
-
-/**
- * Automatically arranges items or copies across a sheet, spilling onto new pages when needed.
- */
-export function autoArrangeItemsOnSheet(
-  templates: readonly LayoutPlacement[],
-  canvas: SheetCanvasSpec,
-  mode: { kind: 'count'; copiesPerTemplate: number } | { kind: 'fill_page' },
-  idGenerator: () => string,
-): { items: LayoutPlacement[]; pageCount: number } {
-  if (templates.length === 0) return { items: [], pageCount: 1 };
-  const ref = templates[0]!;
-  const cellW = Math.min(
-    ref.widthMm,
-    Math.max(MIN_PHOTO_FRAME_MM, canvas.widthMm - canvas.marginMm * 2),
-  );
-  const cellH = Math.min(
-    ref.heightMm,
-    Math.max(MIN_PHOTO_FRAME_MM, canvas.heightMm - canvas.marginMm * 2),
-  );
-  const stepX = cellW + canvas.spacingMm;
-  const stepY = cellH + canvas.spacingMm;
-  const cols = Math.max(
-    1,
-    Math.floor((canvas.widthMm - canvas.marginMm * 2 + canvas.spacingMm) / stepX),
-  );
-  const rows = Math.max(
-    1,
-    Math.floor((canvas.heightMm - canvas.marginMm * 2 + canvas.spacingMm) / stepY),
-  );
-  const perPage = cols * rows;
-
-  const expanded: LayoutPlacement[] = [];
-  if (mode.kind === 'fill_page') {
-    for (let slot = 0; slot < perPage; slot += 1) {
-      expanded.push(templates[slot % templates.length]!);
-    }
-  } else {
-    const count = Math.max(
-      1,
-      Math.min(EDITOR_RESOURCE_LIMITS.maxItemsPerLayout, mode.copiesPerTemplate),
-    );
-    for (const tpl of templates) {
-      for (let c = 0; c < count; c += 1) {
-        if (expanded.length < EDITOR_RESOURCE_LIMITS.maxItemsPerLayout) expanded.push(tpl);
-      }
-    }
-  }
-
-  let maxPage = 0;
-  const placed = expanded.map((tpl, idx) => {
-    const pageIndex = Math.min(
-      EDITOR_RESOURCE_LIMITS.maxPagesPerLayout - 1,
-      Math.floor(idx / perPage),
-    );
-    maxPage = Math.max(maxPage, pageIndex);
-    const onPage = idx % perPage;
-    const col = onPage % cols;
-    const row = Math.floor(onPage / cols);
-    return clampPlacementToSheet(
-      {
-        ...tpl,
-        id: idGenerator(),
-        pageIndex,
-        xMm: Number((canvas.marginMm + col * stepX).toFixed(2)),
-        yMm: Number((canvas.marginMm + row * stepY).toFixed(2)),
-        widthMm: cellW,
-        heightMm: cellH,
-        zIndex: idx,
-      },
-      canvas,
-    );
-  });
-
-  return { items: placed, pageCount: maxPage + 1 };
 }
 
 export function generateCuttingGuideSegments(

@@ -47,14 +47,20 @@ export function PhotoFrameHandles({
   editor,
 }: PhotoFrameHandlesProps) {
   const { canvasSpec } = editor.doc;
-  const crop = item.transform.crop;
+  const crop = editor.cropDraft?.crop ?? item.transform.crop;
   const cropping = cropSource !== null;
   const rect = cropping ? cropSource : item;
+  const cropStyle = {
+    left: `${crop.x * 100}%`,
+    top: `${crop.y * 100}%`,
+    width: `${crop.width * 100}%`,
+    height: `${crop.height * 100}%`,
+  };
   const handles = Object.entries(PHOTO_RESIZE_HANDLES) as Entries;
   const overlayHandles = cropping ? [...handles, ['center', [0, 0]] as const] : handles;
   const edit = (handle: CropHandle, dx: number, dy: number, gesture = false) => {
     if (cropping) {
-      editor.dragActiveCrop(item.id, handle, dx, dy, imageAspect);
+      editor.dragCropDraft(handle, dx, dy, imageAspect);
     } else if (handle !== 'center') {
       const frame = dragPhotoFrame(
         item,
@@ -71,7 +77,7 @@ export function PhotoFrameHandles({
     const surface = surfaceRef.current;
     if (!surface || !ev.isPrimary || ev.button !== 0) return;
     ev.stopPropagation();
-    editor.setGestureActive(true);
+    if (!cropping) editor.setGestureActive(true);
     const onFinish = () => editor.setGestureActive(false);
     const onDrag = (dx: number, dy: number) => edit(handle, dx, dy, true);
     if (cropping) {
@@ -81,7 +87,7 @@ export function PhotoFrameHandles({
         canvasSpec,
         fullRect: rect,
         onDragCrop: onDrag,
-        onEndCrop: onFinish,
+        onEndCrop: () => undefined,
       });
     } else {
       startSheetFrameDrag({ ev, surface, canvasSpec, onDrag, onFinish });
@@ -89,22 +95,18 @@ export function PhotoFrameHandles({
   };
   return (
     <div className="pointer-events-none absolute" style={getPlacementBoxStyle(rect, canvasSpec)}>
+      {cropping && (
+        <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute shadow-[0_0_0_100vmax_rgba(0,0,0,0.55)]" style={cropStyle} />
+        </div>
+      )}
       <div
         className={
           cropping
             ? 'absolute border border-dashed border-[var(--color-accent)] ring-1 ring-white/90'
             : 'absolute inset-0'
         }
-        style={
-          cropping
-            ? {
-                left: `${crop.x * 100}%`,
-                top: `${crop.y * 100}%`,
-                width: `${crop.width * 100}%`,
-                height: `${crop.height * 100}%`,
-              }
-            : undefined
-        }
+        style={cropping ? cropStyle : undefined}
       >
         {overlayHandles.map(([handle, [x, y]]) => (
           <Button
@@ -115,13 +117,18 @@ export function PhotoFrameHandles({
             disabled={disabled}
             style={{ left: `${(x + 1) * 50}%`, top: `${(y + 1) * 50}%` }}
             onPointerDown={(ev) => start(ev, handle)}
-            onKeyDown={(ev) =>
+            onKeyDown={(ev) => {
+              if (cropping && (ev.key === 'Enter' || ev.key === 'Escape')) {
+                ev.preventDefault();
+                editor.finishCrop(ev.key === 'Enter');
+                return;
+              }
               handleArrowKey(
                 ev,
                 cropping ? (ev.shiftKey ? 0.05 : 0.01) : ev.shiftKey ? 5 : 1,
                 (dx, dy) => edit(handle, dx, dy),
-              )
-            }
+              );
+            }}
             className={`pointer-events-auto flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-7 sm:w-7 ${cursors[handle]}`}
           >
             <span className="h-3 w-3 rounded-full border-2 border-[var(--color-accent)] bg-white shadow-sm" />
