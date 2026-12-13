@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import type {
-  AddShopMemberInput,
-  ShopMemberDto,
-  StaffInvitationDto,
-  UserRole,
+import {
+  canInviteOrPromoteRole,
+  type AddShopMemberInput,
+  type ShopMemberDto,
+  type StaffInvitationDto,
+  type UserRole,
 } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -80,7 +81,7 @@ export function MemberManager({
                   {isOwner && (
                     <td className="py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-2">
-                        {onUpdateRole && (
+                        {onUpdateRole && canInviteOrPromoteRole(nextRole) && (
                           <Button
                             variant="secondary"
                             disabled={busy || archived}

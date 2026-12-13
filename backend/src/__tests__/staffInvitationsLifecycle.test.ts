@@ -119,6 +119,9 @@ describe('Phase 10.3 staff invitations, shop lifecycle, and owner activity histo
 
     expect(
       (await postShopInvite(h.app, shop.id, ownerHeaders, 'wrong@life.test', 'OWNER')).status,
+    ).toBe(409);
+    expect(
+      (await postShopInvite(h.app, shop.id, ownerHeaders, 'wrong@life.test', 'OPERATOR')).status,
     ).toBe(201);
     const expToken =
       new URL(h.sentInvites.pop()?.inviteUrl ?? 'https://x/?invite=').searchParams.get('invite') ??
@@ -162,7 +165,15 @@ describe('Phase 10.3 staff invitations, shop lifecycle, and owner activity histo
       pathOf(SHOP_ROUTES.members, { shopId: shop.id }),
       { headers: ownerHeaders, body: { email: 'op@hist.test', role: 'OWNER' } },
     );
-    expect(promoteRes.status).toBe(200);
+    expect(promoteRes.status).toBe(409);
+
+    const operatorRoleRes = await invokeApp(
+      h.app,
+      'POST',
+      pathOf(SHOP_ROUTES.members, { shopId: shop.id }),
+      { headers: ownerHeaders, body: { email: 'op@hist.test', role: 'OPERATOR' } },
+    );
+    expect(operatorRoleRes.status).toBe(200);
 
     await h.seedOrder({
       shopId: shop.id,

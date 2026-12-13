@@ -1,11 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SHOP_ROUTES, type StaffInvitationDto } from '@printdesk/contracts';
+import { canRegisterOwnedShop, SHOP_ROUTES, type StaffInvitationDto } from '@printdesk/contracts';
 import { MemberManager } from '../components/shop/MemberManager';
 import { PendingMyInvitesBanner } from '../components/shop/PendingMyInvitesBanner';
 import { ShopActivityPanel } from '../components/shop/ShopActivityPanel';
 import { ShopSettingsPanel } from '../components/shop/ShopSettingsPanel';
+import { ShopWorkspaceView } from '../components/shop/ShopWorkspaceView';
 import {
   acceptStaffInvitation,
   createShopInvitation,
@@ -70,7 +71,16 @@ describe('Phase 10.3 staff invitations, shop lifecycle, and activity history UI 
 
     const memberMgrHtml = renderToStaticMarkup(
       createElement(MemberManager, {
-        members: [],
+        members: [
+          {
+            memberId: 'm_op',
+            userId: 'u_op',
+            email: 'op@apex.test',
+            name: null,
+            role: 'OPERATOR',
+            joinedAt: '2026-12-13T09:00:00.000Z',
+          },
+        ],
         invitations: [SAMPLE_INVITE],
         myRole: 'OWNER',
         busy: false,
@@ -81,6 +91,8 @@ describe('Phase 10.3 staff invitations, shop lifecycle, and activity history UI 
       }),
     );
     expect(memberMgrHtml).toContain('Send 24h invite');
+    expect(memberMgrHtml).toContain('OPERATOR');
+    expect(memberMgrHtml).not.toContain('Make OWNER');
     expect(memberMgrHtml).toContain('staff@apex.test');
     expect(memberMgrHtml).toContain('Revoke');
 
@@ -128,6 +140,32 @@ describe('Phase 10.3 staff invitations, shop lifecycle, and activity history UI 
     );
     expect(activityHtml).toContain('Sent staff invitation');
     expect(activityHtml).toContain('Load older activity');
+
+    const ownerWorkspaceHtml = renderToStaticMarkup(
+      createElement(ShopWorkspaceView, {
+        session: {
+          authenticated: true,
+          user: { id: 'u1', email: 'owner@apex.test', name: 'Owner' },
+          activeShopId: 'shop_1',
+          memberships: [
+            {
+              shopId: 'shop_1',
+              shopName: 'Apex Prints',
+              shopSlug: 'apex-prints',
+              shopActive: true,
+              role: 'OWNER',
+            },
+          ],
+          csrfToken: 'csrf_1',
+        },
+        authError: null,
+        onSwitchShop: async () => undefined,
+      }),
+    );
+    expect(ownerWorkspaceHtml).not.toContain('Register another shop');
+    expect(ownerWorkspaceHtml).not.toContain('active-shop-select');
+    expect(canRegisterOwnedShop([{ role: 'OPERATOR' }])).toBe(true);
+    expect(canRegisterOwnedShop([{ role: 'OWNER' }])).toBe(false);
   });
 
   it('calls centralized invitation/activity routes and updates session memberships on accept', async () => {
