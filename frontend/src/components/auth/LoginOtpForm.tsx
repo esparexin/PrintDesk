@@ -11,6 +11,7 @@ import { StatusBanner } from '../ui/StatusBanner';
 export interface LoginOtpFormProps {
   heading?: string;
   subtitle?: string;
+  emailPlaceholder?: string | undefined;
   email: string;
   onEmailChange: (value: string) => void;
   code: string;
@@ -79,7 +80,7 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
             type="email"
             inputMode="email"
             autoComplete="email"
-            placeholder="owner@printshop.in"
+            placeholder={props.emailPlaceholder ?? 'owner@printshop.in'}
             value={props.email}
             onChange={(e) => props.onEmailChange(e.target.value)}
             error={props.emailError}

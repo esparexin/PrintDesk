@@ -14,6 +14,8 @@ export const AUTH_NAV_ROUTES = {
   login: '/login',
   register: '/register',
   dashboard: '/dashboard',
+  adminLogin: '/admin/login',
+  admin: '/admin',
 } as const;
 
 export const PRIMARY_MARKETING_NAV: readonly NavLinkItem[] = [
