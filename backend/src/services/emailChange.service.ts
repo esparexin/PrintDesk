@@ -30,6 +30,7 @@ export interface EmailChangeDeps {
   shopRepos: Pick<ShopRepositories, 'listMembershipsForUser'>;
   sendOtpEmail: SendOtpEmailFn;
   config: AuthServiceConfig;
+  isSuperAdminEmail?: (email: string) => boolean;
   now: () => Date;
   audit: (
     actorUserId: string,
@@ -201,6 +202,7 @@ export function createEmailChangeActions(deps: EmailChangeDeps) {
           now: currentTime,
           user: updatedUser,
           preferredShopId: session.activeShopId,
+          ...(deps.isSuperAdminEmail ? { isSuperAdminEmail: deps.isSuperAdminEmail } : {}),
         });
       } catch (err) {
         // Best-effort compensating rollback of non-transactional email update; sessions remain revoked fail-closed.

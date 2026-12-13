@@ -8,7 +8,15 @@ import { createConflictError } from '@printdesk/server-core';
 import type { MembershipRecord, ShopRecord, ShopRepositories } from '../repositories/interfaces.js';
 import type { InMemoryAuthStore } from './inMemoryAuthRepo.js';
 
-export function createInMemoryShopRepo(store: InMemoryAuthStore): ShopRepositories {
+export interface InMemoryShopState {
+  shops: Map<string, ShopRecord>;
+  memberships: Map<string, MembershipRecord & { createdAt: Date }>;
+}
+
+export function createInMemoryShopRepo(
+  store: InMemoryAuthStore,
+  getNow?: () => Date,
+): ShopRepositories & { getInternalState: () => InMemoryShopState } {
   const shops = new Map<string, ShopRecord>();
   const memberships = new Map<string, MembershipRecord & { createdAt: Date }>();
   const inFlightOwners = new Set<string>();
@@ -36,13 +44,14 @@ export function createInMemoryShopRepo(store: InMemoryAuthStore): ShopRepositori
             throw createConflictError('A shop with this slug already exists');
           }
         }
+        const createdNow = getNow ? getNow() : new Date();
         const shop: ShopRecord = {
           id: store.nextId('shop'),
           name: input.name,
           slug: input.slug,
           isActive: true,
           archivedAt: null,
-          createdAt: new Date(),
+          createdAt: createdNow,
         };
         shops.set(shop.id, shop);
         const memberId = store.nextId('mem');
@@ -169,5 +178,6 @@ export function createInMemoryShopRepo(store: InMemoryAuthStore): ShopRepositori
         if (s.userId === userId && s.activeShopId === shopId) s.activeShopId = null;
       }
     },
+    getInternalState: () => ({ shops, memberships }),
   };
 }

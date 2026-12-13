@@ -8,6 +8,7 @@ import {
 import { createApp } from '../app.js';
 import type { OrderRateLimitOptions } from '../routes/order.routes.js';
 import { createOrderService } from '../services/order.service.js';
+import { createInMemorySubscriptionPersistence } from './inMemorySubscriptionRepo.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
 import { createInMemoryOrderStore } from './inMemoryOrderRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
@@ -30,11 +31,15 @@ export function createOrderTestHarness(options?: {
   s3Outage?: boolean;
 }) {
   const authStore = createInMemoryAuthStore();
-  const shopRepos = createInMemoryShopRepo(authStore);
+  let nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
+  const shopRepos = createInMemoryShopRepo(authStore, () => new Date(nowMs));
+  const subscriptionPersistence = createInMemorySubscriptionPersistence(
+    authStore.nextId,
+    () => new Date(nowMs),
+  );
   const orderStore = createInMemoryOrderStore();
   const s3Objects = new Map<string, MockStoredObject>();
   const loggedMessages: unknown[] = [];
-  let nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
 
   const requireMockObject = (key: string): MockStoredObject => {
     if (options?.s3Outage) {
@@ -117,6 +122,7 @@ export function createOrderTestHarness(options?: {
 
   const orderService = createOrderService({
     shopRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos: authStore.authRepos,
     orderPersistence: orderStore.persistence,
     storage,
@@ -146,16 +152,21 @@ export function createOrderTestHarness(options?: {
     app,
     authStore,
     shopRepos,
+    subscriptionPersistence,
     orderStore,
     orderService,
     s3Objects,
     loggedMessages,
     async createShop(name: string, slug: string, isActive = true) {
+      const owner = await authStore.authRepos.findOrCreateUserByEmail(
+        `${slug}-owner@printdesk.test`,
+      );
       const shop = await shopRepos.createShopWithOwner({
         name,
         slug,
-        ownerUserId: authStore.nextId('owner'),
+        ownerUserId: owner.id,
       });
+      await subscriptionPersistence.subscriptions.ensureTrialForOwner(owner.id, new Date(nowMs));
       if (!isActive) {
         await shopRepos.updateShopById(shop.id, { isActive: false });
       }

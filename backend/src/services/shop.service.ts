@@ -13,7 +13,12 @@ import {
   type ShopMemberDto,
   type UserRole,
 } from '@printdesk/contracts';
-import { createConflictError, createNotFoundError, parseWithSchema } from '@printdesk/server-core';
+import {
+  createConflictError,
+  createNotFoundError,
+  parseWithSchema,
+  type OwnerSubscriptionRepository,
+} from '@printdesk/server-core';
 import type {
   AuthRepositories,
   ShopActivityRepositories,
@@ -24,6 +29,7 @@ import { requireOwnedShop, requireShopMembershipRole, resolveNewShopSlug } from 
 export interface ShopServiceDeps {
   shopRepos: ShopRepositories;
   activityRepos?: ShopActivityRepositories;
+  subscriptionRepos?: Pick<OwnerSubscriptionRepository, 'ensureTrialForOwner'>;
   authRepos: Pick<
     AuthRepositories,
     'findOrCreateUserByEmail' | 'findUserByEmail' | 'updateSessionActiveShop' | 'recordAudit'
@@ -93,6 +99,18 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
         slug,
         ownerUserId: actorUserId,
       });
+
+      if (deps.subscriptionRepos) {
+        await deps.subscriptionRepos.ensureTrialForOwner(actorUserId, now());
+        await deps.authRepos.recordAudit({
+          shopId: created.id,
+          actorUserId,
+          actorRole: 'SYSTEM',
+          action: 'OWNER_TRIAL_STARTED',
+          targetType: 'OWNER_SUBSCRIPTION',
+          targetId: actorUserId,
+        });
+      }
 
       if (sessionId) {
         await deps.authRepos.updateSessionActiveShop(sessionId, created.id);

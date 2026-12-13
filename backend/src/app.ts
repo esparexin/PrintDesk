@@ -3,11 +3,13 @@ import type { Logger } from '@printdesk/server-core';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createSecurityMiddleware } from './middleware/security.js';
+import { createAdminRouter } from './routes/admin.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createHealthRouter } from './routes/health.js';
 import { createOrderRouter, type OrderRateLimitOptions } from './routes/order.routes.js';
 import { createShopRouter } from './routes/shop.routes.js';
 import type { AccountService } from './services/account.service.js';
+import type { AdminService } from './services/admin.service.js';
 import type { AuthService } from './services/auth.service.js';
 import type { OperatorOrderService } from './services/operatorOrder.service.js';
 import type { OrderEventsBroker } from './services/orderEventsBroker.js';
@@ -22,6 +24,7 @@ export interface CreateAppOptions {
   logger?: Logger;
   authService?: AuthService;
   accountService?: AccountService | undefined;
+  adminService?: AdminService | undefined;
   shopService?: ShopService;
   invitationService?: StaffInvitationService | undefined;
   orderService?: OrderService;
@@ -47,6 +50,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.authService) {
     app.use(createAuthRouter(options.authService, options.accountService));
+  }
+  if (options.authService && options.adminService) {
+    app.use(createAdminRouter(options.authService, options.adminService));
   }
   if (options.authService && options.shopService) {
     app.use(createShopRouter(options.authService, options.shopService, options.invitationService));

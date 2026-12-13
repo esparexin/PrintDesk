@@ -8,11 +8,14 @@ import {
 import { createApp } from '../app.js';
 import {
   createAccountService,
+  createAdminService,
   createAuthService,
   createShopService,
   createStaffInvitationService,
 } from '../services/index.js';
 import { invokeApp } from './httpHelper.js';
+import { createInMemoryAdminRepo } from './inMemoryAdminRepo.js';
+import { createInMemorySubscriptionPersistence } from './inMemorySubscriptionRepo.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
 import {
   createInMemoryActivityRepo,
@@ -28,10 +31,9 @@ export interface SentInviteRecord {
   expiresInHours: number;
 }
 
-function harnessAuthConfig(cookieOverrides?: {
-  cookieSecure: boolean;
-  cookieSameSite: 'lax' | 'strict' | 'none';
-}) {
+type CookieOverrides = { cookieSecure: boolean; cookieSameSite: 'lax' | 'strict' | 'none' };
+
+function harnessAuthConfig(cookieOverrides?: CookieOverrides) {
   return {
     sessionSecret: 'test_secret_with_more_than_thirty_two_characters',
     sessionTtlDays: 7,
@@ -48,10 +50,8 @@ export function createHarnessAuthService(input: {
   shopRepos: ReturnType<typeof createInMemoryShopRepo>;
   sentOtps: Array<{ email: string; code: string }>;
   getNowMs: () => number;
-  cookieOverrides?: {
-    cookieSecure: boolean;
-    cookieSameSite: 'lax' | 'strict' | 'none';
-  };
+  isSuperAdminEmail?: (email: string) => boolean;
+  cookieOverrides?: CookieOverrides;
 }) {
   return createAuthService({
     repos: input.repos,
@@ -60,28 +60,45 @@ export function createHarnessAuthService(input: {
       input.sentOtps.push({ email, code });
     },
     config: harnessAuthConfig(input.cookieOverrides),
+    ...(input.isSuperAdminEmail ? { isSuperAdminEmail: input.isSuperAdminEmail } : {}),
     now: () => new Date(input.getNowMs()),
   });
 }
 
-export function createTestHarness(cookieOverrides?: {
-  cookieSecure: boolean;
-  cookieSameSite: 'lax' | 'strict' | 'none';
-}) {
+export function createTestHarness(
+  cookieOverrides?: Partial<CookieOverrides> & { superAdminEmails?: string[] },
+) {
   const store = createInMemoryAuthStore();
-  const shopRepos = createInMemoryShopRepo(store);
+  let nowMs = Date.UTC(2026, 5, 1, 10, 0, 0);
+  const shopRepos = createInMemoryShopRepo(store, () => new Date(nowMs));
   const sentOtps: Array<{ email: string; code: string }> = [];
   const sentInvites: SentInviteRecord[] = [];
   const loggedErrors: unknown[] = [];
-  let nowMs = Date.UTC(2026, 5, 1, 10, 0, 0);
   const invitationRepos = createInMemoryInvitationRepo(store, shopRepos, () => nowMs);
   const activityRepos = createInMemoryActivityRepo(store);
+  const subscriptionPersistence = createInMemorySubscriptionPersistence(
+    store.nextId,
+    () => new Date(nowMs),
+  );
+  const adminRepos = createInMemoryAdminRepo(store, shopRepos.getInternalState);
+  const superAdminSet = new Set(
+    (cookieOverrides?.superAdminEmails ?? []).map((email) => email.trim().toLowerCase()),
+  );
+  const isSuperAdminEmail = (email: string) => superAdminSet.has(email.trim().toLowerCase());
+  const normalizedCookies =
+    cookieOverrides?.cookieSecure !== undefined && cookieOverrides.cookieSameSite !== undefined
+      ? {
+          cookieSecure: cookieOverrides.cookieSecure,
+          cookieSameSite: cookieOverrides.cookieSameSite,
+        }
+      : undefined;
 
-  const stampRecord = <TInput, TRec extends { id: string; createdAt: Date }>(
-    createFn: (input: TInput) => Promise<TRec>,
-    findTarget: (id: string) => { createdAt: Date } | undefined,
-  ) => {
-    return async (input: TInput) => {
+  const stampRecord =
+    <TInput, TRec extends { id: string; createdAt: Date }>(
+      createFn: (input: TInput) => Promise<TRec>,
+      findTarget: (id: string) => { createdAt: Date } | undefined,
+    ) =>
+    async (input: TInput) => {
       const rec = await createFn(input);
       const target = findTarget(rec.id);
       const stamped = new Date(nowMs);
@@ -89,8 +106,6 @@ export function createTestHarness(cookieOverrides?: {
       rec.createdAt = stamped;
       return rec;
     };
-  };
-
   store.authRepos.createOtp = stampRecord(store.authRepos.createOtp.bind(store.authRepos), (id) =>
     store.otps.find((item) => item.id === id),
   );
@@ -103,61 +118,78 @@ export function createTestHarness(cookieOverrides?: {
     (id) => store.sessions.get(id),
   );
 
+  const config = harnessAuthConfig(normalizedCookies);
+  const sendOtpEmail = async ({ email, code }: { email: string; code: string }) => {
+    sentOtps.push({ email, code });
+  };
+  const now = () => new Date(nowMs);
+
   const authService = createHarnessAuthService({
     repos: store.authRepos,
     shopRepos,
     sentOtps,
     getNowMs: () => nowMs,
-    cookieOverrides,
+    isSuperAdminEmail,
+    ...(normalizedCookies ? { cookieOverrides: normalizedCookies } : {}),
   });
 
   const accountService = createAccountService({
     repos: store.authRepos,
     shopRepos,
-    sendOtpEmail: async ({ email, code }) => {
-      sentOtps.push({ email, code });
-    },
-    config: harnessAuthConfig(cookieOverrides),
-    now: () => new Date(nowMs),
+    sendOtpEmail,
+    config,
+    isSuperAdminEmail,
+    now,
   });
 
   const shopService = createShopService({
     shopRepos,
     activityRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos: store.authRepos,
-    now: () => new Date(nowMs),
+    now,
   });
   const invitationService = createStaffInvitationService({
     shopRepos,
     invitationRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos: store.authRepos,
     sendInvitationEmail: async (payload) => {
       sentInvites.push(payload);
     },
-    tokenSecret: harnessAuthConfig(cookieOverrides).sessionSecret,
+    tokenSecret: config.sessionSecret,
     appBaseUrl: 'https://printdesk.test',
-    now: () => new Date(nowMs),
+    now,
   });
+  const adminService = createAdminService({
+    adminRepos,
+    planRepos: subscriptionPersistence.plans,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos: store.authRepos,
+    now,
+  });
+  const noop = () => undefined;
   const app = createApp({
     authService,
     accountService,
+    adminService,
     shopService,
     invitationService,
     logger: {
-      debug: () => undefined,
-      info: () => undefined,
-      warn: () => undefined,
-      error: (_msg, meta) => {
+      debug: noop,
+      info: noop,
+      warn: noop,
+      error: (_m, meta) => {
         loggedErrors.push(meta);
       },
     },
   });
-
   return {
     app,
     sentOtps,
     sentInvites,
     loggedErrors,
+    subscriptionPersistence,
     advanceMs: (ms: number) => {
       nowMs += ms;
     },

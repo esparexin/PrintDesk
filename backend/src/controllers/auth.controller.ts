@@ -64,6 +64,7 @@ export function createAuthController(authService: AuthService, accountService?: 
         activeShopId: context.activeShopId,
         memberships: context.memberships,
         csrfToken: context.csrfToken,
+        isSuperAdmin: context.isSuperAdmin ?? false,
       });
     }),
 

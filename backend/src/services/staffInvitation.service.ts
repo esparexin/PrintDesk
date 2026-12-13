@@ -21,6 +21,7 @@ import type {
   StaffInvitationRepositories,
 } from '../repositories/interfaces.js';
 import { hashInviteToken, requireOwnedShop, toInvitationDto } from './shopAuthz.js';
+import { assertOwnerCanAddStaff, type SubscriptionGateRepo } from './subscriptionGate.js';
 
 export type SendInvitationEmailFn = (input: {
   email: string;
@@ -33,6 +34,7 @@ export type SendInvitationEmailFn = (input: {
 export interface StaffInvitationServiceDeps {
   shopRepos: ShopRepositories;
   invitationRepos: StaffInvitationRepositories;
+  subscriptionRepos?: SubscriptionGateRepo;
   authRepos: Pick<
     AuthRepositories,
     'findUserById' | 'findUserByEmail' | 'updateSessionActiveShop' | 'recordAudit'
@@ -130,6 +132,7 @@ export function createStaffInvitationService(
       if (await deps.invitationRepos.findPendingByShopAndEmail(shopId, input.email, currentTime)) {
         throw createConflictError('A pending invitation already exists for this email');
       }
+      await assertOwnerCanAddStaff(deps, shop, currentTime, true);
 
       const rawToken = generateOpaqueToken(32);
       const expiresAt = new Date(
@@ -214,6 +217,7 @@ export function createStaffInvitationService(
       if (existing?.role !== 'OWNER' && !canInviteOrPromoteRole(finalRole)) {
         throw createConflictError('Additional OWNER invitations can no longer be accepted in V1');
       }
+      if (!existing?.isActive) await assertOwnerCanAddStaff(deps, shop, currentTime, false);
       if (!(await deps.invitationRepos.consumeAtomically(inv.id, user.id, currentTime))) {
         throw createConflictError('Invitation is no longer available');
       }
