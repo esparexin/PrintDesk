@@ -6,8 +6,8 @@ import { PUBLIC_ROUTE_REGISTRY } from '../lib/seo/routes';
 export default function NotFoundPage() {
   return (
     <MarketingShell>
-      <div className="mx-auto max-w-lg py-8">
-        <Panel className="flex flex-col gap-4 p-6 sm:p-8">
+      <div className="mx-auto w-full max-w-lg px-4 py-8 sm:px-6 sm:py-12">
+        <Panel padding="lg" className="flex flex-col gap-4">
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
             Page not found
           </h1>

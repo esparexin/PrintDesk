@@ -1,4 +1,4 @@
-type BannerTone = 'info' | 'success' | 'error';
+type BannerTone = 'info' | 'success' | 'warning' | 'error';
 
 export interface StatusBannerProps {
   tone: BannerTone;
@@ -9,6 +9,8 @@ const TONE_CLASSES: Record<BannerTone, string> = {
   info: 'border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[var(--color-text-secondary)]',
   success:
     'border-[var(--color-success-border)] bg-[var(--color-success-bg)] text-[var(--color-success)]',
+  warning:
+    'border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] text-[var(--color-warning)]',
   error:
     'border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] text-[var(--color-danger)]',
 };

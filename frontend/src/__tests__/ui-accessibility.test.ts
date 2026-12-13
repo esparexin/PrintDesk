@@ -8,9 +8,12 @@ import { ShopQrCard } from '../components/shop/ShopQrCard';
 import { ShopSettingsPanel } from '../components/shop/ShopSettingsPanel';
 import { ShopSwitcher } from '../components/shop/ShopSwitcher';
 import { AppShell } from '../components/ui/AppShell';
+import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { FormField } from '../components/ui/FormField';
+import { Panel } from '../components/ui/Panel';
 import { SelectField } from '../components/ui/SelectField';
+import { StatusBanner } from '../components/ui/StatusBanner';
 import { BRANDING_ASSETS } from '../lib/branding';
 import { ROOT_LAYOUT_METADATA } from '../lib/seo/metadata';
 
@@ -212,5 +215,36 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
     );
     expect(switcherHtml.match(/Sunrise Print/g)).toHaveLength(1);
     expect(switcherHtml).not.toContain('Register another shop');
+
+    const smButtonHtml = renderToStaticMarkup(createElement(Button, { size: 'sm' }, 'Compact'));
+    expect(smButtonHtml).toContain('px-2.5');
+    expect(smButtonHtml).not.toContain('px-4');
+
+    const wideShellHtml = renderToStaticMarkup(
+      createElement(AppShell, { contentWidth: 'wide' }, 'Wide'),
+    );
+    expect(wideShellHtml).toContain('max-w-7xl');
+    expect(wideShellHtml).not.toContain('max-w-6xl');
+
+    const panelNoneHtml = renderToStaticMarkup(createElement(Panel, { padding: 'none' }, 'Flat'));
+    expect(panelNoneHtml).toContain('p-0');
+    expect(panelNoneHtml).not.toContain('p-5');
+
+    const warnHtml = renderToStaticMarkup(
+      createElement(StatusBanner, { tone: 'warning', message: 'Low' }),
+    );
+    expect(warnHtml).toContain('--color-warning');
+
+    const errSelectHtml = renderToStaticMarkup(
+      createElement(SelectField, {
+        id: 'sel-err',
+        label: 'Type',
+        labelHidden: true,
+        error: 'Required',
+        options: [{ value: 'a', label: 'A' }],
+      }),
+    );
+    expect(errSelectHtml).toContain('sr-only');
+    expect(errSelectHtml).toContain('aria-invalid="true"');
   });
 });

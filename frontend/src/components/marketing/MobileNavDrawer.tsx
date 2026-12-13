@@ -50,7 +50,8 @@ export function MobileNavDrawer({ authenticated }: MobileNavDrawerProps) {
       <LinkButton
         href={authenticated ? AUTH_NAV_ROUTES.dashboard : AUTH_NAV_ROUTES.register}
         variant="primary"
-        className="px-2.5 text-xs sm:hidden"
+        size="sm"
+        className="shrink-0 sm:hidden"
       >
         {authenticated ? 'Dashboard' : 'Register Free'}
       </LinkButton>
@@ -58,11 +59,12 @@ export function MobileNavDrawer({ authenticated }: MobileNavDrawerProps) {
       <Button
         ref={triggerRef}
         variant="secondary"
+        size="sm"
         aria-expanded={open}
         aria-controls="mobile-marketing-nav"
         aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
         onClick={() => setOpen((prev) => !prev)}
-        className="px-3"
+        className="min-w-11 shrink-0"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none">
           <path
@@ -78,7 +80,7 @@ export function MobileNavDrawer({ authenticated }: MobileNavDrawerProps) {
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex justify-end bg-[#101828]/45"
+            className="fixed inset-0 z-50 flex justify-end bg-[var(--color-backdrop)]"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeDrawer();
             }}
@@ -86,7 +88,7 @@ export function MobileNavDrawer({ authenticated }: MobileNavDrawerProps) {
             <nav
               id="mobile-marketing-nav"
               aria-label="Mobile navigation"
-              className="flex h-dvh w-[min(100%,20rem)] flex-col overflow-y-auto border-l border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5"
+              className="flex h-dvh w-[min(100%,20rem)] flex-col overflow-y-auto border-l border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-md)]"
             >
               <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] pb-3">
                 <span className="text-sm font-semibold text-[var(--color-text-primary)]">Menu</span>

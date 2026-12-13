@@ -4,6 +4,7 @@ import { SITE_CONFIG } from '../../lib/seo/config';
 export interface BrandAttributionFooterProps {
   variant: BrandFooterVariant;
   asBar?: boolean | undefined;
+  contentWidth?: 'standard' | 'wide' | undefined;
 }
 
 const CONTAINER_PADDING: Record<BrandFooterVariant, string> = {
@@ -16,14 +17,19 @@ const CONTAINER_PADDING: Record<BrandFooterVariant, string> = {
  * Single authoritative attribution strip rendered across marketing, customer, and workspace UIs.
  * Never embeds telemetry, extra requests, sticky overlays, or private Referer URL leakage.
  */
-export function BrandAttributionFooter({ variant, asBar = false }: BrandAttributionFooterProps) {
+export function BrandAttributionFooter({
+  variant,
+  asBar = false,
+  contentWidth = 'standard',
+}: BrandAttributionFooterProps) {
   const Wrapper = asBar ? 'div' : 'footer';
+  const maxWidthClass = contentWidth === 'wide' ? 'max-w-7xl' : 'max-w-6xl';
 
   return (
     <Wrapper className="border-t border-[var(--color-border-subtle)] bg-[var(--color-canvas)] print:hidden">
       <div
         data-brand-footer={variant}
-        className={`mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs text-[var(--color-text-secondary)] sm:justify-between ${CONTAINER_PADDING[variant]}`}
+        className={`mx-auto flex w-full ${maxWidthClass} flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs text-[var(--color-text-secondary)] sm:justify-between ${CONTAINER_PADDING[variant]}`}
       >
         <span>
           {BRANDING_ATTRIBUTION.productName}

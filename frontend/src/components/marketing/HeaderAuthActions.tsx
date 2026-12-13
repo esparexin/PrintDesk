@@ -21,10 +21,10 @@ export function HeaderAuthActions({ authenticated }: HeaderAuthActionsProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <LinkButton href={AUTH_NAV_ROUTES.login} variant="secondary" className="px-3.5 text-sm">
+      <LinkButton href={AUTH_NAV_ROUTES.login} variant="secondary">
         Login
       </LinkButton>
-      <LinkButton href={AUTH_NAV_ROUTES.register} variant="primary" className="px-3.5 text-sm">
+      <LinkButton href={AUTH_NAV_ROUTES.register} variant="primary">
         Register Free
       </LinkButton>
     </div>

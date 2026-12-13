@@ -58,27 +58,27 @@ export function SavedLayoutsSection({
               <div className="flex gap-1.5">
                 <Button
                   variant="secondary"
+                  size="sm"
                   disabled={busy}
                   onClick={() => void loadLayoutDetail(layout.id).then((d) => d && onEditLayout(d))}
-                  className="min-h-9 px-2.5 text-xs"
                 >
                   Open
                 </Button>
                 <Button
                   variant="secondary"
+                  size="sm"
                   disabled={busy}
                   onClick={() =>
                     void togglePrintStatus(layout.id, isPrinted ? 'PENDING_PRINT' : 'PRINTED')
                   }
-                  className="min-h-9 px-2.5 text-xs"
                 >
                   {isPrinted ? 'Mark Pending' : 'Mark Printed'}
                 </Button>
                 <Button
                   variant="danger"
+                  size="sm"
                   disabled={busy}
                   onClick={() => void removeLayout(layout.id)}
-                  className="min-h-9 px-2.5 text-xs"
                 >
                   Delete
                 </Button>
