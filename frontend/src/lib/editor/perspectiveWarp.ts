@@ -1,0 +1,82 @@
+import type { PerspectiveQuad } from '@printdesk/contracts';
+
+function drawPerspectiveTriangle(
+  ctx: CanvasRenderingContext2D,
+  src: HTMLCanvasElement,
+  s: [number, number, number, number, number, number],
+  d: [number, number, number, number, number, number],
+): void {
+  const denom = (s[0] - s[4]) * (s[3] - s[5]) - (s[2] - s[4]) * (s[1] - s[5]);
+  if (Math.abs(denom) < 1e-6) return;
+  const m11 = ((d[0] - d[4]) * (s[3] - s[5]) - (d[2] - d[4]) * (s[1] - s[5])) / denom;
+  const m12 = ((d[1] - d[5]) * (s[3] - s[5]) - (d[3] - d[5]) * (s[1] - s[5])) / denom;
+  const m21 = ((d[2] - d[4]) * (s[0] - s[4]) - (d[0] - d[4]) * (s[2] - s[4])) / denom;
+  const m22 = ((d[3] - d[5]) * (s[0] - s[4]) - (d[1] - d[5]) * (s[2] - s[4])) / denom;
+  const dx = d[4] - m11 * s[4] - m21 * s[5];
+  const dy = d[5] - m12 * s[4] - m22 * s[5];
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(d[0], d[1]);
+  ctx.lineTo(d[2], d[3]);
+  ctx.lineTo(d[4], d[5]);
+  ctx.closePath();
+  ctx.clip();
+  ctx.transform(m11, m12, m21, m22, dx, dy);
+  ctx.drawImage(src, 0, 0);
+  ctx.restore();
+}
+
+/** Applies bilinear 4-corner quad warp over a subdivided 6x6 mesh preserving crisp edges. */
+export function drawPerspectiveWarpedCanvas(
+  ctx: CanvasRenderingContext2D,
+  src: HTMLCanvasElement,
+  quad: PerspectiveQuad,
+  outW: number,
+  outH: number,
+): void {
+  const steps = 6;
+  const bilerp = (u: number, v: number) => ({
+    x:
+      ((1 - u) * (1 - v) * quad.tl.x +
+        u * (1 - v) * quad.tr.x +
+        u * v * quad.br.x +
+        (1 - u) * v * quad.bl.x) *
+      outW,
+    y:
+      ((1 - u) * (1 - v) * quad.tl.y +
+        u * (1 - v) * quad.tr.y +
+        u * v * quad.br.y +
+        (1 - u) * v * quad.bl.y) *
+      outH,
+  });
+
+  for (let row = 0; row < steps; row += 1) {
+    const v0 = row / steps;
+    const v1 = (row + 1) / steps;
+    for (let col = 0; col < steps; col += 1) {
+      const u0 = col / steps;
+      const u1 = (col + 1) / steps;
+      const sx0 = u0 * src.width;
+      const sx1 = u1 * src.width;
+      const sy0 = v0 * src.height;
+      const sy1 = v1 * src.height;
+      const p00 = bilerp(u0, v0);
+      const p10 = bilerp(u1, v0);
+      const p11 = bilerp(u1, v1);
+      const p01 = bilerp(u0, v1);
+      drawPerspectiveTriangle(
+        ctx,
+        src,
+        [sx0, sy0, sx1, sy0, sx1, sy1],
+        [p00.x, p00.y, p10.x, p10.y, p11.x, p11.y],
+      );
+      drawPerspectiveTriangle(
+        ctx,
+        src,
+        [sx0, sy0, sx1, sy1, sx0, sy1],
+        [p00.x, p00.y, p11.x, p11.y, p01.x, p01.y],
+      );
+    }
+  }
+}

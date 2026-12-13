@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@printdesk/contracts": "*",
+    "@printdesk/editor-core": "*",
+    "@printdesk/print-engine": "*",
     "next": "16.5.1",
     "qrcode": "1.5.4",
     "react": "19.3.1",

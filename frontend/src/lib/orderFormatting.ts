@@ -65,6 +65,18 @@ export function canPreviewFileThumbnail(mimeType: SupportedUploadMimeType): bool
   return PREVIEWABLE_IMAGE_MIMES.has(mimeType);
 }
 
+/** Returns CLEAN customer image files matching optional selectedFileIds (or all CLEAN images). */
+export function selectEditableOrderImages<
+  T extends { id: string; scanStatus: string; mimeType: string },
+>(files: readonly T[], selectedIds?: readonly string[]): T[] {
+  return files.filter(
+    (f) =>
+      f.scanStatus === 'CLEAN' &&
+      f.mimeType !== 'application/pdf' &&
+      (!selectedIds || selectedIds.includes(f.id)),
+  );
+}
+
 /**
  * Resolves a supported MIME type from browser metadata or the authoritative filename extension map.
  */
