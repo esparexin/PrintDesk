@@ -75,6 +75,7 @@ export type MembershipSummaryDto = z.infer<typeof MembershipSummaryDtoSchema>;
 export const AuthSessionResponseSchema = z.object({
   authenticated: z.boolean(),
   user: AuthUserDtoSchema.nullable(),
+  isSuperAdmin: z.boolean().optional(),
   activeShopId: z.string().min(1).nullable(),
   memberships: z.array(MembershipSummaryDtoSchema),
   csrfToken: z.string().min(1).nullable(),

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { OTP_POLICY } from '@printdesk/contracts';
 import type { z } from 'zod';
 import {
+  AdminEnvSchema,
   AuthEnvSchema,
   BackendEnvSchema,
   configError,
@@ -173,3 +174,18 @@ export function parseAuthEnv(raw: NodeJS.ProcessEnv = process.env) {
   };
 }
 export type AuthEnv = ReturnType<typeof parseAuthEnv>;
+
+export function parseAdminEnv(raw: NodeJS.ProcessEnv = process.env) {
+  const n = normalizeOptionalFields(raw, ['SUPER_ADMIN_EMAILS']);
+  const p = parseSchema(
+    AdminEnvSchema,
+    { SUPER_ADMIN_EMAILS: n['SUPER_ADMIN_EMAILS'] ?? '' },
+    'admin',
+  );
+  const set = new Set(p.SUPER_ADMIN_EMAILS);
+  return {
+    superAdminEmails: p.SUPER_ADMIN_EMAILS as readonly string[],
+    isSuperAdminEmail: (email: string) => set.has(email.trim().toLowerCase()),
+  };
+}
+export type AdminEnv = ReturnType<typeof parseAdminEnv>;
