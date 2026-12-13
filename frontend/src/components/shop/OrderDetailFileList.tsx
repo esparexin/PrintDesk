@@ -101,6 +101,7 @@ export function OrderDetailFileList({
                     width={40}
                     height={40}
                     unoptimized
+                    crossOrigin="use-credentials"
                     className="h-10 w-10 shrink-0 rounded border border-[var(--color-border-subtle)] object-cover"
                   />
                 ) : (

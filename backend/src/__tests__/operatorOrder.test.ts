@@ -135,6 +135,7 @@ describe('Phase 07 operator order queue, status workflow, SSE broker, and file s
     });
     expect(streamF1.status).toBe(200);
     expect(streamF1.headers['cache-control']).toContain('no-store');
+    expect(streamF1.headers['cross-origin-resource-policy']).toBe('same-site');
     expect(streamF1.headers['x-content-type-options']).toBe('nosniff');
     expect(streamF1.rawBody().toString('utf8')).toBe('JPEGDATA01');
 
