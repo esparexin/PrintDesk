@@ -1,5 +1,7 @@
+import { createConflictError } from '@printdesk/server-core';
 import type {
   AuthRepositories,
+  EmailChangeChallengeRecord,
   OtpRecord,
   SessionRecord,
   UserRecord,
@@ -9,6 +11,7 @@ export interface InMemoryAuthStore {
   authRepos: AuthRepositories;
   users: Map<string, UserRecord>;
   otps: OtpRecord[];
+  emailChanges: EmailChangeChallengeRecord[];
   sessions: Map<string, SessionRecord>;
   audits: Array<{ action: string; shopId?: string | null; actorUserId?: string | null }>;
   nextId: (prefix: string) => string;
@@ -19,18 +22,25 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
   const nextId = (prefix: string) => `${prefix}_${seq++}`;
   const users = new Map<string, UserRecord>();
   const otps: OtpRecord[] = [];
+  const emailChanges: EmailChangeChallengeRecord[] = [];
   const sessions = new Map<string, SessionRecord>();
   const audits: Array<{ action: string; shopId?: string | null; actorUserId?: string | null }> = [];
 
+  const findUserNormalized = (email: string): UserRecord | null => {
+    const normalized = email.trim().toLowerCase();
+    for (const user of users.values()) {
+      if (user.email === normalized) return user;
+    }
+    return null;
+  };
+
   const authRepos: AuthRepositories = {
     async findOrCreateUserByEmail(email) {
-      const normalized = email.trim().toLowerCase();
-      for (const user of users.values()) {
-        if (user.email === normalized) return user;
-      }
+      const existing = findUserNormalized(email);
+      if (existing) return existing;
       const created: UserRecord = {
         id: nextId('user'),
-        email: normalized,
+        email: email.trim().toLowerCase(),
         name: null,
         isActive: true,
       };
@@ -38,7 +48,34 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       return created;
     },
 
-    findUserById: async (userId) => users.get(userId) ?? null,
+    findUserById: async (userId) => {
+      const target = users.get(userId);
+      return target ? { ...target } : null;
+    },
+    findUserByEmail: async (email) => {
+      const target = findUserNormalized(email);
+      return target ? { ...target } : null;
+    },
+
+    async updateUserName(userId, name) {
+      const target = users.get(userId);
+      if (!target) return null;
+      target.name = name;
+      return { ...target };
+    },
+
+    async updateUserEmail(userId, email) {
+      const normalized = email.trim().toLowerCase();
+      for (const other of users.values()) {
+        if (other.id !== userId && other.email === normalized) {
+          throw createConflictError('An account with this email already exists');
+        }
+      }
+      const target = users.get(userId);
+      if (!target) return null;
+      target.email = normalized;
+      return { ...target };
+    },
 
     async findLatestOtpByEmail(email) {
       const normalized = email.trim().toLowerCase();
@@ -75,6 +112,44 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       return target.attempts;
     },
 
+    async findLatestEmailChangeByUser(userId) {
+      const rows = emailChanges.filter((c) => c.userId === userId);
+      return rows.length > 0 ? (rows[rows.length - 1] ?? null) : null;
+    },
+
+    async createEmailChangeChallenge(input) {
+      const rec: EmailChangeChallengeRecord = {
+        id: nextId('echg'),
+        ...input,
+        attempts: 0,
+        consumedAt: null,
+        createdAt: new Date(),
+      };
+      emailChanges.push(rec);
+      return rec;
+    },
+
+    async incrementEmailChangeAttempts(id) {
+      const target = emailChanges.find((c) => c.id === id);
+      if (!target) return 0;
+      target.attempts += 1;
+      return target.attempts;
+    },
+
+    async consumeEmailChangeAtomically(id, now) {
+      const target = emailChanges.find((c) => c.id === id);
+      if (
+        !target ||
+        target.consumedAt !== null ||
+        target.expiresAt <= now ||
+        target.attempts >= target.maxAttempts
+      ) {
+        return false;
+      }
+      target.consumedAt = now;
+      return true;
+    },
+
     async createSession(input) {
       const record: SessionRecord = {
         id: nextId('sess'),
@@ -84,6 +159,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
         activeShopId: input.activeShopId,
         expiresAt: input.expiresAt,
         revokedAt: null,
+        createdAt: new Date(),
       };
       sessions.set(record.id, record);
       return record;
@@ -115,6 +191,30 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       }
     },
 
+    async listActiveSessionsForUser(userId, now) {
+      return [...sessions.values()]
+        .filter((s) => s.userId === userId && s.revokedAt === null && s.expiresAt > now)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    },
+
+    async revokeSessionByIdForUser(userId, sessionId, now) {
+      const target = sessions.get(sessionId);
+      if (!target || target.userId !== userId || target.revokedAt !== null) return false;
+      target.revokedAt = now;
+      return true;
+    },
+
+    async revokeOtherSessionsForUser(userId, keepSessionId, now) {
+      let count = 0;
+      for (const s of sessions.values()) {
+        if (s.userId === userId && s.id !== keepSessionId && s.revokedAt === null) {
+          s.revokedAt = now;
+          count += 1;
+        }
+      }
+      return count;
+    },
+
     async revokeAllSessionsForUser(userId, now) {
       for (const session of sessions.values()) {
         if (session.userId === userId && session.revokedAt === null) {
@@ -128,5 +228,5 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
     },
   };
 
-  return { authRepos, users, otps, sessions, audits, nextId };
+  return { authRepos, users, otps, emailChanges, sessions, audits, nextId };
 }

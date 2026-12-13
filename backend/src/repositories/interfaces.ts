@@ -18,6 +18,20 @@ export interface OtpRecord {
   createdAt: Date;
 }
 
+export interface EmailChangeChallengeRecord {
+  id: string;
+  userId: string;
+  currentEmail: string;
+  newEmail: string;
+  currentCodeHash: string;
+  newCodeHash: string;
+  attempts: number;
+  maxAttempts: number;
+  expiresAt: Date;
+  consumedAt: Date | null;
+  createdAt: Date;
+}
+
 export interface SessionRecord {
   id: string;
   userId: string;
@@ -26,6 +40,7 @@ export interface SessionRecord {
   activeShopId: string | null;
   expiresAt: Date;
   revokedAt: Date | null;
+  createdAt: Date;
 }
 
 export interface ShopRecord {
@@ -47,6 +62,9 @@ export interface MembershipRecord {
 export interface AuthRepositories {
   findOrCreateUserByEmail(email: string): Promise<UserRecord>;
   findUserById(userId: string): Promise<UserRecord | null>;
+  findUserByEmail(email: string): Promise<UserRecord | null>;
+  updateUserName(userId: string, name: string): Promise<UserRecord | null>;
+  updateUserEmail(userId: string, email: string): Promise<UserRecord | null>;
   findLatestOtpByEmail(email: string): Promise<OtpRecord | null>;
   createOtp(input: {
     email: string;
@@ -56,6 +74,18 @@ export interface AuthRepositories {
   }): Promise<OtpRecord>;
   consumeOtpAtomically(id: string, now: Date): Promise<boolean>;
   incrementOtpAttempts(id: string): Promise<number>;
+  findLatestEmailChangeByUser(userId: string): Promise<EmailChangeChallengeRecord | null>;
+  createEmailChangeChallenge(input: {
+    userId: string;
+    currentEmail: string;
+    newEmail: string;
+    currentCodeHash: string;
+    newCodeHash: string;
+    maxAttempts: number;
+    expiresAt: Date;
+  }): Promise<EmailChangeChallengeRecord>;
+  incrementEmailChangeAttempts(id: string): Promise<number>;
+  consumeEmailChangeAtomically(id: string, now: Date): Promise<boolean>;
   createSession(input: {
     userId: string;
     tokenHash: string;
@@ -64,8 +94,11 @@ export interface AuthRepositories {
     expiresAt: Date;
   }): Promise<SessionRecord>;
   findActiveSessionByTokenHash(tokenHash: string, now: Date): Promise<SessionRecord | null>;
+  listActiveSessionsForUser(userId: string, now: Date): Promise<SessionRecord[]>;
   updateSessionActiveShop(sessionId: string, shopId: string | null): Promise<void>;
   revokeSessionByTokenHash(tokenHash: string, now: Date): Promise<void>;
+  revokeSessionByIdForUser(userId: string, sessionId: string, now: Date): Promise<boolean>;
+  revokeOtherSessionsForUser(userId: string, keepSessionId: string, now: Date): Promise<number>;
   revokeAllSessionsForUser(userId: string, now: Date): Promise<void>;
   recordAudit(input: {
     shopId?: string | null;

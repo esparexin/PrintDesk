@@ -1,10 +1,25 @@
 import { expect } from 'vitest';
 import { AUTH_ROUTES, type AuthSessionResponse } from '@printdesk/contracts';
 import { createApp } from '../app.js';
-import { createAuthService, createShopService } from '../services/index.js';
+import { createAccountService, createAuthService, createShopService } from '../services/index.js';
 import { invokeApp } from './httpHelper.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
+
+function harnessAuthConfig(cookieOverrides?: {
+  cookieSecure: boolean;
+  cookieSameSite: 'lax' | 'strict' | 'none';
+}) {
+  return {
+    sessionSecret: 'test_secret_with_more_than_thirty_two_characters',
+    sessionTtlDays: 7,
+    otpExpiryMinutes: 10,
+    otpMaxAttempts: 5,
+    otpResendCooldownSeconds: 60,
+    cookieSecure: cookieOverrides?.cookieSecure ?? false,
+    cookieSameSite: cookieOverrides?.cookieSameSite ?? 'lax',
+  };
+}
 
 export function createHarnessAuthService(input: {
   repos: ReturnType<typeof createInMemoryAuthStore>['authRepos'];
@@ -22,15 +37,7 @@ export function createHarnessAuthService(input: {
     sendOtpEmail: async ({ email, code }) => {
       input.sentOtps.push({ email, code });
     },
-    config: {
-      sessionSecret: 'test_secret_with_more_than_thirty_two_characters',
-      sessionTtlDays: 7,
-      otpExpiryMinutes: 10,
-      otpMaxAttempts: 5,
-      otpResendCooldownSeconds: 60,
-      cookieSecure: input.cookieOverrides?.cookieSecure ?? false,
-      cookieSameSite: input.cookieOverrides?.cookieSameSite ?? 'lax',
-    },
+    config: harnessAuthConfig(input.cookieOverrides),
     now: () => new Date(input.getNowMs()),
   });
 }
@@ -45,14 +52,31 @@ export function createTestHarness(cookieOverrides?: {
   const loggedErrors: unknown[] = [];
   let nowMs = Date.UTC(2026, 5, 1, 10, 0, 0);
 
-  const origCreateOtp = store.authRepos.createOtp.bind(store.authRepos);
-  store.authRepos.createOtp = async (input) => {
-    const rec = await origCreateOtp(input);
-    const target = store.otps.find((item) => item.id === rec.id);
-    if (target) target.createdAt = new Date(nowMs);
-    rec.createdAt = new Date(nowMs);
-    return rec;
+  const stampRecord = <TInput, TRec extends { id: string; createdAt: Date }>(
+    createFn: (input: TInput) => Promise<TRec>,
+    findTarget: (id: string) => { createdAt: Date } | undefined,
+  ) => {
+    return async (input: TInput) => {
+      const rec = await createFn(input);
+      const target = findTarget(rec.id);
+      const stamped = new Date(nowMs);
+      if (target) target.createdAt = stamped;
+      rec.createdAt = stamped;
+      return rec;
+    };
   };
+
+  store.authRepos.createOtp = stampRecord(store.authRepos.createOtp.bind(store.authRepos), (id) =>
+    store.otps.find((item) => item.id === id),
+  );
+  store.authRepos.createEmailChangeChallenge = stampRecord(
+    store.authRepos.createEmailChangeChallenge.bind(store.authRepos),
+    (id) => store.emailChanges.find((item) => item.id === id),
+  );
+  store.authRepos.createSession = stampRecord(
+    store.authRepos.createSession.bind(store.authRepos),
+    (id) => store.sessions.get(id),
+  );
 
   const authService = createHarnessAuthService({
     repos: store.authRepos,
@@ -62,9 +86,20 @@ export function createTestHarness(cookieOverrides?: {
     cookieOverrides,
   });
 
+  const accountService = createAccountService({
+    repos: store.authRepos,
+    shopRepos,
+    sendOtpEmail: async ({ email, code }) => {
+      sentOtps.push({ email, code });
+    },
+    config: harnessAuthConfig(cookieOverrides),
+    now: () => new Date(nowMs),
+  });
+
   const shopService = createShopService({ shopRepos, authRepos: store.authRepos });
   const app = createApp({
     authService,
+    accountService,
     shopService,
     logger: {
       debug: () => undefined,

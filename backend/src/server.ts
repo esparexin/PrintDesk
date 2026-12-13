@@ -18,12 +18,14 @@ import {
 import { createApp } from './app.js';
 import { createMongoAuthRepositories, createMongoShopRepositories } from './repositories/index.js';
 import {
+  createAccountService,
   createAuthService,
   createOperatorOrderService,
   createOrderEventsBroker,
   createOrderService,
   createSavedLayoutService,
   createShopService,
+  type AccountService,
   type AuthService,
   type OperatorOrderService,
   type OrderEventsBroker,
@@ -41,6 +43,7 @@ export interface RunningBackendServer {
 export interface BackendServerDeps {
   mongoLifecycle?: MongoLifecycle;
   authService?: AuthService;
+  accountService?: AccountService;
   shopService?: ShopService;
   orderService?: OrderService;
   operatorOrderService?: OperatorOrderService;
@@ -53,6 +56,7 @@ function createProductionServices(
   rawEnv?: NodeJS.ProcessEnv,
 ): {
   authService: AuthService;
+  accountService: AccountService;
   shopService: ShopService;
   orderService: OrderService;
   operatorOrderService: OperatorOrderService;
@@ -67,15 +71,32 @@ function createProductionServices(
   const storage = env.customerUploadsEnabled ? createS3StorageAdapter(parseS3Env(rawEnv)) : null;
   const orderEventsBroker = createOrderEventsBroker({ orders: orderPersistence.orders });
 
+  const sendOtpEmail = async ({
+    email,
+    code,
+    expiryMinutes,
+  }: {
+    email: string;
+    code: string;
+    expiryMinutes: number;
+  }) => {
+    await msg91Client.sendTemplateEmail({
+      toEmail: email,
+      variables: { otp: code, expiryMinutes: String(expiryMinutes) },
+    });
+  };
+
   const authService = createAuthService({
     repos: authRepos,
     shopRepos,
-    sendOtpEmail: async ({ email, code, expiryMinutes }) => {
-      await msg91Client.sendTemplateEmail({
-        toEmail: email,
-        variables: { otp: code, expiryMinutes: String(expiryMinutes) },
-      });
-    },
+    sendOtpEmail,
+    config: authEnv,
+  });
+
+  const accountService = createAccountService({
+    repos: authRepos,
+    shopRepos,
+    sendOtpEmail,
     config: authEnv,
   });
 
@@ -99,6 +120,7 @@ function createProductionServices(
   });
   return {
     authService,
+    accountService,
     shopService,
     orderService,
     operatorOrderService,
@@ -124,6 +146,7 @@ export async function startBackendServer(
     resolvedDeps.authService && resolvedDeps.shopService && resolvedDeps.orderService
       ? {
           authService: resolvedDeps.authService,
+          accountService: resolvedDeps.accountService,
           shopService: resolvedDeps.shopService,
           orderService: resolvedDeps.orderService,
           operatorOrderService: resolvedDeps.operatorOrderService,

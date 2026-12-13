@@ -73,6 +73,48 @@ function deriveCsrfToken(sessionTokenHash: string, secret: string): string {
   return hashWithSecret(sessionTokenHash, secret);
 }
 
+/** Issues a new server-managed session + CSRF token pair and builds the AuthSessionResponse. */
+export async function issueAuthenticatedSession(input: {
+  repos: AuthRepositories;
+  shopRepos: Pick<ShopRepositories, 'listMembershipsForUser'>;
+  config: AuthServiceConfig;
+  now: Date;
+  user: { id: string; email: string; name: string | null };
+  preferredShopId?: string | null;
+}): Promise<{ session: SessionRecord; sessionToken: string; response: AuthSessionResponse }> {
+  const memberships = await input.shopRepos.listMembershipsForUser(input.user.id);
+  const hasPreferred = input.preferredShopId
+    ? memberships.some((m) => m.shopId === input.preferredShopId)
+    : false;
+  const activeShopId = hasPreferred
+    ? (input.preferredShopId ?? null)
+    : (memberships[0]?.shopId ?? null);
+  const sessionToken = generateOpaqueToken(32);
+  const tokenHash = hashOpaqueToken(sessionToken);
+  const csrfToken = deriveCsrfToken(tokenHash, input.config.sessionSecret);
+  const expiresAt = new Date(input.now.getTime() + input.config.sessionTtlDays * 86_400_000);
+
+  const session = await input.repos.createSession({
+    userId: input.user.id,
+    tokenHash,
+    csrfTokenHash: hashOpaqueToken(csrfToken),
+    activeShopId,
+    expiresAt,
+  });
+
+  return {
+    session,
+    sessionToken,
+    response: {
+      authenticated: true,
+      user: { id: input.user.id, email: input.user.email, name: input.user.name },
+      activeShopId,
+      memberships,
+      csrfToken,
+    },
+  };
+}
+
 /**
  * Creates the centralized session, CSRF, and shop-selection lifecycle service.
  */
@@ -110,39 +152,23 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         throw createForbiddenError('User account is disabled');
       }
 
-      const memberships = await deps.shopRepos.listMembershipsForUser(user.id);
-      const activeShopId = memberships[0]?.shopId ?? null;
-      const sessionToken = generateOpaqueToken(32);
-      const tokenHash = hashOpaqueToken(sessionToken);
-      const csrfToken = deriveCsrfToken(tokenHash, deps.config.sessionSecret);
-      const expiresAt = new Date(currentTime.getTime() + deps.config.sessionTtlDays * 86_400_000);
-
-      const session = await deps.repos.createSession({
-        userId: user.id,
-        tokenHash,
-        csrfTokenHash: hashOpaqueToken(csrfToken),
-        activeShopId,
-        expiresAt,
+      const { session, sessionToken, response } = await issueAuthenticatedSession({
+        repos: deps.repos,
+        shopRepos: deps.shopRepos,
+        config: deps.config,
+        now: currentTime,
+        user,
       });
 
       await deps.repos.recordAudit({
-        shopId: activeShopId,
+        shopId: response.activeShopId,
         actorUserId: user.id,
         action: 'AUTH_OTP_VERIFIED',
         targetType: 'SESSION',
         targetId: session.id,
       });
 
-      return {
-        sessionToken,
-        response: {
-          authenticated: true,
-          user: { id: user.id, email: user.email, name: user.name },
-          activeShopId,
-          memberships,
-          csrfToken,
-        },
-      };
+      return { sessionToken, response };
     },
 
     async resolveSession(sessionToken) {
