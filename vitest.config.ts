@@ -7,6 +7,7 @@ export default defineConfig({
       'frontend/src/__tests__/**/*.test.ts',
       'backend/src/__tests__/**/*.test.ts',
       'worker/src/__tests__/**/*.test.ts',
+      'scripts/**/*.test.ts',
     ],
   },
 });

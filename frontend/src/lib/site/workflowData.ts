@@ -2,14 +2,14 @@ export interface WorkflowStep {
   number: number;
   title: string;
   description: string;
-  statusLabel: 'Core module' | 'Upcoming';
+  statusLabel: 'Shop setup' | 'Counter workflow';
   detail: string;
 }
 
 export interface PrivacyControlItem {
   title: string;
   description: string;
-  status: 'Core architecture' | 'Planned with uploads';
+  status: 'Core architecture' | 'Built-in protection';
 }
 
 export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
@@ -18,7 +18,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     title: 'Scan the shop QR code',
     description:
       'Customers scan your counter QR poster with their phone camera to open your verified shop page directly in their mobile browser.',
-    statusLabel: 'Core module',
+    statusLabel: 'Shop setup',
     detail:
       'Every registered shop receives a permanent counter QR link that stays valid even if you rename your shop.',
   },
@@ -27,7 +27,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     title: 'Share documents or photos',
     description:
       'Pick PDFs or photos from the phone, note copies or print instructions, and choose how long the files remain available.',
-    statusLabel: 'Upcoming',
+    statusLabel: 'Counter workflow',
     detail: 'Supports multi-file sharing and private customer pickup tracking links.',
   },
   {
@@ -35,7 +35,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     title: 'Prepare and arrange files',
     description:
       'Preview original PDFs as sent, or refine customer photos with freeform cropping, color fixes, background replacement, and passport sheet layout tools.',
-    statusLabel: 'Upcoming',
+    statusLabel: 'Counter workflow',
     detail:
       'PDF quality stays untouched; photo edits keep originals intact alongside saved print layouts.',
   },
@@ -44,7 +44,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     title: 'Print and collect',
     description:
       'Print PDFs or prepared photo sheets using native browser controls for printer choice, copies, page ranges, pages per sheet, scaling, and duplex.',
-    statusLabel: 'Upcoming',
+    statusLabel: 'Counter workflow',
     detail: 'Works with USB and network printers already connected to the shop computer.',
   },
   {
@@ -52,7 +52,7 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
     title: 'Automatically remove expired files',
     description:
       'Once the customer’s expiry time arrives, new viewing and printing lock automatically and stored copies are removed.',
-    statusLabel: 'Upcoming',
+    statusLabel: 'Counter workflow',
     detail:
       'Files already saved or printed locally on a counter computer remain outside remote cleanup.',
   },
@@ -69,18 +69,18 @@ export const PRIVACY_CONTROLS: readonly PrivacyControlItem[] = [
     title: 'Private document sharing',
     description:
       'Uploaded files stay inside authorized shop handling instead of being exposed through open public download links.',
-    status: 'Planned with uploads',
+    status: 'Built-in protection',
   },
   {
     title: 'Customer-controlled expiry & cleanup',
     description:
       'Orders carry a fixed expiry timestamp defaulting to 24 hours, removing originals, previews, and saved photo layouts when expired.',
-    status: 'Planned with uploads',
+    status: 'Built-in protection',
   },
   {
     title: 'Clear disclosure on local copies',
     description:
       'Automatic cleanup removes stored online copies after expiry, whereas files explicitly printed or saved on a counter computer remain locally controlled.',
-    status: 'Planned with uploads',
+    status: 'Built-in protection',
   },
 ] as const;

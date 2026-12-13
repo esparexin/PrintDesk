@@ -105,7 +105,27 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
           onEditLayout={(detail) => props.onOpenEditor?.(detail)}
         />
       )}
-      {(canPrint || canEdit || actions.length > 0) && (
+      {actions.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3 py-2">
+          <span className="text-xs font-medium text-[var(--color-text-secondary)]">
+            Update pickup status
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {actions.map((act) => (
+              <Button
+                key={act.toStatus}
+                variant={!canPrint && act.isPrimary ? 'primary' : 'secondary'}
+                size="sm"
+                disabled={mutatingStatus}
+                onClick={() => props.onStatusTransition(act.toStatus)}
+              >
+                {mutatingStatus ? 'Updating…' : act.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {(canPrint || canEdit) && (
         <StickyActionFooter
           summary={`${order.orderNumber} · ${fmt.ORDER_STATUS_INFO[order.status].label}`}
         >
@@ -123,17 +143,6 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
               Edit Selected ({editableCount})
             </Button>
           )}
-          {actions.map((act) => (
-            <Button
-              key={act.toStatus}
-              variant={!canPrint && act.isPrimary ? 'primary' : 'secondary'}
-              disabled={mutatingStatus}
-              onClick={() => props.onStatusTransition(act.toStatus)}
-              className="w-full sm:w-auto"
-            >
-              {mutatingStatus ? 'Updating…' : act.label}
-            </Button>
-          ))}
         </StickyActionFooter>
       )}
     </Panel>

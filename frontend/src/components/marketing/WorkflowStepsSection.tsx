@@ -37,7 +37,7 @@ export function WorkflowStepsSection({
           </div>
           <span
             className={`text-xs font-medium sm:text-right ${
-              step.statusLabel === 'Core module'
+              step.statusLabel === 'Shop setup'
                 ? 'text-[var(--color-accent)]'
                 : 'text-[var(--color-text-secondary)]'
             }`}

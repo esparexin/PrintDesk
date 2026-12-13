@@ -6,7 +6,7 @@ export interface FeatureItem {
 export interface FeatureCategory {
   id: string;
   title: string;
-  availability: 'core' | 'upcoming';
+  availability: 'core' | 'workflow';
   summary: string;
   items: readonly FeatureItem[];
 }
@@ -56,8 +56,8 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
   {
     id: 'customer-experience',
     title: 'Customer Sharing & Order Tracking',
-    availability: 'upcoming',
-    summary: 'Planned storefront workflows for quick mobile document and photo sharing.',
+    availability: 'workflow',
+    summary: 'Mobile-first storefront workflows for quick document and photo sharing.',
     items: [
       {
         title: 'QR-based document & photo upload',
@@ -82,7 +82,7 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
   {
     id: 'printing',
     title: 'Standard PDF Preview & Native Printing',
-    availability: 'upcoming',
+    availability: 'workflow',
     summary: 'Preserve original PDF quality with native browser print controls.',
     items: [
       {
@@ -105,7 +105,7 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
   {
     id: 'photo-editing',
     title: 'Advanced Photo Editing & Passport Sheets',
-    availability: 'upcoming',
+    availability: 'workflow',
     summary: 'Focused contextual controls for professional photo prep while preserving originals.',
     items: [
       {
@@ -133,8 +133,8 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
   {
     id: 'privacy',
     title: 'Privacy & Auto-Expiry Controls',
-    availability: 'upcoming',
-    summary: 'Designed for private counter sharing and automatic cleanup.',
+    availability: 'workflow',
+    summary: 'Built for private counter sharing and automatic file cleanup.',
     items: [
       {
         title: 'Private file handling',
@@ -176,7 +176,7 @@ export const BENEFIT_GROUPS: readonly BenefitGroup[] = [
     role: 'Photo studios',
     summary: 'Prepare passport sheets and custom photo prints without heavy desktop tools.',
     points: [
-      'Upcoming nine-point crop, perspective fix, background replacement, and passport alignment tools.',
+      'Nine-point crop, perspective fix, background replacement, and passport alignment tools.',
       'Automatic sheet arrangement with cutting guides and accurate physical-size printing.',
     ],
   },
@@ -185,7 +185,7 @@ export const BENEFIT_GROUPS: readonly BenefitGroup[] = [
     summary: 'Share documents cleanly at the print counter with zero app installs or sign-ups.',
     points: [
       'Scan the counter QR code to confirm the right shop right in your mobile browser.',
-      'Upcoming expiry timers keep uploaded files temporary after printing.',
+      'Customer-selected expiry timers keep uploaded files temporary after printing.',
     ],
   },
 ] as const;

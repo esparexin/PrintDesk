@@ -18,6 +18,8 @@ next-env.d.ts
 coverage/
 .nyc_output/
 .jscpd/
+playwright-report/
+test-results/
 
 # Logs and caches
 *.log
@@ -27,3 +29,4 @@ npm-debug.log*
 # Platform and hosting
 .DS_Store
 .vercel/
+frontend/AGENTS.md

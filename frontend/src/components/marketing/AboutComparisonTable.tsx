@@ -11,7 +11,7 @@ const COMPARISON_ROWS: readonly ComparisonRow[] = [
   ['Entry point', 'Permanent shop QR counter link', 'Multi-shop operator dashboard'],
   [
     'Core actions',
-    'Check shop name, share files & set expiry (upcoming)',
+    'Verify shop name, share files & choose expiry',
     'Preview & print PDFs, edit photo sheets, manage staff',
   ],
   ['Privacy scope', 'Private order access & scheduled cleanup', 'Shop-level access isolation'],

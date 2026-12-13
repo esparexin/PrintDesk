@@ -6,7 +6,18 @@
     "backendHandler": 200,
     "otherSource": 250
   },
-  "excludedDirs": ["node_modules", ".git", ".next", "dist", "build", "out", "coverage", ".jscpd"],
+  "excludedDirs": [
+    "node_modules",
+    ".git",
+    ".next",
+    "dist",
+    "build",
+    "out",
+    "coverage",
+    ".jscpd",
+    "playwright-report",
+    "test-results"
+  ],
   "excludedFiles": ["package-lock.json", "next-env.d.ts"],
   "sourceExtensions": [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".sh", ".css"],
   "protectedGovernancePaths": [

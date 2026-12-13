@@ -20,6 +20,7 @@
     "build": "npm run build --workspace=@printdesk/contracts && npm run build --workspace=@printdesk/editor-core && npm run build --workspace=@printdesk/print-engine && npm run build --workspace=@printdesk/server-core && npm run build --workspace=@printdesk/frontend --workspace=@printdesk/backend --workspace=@printdesk/worker",
     "typecheck": "npm run build --workspace=@printdesk/contracts && npm run build --workspace=@printdesk/editor-core && npm run build --workspace=@printdesk/print-engine && npm run build --workspace=@printdesk/server-core && npm run typecheck --workspaces --if-present && tsc --noEmit --target ES2023 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --types node dangerfile.ts",
     "test": "vitest run",
+    "test:ui": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -32,7 +33,9 @@
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build && npm run check:line-budget && npm run check:ssot && npm run check:hygiene && npm run check:unused && npm run check:duplicates && npm run check:secrets"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "24.19.5",
     "danger": "14.2.0",
     "eslint": "10.17.0",

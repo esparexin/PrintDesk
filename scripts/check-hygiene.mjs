@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadGovernanceConfig, walkMatchingFiles } from './lib/governance.mjs';
+import { collectUiGovernanceErrors } from './lib/uiGovernance.mjs';
 
 const rootDir = process.cwd();
 const config = loadGovernanceConfig(rootDir);
@@ -103,7 +104,7 @@ for (const fullPath of files) {
   }
 }
 
-if (errors.length > 0) {
+if ((errors.push(...collectUiGovernanceErrors(rootDir, files)), errors.length > 0)) {
   console.error('Repository hygiene violations detected:');
   for (const err of errors) console.error(`- ${err}`);
   process.exit(1);

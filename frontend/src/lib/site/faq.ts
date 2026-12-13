@@ -48,7 +48,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     featuredOnHome: true,
     question: 'How can customers share files with a print shop?',
     answer:
-      'Customers scan the shop’s counter QR code or open its shop link in their mobile browser. Once verified on the shop screen, upcoming upload tools let customers attach multiple PDFs and images with printing instructions.',
+      'Customers scan the shop’s counter QR code or open its shop link in their mobile browser, confirm the shop name, attach PDFs and images with printing instructions, and submit without creating an account.',
   },
   {
     id: 'customer-no-account',
@@ -98,7 +98,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     category: 'Shop Owners',
     question: 'How does passport photo and image editing work?',
     answer:
-      'Planned photo tools include nine-point unrestricted freeform cropping, perspective correction, color adjustments, sharpening, noise reduction, background removal or replacement, local face detection for passport centering, batch copies, cutting guides, and reusable photo layouts printed at exact physical sizes.',
+      'Built-in photo tools provide nine-point unrestricted freeform cropping, perspective correction, color adjustments, sharpening, noise reduction, background removal or replacement, local face detection for passport centering, batch copies, cutting guides, and reusable photo layouts printed at exact physical sizes.',
   },
   {
     id: 'document-privacy',
@@ -120,7 +120,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
     category: 'Customers',
     question: 'How can customers track their orders?',
     answer:
-      'In the upcoming order workflow, every customer submission generates an order number and a private tracking link showing Received, In Progress, Ready for Pickup, and Collected updates.',
+      'Every customer submission generates an order number and a private tracking link showing Received, In Progress, Ready for Pickup, and Collected updates.',
   },
   {
     id: 'no-software',

@@ -38,7 +38,7 @@ export function CropOverlaySvg(props: CropOverlaySvgProps) {
     <svg
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
-      className="h-full w-full touch-none overflow-visible"
+      className="pointer-events-none h-full w-full touch-none overflow-visible"
     >
       <rect {...cropRect} className="pointer-events-none fill-none stroke-white/90 stroke-[1.5]" />
       <rect
@@ -73,7 +73,7 @@ export function CropOverlaySvg(props: CropOverlaySvgProps) {
                 onDragCrop: props.onDragCrop,
               });
             }}
-            className="cursor-pointer fill-white stroke-[var(--color-accent)] stroke-2"
+            className="pointer-events-auto cursor-pointer fill-white stroke-[var(--color-accent)] stroke-2"
           />
         );
       })}

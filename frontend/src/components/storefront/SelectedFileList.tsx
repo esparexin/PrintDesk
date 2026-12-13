@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { FILE_UPLOAD_POLICY } from '@printdesk/contracts';
 import { formatFileSize } from '../../lib/orderFormatting';
 import type { UploadQueueItem } from '../../lib/uploadQueueState';
+import { Button } from '../ui/Button';
 import { TransferProgressBar } from '../ui/TransferProgressBar';
 
 export interface SelectedFileListProps {
@@ -94,15 +95,16 @@ export function SelectedFileList({ items, disabled = false, onRemove }: Selected
             </div>
 
             {item.status !== 'uploaded' && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={disabled}
                 onClick={() => onRemove(item.clientFileId)}
                 aria-label={`Remove ${item.originalFilename}`}
-                className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-w-11 shrink-0"
               >
                 Remove
-              </button>
+              </Button>
             )}
           </li>
         ))}

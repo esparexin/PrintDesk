@@ -12,10 +12,10 @@ const HERO_STEPS: readonly HeroStepItem[] = [
     subtitle: 'Send PDF or photos from phone',
     shapes: (
       <>
-        <rect x="14" y="14" width="14" height="14" rx="2" fill="#1F4FE0" />
-        <rect x="36" y="14" width="14" height="14" rx="2" fill="#1F4FE0" />
-        <rect x="14" y="36" width="14" height="14" rx="2" fill="#1F4FE0" />
-        <rect x="36" y="36" width="14" height="14" rx="2" fill="#A9BDF8" />
+        <rect x="14" y="14" width="14" height="14" rx="2" fill="var(--color-accent)" />
+        <rect x="36" y="14" width="14" height="14" rx="2" fill="var(--color-accent)" />
+        <rect x="14" y="36" width="14" height="14" rx="2" fill="var(--color-accent)" />
+        <rect x="36" y="36" width="14" height="14" rx="2" fill="var(--color-accent-light)" />
       </>
     ),
   },
@@ -24,10 +24,18 @@ const HERO_STEPS: readonly HeroStepItem[] = [
     subtitle: 'PDF print & photo sheets',
     shapes: (
       <>
-        <rect x="12" y="14" width="18" height="24" rx="3" fill="#1F4FE0" />
-        <rect x="34" y="14" width="18" height="16" rx="3" fill="#FFFFFF" stroke="#1F4FE0" />
-        <rect x="34" y="34" width="18" height="16" rx="3" fill="#A9BDF8" />
-        <rect x="12" y="42" width="18" height="8" rx="2" fill="#101828" />
+        <rect x="12" y="14" width="18" height="24" rx="3" fill="var(--color-accent)" />
+        <rect
+          x="34"
+          y="14"
+          width="18"
+          height="16"
+          rx="3"
+          fill="var(--color-surface)"
+          stroke="var(--color-accent)"
+        />
+        <rect x="34" y="34" width="18" height="16" rx="3" fill="var(--color-accent-light)" />
+        <rect x="12" y="42" width="18" height="8" rx="2" fill="var(--color-surface-inverse)" />
       </>
     ),
   },
@@ -36,17 +44,33 @@ const HERO_STEPS: readonly HeroStepItem[] = [
     subtitle: 'Fast counter pickup & expiry',
     shapes: (
       <>
-        <rect x="20" y="12" width="24" height="14" rx="2" fill="#FFFFFF" stroke="#A9BDF8" />
-        <rect x="12" y="24" width="40" height="18" rx="4" fill="#101828" />
-        <circle cx="44" cy="33" r="2.5" fill="#A9BDF8" />
-        <rect x="18" y="38" width="28" height="14" rx="2" fill="#FFFFFF" stroke="#D0D5DD" />
+        <rect
+          x="20"
+          y="12"
+          width="24"
+          height="14"
+          rx="2"
+          fill="var(--color-surface)"
+          stroke="var(--color-accent-light)"
+        />
+        <rect x="12" y="24" width="40" height="18" rx="4" fill="var(--color-surface-inverse)" />
+        <circle cx="44" cy="33" r="2.5" fill="var(--color-accent-light)" />
+        <rect
+          x="18"
+          y="38"
+          width="28"
+          height="14"
+          rx="2"
+          fill="var(--color-surface)"
+          stroke="var(--color-border-strong)"
+        />
       </>
     ),
   },
 ];
 
 /**
- * Accessible responsive workflow visual with native readable HTML labels and clean vector icons.
+ * Accessible responsive workflow visual with native readable HTML labels and tokenized vector icons.
  */
 export function HeroWorkflowVisual() {
   return (
@@ -61,7 +85,7 @@ export function HeroWorkflowVisual() {
               aria-hidden="true"
               className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
             >
-              <rect width="64" height="64" rx="12" fill="#EEF2FF" />
+              <rect width="64" height="64" rx="12" fill="var(--color-accent-subtle)" />
               {step.shapes}
             </svg>
             <div>
@@ -73,8 +97,8 @@ export function HeroWorkflowVisual() {
       </div>
 
       <figcaption className="mt-4 border-t border-[var(--color-border-subtle)] pt-3 text-center text-xs text-[var(--color-text-secondary)]">
-        Conceptual preview: shop QR onboarding is built; sharing, PDF printing, and photo sheet
-        editing are upcoming.
+        Permanent shop QR counter links, live request handling, native PDF printing, and passport
+        photo sheet preparation in one workspace.
       </figcaption>
     </figure>
   );
