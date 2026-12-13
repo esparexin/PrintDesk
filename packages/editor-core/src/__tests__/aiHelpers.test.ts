@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BACKGROUND_SPEC } from '@printdesk/contracts';
 import {
   applyBackgroundMatteToRgba,
+  computeMinimumRotationCoverZoom,
   computePassportFaceAlignment,
   summarizeSegmentationMaskQuality,
   type SegmentationConfidenceMask,
@@ -69,5 +70,66 @@ describe('PR 09.3 pure passport alignment & background matting', () => {
     expect(solidOut[3 * 4]).toBe(255);
     expect(solidOut[3 * 4 + 1]).toBe(255);
     expect(solidOut[3 * 4 + 2]).toBe(255);
+  });
+
+  it('rejects invalid inputs and guarantees full corner cover zoom under rotated passport crops', () => {
+    expect(() =>
+      computePassportFaceAlignment({
+        faces: [],
+        imageWidth: 0,
+        imageHeight: 1000,
+        targetWidthMm: 35,
+        targetHeightMm: 45,
+        presetId: 'passport_35x45',
+      }),
+    ).toThrow(/imageWidth/);
+    expect(() =>
+      computePassportFaceAlignment({
+        faces: [],
+        imageWidth: 800,
+        imageHeight: 1000,
+        targetWidthMm: Number.NaN,
+        targetHeightMm: 45,
+        presetId: 'passport_35x45',
+      }),
+    ).toThrow(/targetWidthMm/);
+    expect(() =>
+      computePassportFaceAlignment({
+        faces: [],
+        imageWidth: 800,
+        imageHeight: 1000,
+        targetWidthMm: 35,
+        targetHeightMm: 45,
+        presetId: '  ',
+      }),
+    ).toThrow(/presetId/);
+
+    const narrowZoom = computeMinimumRotationCoverZoom(15, 20, 40);
+    const rad = (15 * Math.PI) / 180;
+    expect(narrowZoom).toBeGreaterThanOrEqual(Math.cos(rad) + 2 * Math.sin(rad));
+
+    const tilted = computePassportFaceAlignment({
+      faces: [
+        {
+          x: 0.3,
+          y: 0.25,
+          width: 0.3,
+          height: 0.35,
+          score: 0.95,
+          leftEye: { x: 0.52, y: 0.41 },
+          rightEye: { x: 0.4, y: 0.38 },
+        },
+      ],
+      imageWidth: 1000,
+      imageHeight: 1200,
+      targetWidthMm: 25,
+      targetHeightMm: 35,
+      presetId: 'passport_25x35',
+    });
+    expect(tilted).not.toBeNull();
+    const minNeeded =
+      Math.cos((Math.abs(tilted!.rotationDeg) * Math.PI) / 180) +
+      (35 / 25) * Math.sin((Math.abs(tilted!.rotationDeg) * Math.PI) / 180);
+    expect(tilted!.recommendedZoom).toBeGreaterThanOrEqual(minNeeded);
   });
 });

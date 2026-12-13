@@ -6,9 +6,8 @@ import {
   type LayoutPlacement,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
-import { isPerspectiveIdentity } from '@printdesk/editor-core';
+import { computeMinimumRotationCoverZoom, isPerspectiveIdentity } from '@printdesk/editor-core';
 import { generateCuttingGuideSegments, mmToPixelsAtDpi } from '@printdesk/print-engine';
-import { printImageBatchViaIframe, type PrintableImageSource } from '../print/nativePrintRunner';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
 import { createMattedSourceCanvas } from './backgroundMatteCanvas';
 import type { EditorImageResourcePool } from './imageResourcePool';
@@ -19,6 +18,25 @@ function hasToneChanges(adj: ImageAdjustments): boolean {
     const key = k as keyof ImageAdjustments;
     return key !== 'autoEnhanced' && adj[key] !== DEFAULT_IMAGE_ADJUSTMENTS[key];
   });
+}
+
+function resolveRenderTransform(t: LayoutPlacement['transform'], beforeMode: boolean) {
+  if (!beforeMode) return t;
+  return {
+    ...t,
+    rotationDeg: 0,
+    flipX: false,
+    flipY: false,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    perspective: DEFAULT_PERSPECTIVE_QUAD,
+  };
+}
+
+function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
 }
 
 async function renderSinglePlacement(input: {
@@ -38,70 +56,75 @@ async function renderSinglePlacement(input: {
   const wCtx = work.getContext('2d', { willReadFrequently: true });
   if (!wCtx) return work;
 
-  const t = input.item.transform;
-  const active = input.beforeMode
-    ? {
-        ...t,
-        rotationDeg: 0,
-        flipX: false,
-        flipY: false,
-        zoom: 1,
-        panX: 0,
-        panY: 0,
-        perspective: DEFAULT_PERSPECTIVE_QUAD,
-      }
-    : t;
+  const active = resolveRenderTransform(input.item.transform, input.beforeMode);
+  try {
+    const sx = active.crop.x * input.srcW;
+    const sy = active.crop.y * input.srcH;
+    const sw = Math.max(1, active.crop.width * input.srcW);
+    const sh = Math.max(1, active.crop.height * input.srcH);
+    const coverZoom =
+      active.crop.aspectLocked && active.rotationDeg !== 0 && !input.beforeMode
+        ? Math.max(
+            active.zoom,
+            computeMinimumRotationCoverZoom(active.rotationDeg, work.width, work.height),
+          )
+        : active.zoom;
+    if (!input.beforeMode && input.item.background?.mode === 'solid') {
+      wCtx.fillStyle = input.item.background.fillColor;
+      wCtx.fillRect(0, 0, work.width, work.height);
+    }
 
-  const sx = active.crop.x * input.srcW;
-  const sy = active.crop.y * input.srcH;
-  const sw = Math.max(1, active.crop.width * input.srcW);
-  const sh = Math.max(1, active.crop.height * input.srcH);
-
-  wCtx.save();
-  wCtx.translate(
-    work.width / 2 + active.panX * (work.width / 2),
-    work.height / 2 + active.panY * (work.height / 2),
-  );
-  wCtx.rotate((active.rotationDeg * Math.PI) / 180);
-  wCtx.scale((active.flipX ? -1 : 1) * active.zoom, (active.flipY ? -1 : 1) * active.zoom);
-  const scale = Math.min(work.width / sw, work.height / sh);
-  wCtx.drawImage(
-    input.source,
-    sx,
-    sy,
-    sw,
-    sh,
-    (-sw * scale) / 2,
-    (-sh * scale) / 2,
-    sw * scale,
-    sh * scale,
-  );
-  wCtx.restore();
-
-  if (!input.beforeMode && hasToneChanges(input.item.adjustments)) {
-    const imgData = wCtx.getImageData(0, 0, work.width, work.height);
-    const out = await input.workerPool.process(
-      imgData.data,
-      work.width,
-      work.height,
-      input.item.adjustments,
-      input.signal,
+    wCtx.save();
+    wCtx.translate(
+      work.width / 2 + active.panX * (work.width / 2),
+      work.height / 2 + active.panY * (work.height / 2),
     );
-    imgData.data.set(out);
-    wCtx.putImageData(imgData, 0, 0);
-  }
+    wCtx.rotate((active.rotationDeg * Math.PI) / 180);
+    wCtx.scale((active.flipX ? -1 : 1) * coverZoom, (active.flipY ? -1 : 1) * coverZoom);
+    const scale = active.crop.aspectLocked
+      ? Math.max(work.width / sw, work.height / sh)
+      : Math.min(work.width / sw, work.height / sh);
+    wCtx.drawImage(
+      input.source,
+      sx,
+      sy,
+      sw,
+      sh,
+      (-sw * scale) / 2,
+      (-sh * scale) / 2,
+      sw * scale,
+      sh * scale,
+    );
+    wCtx.restore();
 
-  if (!input.beforeMode && !isPerspectiveIdentity(active.perspective)) {
-    const warped = document.createElement('canvas');
-    warped.width = work.width;
-    warped.height = work.height;
-    const warpCtx = warped.getContext('2d');
-    if (warpCtx)
-      drawPerspectiveWarpedCanvas(warpCtx, work, active.perspective, warped.width, warped.height);
-    work.width = 0;
-    return warped;
+    if (!input.beforeMode && hasToneChanges(input.item.adjustments)) {
+      const imgData = wCtx.getImageData(0, 0, work.width, work.height);
+      const out = await input.workerPool.process(
+        imgData.data,
+        work.width,
+        work.height,
+        input.item.adjustments,
+        input.signal,
+      );
+      imgData.data.set(out);
+      wCtx.putImageData(imgData, 0, 0);
+    }
+
+    if (!input.beforeMode && !isPerspectiveIdentity(active.perspective)) {
+      const warped = document.createElement('canvas');
+      warped.width = work.width;
+      warped.height = work.height;
+      const warpCtx = warped.getContext('2d');
+      if (warpCtx)
+        drawPerspectiveWarpedCanvas(warpCtx, work, active.perspective, warped.width, warped.height);
+      releaseCanvas(work);
+      return warped;
+    }
+    return work;
+  } catch (err) {
+    releaseCanvas(work);
+    throw err;
   }
-  return work;
 }
 
 export async function renderSheetPageCanvas(input: {
@@ -179,6 +202,7 @@ export async function renderSheetPageCanvas(input: {
       });
       ctx.drawImage(rendered, destX, destY, destW, destH);
       rendered.width = 0;
+      rendered.height = 0;
     } finally {
       if (mattedCanvas) {
         mattedCanvas.width = 0;
@@ -199,51 +223,5 @@ export async function renderSheetPageCanvas(input: {
     }
     ctx.stroke();
     ctx.restore();
-  }
-}
-
-/** Renders watermark-free sheet pages at 300 DPI ceiling and invokes existing Phase 08 native printing. */
-export async function printComposedSheetViaNativeDialog(input: {
-  canvasSpec: SheetCanvasSpec;
-  items: readonly LayoutPlacement[];
-  pool: EditorImageResourcePool;
-  workerPool: AdjustmentWorkerPool;
-  signal?: AbortSignal | undefined;
-}) {
-  const sources: PrintableImageSource[] = [];
-  const offscreen = document.createElement('canvas');
-  try {
-    for (let pageIndex = 0; pageIndex < input.canvasSpec.pageCount; pageIndex += 1) {
-      if (input.signal?.aborted) break;
-      await renderSheetPageCanvas({
-        targetCanvas: offscreen,
-        pageIndex,
-        canvasSpec: input.canvasSpec,
-        items: input.items,
-        pool: input.pool,
-        workerPool: input.workerPool,
-        dpi: 300,
-        highResExport: true,
-        signal: input.signal,
-      });
-      const blob = await new Promise<Blob | null>((res) => offscreen.toBlob(res, 'image/png'));
-      if (blob) {
-        sources.push({
-          id: `sheet_page_${pageIndex + 1}`,
-          originalFilename: `sheet-page-${pageIndex + 1}.png`,
-          objectUrl: URL.createObjectURL(blob),
-        });
-      }
-    }
-    const outcome = await printImageBatchViaIframe(sources);
-    if (typeof window !== 'undefined') {
-      const cleanup = () => sources.forEach((s) => URL.revokeObjectURL(s.objectUrl));
-      window.addEventListener('afterprint', cleanup, { once: true });
-      globalThis.setTimeout(cleanup, 60_000);
-    }
-    return outcome;
-  } finally {
-    offscreen.width = 0;
-    offscreen.height = 0;
   }
 }
