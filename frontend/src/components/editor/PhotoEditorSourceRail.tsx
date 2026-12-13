@@ -19,7 +19,7 @@ export function PhotoEditorSourceRail({
   onAddFile,
 }: PhotoEditorSourceRailProps) {
   return (
-    <aside className="flex min-w-0 flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto">
+    <aside className="flex min-w-0 flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3 md:col-span-2 lg:col-span-1 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-[var(--color-text-primary)]">Order Images</h3>
         <StatusBadge tone="neutral">{files.length}</StatusBadge>

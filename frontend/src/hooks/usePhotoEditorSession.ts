@@ -15,6 +15,7 @@ import {
 import { toOperatorErrorMessage } from '../lib/operatorOrderState';
 import { resolveAuthOrUiError } from '../lib/sessionStore';
 import { useEditorAssetLoader } from './useEditorAssetLoader';
+import { useEditorKeyboardShortcuts } from './useEditorKeyboardShortcuts';
 import { usePhotoEditorState } from './usePhotoEditorState';
 
 export interface UsePhotoEditorSessionOptions {
@@ -67,6 +68,11 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     replaceDoc: handleLoadedDoc,
     onErrorNotice: handleError,
     onLoadedNoticeClear: clearNotice,
+  });
+  useEditorKeyboardShortcuts({
+    editor,
+    locked: orderExpired || busyAction !== null || assets.loadingAssets,
+    onNotice: setNotice,
   });
   const { pool, workerPool, ensureAdditionalAsset } = assets;
 

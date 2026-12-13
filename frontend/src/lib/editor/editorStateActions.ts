@@ -187,3 +187,44 @@ export function updateCanvasSpecInDoc(
     items: doc.items.map((i) => pe.clampPlacementToSheet(i, nextSpec)),
   };
 }
+
+export function perspectiveFromTiltPercent(percent: number): ImageTransform['perspective'] {
+  const d = percent / 100;
+  return { tl: { x: d, y: 0 }, tr: { x: 1 - d, y: 0 }, br: { x: 1, y: 1 }, bl: { x: 0, y: 1 } };
+}
+
+export function resolveStageView(
+  activeItem: LayoutPlacement | null,
+  naturalSize: { naturalWidth: number; naturalHeight: number } | undefined,
+  canvasSpec: SheetCanvasSpec,
+  cropping: boolean,
+  brushMode: string,
+  blocked: boolean,
+  pageItemCount: number,
+  activePageIndex: number,
+) {
+  const imageAspect = naturalSize ? naturalSize.naturalWidth / naturalSize.naturalHeight : 1;
+  const brushOn =
+    brushMode !== 'off' && activeItem?.background && activeItem.background.mode !== 'original';
+  const tool = cropping ? ('crop' as const) : brushOn ? ('brush' as const) : null;
+  const sourcePreview =
+    activeItem && naturalSize && !blocked && tool
+      ? {
+          itemId: activeItem.id,
+          tool,
+          fullRect: ec.fitSourceToSheet(imageAspect, canvasSpec.widthMm, canvasSpec.heightMm),
+        }
+      : null;
+  const title =
+    sourcePreview?.tool === 'crop'
+      ? 'Crop source photo'
+      : sourcePreview?.tool === 'brush'
+        ? 'Refine background on source photo'
+        : `${canvasSpec.widthMm}×${canvasSpec.heightMm} mm sheet`;
+  const subtitle = sourcePreview
+    ? null
+    : activeItem
+      ? `Selected ${activeItem.widthMm}×${activeItem.heightMm} mm`
+      : `${pageItemCount} on page ${activePageIndex + 1}`;
+  return { imageAspect, sourcePreview, header: { title, subtitle } };
+}

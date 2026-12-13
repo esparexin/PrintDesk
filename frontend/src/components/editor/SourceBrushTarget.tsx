@@ -12,12 +12,14 @@ export function SourceBrushTarget({
   mode,
   radius,
   onStroke,
+  onExitBrush,
 }: {
   rect: SheetRectMm;
   canvasSpec: SheetCanvasSpec;
   mode: MaskBrushMode;
   radius?: number | undefined;
   onStroke: (stroke: MaskBrushStroke) => void;
+  onExitBrush?: (() => void) | undefined;
 }) {
   return (
     <Button
@@ -25,6 +27,12 @@ export function SourceBrushTarget({
       className="cursor-crosshair"
       aria-label="Brush on source photo"
       style={getPlacementBoxStyle(rect, canvasSpec)}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          onExitBrush?.();
+        }
+      }}
       onPointerDown={(ev) => {
         if (!ev.isPrimary || ev.button !== 0) return;
         startCanvasMaskBrushDraw({

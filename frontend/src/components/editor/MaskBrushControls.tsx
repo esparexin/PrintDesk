@@ -33,6 +33,7 @@ export function MaskBrushControls({
             key={m}
             variant={brushMode === m ? 'primary' : 'secondary'}
             size="sm"
+            aria-pressed={brushMode === m}
             disabled={disabled}
             onClick={() => onModeChange(m)}
             className="capitalize"

@@ -53,7 +53,7 @@ export function RangeField({
         aria-valuetext={formatted}
         onChange={(e) => onChange(Number(e.target.value))}
         style={{ '--slider-progress': `${progressPct}%` } as CSSProperties}
-        className="pd-range min-h-10 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        className="pd-range min-h-11 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
       />
     </div>
   );

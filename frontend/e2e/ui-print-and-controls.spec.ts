@@ -76,16 +76,22 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
     await page.getByText('Advanced geometry').click();
     await expect(page.getByRole('slider', { name: 'Perspective tilt' })).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: /Photo Enhancement/ }).click();
     await expect(page.getByRole('slider', { name: 'Brightness' })).toBeVisible();
     await expect(page.getByRole('slider', { name: 'Exposure' })).not.toBeVisible();
     await page.getByText('Fine-tune color & noise').click();
     await expect(page.getByRole('slider', { name: 'Exposure' })).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Sheet' }).click();
-    await expect(page.getByRole('button', { name: 'Duplicate' })).toBeVisible();
-    await expect(page.getByText('Clipboard & layer order')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Copy' })).not.toBeVisible();
+    await page.getByRole('button', { name: /Paper & Print Layout/ }).click();
+    await expect(page.getByLabel('Sheet preset')).toBeVisible();
+    await expect(page.getByLabel('Gap (mm)')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Layout options' }).click();
+    await expect(page.getByLabel('Gap (mm)')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Photo actions' }).click();
+    await expect(page.getByRole('menuitem', { name: /Duplicate/ })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /Copy/ })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Save & Print' }).click();
     await expectPrintInvoked(page);

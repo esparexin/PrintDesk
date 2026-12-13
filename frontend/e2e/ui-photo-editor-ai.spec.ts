@@ -22,17 +22,20 @@ test('cold WASM can take longer than the inference deadline, and backdrop change
   await expect(page.getByRole('button', { name: 'Passport Face Align' })).toBeVisible();
   expect(assetPaths).toHaveLength(0);
 
-  await page.getByRole('tab', { name: 'Backdrop' }).click();
+  await page.getByRole('button', { name: /Background Removal & Color/ }).click();
   const coldStart = performance.now();
   await page.getByRole('button', { name: 'transparent', exact: true }).click();
   await expect(page.getByText('Loading local photo tools…')).toBeVisible();
-  await expect(page.getByLabel('Edge cutoff')).toBeVisible({ timeout: 50_000 });
+  await expect(page.getByRole('button', { name: 'Refine edges' })).toBeVisible({ timeout: 50_000 });
+  await page.getByRole('button', { name: 'Refine edges' }).click();
+  await expect(page.getByLabel('Edge cutoff')).toBeVisible();
   expect(assetPaths.filter((path) => path.endsWith('selfie_segmenter.tflite'))).toHaveLength(1);
 
   const coldMs = Math.round(performance.now() - coldStart);
   const loadedAssets = assetPaths.length;
   const warmStart = performance.now();
   await page.getByRole('button', { name: 'solid', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'White', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sky Blue', exact: true })).toBeVisible();
   expect(assetPaths).toHaveLength(loadedAssets);
   console.log(
@@ -45,7 +48,7 @@ test('cancels a cold request and retries a failed model through the same backdro
   context,
 }) => {
   await setupEditor(page);
-  await page.getByRole('tab', { name: 'Backdrop' }).click();
+  await page.getByRole('button', { name: /Background Removal & Color/ }).click();
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -69,9 +72,10 @@ test('cancels a cold request and retries a failed model through the same backdro
   ).toBeVisible();
   await context.unroute(segmenter);
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'White', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Refine edges' }).click();
   await expect(page.getByRole('button', { name: 'Sky Blue', exact: true })).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Photo' }).click();
   await page.getByRole('button', { name: 'Passport Face Align', exact: true }).click();
   await expect(
     page.getByText('No face detected. Adjust the nine-point crop handles manually.'),
