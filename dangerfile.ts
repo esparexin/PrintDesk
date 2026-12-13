@@ -78,9 +78,16 @@ const touchedSrc = changedFiles.filter(
 const touchedTests = changedFiles.filter(
   (file) => file.includes('__tests__') || /\.(test|spec)\.(ts|tsx)$/.test(file),
 );
+const touchedUiPrimitivesOrTokens = changedFiles.some(
+  (file) =>
+    file === 'frontend/src/app/globals.css' || file.startsWith('frontend/src/components/ui/'),
+);
 
 if (touchedSrc.length > 0 && touchedTests.length === 0) {
   warn('Source files were modified without accompanying test changes.');
+}
+if (touchedUiPrimitivesOrTokens && !/(playwright|axe|viewport|screenshot|browser)/i.test(body)) {
+  warn('Shared UI tokens or primitives changed; include viewport/browser verification evidence.');
 }
 
 const newPackageFiles = danger.git.created_files.filter((file) =>

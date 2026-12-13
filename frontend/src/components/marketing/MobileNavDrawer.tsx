@@ -87,6 +87,8 @@ export function MobileNavDrawer({ authenticated }: MobileNavDrawerProps) {
           >
             <nav
               id="mobile-marketing-nav"
+              role="dialog"
+              aria-modal="true"
               aria-label="Mobile navigation"
               className="flex h-dvh w-[min(100%,20rem)] flex-col overflow-y-auto border-l border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-md)]"
             >
@@ -95,6 +97,7 @@ export function MobileNavDrawer({ authenticated }: MobileNavDrawerProps) {
                 <Button
                   ref={closeRef}
                   variant="secondary"
+                  size="sm"
                   aria-label="Close menu"
                   onClick={closeDrawer}
                 >

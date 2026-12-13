@@ -23,17 +23,11 @@ export interface PhotoEditorCanvasStageProps {
 }
 
 /** Interactive multi-image sheet canvas with 9-point freeform crop handles and page selector. */
-export function PhotoEditorCanvasStage({
-  editor,
-  orderFiles,
-  pool,
-  workerPool,
-  assetVersion,
-  disabled,
-  brushMode = 'off',
-  brushRadiusNorm = 0.04,
-  onCommitBrushStroke,
-}: PhotoEditorCanvasStageProps) {
+export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
+  const { editor, orderFiles, pool, workerPool, assetVersion, disabled } = props;
+  const brushMode = props.brushMode ?? 'off';
+  const brushRadiusNorm = props.brushRadiusNorm ?? 0.04;
+  const onCommitBrushStroke = props.onCommitBrushStroke;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const { canvasSpec, items } = editor.doc;
@@ -57,6 +51,11 @@ export function PhotoEditorCanvasStage({
     }).catch(() => undefined);
     return () => ctrl.abort();
   }, [assetVersion, canvasSpec, activePageIndex, beforeMode, items, pool, workerPool]);
+
+  const activeAsset = activeItem ? pool.get(activeItem.assetId) : undefined;
+  const activeRatio = activeAsset
+    ? activeAsset.naturalWidth / Math.max(1, activeAsset.naturalHeight)
+    : 1;
 
   return (
     <div className="flex min-w-0 flex-col items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3.5">
@@ -93,8 +92,6 @@ export function PhotoEditorCanvasStage({
         {pageItems.map((item) => {
           const isSelected = editor.selectedIds.includes(item.id);
           const srcFile = orderFiles.find((f) => f.id === item.fileId);
-          const asset = pool.get(item.assetId);
-          const imgRatio = asset ? asset.naturalWidth / Math.max(1, asset.naturalHeight) : 1;
           return (
             <div
               key={item.id}
@@ -122,20 +119,24 @@ export function PhotoEditorCanvasStage({
               onKeyDown={(e) => drag.handlePlacementArrowKey(e.key, item, editor.moveItem)}
               style={drag.getPlacementBoxStyle(item, canvasSpec)}
               className={`absolute outline-none ${isSelected && brushActive ? 'cursor-crosshair' : 'cursor-move'} ${isSelected ? 'ring-2 ring-[var(--color-accent)]' : 'hover:ring-1 hover:ring-[var(--color-border-strong)]'}`}
-            >
-              {activeItem?.id === item.id && !brushActive && (
-                <CropOverlaySvg
-                  item={item}
-                  canvasSpec={canvasSpec}
-                  surfaceRef={surfaceRef}
-                  imgRatio={imgRatio}
-                  disabled={disabled}
-                  onDragCrop={editor.dragActiveCrop}
-                />
-              )}
-            </div>
+            />
           );
         })}
+        {activeItem && !brushActive && activeItem.pageIndex === activePageIndex && (
+          <div
+            style={drag.getPlacementBoxStyle(activeItem, canvasSpec)}
+            className="pointer-events-none absolute"
+          >
+            <CropOverlaySvg
+              item={activeItem}
+              canvasSpec={canvasSpec}
+              surfaceRef={surfaceRef}
+              imgRatio={activeRatio}
+              disabled={disabled}
+              onDragCrop={editor.dragActiveCrop}
+            />
+          </div>
+        )}
       </div>
       <SheetPageTabs
         pageCount={canvasSpec.pageCount}

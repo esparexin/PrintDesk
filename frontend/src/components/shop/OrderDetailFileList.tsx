@@ -7,10 +7,7 @@ import {
   type OperatorOrderDetailDto,
   type OperatorOrderFileDto,
 } from '@printdesk/contracts';
-import {
-  describeOperatorFileState,
-  isFileEligibleForSelection,
-} from '../../lib/operatorOrderState';
+import * as os from '../../lib/operatorOrderState';
 import { isFileEligibleForDownload } from '../../lib/operatorDetailState';
 import { canPreviewFileThumbnail } from '../../lib/orderFormatting';
 import { buttonClasses } from '../ui/Button';
@@ -45,7 +42,7 @@ export function OrderDetailFileList({
   onToggleFile,
   onToggleAllFiles,
 }: OrderDetailFileListProps) {
-  const eligibleCount = files.filter((f) => isFileEligibleForSelection(f, expired)).length;
+  const eligibleCount = files.filter((f) => os.isFileEligibleForSelection(f, expired)).length;
   const checkNowMs = nowMs ?? (order ? Date.parse(order.expiresAt) + (expired ? 1 : -1) : 0);
 
   return (
@@ -69,7 +66,7 @@ export function OrderDetailFileList({
 
       <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
         {files.map((file) => {
-          const clean = isFileEligibleForSelection(file, expired);
+          const clean = os.isFileEligibleForSelection(file, expired);
           const streamUrl = clean ? getFileStreamUrl(file.id) : null;
           const downloadUrl =
             order &&
@@ -85,39 +82,44 @@ export function OrderDetailFileList({
               : '';
 
           return (
-            <li key={file.assetId} className="flex items-center gap-2 px-3 py-2.5 text-sm">
-              <CheckboxField
-                label={`Select ${file.originalFilename}`}
-                labelHidden
-                checked={selectedFileIds.includes(file.id)}
-                disabled={!clean}
-                onChange={() => onToggleFile(file.id)}
-              />
-              {streamUrl && canPreviewFileThumbnail(file.mimeType) ? (
-                <Image
-                  src={streamUrl}
-                  alt=""
-                  width={40}
-                  height={40}
-                  unoptimized
-                  className="h-10 w-10 shrink-0 rounded border border-[var(--color-border-subtle)] object-cover"
+            <li
+              key={file.assetId}
+              className="flex flex-col gap-2 px-3 py-2.5 text-sm sm:flex-row sm:items-center"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <CheckboxField
+                  label={`Select ${file.originalFilename}`}
+                  labelHidden
+                  checked={selectedFileIds.includes(file.id)}
+                  disabled={!clean}
+                  onChange={() => onToggleFile(file.id)}
                 />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[11px] font-semibold text-[var(--color-text-secondary)]"
-                >
-                  {file.extension.toUpperCase()}
-                </span>
-              )}
-              <FileMetaSummary
-                filename={file.originalFilename}
-                sizeBytes={file.sizeBytes}
-                statusLabel={describeOperatorFileState(file, expired)}
-                statusToneClassName={scanTone}
-              />
+                {streamUrl && canPreviewFileThumbnail(file.mimeType) ? (
+                  <Image
+                    src={streamUrl}
+                    alt=""
+                    width={40}
+                    height={40}
+                    unoptimized
+                    className="h-10 w-10 shrink-0 rounded border border-[var(--color-border-subtle)] object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[11px] font-semibold text-[var(--color-text-secondary)]"
+                  >
+                    {file.extension.toUpperCase()}
+                  </span>
+                )}
+                <FileMetaSummary
+                  filename={file.originalFilename}
+                  sizeBytes={file.sizeBytes}
+                  statusLabel={os.describeOperatorFileState(file, expired)}
+                  statusToneClassName={scanTone}
+                />
+              </div>
               {streamUrl && (
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 pl-9 sm:shrink-0 sm:pl-0">
                   <a
                     href={streamUrl}
                     target="_blank"

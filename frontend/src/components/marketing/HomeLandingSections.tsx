@@ -26,23 +26,17 @@ export function HomeLandingSections() {
             </h2>
             <p className="mt-2 text-base leading-relaxed text-[var(--color-text-secondary)]">
               PrintDesk is browser-based printing software for print shops, photocopy centers, and
-              photo studios. Counter QR setup and staff access work for shop onboarding, while
-              upcoming modules bring customer sharing, native PDF printing, photo sheet editing, and
-              auto-cleanup.
+              photo studios—bringing together counter QR links, customer file sharing, native PDF
+              printing, photo sheet editing, and automatic expiry in one workspace.
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURE_CATEGORIES.map((category) => (
               <div key={category.id} className="border-t border-[var(--color-border-subtle)] pt-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
-                    {category.title}
-                  </h3>
-                  <span className="shrink-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                    {category.availability === 'core' ? 'Core' : 'Upcoming'}
-                  </span>
-                </div>
+                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  {category.title}
+                </h3>
                 <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
                   {category.summary}
                 </p>

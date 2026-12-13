@@ -63,6 +63,12 @@ jobs:
       - name: Secret detection
         run: npm run check:secrets
 
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Browser UI & accessibility regression suite
+        run: npm run test:ui
+
   danger:
     name: DangerJS PR Governance
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
