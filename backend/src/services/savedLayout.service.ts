@@ -1,6 +1,7 @@
 import {
   CreateSavedLayoutSchema,
   EDITOR_RESOURCE_LIMITS,
+  isAssetReadyForAccess,
   UpdateSavedLayoutSchema,
   UpdateSavedLayoutStatusSchema,
   type LayoutPlacement,
@@ -61,8 +62,8 @@ function validatePlacementAssets(
     if (!matched || matched.assetId !== item.assetId) {
       throw createValidationError('Saved layout references an invalid or cross-order file');
     }
-    if (matched.scanStatus !== 'CLEAN') {
-      throw createForbiddenError('Only verified clean customer images can be saved to layouts');
+    if (!isAssetReadyForAccess(matched.scanStatus)) {
+      throw createForbiddenError('Only verified customer images can be saved to layouts');
     }
     if (matched.mimeType === 'application/pdf') {
       throw createValidationError('Saved layouts support customer images only');

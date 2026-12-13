@@ -1,5 +1,5 @@
 import type { CreateOrderResponse } from '@printdesk/contracts';
-import { classifyApiErrorKind, toUiErrorMessage } from './apiClient';
+import { ApiClientError, classifyApiErrorKind, toUiErrorMessage } from './apiClient';
 import type { UploadTransferProgress } from './api/orders';
 import { formatFileSize } from './orderFormatting';
 import type { SubmitCustomerOrderResult } from './submitCustomerOrder';
@@ -34,7 +34,8 @@ const FAILURE_MESSAGES: Partial<Record<UploadFailureKind, string>> = {
   expired: 'Your upload session expired. Tap Try Again for a fresh upload link.',
   unauthorized: 'This upload link is no longer permitted. Refresh or try again.',
   forbidden: 'This upload link is no longer permitted. Refresh or try again.',
-  service_unavailable: 'PrintDesk upload service is temporarily busy. Please try again shortly.',
+  service_unavailable:
+    'PrintDesk upload service is temporarily unavailable. Please try again shortly.',
 };
 
 export function classifyUploadFailure(error: unknown): UploadFailureKind {
@@ -43,7 +44,11 @@ export function classifyUploadFailure(error: unknown): UploadFailureKind {
 }
 
 export function formatFailureMessage(error: unknown, fallback: string): string {
-  return FAILURE_MESSAGES[classifyUploadFailure(error)] ?? toUiErrorMessage(error, fallback);
+  const kind = classifyUploadFailure(error);
+  if (kind === 'service_unavailable' && error instanceof ApiClientError && error.message.trim()) {
+    return error.message;
+  }
+  return FAILURE_MESSAGES[kind] ?? toUiErrorMessage(error, fallback);
 }
 
 /** Converts byte telemetry or legacy percentage updates into bounded queue item metrics. */

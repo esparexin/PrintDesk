@@ -12,6 +12,7 @@ import {
 import {
   classifyUploadFailure,
   computeOverallTransferProgress,
+  formatFailureMessage,
   getCustomerUploadCtaLabel,
   toQueueProgressPatch,
 } from '../lib/uploadUiState';
@@ -225,17 +226,17 @@ describe('Phase 06E customer upload validation, real byte progress, and recovery
       items[1]!.clientFileId,
     ]);
 
-    expect(classifyUploadFailure(new ApiClientError(0, 'OFFLINE', 'Offline'))).toBe('offline');
-    expect(classifyUploadFailure(new ApiClientError(410, 'EXPIRED', 'Expired'))).toBe('expired');
-    expect(classifyUploadFailure(new ApiClientError(401, 'UNAUTHORIZED', 'Unauth'))).toBe(
-      'unauthorized',
-    );
-    expect(classifyUploadFailure(new ApiClientError(403, 'FORBIDDEN', 'Forbidden'))).toBe(
-      'forbidden',
-    );
-    expect(classifyUploadFailure(new ApiClientError(503, 'SERVICE_UNAVAILABLE', 'Busy'))).toBe(
-      'service_unavailable',
-    );
+    for (const [status, code, expectedKind] of [
+      [0, 'OFFLINE', 'offline'],
+      [410, 'EXPIRED', 'expired'],
+      [401, 'UNAUTHORIZED', 'unauthorized'],
+      [403, 'FORBIDDEN', 'forbidden'],
+      [503, 'SERVICE_UNAVAILABLE', 'service_unavailable'],
+    ] as const) {
+      expect(classifyUploadFailure(new ApiClientError(status, code, 'Msg'))).toBe(expectedKind);
+    }
+    const disabledErr = new ApiClientError(503, 'SERVICE_UNAVAILABLE', 'Uploads disabled');
+    expect(formatFailureMessage(disabledErr, 'Fallback')).toBe('Uploads disabled');
 
     const modifiedFp = buildCustomerOrderFingerprint({
       shopSlug: 'lakshmi-prints',

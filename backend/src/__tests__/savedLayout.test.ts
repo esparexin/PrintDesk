@@ -61,7 +61,7 @@ describe('Phase 09.1 SavedLayout API isolation, gating, and expiry lock', () => 
       orderEntry.files[1]!,
       orderEntry.files[2]!,
     ];
-    imgClean.scanStatus = 'CLEAN';
+    imgClean.scanStatus = 'VALIDATED';
     imgClean.stage = 'originals';
     imgClean.storageKey = 'printdesk/development/img_clean';
     pdfClean.scanStatus = 'CLEAN';

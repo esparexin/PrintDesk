@@ -65,6 +65,14 @@ export interface DeleteOrderAssetResult {
   verifiedEmpty: boolean;
 }
 
+export interface ReadStagingRangeInput {
+  key: string;
+  start: number;
+  end: number;
+  expectedETag?: string | null | undefined;
+  expectedVersionId?: string | null | undefined;
+}
+
 export interface S3AdapterOptions {
   client?: S3Client;
   signUrl?: typeof getSignedUrl;

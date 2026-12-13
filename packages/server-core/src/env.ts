@@ -69,6 +69,7 @@ export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env) {
       'LOG_LEVEL',
       'TRUST_PROXY',
       'CUSTOMER_UPLOADS_ENABLED',
+      'MALWARE_SCANNER_PROVIDER',
     ]),
     BACKEND_PORT: optionalTrimmed(raw['BACKEND_PORT']) ?? optionalTrimmed(raw['PORT']),
   };
@@ -80,6 +81,7 @@ export function parseBackendEnv(raw: NodeJS.ProcessEnv = process.env) {
     frontendOrigins: p.FRONTEND_ORIGIN,
     trustProxy: p.TRUST_PROXY,
     customerUploadsEnabled: p.CUSTOMER_UPLOADS_ENABLED,
+    malwareScannerProvider: p.MALWARE_SCANNER_PROVIDER,
     mongoUri: p.MONGODB_URI,
     mongoDbName: p.MONGODB_DB_NAME,
   };

@@ -11,30 +11,20 @@ import { createOrderService } from '../services/order.service.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
 import { createInMemoryOrderStore } from './inMemoryOrderRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
+export { MAGIC_HEADERS } from './fileFixtures.js';
 export { invokeApp } from './httpHelper.js';
 
 export interface MockStoredObject {
   contentLength: number;
   header: Uint8Array;
+  tail: Uint8Array;
   eTag: string;
   versionId: string;
 }
 
-export const MAGIC_HEADERS = {
-  pdf: Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]),
-  jpg: Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
-  png: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  webp: Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50]),
-  gif: Buffer.from('GIF89a\x01\x00\x01\x00', 'ascii'),
-  bmp: Buffer.from('BM\x46\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00', 'ascii'),
-  tiff: Uint8Array.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00]),
-  avif: Buffer.from('\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1', 'ascii'),
-  heic: Buffer.from('\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic', 'ascii'),
-  invalidHtml: Buffer.from('<html><script>alert(1)</script></html>', 'utf8'),
-} as const;
-
 export function createOrderTestHarness(options?: {
   uploadsEnabled?: boolean;
+  externalMalwareScanEnabled?: boolean;
   maxActiveSessionsPerShop?: number;
   orderRateLimits?: OrderRateLimitOptions;
   s3Outage?: boolean;
@@ -106,8 +96,19 @@ export function createOrderTestHarness(options?: {
     async readStagingHeaderBytes({ key }) {
       return requireMockObject(key).header;
     },
-    async deleteOrderAsset() {
-      return { deletedCount: 0, verifiedEmpty: true };
+    async readStagingByteRange({ key, start, expectedETag, expectedVersionId }) {
+      const obj = requireMockObject(key);
+      if (expectedETag && obj.eTag !== expectedETag) {
+        throw createNotFoundError('Staged object ETag changed during validation');
+      }
+      if (expectedVersionId && obj.versionId !== expectedVersionId) {
+        throw createNotFoundError('Staged object VersionId changed during validation');
+      }
+      return start === 0 ? obj.header : obj.tail;
+    },
+    async deleteOrderAsset({ key }) {
+      const existed = s3Objects.delete(key);
+      return { deletedCount: existed ? 1 : 0, verifiedEmpty: !s3Objects.has(key) };
     },
     async deleteOrderAssetsByPrefix() {
       return { deletedCount: 0, verifiedEmpty: true };
@@ -119,6 +120,7 @@ export function createOrderTestHarness(options?: {
     orderPersistence: orderStore.persistence,
     storage,
     uploadsEnabled: options?.uploadsEnabled ?? true,
+    externalMalwareScanEnabled: options?.externalMalwareScanEnabled ?? false,
     trackingTokenSecret: 'test_tracking_secret_with_more_than_32_characters',
     maxActiveSessionsPerShop: options?.maxActiveSessionsPerShop,
     now: () => new Date(nowMs),
@@ -164,8 +166,19 @@ export function createOrderTestHarness(options?: {
       tagSuffix = '1',
     ) {
       const key = uploadUrl.replace('https://s3.example.invalid/', '');
+      const patched = Uint8Array.from(header);
+      if (
+        patched.length >= 12 &&
+        Buffer.from(patched.subarray(0, 4)).toString('ascii') === 'RIFF'
+      ) {
+        Buffer.from(patched.buffer).writeUInt32LE(Math.max(12, contentLength - 8), 4);
+      }
+      if (patched.length >= 26 && patched[0] === 0x42 && patched[1] === 0x4d) {
+        Buffer.from(patched.buffer).writeUInt32LE(contentLength, 2);
+      }
       s3Objects.set(key, {
-        header,
+        header: patched,
+        tail: patched,
         contentLength,
         eTag: `etag-${tagSuffix}`,
         versionId: `ver-${tagSuffix}`,

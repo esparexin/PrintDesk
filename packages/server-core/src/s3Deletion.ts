@@ -124,9 +124,9 @@ export async function deleteOrderPrefixVersionAware(
   rootPrefix: string,
   orderPrefix: string,
 ): Promise<DeleteOrderAssetResult> {
-  assertOrderDeletionPrefix(rootPrefix, orderPrefix);
+  const normalizedPrefix = assertOrderDeletionPrefix(rootPrefix, orderPrefix);
   try {
-    return await purgeAndVerifyTarget(client, bucketName, rootPrefix, orderPrefix);
+    return await purgeAndVerifyTarget(client, bucketName, rootPrefix, normalizedPrefix);
   } catch (error) {
     throw mapS3ProviderFailure('S3 order prefix deletion failed', error);
   }

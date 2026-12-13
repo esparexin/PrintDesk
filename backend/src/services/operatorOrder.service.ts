@@ -20,7 +20,7 @@ import {
   type OrderStorageAdapter,
   type S3AssetStreamResult,
 } from '@printdesk/server-core';
-import { assertOrderFileCleanAndUnexpired } from './orderVerification.js';
+import { assertOrderFileReadyAndUnexpired } from './orderVerification.js';
 
 export function toOperatorOrderSummaryDto(
   order: OrderRecord,
@@ -161,7 +161,7 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
       if (!foundOrder) {
         throw createNotFoundError('Print request not found');
       }
-      const file = await assertOrderFileCleanAndUnexpired(
+      const file = await assertOrderFileReadyAndUnexpired(
         deps.orders,
         shopId,
         orderId,

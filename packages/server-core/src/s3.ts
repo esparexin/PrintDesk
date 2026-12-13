@@ -14,10 +14,15 @@ import {
   createValidationError,
 } from './errors.js';
 import { deleteOrderAssetVersionAware, deleteOrderPrefixVersionAware } from './s3Deletion.js';
-import { createS3Client, inspectOrderAssetHead, readStagingByteHeader } from './s3Inspection.js';
+import {
+  createS3Client,
+  inspectOrderAssetHead,
+  readStagingByteHeader,
+  readStagingByteRange,
+} from './s3Inspection.js';
 import {
   assertAssetAccessAllowed,
-  assertAssetScanClean,
+  assertAssetReadyForAccess,
   assertOrderStorageKey,
   assertSafeS3Prefix,
   buildOrderAssetKey,
@@ -32,6 +37,7 @@ import type {
   PresignedUploadGrant,
   PresignedUploadInput,
   PromoteUploadInput,
+  ReadStagingRangeInput,
   S3AdapterOptions,
   S3AssetStreamResult,
 } from './s3Types.js';
@@ -98,7 +104,7 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
     input: PromoteUploadInput,
   ): Promise<{ key: string; stagingDeleted: boolean }> {
     assertAssetAccessAllowed(input.expiresAt, input.now ?? new Date());
-    assertAssetScanClean(input.scanStatus);
+    assertAssetReadyForAccess(input.scanStatus);
 
     const expectedETag = normalizeETag(input.expectedETag);
     if (!expectedETag) {
@@ -181,7 +187,7 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
   ): Promise<S3AssetStreamResult> {
     assertAssetAccessAllowed(input.expiresAt, input.now ?? new Date());
     assertOrderStorageKey(rootPrefix, input.key, false);
-    assertAssetScanClean(input.scanStatus);
+    assertAssetReadyForAccess(input.scanStatus);
 
     if (input.range !== undefined && !BYTE_RANGE_PATTERN.test(input.range)) {
       throw createValidationError('Invalid byte range requested');
@@ -226,6 +232,11 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
       inspectOrderAssetHead(client, env.bucketName, rootPrefix, input.key),
     readStagingHeaderBytes: (input: { key: string; maxBytes?: number }) =>
       readStagingByteHeader(client, env.bucketName, rootPrefix, input.key, input.maxBytes),
+    readStagingByteRange: (input: ReadStagingRangeInput) =>
+      readStagingByteRange(client, env.bucketName, rootPrefix, input.key, input.start, input.end, {
+        expectedETag: input.expectedETag,
+        expectedVersionId: input.expectedVersionId,
+      }),
     deleteOrderAsset: (input: { key: string }) =>
       deleteOrderAssetVersionAware(client, env.bucketName, rootPrefix, input.key),
     deleteOrderAssetsByPrefix: (input: { orderPrefix: string }) =>

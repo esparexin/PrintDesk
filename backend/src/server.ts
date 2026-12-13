@@ -135,6 +135,7 @@ function createProductionServices(
     orderPersistence,
     storage,
     uploadsEnabled: env.customerUploadsEnabled,
+    externalMalwareScanEnabled: env.malwareScannerProvider === 'guardduty_s3',
     trackingTokenSecret: authEnv.sessionSecret,
     onOrderEvent: (event) => orderEventsBroker.publish(event),
   });

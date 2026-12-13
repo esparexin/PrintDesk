@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { AppError, buildOrderRootPrefix } from '@printdesk/server-core';
+import {
+  AppError,
+  buildOrderRootPrefix,
+  promoteAndRecordVerifiedFile,
+} from '@printdesk/server-core';
 import type { MalwareScanVerdict } from './scanner.js';
 import {
   failFileAndDeleteStaging,
@@ -121,28 +125,13 @@ export async function processNextPendingScanFile(deps: ScanProcessorDeps): Promi
         return true;
       }
 
-      const promoted = await deps.storage.promoteVerifiedUpload({
-        shopId: file.shopId,
-        orderId: file.orderId,
-        uploadId: file.uploadId,
-        assetId: file.assetId,
-        stagingKey: file.stagingKey,
-        expectedETag: file.eTag,
-        ...(file.versionId ? { expectedVersionId: file.versionId } : {}),
-        stage: 'originals',
-        scanStatus: 'CLEAN',
+      const saved = await promoteAndRecordVerifiedFile({
+        storage: deps.storage,
+        orders: deps.persistence.orders,
+        file,
         expiresAt: scoped.order.expiresAt,
-        now: promoNow,
-      });
-
-      const saved = await deps.persistence.orders.updateFileScanOutcome({
-        fileId: file.id,
-        shopId: file.shopId,
         scanStatus: 'CLEAN',
-        stage: 'originals',
-        storageKey: promoted.key,
-        ...(promoted.stagingDeleted ? { stagingKey: null } : {}),
-        failureReason: null,
+        now: promoNow,
         expectedClaimToken: claimToken,
       });
       if (!saved) return true;

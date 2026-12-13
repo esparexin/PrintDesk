@@ -1,5 +1,6 @@
 import {
   getNextOrderStatusTransitions,
+  isAssetReadyForAccess,
   type OperatorOrderDetailDto,
   type OperatorOrderFileDto,
   type OperatorOrderSseEvent,
@@ -63,7 +64,7 @@ export function isFileEligibleForSelection(
   file: OperatorOrderFileDto,
   orderExpired: boolean,
 ): boolean {
-  return !orderExpired && file.scanStatus === 'CLEAN';
+  return !orderExpired && isAssetReadyForAccess(file.scanStatus);
 }
 
 export function describeOperatorFileState(
@@ -72,6 +73,7 @@ export function describeOperatorFileState(
 ): string {
   if (orderExpired) return 'Expired — deleted or locked';
   if (file.scanStatus === 'CLEAN') return 'Clean · ready';
+  if (file.scanStatus === 'VALIDATED') return 'Validated · ready';
   if (file.scanStatus === 'PENDING_SCAN') return 'Pending scan';
   return FILE_SCAN_LABELS[file.scanStatus];
 }

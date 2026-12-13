@@ -95,6 +95,20 @@ describe('Phase 06E private tracking fetch hygiene, sticky CTA footer, and UI ac
     expect(trackingHtml).toContain('Security check in progress');
     expect(trackingHtml).toContain('passport.png');
 
+    const validatedHtml = renderToStaticMarkup(
+      createElement(OrderTrackingView, {
+        order: {
+          ...sampleOrder,
+          files: [{ ...sampleOrder.files[0]!, scanStatus: 'VALIDATED' }],
+        },
+        nowMs,
+        refreshing: false,
+        onRefresh: () => undefined,
+      }),
+    );
+    expect(validatedHtml).toContain('Validated · ready');
+    expect(validatedHtml).not.toContain('Security check in progress');
+
     const errHtml = renderToStaticMarkup(
       createElement(ErrorStatePanel, {
         title: 'Shop storefront unavailable',

@@ -15,6 +15,7 @@ import {
   SavedLayoutModel,
   ShopCounterModel,
   UploadSessionModel,
+  createMongoOrderPersistence,
   createMongoSavedLayoutRepository,
   normalizeOptionalFields,
   nullToUndefined,
@@ -191,6 +192,50 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
       expect(() => LayoutPlacementSchema.parse(firstItem)).not.toThrow();
     } finally {
       findOneSpy.mockRestore();
+    }
+  });
+
+  it('maps live Mongoose UploadSession subdocuments cleanly without Mongoose internals', async () => {
+    const shopId = new Types.ObjectId();
+    const expected = [
+      {
+        clientFileId: 'c1',
+        uploadId: 'up_1',
+        assetId: 'as_1',
+        originalFilename: 'doc.pdf',
+        extension: 'pdf' as const,
+        mimeType: 'application/pdf' as const,
+        declaredSizeBytes: 1024,
+        stagingKey: 'printdesk/development/staging/shops/s1/orders/stg_1/up_1',
+      },
+    ];
+    const doc = new UploadSessionModel({
+      shopId,
+      idempotencyKey: 'idem_mongoose_map_01',
+      requestFingerprint: 'fp_1',
+      customerName: 'Ananya',
+      printInstructions: '',
+      expiryHours: 24,
+      status: 'INITIATED',
+      expectedFiles: expected,
+      expiresAt: new Date('2026-12-14T00:00:00.000Z'),
+    });
+    const createSpy = vi.spyOn(UploadSessionModel, 'create').mockResolvedValue(doc as never);
+    try {
+      const { session } = await createMongoOrderPersistence().uploads.createOrReuseUploadSession({
+        shopId: shopId.toString(),
+        idempotencyKey: 'idem_mongoose_map_01',
+        requestFingerprint: 'fp_1',
+        customerName: 'Ananya',
+        printInstructions: '',
+        expiryHours: 24,
+        expectedFiles: expected,
+        expiresAt: doc.expiresAt,
+      });
+      expect(session.expectedFiles).toEqual(expected);
+      expect('$__' in session.expectedFiles[0]!).toBe(false);
+    } finally {
+      createSpy.mockRestore();
     }
   });
 });

@@ -111,6 +111,12 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
       file: { ...DETAIL_1.files[1]!, scanStatus: 'CLEAN', stage: 'originals' },
     });
     expect(updatedDetail?.files[1]?.scanStatus).toBe('CLEAN');
+    expect(
+      isFileEligibleForSelection({ ...DETAIL_1.files[1]!, scanStatus: 'VALIDATED' }, false),
+    ).toBe(true);
+    expect(
+      isFileEligibleForSelection({ ...DETAIL_1.files[1]!, scanStatus: 'VALIDATED' }, false),
+    ).toBe(true);
   });
 
   it('gates file selection/links by CLEAN & expiry, differentiates duplicate filenames, and renders contextual transitions', async () => {

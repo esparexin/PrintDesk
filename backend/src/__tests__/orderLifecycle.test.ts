@@ -100,40 +100,63 @@ describe('Phase 06C order idempotency, tracking privacy, expiry, and shared Wi-F
     expect(trackedLater.json<PublicOrderTrackingDto>().expiresAt).toBe(created.expiresAt);
   });
 
-  it('blocks premature operator access until scanStatus is CLEAN and rejects expired assets', async () => {
-    const h = createOrderTestHarness();
-    const shop = await h.createShop('Gate Shop', 'gate-shop');
-    const initRes = await invokeApp(h.app, 'POST', '/api/v1/public/shops/gate-shop/uploads/init', {
-      body: makeSingleFileInitBody('idem_gate_scan_0001', {
-        customerName: 'Vikram',
-        expiryHours: 1,
-        filename: 'page.bmp',
-        mimeType: 'image/bmp',
-      }),
-    });
-    const sess = initRes.json<InitUploadSessionResponse>();
-    h.putMockUploadFromUrl(sess.grants[0]!.uploadUrl, MAGIC_HEADERS.bmp, 1024, 'bmp');
-    await invokeApp(h.app, 'POST', '/api/v1/public/shops/gate-shop/orders', {
-      body: { uploadSessionId: sess.uploadSessionId, idempotencyKey: 'idem_gate_commit_0001' },
-    });
+  it('promotes validated V1 files without false CLEAN label, preserves external-scanner gating, and rejects expired assets', async () => {
+    const commitBmpOrder = async (
+      h: ReturnType<typeof createOrderTestHarness>,
+      slug: string,
+      keyPrefix: string,
+    ) => {
+      const shop = await h.createShop(slug, slug);
+      const init = await invokeApp(h.app, 'POST', `/api/v1/public/shops/${slug}/uploads/init`, {
+        body: makeSingleFileInitBody(`idem_${keyPrefix}_init_0001`, {
+          customerName: 'Vikram',
+          expiryHours: 1,
+          filename: 'page.bmp',
+          mimeType: 'image/bmp',
+        }),
+      });
+      const sess = init.json<InitUploadSessionResponse>();
+      h.putMockUploadFromUrl(sess.grants[0]!.uploadUrl, MAGIC_HEADERS.bmp, 1024, 'bmp');
+      await invokeApp(h.app, 'POST', `/api/v1/public/shops/${slug}/orders`, {
+        body: {
+          uploadSessionId: sess.uploadSessionId,
+          idempotencyKey: `idem_${keyPrefix}_commit01`,
+        },
+      });
+      return { shop, entry: h.orderStore.orders[0]! };
+    };
 
-    const entry = h.orderStore.orders[0]!;
+    const v1 = createOrderTestHarness();
+    const { shop: v1Shop, entry: v1Order } = await commitBmpOrder(v1, 'val-shop', 'v1');
+    const v1File = v1Order.files[0]!;
+    expect(v1File).toMatchObject({ scanStatus: 'VALIDATED', stage: 'originals', stagingKey: null });
+    expect(v1File.storageKey).toContain(`/orders/${v1Order.order.id}/originals/`);
+    const v1Ok = await v1.orderService.assertOrderFileAccessibleForOperator(
+      v1Shop.id,
+      v1Order.order.id,
+      v1File.id,
+    );
+    expect(v1Ok.id).toBe(v1File.id);
+    v1.advanceMs(60 * 60 * 1000);
+    await expect(
+      v1.orderService.assertOrderFileAccessibleForOperator(v1Shop.id, v1Order.order.id, v1File.id),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+
+    const h = createOrderTestHarness({ externalMalwareScanEnabled: true });
+    const { shop, entry } = await commitBmpOrder(h, 'gate-shop', 'gd');
     const file = entry.files[0]!;
+    expect(file.scanStatus).toBe('PENDING_SCAN');
     const assertForbiddenAccess = () =>
       expect(
         h.orderService.assertOrderFileAccessibleForOperator(shop.id, entry.order.id, file.id),
       ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
 
     await assertForbiddenAccess();
-
     file.scanStatus = 'CLEAN';
-    const allowed = await h.orderService.assertOrderFileAccessibleForOperator(
-      shop.id,
-      entry.order.id,
-      file.id,
-    );
-    expect(allowed.id).toBe(file.id);
-
+    expect(
+      (await h.orderService.assertOrderFileAccessibleForOperator(shop.id, entry.order.id, file.id))
+        .id,
+    ).toBe(file.id);
     h.advanceMs(60 * 60 * 1000);
     await assertForbiddenAccess();
   });

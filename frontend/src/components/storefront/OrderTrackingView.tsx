@@ -1,6 +1,10 @@
 'use client';
 
-import { ORDER_STATUSES, type PublicOrderTrackingDto } from '@printdesk/contracts';
+import {
+  isAssetReadyForAccess,
+  ORDER_STATUSES,
+  type PublicOrderTrackingDto,
+} from '@printdesk/contracts';
 import {
   FILE_SCAN_LABELS,
   ORDER_STATUS_INFO,
@@ -108,7 +112,7 @@ export function OrderTrackingView({ order, nowMs, refreshing, onRefresh }: Order
                 statusToneClassName={
                   file.scanStatus === 'INFECTED' || file.scanStatus === 'FAILED'
                     ? 'font-medium text-[var(--color-danger)]'
-                    : file.scanStatus === 'CLEAN'
+                    : isAssetReadyForAccess(file.scanStatus)
                       ? 'text-[var(--color-success)]'
                       : undefined
                 }

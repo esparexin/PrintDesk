@@ -122,7 +122,7 @@ describe('Phase 07 operator order queue, status workflow, SSE broker, and file s
       (typeof entryA2.files)[0],
     ];
     const storageKey1 = buildOrderAssetKey(h.rootPrefix, shopAId, ordA2Id, 'originals', f1.assetId);
-    f1.scanStatus = 'CLEAN';
+    f1.scanStatus = 'VALIDATED';
     f1.stage = 'originals';
     f1.storageKey = storageKey1;
     h.storedBytes.set(storageKey1, { bytes: Buffer.from('JPEGDATA01'), mime: 'image/jpeg' });

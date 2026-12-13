@@ -2,6 +2,7 @@ import {
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
+  isAssetReadyForAccess,
   STANDARD_PHOTO_PRESETS,
   type LayoutPlacement,
   type OperatorOrderFileDto,
@@ -69,7 +70,7 @@ export async function preloadInitialEditorAssets(input: {
   if (input.initialLayout) {
     for (const item of input.initialLayout.items) {
       const matched = input.orderFiles.find(
-        (f) => f.id === item.fileId && f.scanStatus === 'CLEAN',
+        (f) => f.id === item.fileId && isAssetReadyForAccess(f.scanStatus),
       );
       if (matched) needed.set(matched.assetId, matched);
     }

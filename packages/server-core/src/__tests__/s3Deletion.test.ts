@@ -138,5 +138,31 @@ describe('server-core version-aware and idempotent S3 deletion', () => {
         key: 'printdesk/development/shops/shop_1/branding/logo.svg',
       }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
+
+    const rootPrefixNoSlash = buildOrderRootPrefix('printdesk/development', 'shop_1', 'ord_1');
+    let rootListedPrefix = '';
+    let rootPurged = false;
+    const rootAdapter = makeAdapter(
+      vi.fn(async (cmd: unknown) => {
+        if (cmd instanceof ListObjectVersionsCommand) {
+          rootListedPrefix = cmd.input.Prefix ?? '';
+          return rootPurged
+            ? { IsTruncated: false, Versions: [], DeleteMarkers: [] }
+            : {
+                IsTruncated: false,
+                Versions: [{ Key: `${rootPrefixNoSlash}/originals/a1`, VersionId: 'v1' }],
+              };
+        }
+        rootPurged = true;
+        return { Errors: [] };
+      }),
+    );
+    expect(await rootAdapter.deleteOrderAssetsByPrefix({ orderPrefix: rootPrefixNoSlash })).toEqual(
+      {
+        deletedCount: 1,
+        verifiedEmpty: true,
+      },
+    );
+    expect(rootListedPrefix).toBe(`${rootPrefixNoSlash}/`);
   });
 });

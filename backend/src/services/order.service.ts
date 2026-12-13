@@ -22,13 +22,13 @@ import {
 } from '@printdesk/server-core';
 import type { ShopRepositories } from '../repositories/interfaces.js';
 import {
-  assertOrderFileCleanAndUnexpired,
   buildOrderTrackingPath,
   createOrLoadCommittedOrder,
   prepareCommitTrackingSecret,
   toPublicOrderTrackingDto,
   tryRecoverCompletedOrderResponse,
-} from './orderVerification.js';
+} from './orderCommit.js';
+import { assertOrderFileReadyAndUnexpired } from './orderVerification.js';
 import {
   buildCandidateUploadFiles,
   buildUploadSessionFingerprint,
@@ -41,6 +41,7 @@ export interface OrderServiceDeps {
   orderPersistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
   storage: OrderStorageAdapter | null;
   uploadsEnabled: boolean;
+  externalMalwareScanEnabled?: boolean;
   trackingTokenSecret: string;
   maxActiveSessionsPerShop?: number;
   onOrderEvent?: (event: OperatorOrderSseEvent) => void;
@@ -70,8 +71,8 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
   function requireUploadsReady(): OrderStorageAdapter {
     if (!deps.uploadsEnabled || !deps.storage) {
       throw createServiceUnavailableError(
-        'Customer uploads are disabled until security scanning is active',
-        'Customer uploads are temporarily unavailable while security checks are being finalized',
+        'Customer uploads are disabled by server configuration',
+        'Customer uploads are currently unavailable. Please contact the print shop.',
       );
     }
     return deps.storage;
@@ -172,6 +173,7 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
           lockedSession,
           secret.trackingTokenHash,
           now,
+          Boolean(deps.externalMalwareScanEnabled),
         );
         await deps.orderPersistence.cleanup.enqueueCleanupJobIdempotent({
           shopId: shop.id,
@@ -226,7 +228,7 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
     },
 
     async assertOrderFileAccessibleForOperator(shopId, orderId, fileId): Promise<OrderFileRecord> {
-      return assertOrderFileCleanAndUnexpired(
+      return assertOrderFileReadyAndUnexpired(
         deps.orderPersistence.orders,
         shopId,
         orderId,
