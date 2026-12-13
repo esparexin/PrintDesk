@@ -16,14 +16,31 @@ import { PhysicalDimensionInputs } from './PhysicalDimensionInputs';
 export interface PhotoEditorCropPanelProps {
   item: LayoutPlacement;
   unit: PhysicalDimensionUnit;
+  imgRatio: number;
   disabled: boolean;
   onUpdateTransform: (patch: Partial<ImageTransform>) => void;
-  onResizePhysical: (wMm: number, hMm: number) => void;
+  onApplyPreset: (
+    presetId: string,
+    widthMm: number | null,
+    heightMm: number | null,
+    imgRatio: number,
+  ) => void;
+  onToggleAspectLock: (locked: boolean, imgRatio: number) => void;
+  onResizePhysical: (wMm: number, hMm: number, imgRatio: number) => void;
 }
 
 /** Contextual crop, freeform ratio lock, physical sizing, rotation, flip, zoom, and perspective panel. */
 export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
-  const { item, unit, disabled, onUpdateTransform, onResizePhysical } = props;
+  const {
+    item,
+    unit,
+    imgRatio,
+    disabled,
+    onUpdateTransform,
+    onApplyPreset,
+    onToggleAspectLock,
+    onResizePhysical,
+  } = props;
   const { crop, perspective } = item.transform;
   const setTilt = (percent: number) => {
     const d = percent / 100;
@@ -46,17 +63,7 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         disabled={disabled}
         onChange={(e) => {
           const found = STANDARD_PHOTO_PRESETS.find((p) => p.id === e.target.value);
-          if (!found) return;
-          const ratio = found.widthMm && found.heightMm ? found.widthMm / found.heightMm : null;
-          onUpdateTransform({
-            crop: {
-              ...crop,
-              presetId: found.id,
-              targetAspectRatio: ratio,
-              aspectLocked: Boolean(ratio),
-            },
-          });
-          if (found.widthMm && found.heightMm) onResizePhysical(found.widthMm, found.heightMm);
+          if (found) onApplyPreset(found.id, found.widthMm, found.heightMm, imgRatio);
         }}
         options={STANDARD_PHOTO_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
       />
@@ -66,21 +73,13 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         unit={unit}
         minMm={5}
         disabled={disabled}
-        onChange={onResizePhysical}
+        onChange={(wMm, hMm) => onResizePhysical(wMm, hMm, imgRatio)}
       />
       <CheckboxField
         label="Lock crop aspect ratio"
         checked={crop.aspectLocked}
         disabled={disabled}
-        onChange={(checked) =>
-          onUpdateTransform({
-            crop: {
-              ...crop,
-              aspectLocked: checked,
-              targetAspectRatio: checked ? item.widthMm / item.heightMm : null,
-            },
-          })
-        }
+        onChange={(checked) => onToggleAspectLock(checked, imgRatio)}
       />
       <RangeField
         label="Rotate"

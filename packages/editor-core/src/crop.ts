@@ -15,32 +15,127 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+export interface SheetRectMm {
+  xMm: number;
+  yMm: number;
+  widthMm: number;
+  heightMm: number;
+}
+
 function applyAspectRatioConstraint(
   next: { x: number; y: number; width: number; height: number },
-  anchorRight: boolean,
-  anchorBottom: boolean,
+  orig: { x: number; y: number; width: number; height: number },
   handle: CropHandle,
   aspectRatio: number,
+  deltaX: number,
+  deltaY: number,
 ): void {
-  const isVerticalEdge = handle === 'n' || handle === 's';
-  if (isVerticalEdge) {
-    next.width = next.height * aspectRatio;
-  } else {
-    next.height = next.width / aspectRatio;
+  const origRight = orig.x + orig.width;
+  const origBottom = orig.y + orig.height;
+  const movesLeft = handle === 'nw' || handle === 'w' || handle === 'sw';
+  const movesTop = handle === 'nw' || handle === 'n' || handle === 'ne';
+
+  if (handle === 'n' || handle === 's') {
+    const maxH = movesTop ? origBottom : 1 - orig.y;
+    const maxWFromH = maxH * aspectRatio;
+    const clampedW = clamp(Math.min(maxWFromH, 1), MIN_SPAN, 1);
+    const desiredW = clamp(next.height * aspectRatio, MIN_SPAN, clampedW);
+    next.width = desiredW;
+    next.height = desiredW / aspectRatio;
+    next.x = clamp(orig.x + orig.width / 2 - next.width / 2, 0, 1 - next.width);
+    next.y = movesTop ? origBottom - next.height : orig.y;
+    return;
   }
 
-  if (next.x + next.width > 1) {
-    const maxW = 1 - next.x;
-    next.width = Math.max(MIN_SPAN, maxW);
+  if (handle === 'e' || handle === 'w') {
+    const maxW = movesLeft ? origRight : 1 - orig.x;
+    const maxWFromH = aspectRatio;
+    const clampedW = clamp(Math.min(maxW, maxWFromH), MIN_SPAN, 1);
+    next.width = clamp(next.width, MIN_SPAN, clampedW);
     next.height = next.width / aspectRatio;
+    next.x = movesLeft ? origRight - next.width : orig.x;
+    next.y = clamp(orig.y + orig.height / 2 - next.height / 2, 0, 1 - next.height);
+    return;
   }
-  if (next.y + next.height > 1) {
-    const maxH = 1 - next.y;
-    next.height = Math.max(MIN_SPAN, maxH);
-    next.width = next.height * aspectRatio;
+
+  const maxW = movesLeft ? origRight : 1 - orig.x;
+  const maxH = movesTop ? origBottom : 1 - orig.y;
+  const boundedMaxW = Math.min(maxW, maxH * aspectRatio);
+  const drivenW = Math.abs(deltaY) > Math.abs(deltaX) ? next.height * aspectRatio : next.width;
+  next.width = clamp(drivenW, Math.min(MIN_SPAN, boundedMaxW), Math.max(MIN_SPAN, boundedMaxW));
+  next.height = Math.min(maxH, next.width / aspectRatio);
+  next.width = next.height * aspectRatio;
+  next.x = movesLeft ? origRight - next.width : orig.x;
+  next.y = movesTop ? origBottom - next.height : orig.y;
+}
+
+/**
+ * Fits a crop rectangle cleanly to the requested target aspect ratio centered inside the existing crop.
+ */
+export function snapCropToAspectRatio(
+  crop: NormalizedCropRect,
+  targetAspectRatio: number,
+  imageAspectRatio = 1,
+): NormalizedCropRect {
+  if (!(targetAspectRatio > 0) || !(imageAspectRatio > 0)) {
+    return { ...crop, aspectLocked: true, targetAspectRatio };
   }
-  if (anchorRight) next.x = clamp(next.x, 0, 1 - next.width);
-  if (anchorBottom) next.y = clamp(next.y, 0, 1 - next.height);
+  const normRatio = targetAspectRatio / imageAspectRatio;
+  let width: number;
+  let height: number;
+  if (crop.width / Math.max(MIN_SPAN, crop.height) > normRatio) {
+    height = clamp(crop.height, MIN_SPAN, 1);
+    width = height * normRatio;
+    if (width > 1) {
+      width = 1;
+      height = width / normRatio;
+    }
+  } else {
+    width = clamp(crop.width, MIN_SPAN, 1);
+    height = width / normRatio;
+    if (height > 1) {
+      height = 1;
+      width = height * normRatio;
+    }
+  }
+  const x = clamp(crop.x + (crop.width - width) / 2, 0, Math.max(0, 1 - width));
+  const y = clamp(crop.y + (crop.height - height) / 2, 0, Math.max(0, 1 - height));
+  return {
+    ...crop,
+    x: Number(x.toFixed(6)),
+    y: Number(y.toFixed(6)),
+    width: Number(width.toFixed(6)),
+    height: Number(height.toFixed(6)),
+    aspectLocked: true,
+    targetAspectRatio,
+  };
+}
+
+/** Computes the uncropped full-image bounding rect on the sheet from a placement and its crop. */
+export function computeCropFullSheetRect(item: SheetRectMm, crop: NormalizedCropRect): SheetRectMm {
+  const cw = Math.max(MIN_SPAN, crop.width);
+  const ch = Math.max(MIN_SPAN, crop.height);
+  const widthMm = item.widthMm / cw;
+  const heightMm = item.heightMm / ch;
+  return {
+    xMm: item.xMm - crop.x * widthMm,
+    yMm: item.yMm - crop.y * heightMm,
+    widthMm,
+    heightMm,
+  };
+}
+
+/** Projects a normalized crop rect within a full-image sheet rect back into placement mm bounds. */
+export function computePlacementBoxFromCrop(
+  fullRect: SheetRectMm,
+  crop: NormalizedCropRect,
+): SheetRectMm {
+  return {
+    xMm: Number((fullRect.xMm + crop.x * fullRect.widthMm).toFixed(2)),
+    yMm: Number((fullRect.yMm + crop.y * fullRect.heightMm).toFixed(2)),
+    widthMm: Number(Math.max(5, crop.width * fullRect.widthMm).toFixed(2)),
+    heightMm: Number(Math.max(5, crop.height * fullRect.heightMm).toFixed(2)),
+  };
 }
 
 /**
@@ -84,7 +179,7 @@ export function applyNinePointCropDrag(
 
   if (crop.aspectLocked && crop.targetAspectRatio && imageAspectRatio > 0) {
     const normalizedRatio = crop.targetAspectRatio / imageAspectRatio;
-    applyAspectRatioConstraint(box, movesLeft, movesTop, handle, normalizedRatio);
+    applyAspectRatioConstraint(box, crop, handle, normalizedRatio, deltaX, deltaY);
   }
 
   return {

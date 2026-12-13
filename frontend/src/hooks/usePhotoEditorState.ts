@@ -9,19 +9,22 @@ import type {
 } from '@printdesk/contracts';
 import * as ec from '@printdesk/editor-core';
 import * as pe from '@printdesk/print-engine';
-import { createPlacementId, type EditorDocumentSnapshot } from '../lib/editor/editorDocHelpers';
+import type { EditorDocumentSnapshot } from '../lib/editor/editorDocHelpers';
+import * as actions from '../lib/editor/editorStateActions';
+import {
+  commitEditorHookStep,
+  createEditorHookState,
+  stepEditorHookHistory,
+} from '../lib/editor/editorStateHistory';
 
-/** Manages non-destructive sheet state, 25-step undo/redo history, multi-selection, and batch edits. */
+/** Manages non-destructive sheet state, 25-step gesture-batched undo/redo, and atomic edits. */
 export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
-  const [history, setHistory] = useState(() => ec.createEditorHistory(initial));
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    initial.items[0] ? [initial.items[0].id] : [],
-  );
+  const [state, setState] = useState(() => createEditorHookState(initial));
   const [clipboard, setClipboard] = useState<LayoutPlacement[]>([]);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [beforeMode, setBeforeMode] = useState(false);
-  const [snapGuides, setSnapGuides] = useState<pe.SnapGuideLine[]>([]);
 
+  const { history, selectedIds, guides: snapGuides } = state;
   const doc = history.present;
   const selectedItems = useMemo(
     () => doc.items.filter((i) => selectedIds.includes(i.id)),
@@ -30,36 +33,24 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
   const activeItem =
     selectedItems[0] ?? doc.items.find((i) => i.pageIndex === activePageIndex) ?? null;
 
-  const commit = useCallback(
-    (next: EditorDocumentSnapshot) => setHistory((h) => ec.pushHistorySnapshot(h, next)),
+  const commitDoc = useCallback(
+    (
+      fn: (
+        p: EditorDocumentSnapshot,
+        ids: readonly string[],
+      ) => { doc: EditorDocumentSnapshot; guides?: pe.SnapGuideLine[]; ids?: string[] },
+      asGesture = false,
+    ) => setState((s) => commitEditorHookStep(s, fn(s.history.present, s.selectedIds), asGesture)),
     [],
   );
-  const replaceDoc = useCallback((next: EditorDocumentSnapshot) => {
-    setHistory(ec.createEditorHistory(next));
-    setSelectedIds(next.items[0] ? [next.items[0].id] : []);
-    setActivePageIndex(0);
-  }, []);
 
-  const updateSelected = useCallback(
-    (updater: (item: LayoutPlacement) => LayoutPlacement) => {
-      if (selectedIds.length === 0) return;
-      const set = new Set(selectedIds);
-      commit({ ...doc, items: doc.items.map((item) => (set.has(item.id) ? updater(item) : item)) });
-    },
-    [commit, doc, selectedIds],
+  const applyForSelected = useCallback(
+    (
+      fn: (p: EditorDocumentSnapshot, ids: readonly string[]) => EditorDocumentSnapshot,
+      asGesture = false,
+    ) => commitDoc((p, ids) => ({ doc: fn(p, ids) }), asGesture),
+    [commitDoc],
   );
-
-  const appendClones = (src: readonly LayoutPlacement[], targetPage?: number) => {
-    if (src.length === 0) return;
-    const clones = ec
-      .clonePlacementsWithNewIds(src, createPlacementId, {
-        ...(targetPage !== undefined ? { targetPageIndex: targetPage } : {}),
-        startZIndex: doc.items.length,
-      })
-      .map((c) => pe.clampPlacementToSheet(c, doc.canvasSpec));
-    commit({ ...doc, items: [...doc.items, ...clones] });
-    setSelectedIds(clones.map((c) => c.id));
-  };
 
   return {
     doc,
@@ -74,75 +65,63 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     canRedo: history.future.length > 0,
     setActivePageIndex,
     toggleBeforeMode: () => setBeforeMode((b) => !b),
-    clearGuides: () => setSnapGuides([]),
-    replaceDoc,
+    clearGuides: () => setState((s) => (s.guides.length ? { ...s, guides: [] } : s)),
+    setGestureActive: useCallback(
+      (active: boolean) => setState((s) => ({ ...s, gestureActive: active, gesturePushed: false })),
+      [],
+    ),
+    replaceDoc: useCallback((next: EditorDocumentSnapshot) => {
+      setState(createEditorHookState(next));
+      setActivePageIndex(0);
+    }, []),
     selectPlacement: (id: string, additive = false) =>
-      setSelectedIds((prev) => ec.toggleSelectedPlacementIds(prev, id, additive)),
-    undo: () => setHistory((h) => ec.undoHistorySnapshot(h)),
-    redo: () => setHistory((h) => ec.redoHistorySnapshot(h)),
-    addPlacement: (placement: LayoutPlacement) => {
-      commit({ ...doc, items: [...doc.items, placement] });
-      setSelectedIds([placement.id]);
-    },
-    updateSelected,
-    updateSelectedTransform: (patch: Partial<ImageTransform>) =>
-      updateSelected((i) => ({
-        ...i,
-        transform: ec.clampImageTransform({ ...i.transform, ...patch }),
+      setState((s) => ({
+        ...s,
+        selectedIds: ec.toggleSelectedPlacementIds(s.selectedIds, id, additive),
       })),
-    dragActiveCrop: (handle: ec.CropHandle, dx: number, dy: number, imgRatio: number) =>
-      updateSelected((i) => ({
-        ...i,
-        transform: {
-          ...i.transform,
-          crop: ec.applyNinePointCropDrag(i.transform.crop, handle, dx, dy, imgRatio),
-        },
-      })),
+    undo: () => setState((s) => stepEditorHookHistory(s, ec.undoHistorySnapshot)),
+    redo: () => setState((s) => stepEditorHookHistory(s, ec.redoHistorySnapshot)),
+    addPlacementFromFactory: (factory: (p: EditorDocumentSnapshot) => LayoutPlacement) =>
+      commitDoc((p) => {
+        const it = factory(p);
+        return { doc: { ...p, items: [...p.items, it] }, ids: [it.id] };
+      }),
+    updateSelected: (up: (item: LayoutPlacement) => LayoutPlacement, asGesture = false) =>
+      applyForSelected((p, ids) => actions.mapSelectedItemsInDoc(p, ids, up), asGesture),
+    updateSelectedTransform: (patch: Partial<ImageTransform>, asGesture = false) =>
+      applyForSelected((p, ids) => actions.updateTransformInDoc(p, ids, patch), asGesture),
+    dragActiveCrop: (h: ec.CropHandle, dx: number, dy: number, r: number, full?: ec.SheetRectMm) =>
+      applyForSelected((p, ids) => actions.applyCropDragToDoc(p, ids, h, dx, dy, r, full), true),
+    applyPhotoPreset: (pId: string, w: number | null, h: number | null, r: number) =>
+      applyForSelected((p, ids) => actions.applyPresetToDoc(p, ids, pId, w, h, r)),
+    toggleCropAspectLock: (locked: boolean, r: number) =>
+      applyForSelected((p, ids) => actions.toggleAspectLockInDoc(p, ids, locked, r)),
     updateSelectedAdjustments: (patch: Partial<ImageAdjustments>) =>
-      updateSelected((i) => ({
-        ...i,
-        adjustments: ec.mergeBatchAdjustments(i.adjustments, patch),
-      })),
-    resizeActivePhysical: (widthMm: number, heightMm: number) =>
-      updateSelected((i) => pe.clampPlacementToSheet({ ...i, widthMm, heightMm }, doc.canvasSpec)),
-    moveItem: (id: string, xMm: number, yMm: number) => {
-      const target = doc.items.find((i) => i.id === id);
-      if (!target) return;
-      const samePage = doc.items.filter((i) => i.pageIndex === target.pageIndex);
-      const snapped = pe.snapPlacementToGuides({ ...target, xMm, yMm }, samePage, doc.canvasSpec);
-      setSnapGuides(snapped.guides);
-      commit({ ...doc, items: doc.items.map((i) => (i.id === id ? snapped.placement : i)) });
-    },
+      applyForSelected((p, ids) => actions.updateAdjustmentsInDoc(p, ids, patch)),
+    resizeActivePhysical: (w: number, h: number, r = 1) =>
+      applyForSelected((p, ids) => actions.resizeSelectedInDoc(p, ids, w, h, r)),
+    moveItem: (id: string, xMm: number, yMm: number, asGesture = false) =>
+      commitDoc((p) => actions.moveItemInDoc(p, id, xMm, yMm), asGesture),
     reorderActive: (dir: 'front' | 'back') =>
       activeItem &&
-      commit({ ...doc, items: pe.reorderPlacementLayer(doc.items, activeItem.id, dir) }),
-    duplicateSelected: () => appendClones(selectedItems),
+      commitDoc((p) => ({
+        doc: { ...p, items: pe.reorderPlacementLayer(p.items, activeItem.id, dir) },
+      })),
+    duplicateSelected: () =>
+      commitDoc((p, ids) =>
+        actions.cloneIntoDoc(
+          p,
+          p.items.filter((i) => ids.includes(i.id)),
+        ),
+      ),
     copySelected: () => setClipboard(selectedItems),
-    pasteClipboard: () => appendClones(clipboard, activePageIndex),
-    deleteSelected: () => {
-      const set = new Set(selectedIds);
-      const remaining = doc.items.filter((i) => !set.has(i.id));
-      if (remaining.length === 0 || remaining.length === doc.items.length) return;
-      commit({ ...doc, items: remaining });
-      setSelectedIds([remaining[0]!.id]);
-    },
+    pasteClipboard: () => commitDoc((p) => actions.cloneIntoDoc(p, clipboard, activePageIndex)),
+    deleteSelected: () => commitDoc((p, ids) => actions.deleteSelectedInDoc(p, ids)),
     autoArrange: (mode: { kind: 'count'; copiesPerTemplate: number } | { kind: 'fill_page' }) => {
-      const next = pe.autoArrangeItemsOnSheet(
-        selectedItems.length > 0 ? selectedItems : doc.items,
-        doc.canvasSpec,
-        mode,
-        createPlacementId,
-      );
-      commit({ canvasSpec: { ...doc.canvasSpec, pageCount: next.pageCount }, items: next.items });
-      setSelectedIds(next.items[0] ? [next.items[0].id] : []);
+      commitDoc((p, ids) => actions.autoArrangeInDoc(p, ids, mode));
       setActivePageIndex(0);
     },
-    updateCanvasSpec: (patch: Partial<SheetCanvasSpec>) => {
-      const nextSpec = { ...doc.canvasSpec, ...patch };
-      commit({
-        canvasSpec: nextSpec,
-        items: doc.items.map((i) => pe.clampPlacementToSheet(i, nextSpec)),
-      });
-    },
+    updateCanvasSpec: (patch: Partial<SheetCanvasSpec>) =>
+      commitDoc((p) => ({ doc: actions.updateCanvasSpecInDoc(p, patch) })),
   };
 }

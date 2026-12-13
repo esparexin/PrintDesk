@@ -1,0 +1,69 @@
+function deflateStore(raw: Buffer): Buffer {
+  const len = raw.length;
+  let s1 = 1;
+  let s2 = 0;
+  for (const b of raw) {
+    s1 = (s1 + b) % 65521;
+    s2 = (s2 + s1) % 65521;
+  }
+  const head = Buffer.from([
+    0x78,
+    0x01,
+    0x01,
+    len & 0xff,
+    (len >> 8) & 0xff,
+    ~len & 0xff,
+    (~len >> 8) & 0xff,
+  ]);
+  const adler = Buffer.alloc(4);
+  adler.writeUInt32BE(((s2 << 16) | s1) >>> 0, 0);
+  return Buffer.concat([head, raw, adler]);
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const t = Buffer.from(type);
+  let c = 0xffffffff;
+  for (const byte of Buffer.concat([t, data])) {
+    c ^= byte;
+    for (let i = 0; i < 8; i++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+  const len = Buffer.alloc(4);
+  const crc = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  crc.writeUInt32BE((c ^ 0xffffffff) >>> 0, 0);
+  return Buffer.concat([len, t, data, crc]);
+}
+
+/** Builds a 4-quadrant (Red/Green/Blue/Yellow) uncompressed RGB PNG for WYSIWYG crop tests. */
+export function buildQuadrantPng(size = 64): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.alloc(size * (1 + size * 3));
+  for (let y = 0; y < size; y++) {
+    const row = y * (1 + size * 3);
+    for (let x = 0; x < size; x++) {
+      const top = y < size / 2;
+      const left = x < size / 2;
+      const [r, g, b] = top
+        ? left
+          ? [220, 40, 40]
+          : [40, 200, 40]
+        : left
+          ? [40, 80, 220]
+          : [230, 200, 40];
+      const off = row + 1 + x * 3;
+      raw[off] = r;
+      raw[off + 1] = g;
+      raw[off + 2] = b;
+    }
+  }
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateStore(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}

@@ -43,7 +43,7 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
   } | null>(null);
 
   const editor = usePhotoEditorState({ canvasSpec: DEFAULT_SHEET_CANVAS, items: [] });
-  const { replaceDoc, addPlacement, doc: editorDoc, activePageIndex } = editor;
+  const { replaceDoc, addPlacementFromFactory, doc: editorDoc, activePageIndex } = editor;
   const setNotice = useCallback(
     (tone: 'error' | 'info', message: string) => setStatusNotice({ tone, message }),
     [],
@@ -122,13 +122,13 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     (file: OperatorOrderFileDto) => {
       void ensureAdditionalAsset(file).then((loaded) => {
         if (!loaded) return;
-        const len = editorDoc.items.length;
-        addPlacement(
-          buildPlacementFromFile(file, pool, editorDoc.canvasSpec, activePageIndex, len, len),
-        );
+        addPlacementFromFactory((present) => {
+          const len = present.items.length;
+          return buildPlacementFromFile(file, pool, present.canvasSpec, activePageIndex, len, len);
+        });
       });
     },
-    [activePageIndex, addPlacement, ensureAdditionalAsset, pool, editorDoc],
+    [activePageIndex, addPlacementFromFactory, ensureAdditionalAsset, pool],
   );
 
   return {

@@ -77,8 +77,13 @@ export function PhotoEditorInspector({
           <PhotoEditorCropPanel
             item={activeItem}
             unit={editor.doc.canvasSpec.unit}
+            imgRatio={
+              activeAsset ? activeAsset.naturalWidth / Math.max(1, activeAsset.naturalHeight) : 1
+            }
             disabled={locked}
             onUpdateTransform={editor.updateSelectedTransform}
+            onApplyPreset={editor.applyPhotoPreset}
+            onToggleAspectLock={editor.toggleCropAspectLock}
             onResizePhysical={editor.resizeActivePhysical}
           />
         </div>
