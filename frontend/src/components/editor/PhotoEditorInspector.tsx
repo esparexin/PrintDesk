@@ -5,6 +5,7 @@ import type { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { LoadedEditorSourceAsset } from '../../lib/editor/imageResourcePool';
 import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
 import { TabList } from '../ui/TabList';
 import { PhotoEditorAdjustPanel } from './PhotoEditorAdjustPanel';
 import { PhotoEditorBackgroundPanel } from './PhotoEditorBackgroundPanel';
@@ -33,7 +34,7 @@ export function PhotoEditorInspector({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3">
+    <aside className="flex min-w-0 flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-9.5rem)] lg:overflow-y-auto">
       <TabList
         label="Photo editor tools"
         variant="segmented"
@@ -48,6 +49,13 @@ export function PhotoEditorInspector({
         ]}
         className="grid grid-cols-4"
       />
+      {tab !== 'sheet' && !activeItem ? (
+        <EmptyState
+          bordered={false}
+          description="Select a photo on the sheet or add one from Order Images to edit crop, tone, or backdrop."
+          className="py-4 text-xs"
+        />
+      ) : null}
       {tab === 'crop' && activeItem && (
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
@@ -104,6 +112,6 @@ export function PhotoEditorInspector({
           onAutoArrange={editor.autoArrange}
         />
       )}
-    </div>
+    </aside>
   );
 }

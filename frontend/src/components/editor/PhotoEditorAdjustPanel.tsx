@@ -3,6 +3,7 @@
 import { DEFAULT_IMAGE_ADJUSTMENTS, type ImageAdjustments } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
 import { RangeField } from '../ui/RangeField';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface PhotoEditorAdjustPanelProps {
   adjustments: ImageAdjustments;
@@ -50,9 +51,10 @@ export function PhotoEditorAdjustPanel(props: PhotoEditorAdjustPanelProps) {
 
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <div className="flex items-center justify-between gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         <Button
           variant="secondary"
+          size="sm"
           disabled={disabled || !suggestedAutoEnhance}
           onClick={() => suggestedAutoEnhance && onChange(suggestedAutoEnhance)}
         >
@@ -60,6 +62,7 @@ export function PhotoEditorAdjustPanel(props: PhotoEditorAdjustPanelProps) {
         </Button>
         <Button
           variant="secondary"
+          size="sm"
           disabled={disabled}
           onClick={() => onChange(DEFAULT_IMAGE_ADJUSTMENTS)}
         >
@@ -67,10 +70,12 @@ export function PhotoEditorAdjustPanel(props: PhotoEditorAdjustPanelProps) {
         </Button>
       </div>
 
-      <p className="text-[11px] text-[var(--color-text-secondary)]">
-        {selectedCount > 1 ? `Batch editing ${selectedCount} selected photos · ` : ''}
-        Focus check: {isBlurry ? 'Low sharpness detected' : 'Sharpness looks clear'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-[var(--color-text-secondary)]">
+        <StatusBadge tone={isBlurry ? 'warning' : 'success'}>
+          {isBlurry ? 'Soft focus' : 'Clear focus'}
+        </StatusBadge>
+        {selectedCount > 1 && <span>Batch editing {selectedCount} photos</span>}
+      </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {SLIDER_FIELDS.map((field) => (

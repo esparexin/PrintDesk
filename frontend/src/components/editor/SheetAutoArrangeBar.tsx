@@ -15,7 +15,7 @@ export function SheetAutoArrangeBar({ disabled, onAutoArrange }: SheetAutoArrang
   const [copiesInput, setCopiesInput] = useState(8);
   return (
     <div className="flex flex-wrap items-end gap-2 border-t border-[var(--color-border-subtle)] pt-2.5">
-      <label className="flex flex-col gap-1 text-[var(--color-text-secondary)]">
+      <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
         Copies
         <input
           type="number"
@@ -24,11 +24,12 @@ export function SheetAutoArrangeBar({ disabled, onAutoArrange }: SheetAutoArrang
           disabled={disabled}
           value={copiesInput}
           onChange={(e) => setCopiesInput(Math.max(1, Math.min(120, Number(e.target.value) || 1)))}
-          className="min-h-10 w-20 rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2 text-sm text-[var(--color-text-primary)]"
+          className="min-h-11 w-20 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 text-base tabular-nums text-[var(--color-text-primary)] sm:min-h-9 sm:text-sm"
         />
       </label>
       <Button
         variant="secondary"
+        size="sm"
         disabled={disabled}
         onClick={() => onAutoArrange({ kind: 'count', copiesPerTemplate: copiesInput })}
       >
@@ -36,6 +37,7 @@ export function SheetAutoArrangeBar({ disabled, onAutoArrange }: SheetAutoArrang
       </Button>
       <Button
         variant="secondary"
+        size="sm"
         disabled={disabled}
         onClick={() => onAutoArrange({ kind: 'fill_page' })}
       >

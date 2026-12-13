@@ -10,6 +10,7 @@ import {
   buildPlacementFromFile,
   DEFAULT_SHEET_CANVAS,
   executeLayoutSaveOrPrint,
+  type EditorDocumentSnapshot,
 } from '../lib/editor/editorDocHelpers';
 import { toOperatorErrorMessage } from '../lib/operatorOrderState';
 import { resolveAuthOrUiError } from '../lib/sessionStore';
@@ -26,22 +27,36 @@ export interface UsePhotoEditorSessionOptions {
   onClose: () => void;
 }
 
-/** Coordinates editor state, Save / Save & Print actions, and expiry restrictions. */
+/** Coordinates editor state, Save / Save & Print actions, unsaved tracking, and expiry restrictions. */
 export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
   const { shopId, order, initialFiles, initialLayout, orderExpired, onSaved, onClose } = opts;
+  const initialName = initialLayout?.name ?? `${order.orderNumber} Sheet`;
   const [busyAction, setBusyAction] = useState<'saving' | 'printing' | null>(null);
   const [layoutId, setLayoutId] = useState<string | null>(initialLayout?.id ?? null);
-  const [layoutName, setLayoutName] = useState(initialLayout?.name ?? `${order.orderNumber} Sheet`);
+  const [layoutName, setLayoutName] = useState(initialName);
+  const [baseline, setBaseline] = useState<{ doc: EditorDocumentSnapshot; name: string } | null>(
+    null,
+  );
   const [statusNotice, setStatusNotice] = useState<{
     tone: 'error' | 'info';
     message: string;
   } | null>(null);
 
   const editor = usePhotoEditorState({ canvasSpec: DEFAULT_SHEET_CANVAS, items: [] });
-  const handleError = useCallback((message: string) => {
-    setStatusNotice({ tone: 'error', message });
-  }, []);
+  const { replaceDoc, addPlacement, doc: editorDoc, activePageIndex } = editor;
+  const setNotice = useCallback(
+    (tone: 'error' | 'info', message: string) => setStatusNotice({ tone, message }),
+    [],
+  );
+  const handleError = useCallback((m: string) => setNotice('error', m), [setNotice]);
   const clearNotice = useCallback(() => setStatusNotice(null), []);
+  const handleLoadedDoc = useCallback(
+    (next: EditorDocumentSnapshot) => {
+      replaceDoc(next);
+      setBaseline({ doc: next, name: initialName });
+    },
+    [replaceDoc, initialName],
+  );
 
   const assets = useEditorAssetLoader({
     shopId,
@@ -49,14 +64,15 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     initialFiles,
     initialLayout,
     orderExpired,
-    replaceDoc: editor.replaceDoc,
+    replaceDoc: handleLoadedDoc,
     onErrorNotice: handleError,
     onLoadedNoticeClear: clearNotice,
   });
+  const { pool, workerPool, ensureAdditionalAsset } = assets;
 
   const runAction = useCallback(
     async (kind: 'saving' | 'printing', asNew: boolean) => {
-      if (busyAction || orderExpired || editor.doc.items.length === 0) return;
+      if (busyAction || orderExpired || editorDoc.items.length === 0) return;
       setBusyAction(kind);
       setStatusNotice(null);
       try {
@@ -68,29 +84,28 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
           orderNumber: order.orderNumber,
           layoutId,
           layoutName,
-          doc: editor.doc,
-          pool: assets.pool,
-          workerPool: assets.workerPool,
+          doc: editorDoc,
+          pool,
+          workerPool,
         });
         setLayoutId(res.saved.id);
         setLayoutName(res.saved.name);
+        setBaseline({ doc: editorDoc, name: res.saved.name });
         onSaved?.(res.saved);
         if (kind === 'saving' && !asNew) onClose();
-        else if (res.notice) {
-          setStatusNotice({ tone: res.errorNotice ? 'error' : 'info', message: res.notice });
-        }
+        else if (res.notice) setNotice(res.errorNotice ? 'error' : 'info', res.notice);
       } catch (err) {
         const msg = resolveAuthOrUiError(err, toOperatorErrorMessage(err, 'Editor action failed.'));
-        if (msg) setStatusNotice({ tone: 'error', message: msg });
+        if (msg) setNotice('error', msg);
       } finally {
         setBusyAction(null);
       }
     },
     [
-      assets.pool,
-      assets.workerPool,
+      pool,
+      workerPool,
       busyAction,
-      editor.doc,
+      editorDoc,
       layoutId,
       layoutName,
       onClose,
@@ -99,27 +114,21 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
       order.orderNumber,
       orderExpired,
       shopId,
+      setNotice,
     ],
   );
 
   const addFileToSheet = useCallback(
     (file: OperatorOrderFileDto) => {
-      void assets.ensureAdditionalAsset(file).then((loaded) => {
+      void ensureAdditionalAsset(file).then((loaded) => {
         if (!loaded) return;
-        const len = editor.doc.items.length;
-        editor.addPlacement(
-          buildPlacementFromFile(
-            file,
-            assets.pool,
-            editor.doc.canvasSpec,
-            editor.activePageIndex,
-            len,
-            len,
-          ),
+        const len = editorDoc.items.length;
+        addPlacement(
+          buildPlacementFromFile(file, pool, editorDoc.canvasSpec, activePageIndex, len, len),
         );
       });
     },
-    [assets, editor],
+    [activePageIndex, addPlacement, ensureAdditionalAsset, pool, editorDoc],
   );
 
   return {
@@ -127,9 +136,11 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     busyAction,
     layoutId,
     layoutName,
+    hasUnsavedChanges:
+      baseline !== null && (baseline.doc !== editorDoc || baseline.name !== layoutName),
     setLayoutName,
     statusNotice,
-    setNotice: (tone: 'error' | 'info', message: string) => setStatusNotice({ tone, message }),
+    setNotice,
     editor,
     addFileToSheet,
     saveAndClose: (asNew: boolean) => runAction('saving', asNew),

@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import type { RefObject } from 'react';
 import type { LoadedPrintFileEntry } from '../../lib/print/printWorkspaceState';
-import { Button } from '../ui/Button';
+import { Button, buttonClasses } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList } from '../ui/TabList';
@@ -30,6 +30,8 @@ export function PrintPreviewStage({
   onRetryLoad,
   onDecodeFailed,
 }: PrintPreviewStageProps) {
+  const countLabel = entries.length > 1 ? ` · File ${activeIndex + 1} of ${entries.length}` : '';
+
   return (
     <div className="flex flex-col gap-3">
       {entries.length > 1 && (
@@ -58,7 +60,7 @@ export function PrintPreviewStage({
           />
           {activeEntry.status === 'error' && (
             <div>
-              <Button variant="secondary" onClick={onRetryLoad}>
+              <Button variant="secondary" size="sm" onClick={onRetryLoad}>
                 Retry download
               </Button>
             </div>
@@ -66,15 +68,16 @@ export function PrintPreviewStage({
         </div>
       ) : activeEntry.file.mimeType === 'application/pdf' ? (
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
-            <span className="truncate font-medium text-[var(--color-text-primary)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
+            <span className="min-w-0 truncate font-medium text-[var(--color-text-primary)]">
               {activeEntry.file.originalFilename}
+              {countLabel}
             </span>
             <a
               href={activeEntry.objectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 font-medium text-[var(--color-accent)] underline underline-offset-2"
+              className={buttonClasses('secondary', 'shrink-0', 'sm')}
             >
               Open PDF in tab
             </a>
@@ -83,12 +86,12 @@ export function PrintPreviewStage({
             ref={pdfIframeRef}
             src={activeEntry.objectUrl}
             title={`Print preview for ${activeEntry.file.originalFilename}`}
-            className="h-[400px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] sm:h-[520px]"
+            className="h-[56dvh] min-h-[380px] w-full max-h-[720px] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] sm:min-h-[480px]"
           />
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3 sm:p-5">
-          <div className="flex max-h-[480px] w-full items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-sm)]">
+        <div className="flex flex-col items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-4">
+          <div className="flex max-h-[58dvh] w-full items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-sm)]">
             <Image
               src={activeEntry.objectUrl}
               alt={activeEntry.file.originalFilename}
@@ -96,11 +99,12 @@ export function PrintPreviewStage({
               height={800}
               unoptimized
               onError={() => onDecodeFailed(activeEntry.file.id)}
-              className="h-auto max-h-[460px] w-auto max-w-full object-contain"
+              className="h-auto max-h-[54dvh] w-auto max-w-full object-contain"
             />
           </div>
           <p className="text-xs text-[var(--color-text-secondary)]">
-            {activeEntry.file.originalFilename} · Original quality, zero watermarks
+            {activeEntry.file.originalFilename}
+            {countLabel} · Original quality, zero watermarks
           </p>
         </div>
       )}

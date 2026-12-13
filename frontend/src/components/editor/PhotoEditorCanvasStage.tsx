@@ -4,11 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { MaskBrushMode, MaskBrushStroke, OperatorOrderFileDto } from '@printdesk/contracts';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { AdjustmentWorkerPool } from '../../lib/editor/adjustmentWorkerClient';
-import {
-  dispatchCanvasItemPointerDown,
-  getPlacementBoxStyle,
-  handlePlacementArrowKey,
-} from '../../lib/editor/canvasPointerDrag';
+import * as drag from '../../lib/editor/canvasPointerDrag';
 import { renderSheetPageCanvas } from '../../lib/editor/canvasRenderer';
 import type { EditorImageResourcePool } from '../../lib/editor/imageResourcePool';
 import { CropOverlaySvg } from './CropOverlaySvg';
@@ -41,7 +37,8 @@ export function PhotoEditorCanvasStage({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const { canvasSpec, items } = editor.doc;
-  const pageItems = items.filter((i) => i.pageIndex === editor.activePageIndex);
+  const { activePageIndex, beforeMode, activeItem } = editor;
+  const pageItems = items.filter((i) => i.pageIndex === activePageIndex);
   const brushActive = brushMode !== 'off' && Boolean(onCommitBrushStroke);
 
   useEffect(() => {
@@ -49,42 +46,47 @@ export function PhotoEditorCanvasStage({
     const ctrl = new AbortController();
     void renderSheetPageCanvas({
       targetCanvas: canvasRef.current,
-      pageIndex: editor.activePageIndex,
+      pageIndex: activePageIndex,
       canvasSpec,
       items,
       pool,
       workerPool,
       dpi: 96,
-      beforeMode: editor.beforeMode,
+      beforeMode,
       signal: ctrl.signal,
     }).catch(() => undefined);
     return () => ctrl.abort();
-  }, [
-    assetVersion,
-    canvasSpec,
-    editor.activePageIndex,
-    editor.beforeMode,
-    items,
-    pool,
-    workerPool,
-  ]);
+  }, [assetVersion, canvasSpec, activePageIndex, beforeMode, items, pool, workerPool]);
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2 sm:p-4">
+    <div className="flex min-w-0 flex-col items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3.5">
+      <div className="flex w-full items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
+        <span className="font-medium tabular-nums text-[var(--color-text-primary)]">
+          {canvasSpec.presetId.toUpperCase()} · {canvasSpec.widthMm}×{canvasSpec.heightMm} mm
+        </span>
+        <span className="truncate tabular-nums">
+          {activeItem
+            ? `Selected ${activeItem.widthMm.toFixed(0)}×${activeItem.heightMm.toFixed(0)} mm`
+            : `${pageItems.length} on page ${activePageIndex + 1}`}
+        </span>
+      </div>
       <div
         ref={surfaceRef}
-        style={{ aspectRatio: `${canvasSpec.widthMm} / ${canvasSpec.heightMm}` }}
-        className="relative max-h-[540px] w-full max-w-[460px] touch-none select-none overflow-hidden border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]"
+        data-canvas-surface="true"
+        style={{
+          aspectRatio: `${canvasSpec.widthMm} / ${canvasSpec.heightMm}`,
+          width: `min(100%, 600px, calc(66dvh * ${(canvasSpec.widthMm / Math.max(1, canvasSpec.heightMm)).toFixed(4)}))`,
+        }}
+        className="relative touch-none select-none overflow-hidden border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]"
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
         {editor.snapGuides.map((g, idx) => (
           <div
             key={idx}
-            style={
-              g.axis === 'x'
-                ? { left: `${(g.positionMm / canvasSpec.widthMm) * 100}%` }
-                : { top: `${(g.positionMm / canvasSpec.heightMm) * 100}%` }
-            }
+            style={{
+              [g.axis === 'x' ? 'left' : 'top']:
+                `${(g.positionMm / (g.axis === 'x' ? canvasSpec.widthMm : canvasSpec.heightMm)) * 100}%`,
+            }}
             className={`pointer-events-none absolute bg-[var(--color-accent)] ${g.axis === 'x' ? 'inset-y-0 w-px' : 'inset-x-0 h-px'}`}
           />
         ))}
@@ -100,28 +102,28 @@ export function PhotoEditorCanvasStage({
               tabIndex={0}
               aria-label={`${srcFile?.originalFilename ?? 'Photo'} ${item.widthMm}×${item.heightMm}mm`}
               title={`${srcFile?.originalFilename ?? 'Photo'} · ${item.widthMm}×${item.heightMm} mm (Page ${item.pageIndex + 1})`}
-              onPointerDown={(ev) => {
-                if (!disabled && surfaceRef.current) {
-                  dispatchCanvasItemPointerDown({
-                    ev,
-                    surface: surfaceRef.current,
-                    item,
-                    canvasSpec,
-                    isSelected,
-                    brushMode,
-                    brushRadiusNorm,
-                    onCommitBrushStroke,
-                    onSelect: editor.selectPlacement,
-                    onMoveItem: editor.moveItem,
-                    onClearGuides: editor.clearGuides,
-                  });
-                }
-              }}
-              onKeyDown={(e) => handlePlacementArrowKey(e.key, item, editor.moveItem)}
-              style={getPlacementBoxStyle(item, canvasSpec)}
+              onPointerDown={(ev) =>
+                !disabled &&
+                surfaceRef.current &&
+                drag.dispatchCanvasItemPointerDown({
+                  ev,
+                  surface: surfaceRef.current,
+                  item,
+                  canvasSpec,
+                  isSelected,
+                  brushMode,
+                  brushRadiusNorm,
+                  onCommitBrushStroke,
+                  onSelect: editor.selectPlacement,
+                  onMoveItem: editor.moveItem,
+                  onClearGuides: editor.clearGuides,
+                })
+              }
+              onKeyDown={(e) => drag.handlePlacementArrowKey(e.key, item, editor.moveItem)}
+              style={drag.getPlacementBoxStyle(item, canvasSpec)}
               className={`absolute outline-none ${isSelected && brushActive ? 'cursor-crosshair' : 'cursor-move'} ${isSelected ? 'ring-2 ring-[var(--color-accent)]' : 'hover:ring-1 hover:ring-[var(--color-border-strong)]'}`}
             >
-              {editor.activeItem?.id === item.id && !brushActive && (
+              {activeItem?.id === item.id && !brushActive && (
                 <CropOverlaySvg
                   item={item}
                   canvasSpec={canvasSpec}
@@ -135,10 +137,9 @@ export function PhotoEditorCanvasStage({
           );
         })}
       </div>
-
       <SheetPageTabs
         pageCount={canvasSpec.pageCount}
-        activePageIndex={editor.activePageIndex}
+        activePageIndex={activePageIndex}
         onSelectPage={editor.setActivePageIndex}
       />
     </div>

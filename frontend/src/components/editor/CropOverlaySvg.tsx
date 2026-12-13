@@ -28,12 +28,24 @@ export interface CropOverlaySvgProps {
 /** Interactive SVG overlay rendering 9-point crop handles (4 corners, 4 edges, movable center). */
 export function CropOverlaySvg(props: CropOverlaySvgProps) {
   const crop = props.item.transform.crop;
+  const cropRect = {
+    x: crop.x * 100,
+    y: crop.y * 100,
+    width: crop.width * 100,
+    height: crop.height * 100,
+  };
   return (
     <svg
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
-      className="h-full w-full overflow-visible"
+      className="h-full w-full touch-none overflow-visible"
     >
+      <rect {...cropRect} className="pointer-events-none fill-none stroke-white/90 stroke-[1.5]" />
+      <rect
+        {...cropRect}
+        strokeDasharray="3 2"
+        className="pointer-events-none fill-none stroke-[var(--color-accent)] stroke-[1]"
+      />
       {NINE_POINT_HANDLES.map((handle) => {
         const [hx, hy] = HANDLE_COORDS[handle];
         const cx = (crop.x + hx * crop.width) * 100;
@@ -43,7 +55,7 @@ export function CropOverlaySvg(props: CropOverlaySvgProps) {
             key={handle}
             cx={cx}
             cy={cy}
-            r={handle === 'center' ? 5 : 4.2}
+            r={handle === 'center' ? 5.2 : 4.6}
             role="slider"
             aria-label={`Crop handle ${handle}`}
             aria-valuenow={Math.round(cx)}

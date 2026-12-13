@@ -13,7 +13,7 @@ export interface PhysicalDimensionInputsProps {
 }
 
 const INPUT_CLASS =
-  'min-h-10 rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2 text-sm text-[var(--color-text-primary)]';
+  'min-h-11 sm:min-h-9 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 text-base sm:text-sm tabular-nums text-[var(--color-text-primary)]';
 
 /** Shared physical width and height inputs supporting mm, cm, and inch conversions. */
 export function PhysicalDimensionInputs({

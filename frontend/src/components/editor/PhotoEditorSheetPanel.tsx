@@ -106,16 +106,17 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
             onChange={(e) =>
               props.onUpdateCanvas({ spacingMm: Math.max(0, Number(e.target.value) || 0) })
             }
-            className="min-h-9 w-14 rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-1.5 text-sm text-[var(--color-text-primary)]"
+            className="min-h-11 w-16 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2 text-base tabular-nums text-[var(--color-text-primary)] sm:min-h-9 sm:w-14 sm:text-sm"
           />
         </label>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
         {actions.map((act) => (
           <Button
             key={act.label}
             variant={act.danger ? 'danger' : 'secondary'}
+            size="sm"
             disabled={disabled || act.off}
             onClick={act.run}
           >

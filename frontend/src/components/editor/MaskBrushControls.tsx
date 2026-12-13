@@ -32,6 +32,7 @@ export function MaskBrushControls({
           <Button
             key={m}
             variant={brushMode === m ? 'primary' : 'secondary'}
+            size="sm"
             disabled={disabled}
             onClick={() => onModeChange(m)}
             className="capitalize"
@@ -53,7 +54,7 @@ export function MaskBrushControls({
         />
       )}
       {strokeCount > 0 && (
-        <Button variant="secondary" disabled={disabled} onClick={onClearStrokes}>
+        <Button variant="secondary" size="sm" disabled={disabled} onClick={onClearStrokes}>
           Clear brush strokes ({strokeCount})
         </Button>
       )}

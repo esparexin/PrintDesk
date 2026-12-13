@@ -2,6 +2,7 @@
 
 import type { OperatorOrderFileDto } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface PhotoEditorSourceRailProps {
   files: readonly OperatorOrderFileDto[];
@@ -18,20 +19,30 @@ export function PhotoEditorSourceRail({
   onAddFile,
 }: PhotoEditorSourceRailProps) {
   return (
-    <aside className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3">
-      <div>
+    <aside className="flex min-w-0 flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-[var(--color-text-primary)]">Order Images</h3>
-        <p className="mt-1 text-[11px] text-[var(--color-text-secondary)]">
-          {printInstructions || 'No customer instructions.'}
-        </p>
+        <StatusBadge tone="neutral">{files.length}</StatusBadge>
       </div>
-      <ul className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-x-visible">
+      <p
+        className={`text-xs leading-relaxed ${
+          printInstructions
+            ? 'rounded-r-[var(--radius-sm)] border-l-2 border-l-[var(--color-accent)] bg-[var(--color-surface)] px-2 py-1.5 text-[var(--color-text-primary)]'
+            : 'text-[var(--color-text-secondary)]'
+        }`}
+      >
+        {printInstructions || 'No special customer instructions.'}
+      </p>
+      <ul className="flex gap-2 overflow-x-auto pb-0.5 lg:flex-col lg:overflow-x-visible lg:pb-0">
         {files.map((file) => (
           <li
             key={file.assetId}
-            className="flex shrink-0 items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-2.5 py-2"
+            className="flex shrink-0 items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-2.5 py-1.5"
           >
-            <span className="max-w-[140px] truncate text-xs font-medium text-[var(--color-text-primary)]">
+            <span
+              title={file.originalFilename}
+              className="max-w-[140px] truncate text-xs font-medium text-[var(--color-text-primary)] lg:max-w-full"
+            >
               {file.originalFilename}
             </span>
             <Button

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 
 export interface RangeFieldProps {
   id?: string | undefined;
@@ -32,14 +32,15 @@ export function RangeField({
 }: RangeFieldProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const clamped = Math.min(max, Math.max(min, value));
+  const progressPct = ((clamped - min) / Math.max(1e-6, max - min)) * 100;
+  const formatted = displayValue ?? String(value);
 
   return (
     <div className={`flex flex-col gap-1 text-xs ${className}`}>
       <div className="flex items-center justify-between gap-2 font-medium text-[var(--color-text-secondary)]">
         <label htmlFor={inputId}>{label}</label>
-        <span className="tabular-nums text-[var(--color-text-primary)]">
-          {displayValue ?? String(value)}
-        </span>
+        <span className="tabular-nums text-[var(--color-text-primary)]">{formatted}</span>
       </div>
       <input
         id={inputId}
@@ -49,8 +50,10 @@ export function RangeField({
         step={step}
         disabled={disabled}
         value={value}
+        aria-valuetext={formatted}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="min-h-8 w-full cursor-pointer accent-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+        style={{ '--slider-progress': `${progressPct}%` } as CSSProperties}
+        className="pd-range min-h-10 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
       />
     </div>
   );
