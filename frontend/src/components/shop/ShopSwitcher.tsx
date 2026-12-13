@@ -2,6 +2,7 @@
 
 import type { MembershipSummaryDto, ShopDetailDto } from '@printdesk/contracts';
 import { SelectField } from '../ui/SelectField';
+import { StatusBadge } from '../ui/StatusBadge';
 import { TabList } from '../ui/TabList';
 
 export interface ShopSwitcherProps {
@@ -30,8 +31,8 @@ export function ShopSwitcher({
   const displayRole = detail?.myRole ?? activeMembership?.role ?? '';
 
   return (
-    <div className="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex flex-col gap-2 border-b border-[var(--color-border-subtle)] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-2">
         {memberships.length > 1 ? (
           <div className="min-w-0 flex-1 sm:flex-none">
             <h1 className="sr-only">Shop workspace</h1>
@@ -49,13 +50,16 @@ export function ShopSwitcher({
             />
           </div>
         ) : (
-          <h1 className="truncate text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">
-            {displayName}
-          </h1>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-base font-semibold text-[var(--color-text-primary)]">
+              {displayName}
+            </h1>
+            {displayRole && <StatusBadge tone="neutral">{displayRole}</StatusBadge>}
+          </div>
         )}
         {displaySlug && (
-          <span className="hidden truncate text-xs text-[var(--color-text-secondary)] md:inline">
-            /s/{displaySlug} · {displayRole}
+          <span className="hidden truncate font-mono text-xs text-[var(--color-text-secondary)] md:inline">
+            /s/{displaySlug}
           </span>
         )}
       </div>
@@ -63,6 +67,7 @@ export function ShopSwitcher({
       <TabList
         label="Workspace sections"
         variant="solid"
+        size="sm"
         value={activeTab}
         onChange={onSelectTab}
         items={[

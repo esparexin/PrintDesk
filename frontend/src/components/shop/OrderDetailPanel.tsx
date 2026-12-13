@@ -76,7 +76,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
   const canEdit = Boolean(props.onOpenEditor && !expired && editableCount > 0);
 
   return (
-    <Panel className="flex flex-col gap-4">
+    <Panel className="flex flex-col gap-3.5 sm:p-5 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto">
       <OrderDetailMetaSummary
         order={order}
         expired={expired}

@@ -67,17 +67,23 @@ export function OrderQueueDesktopTable({
       key: 'expires',
       header: 'Expires',
       cellClassName: 'whitespace-nowrap text-xs tabular-nums',
-      renderCell: (item) => (
-        <span
-          className={
-            isOrderExpired(item.expiresAt, nowMs)
-              ? 'font-medium text-[var(--color-danger)]'
-              : 'text-[var(--color-text-secondary)]'
-          }
-        >
-          {formatRemainingCountdown(item.expiresAt, nowMs)}
-        </span>
-      ),
+      renderCell: (item) => {
+        const expired = isOrderExpired(item.expiresAt, nowMs);
+        const urgent = !expired && Date.parse(item.expiresAt) - nowMs <= 3_600_000;
+        return (
+          <span
+            className={
+              expired
+                ? 'font-medium text-[var(--color-danger)]'
+                : urgent
+                  ? 'font-medium text-[var(--color-warning)]'
+                  : 'text-[var(--color-text-secondary)]'
+            }
+          >
+            {formatRemainingCountdown(item.expiresAt, nowMs)}
+          </span>
+        );
+      },
     },
     {
       key: 'status',

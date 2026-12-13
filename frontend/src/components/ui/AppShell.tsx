@@ -29,13 +29,13 @@ export function AppShell({
 }: AppShellProps) {
   const maxWidthClass = contentWidth === 'wide' ? 'max-w-7xl' : 'max-w-6xl';
   const mainPaddingClass =
-    contentWidth === 'wide' ? 'px-3 py-2.5 sm:px-6 sm:py-4' : 'px-4 py-6 sm:px-6 sm:py-8';
+    contentWidth === 'wide' ? 'px-3 py-2 sm:px-5 sm:py-3' : 'px-4 py-6 sm:px-6 sm:py-8';
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
       <header className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)] print:hidden">
         <div
-          className={`mx-auto flex w-full ${maxWidthClass} items-center justify-between gap-2 px-3 py-1 sm:px-6`}
+          className={`mx-auto flex w-full ${maxWidthClass} items-center justify-between gap-2 px-3 py-1 sm:px-5`}
         >
           <Link
             href="/"
