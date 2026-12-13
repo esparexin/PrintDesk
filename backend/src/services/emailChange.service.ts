@@ -173,12 +173,20 @@ export function createEmailChangeActions(deps: EmailChangeDeps) {
         throw createUnauthorizedError('Invalid or expired verification codes');
       }
 
+      const existingOwner = await deps.repos.findUserByEmail(parsed.newEmail);
+      if (existingOwner && existingOwner.id !== user.id) {
+        throw createConflictError('An account with this email already exists');
+      }
+
       const consumed = await deps.repos.consumeEmailChangeAtomically(latest.id, currentTime);
       if (!consumed) {
         throw createUnauthorizedError('Verification codes have already been used or expired');
       }
 
       const originalEmail = user.email;
+      // Revoke existing sessions before changing email so failures never leave old sessions active on newEmail.
+      await deps.repos.revokeAllSessionsForUser(user.id, currentTime);
+
       const updatedUser = await deps.repos.updateUserEmail(user.id, parsed.newEmail);
       if (!updatedUser) {
         throw createUnauthorizedError('Authentication required');
@@ -186,7 +194,6 @@ export function createEmailChangeActions(deps: EmailChangeDeps) {
 
       let issued: Awaited<ReturnType<typeof issueAuthenticatedSession>>;
       try {
-        await deps.repos.revokeAllSessionsForUser(user.id, currentTime);
         issued = await issueAuthenticatedSession({
           repos: deps.repos,
           shopRepos: deps.shopRepos,
@@ -196,8 +203,14 @@ export function createEmailChangeActions(deps: EmailChangeDeps) {
           preferredShopId: session.activeShopId,
         });
       } catch (err) {
-        // Compensate non-transactional email update if session revocation or rotation fails.
-        await deps.repos.updateUserEmail(user.id, originalEmail).catch(() => undefined);
+        // Best-effort compensating rollback of non-transactional email update; sessions remain revoked fail-closed.
+        try {
+          await deps.repos.updateUserEmail(user.id, originalEmail);
+        } catch {
+          await deps
+            .audit(user.id, 'AUTH_EMAIL_CHANGE_ROLLBACK_FAILED', 'USER', user.id)
+            .catch(() => undefined);
+        }
         throw err;
       }
 
