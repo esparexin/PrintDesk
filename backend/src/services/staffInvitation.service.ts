@@ -1,6 +1,7 @@
 import {
   AcceptStaffInvitationSchema,
   AddShopMemberSchema,
+  canInviteOrPromoteRole,
   STAFF_INVITATION_POLICY,
   type AcceptInvitationResponse,
   type StaffInvitationDto,
@@ -108,6 +109,9 @@ export function createStaffInvitationService(
         throw createConflictError('Activate the shop before sending team invitations');
       }
       const input = parseWithSchema(AddShopMemberSchema, rawInput);
+      if (!canInviteOrPromoteRole(input.role)) {
+        throw createConflictError('Additional staff must use the OPERATOR role in V1');
+      }
       const currentTime = now();
 
       const existingUser = await deps.authRepos.findUserByEmail(input.email);
@@ -207,6 +211,9 @@ export function createStaffInvitationService(
 
       const existing = await deps.shopRepos.findMembership(shop.id, user.id);
       const finalRole = existing?.isActive && existing.role === 'OWNER' ? 'OWNER' : inv.role;
+      if (existing?.role !== 'OWNER' && !canInviteOrPromoteRole(finalRole)) {
+        throw createConflictError('Additional OWNER invitations can no longer be accepted in V1');
+      }
       if (!(await deps.invitationRepos.consumeAtomically(inv.id, user.id, currentTime))) {
         throw createConflictError('Invitation is no longer available');
       }

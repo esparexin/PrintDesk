@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { EmailSchema, MembershipSummaryDtoSchema, UserRoleSchema } from './auth.js';
+import { EmailSchema, MembershipSummaryDtoSchema, UserRoleSchema, type UserRole } from './auth.js';
+
+export const V1_SHOP_POLICY = {
+  maxOwnedShopsPerUser: 1,
+  allowAdditionalOwnersPerShop: false,
+  additionalStaffRole: 'OPERATOR' as const,
+} as const;
 
 export const STAFF_INVITATION_POLICY = {
   expiryHours: 24,
@@ -166,4 +172,19 @@ export function buildPublicShopPath(shopSlug: string): string {
 export function buildPublicShopUrl(appBaseUrl: string, shopSlug: string): string {
   const normalizedBase = appBaseUrl.replace(/\/+$/, '');
   return `${normalizedBase}${buildPublicShopPath(shopSlug)}`;
+}
+
+/** Counts active OWNER memberships held by a user across shops. */
+export function countOwnedShops(memberships: ReadonlyArray<{ role: UserRole }>): number {
+  return memberships.filter((membership) => membership.role === 'OWNER').length;
+}
+
+/** Returns true only when the user owns zero shops under V1 single-shop-per-owner policy (OPERATOR memberships remain eligible). */
+export function canRegisterOwnedShop(memberships: ReadonlyArray<{ role: UserRole }>): boolean {
+  return countOwnedShops(memberships) < V1_SHOP_POLICY.maxOwnedShopsPerUser;
+}
+
+/** Returns true when a role is permitted for new staff invitations or member promotions in V1. */
+export function canInviteOrPromoteRole(role: UserRole): boolean {
+  return role === V1_SHOP_POLICY.additionalStaffRole || V1_SHOP_POLICY.allowAdditionalOwnersPerShop;
 }

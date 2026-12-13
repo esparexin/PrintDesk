@@ -98,4 +98,75 @@ describe('phase 03 multi-shop RBAC, slug stability, isolation, and public QR loo
     expect((await invokeApp(app, 'GET', '/api/v1/public/shops/missing-shop')).status).toBe(404);
     expect(loggedErrors).toEqual([]);
   });
+
+  it('holds additional owned shop registration while allowing OPERATOR staff to register their first owned shop safely', async () => {
+    const { app, sentOtps, sentInvites } = createTestHarness();
+    const owner = await signInTestUser(app, sentOtps, 'solo-owner@shop.test');
+    const ownerHeaders = { cookie: owner.cookie, [SESSION_POLICY.csrfHeaderName]: owner.csrfToken };
+
+    // Concurrent registration attempts from same user allow only one owned shop
+    const [firstAttempt, secondAttempt] = await Promise.all([
+      invokeApp(app, 'POST', '/api/v1/shops', {
+        headers: ownerHeaders,
+        body: { name: 'Concurrent One', slug: 'concurrent-one' },
+      }),
+      invokeApp(app, 'POST', '/api/v1/shops', {
+        headers: ownerHeaders,
+        body: { name: 'Concurrent Two', slug: 'concurrent-two' },
+      }),
+    ]);
+    const statuses = [firstAttempt.status, secondAttempt.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
+    const createdId = (firstAttempt.status === 201 ? firstAttempt : secondAttempt).json<{
+      id: string;
+    }>().id;
+
+    // Archiving owned shop does not bypass the V1 single-owned-shop hold
+    expect(
+      (
+        await invokeApp(app, 'PATCH', `/api/v1/shops/${createdId}`, {
+          headers: ownerHeaders,
+          body: { archived: true },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await invokeApp(app, 'POST', '/api/v1/shops', {
+          headers: ownerHeaders,
+          body: { name: 'Second Owned Shop', slug: 'second-owned' },
+        })
+      ).status,
+    ).toBe(409);
+    await invokeApp(app, 'PATCH', `/api/v1/shops/${createdId}`, {
+      headers: ownerHeaders,
+      body: { archived: false },
+    });
+
+    // Existing OPERATOR at another shop remains eligible to register their own first owned shop
+    const staff = await signInTestUser(app, sentOtps, 'op-new-owner@shop.test');
+    await inviteAndAcceptMember({
+      app,
+      sentInvites,
+      owner,
+      invitee: { ...staff, email: 'op-new-owner@shop.test' },
+      shopId: createdId,
+      role: 'OPERATOR',
+    });
+    const staffHeaders = { cookie: staff.cookie, [SESSION_POLICY.csrfHeaderName]: staff.csrfToken };
+    const staffFirstShop = await invokeApp(app, 'POST', '/api/v1/shops', {
+      headers: staffHeaders,
+      body: { name: 'Operator Own Shop', slug: 'op-own-shop' },
+    });
+    expect(staffFirstShop.status).toBe(201);
+    expect(
+      (
+        await invokeApp(app, 'POST', '/api/v1/shops', {
+          headers: staffHeaders,
+          body: { name: 'Operator Second Shop', slug: 'op-second-shop' },
+        })
+      ).status,
+    ).toBe(409);
+  });
 });

@@ -1,5 +1,7 @@
 import {
   AddShopMemberSchema,
+  canInviteOrPromoteRole,
+  canRegisterOwnedShop,
   CreateShopSchema,
   ShopActivityQuerySchema,
   ShopSlugSchema,
@@ -78,6 +80,12 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
   return {
     async createShop(actorUserId, rawInput, sessionId) {
       const input = parseWithSchema(CreateShopSchema, rawInput);
+      const memberships = await deps.shopRepos.listMembershipsForUser(actorUserId);
+      if (!canRegisterOwnedShop(memberships)) {
+        throw createConflictError(
+          'Additional shop registration is currently unavailable. Each account can own one shop in V1.',
+        );
+      }
       const slug = await resolveNewShopSlug(deps.shopRepos, input.name, input.slug);
 
       const created = await deps.shopRepos.createShopWithOwner({
@@ -148,6 +156,9 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
         throw createConflictError(
           'New team members must be invited by email and accept before joining',
         );
+      }
+      if (existing.role !== 'OWNER' && !canInviteOrPromoteRole(input.role)) {
+        throw createConflictError('Additional staff must use the OPERATOR role in V1');
       }
       if (
         existing.role === 'OWNER' &&

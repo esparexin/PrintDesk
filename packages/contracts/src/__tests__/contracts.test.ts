@@ -8,7 +8,10 @@ import {
   AuthSessionResponseSchema,
   buildPublicShopPath,
   buildPublicShopUrl,
+  canInviteOrPromoteRole,
+  canRegisterOwnedShop,
   computeOrderExpiryFromCompletion,
+  countOwnedShops,
   CreateShopSchema,
   createPaginatedResponseSchema,
   DEFAULT_FILE_EXPIRY_HOURS,
@@ -160,5 +163,13 @@ describe('PrintDesk shared contracts', () => {
         csrfToken: null,
       }).authenticated,
     ).toBe(false);
+
+    expect(canRegisterOwnedShop([])).toBe(true);
+    expect(canRegisterOwnedShop([{ role: 'OPERATOR' }, { role: 'OPERATOR' }])).toBe(true);
+    expect(canRegisterOwnedShop([{ role: 'OWNER' }])).toBe(false);
+    expect(canRegisterOwnedShop([{ role: 'OPERATOR' }, { role: 'OWNER' }])).toBe(false);
+    expect(countOwnedShops([{ role: 'OPERATOR' }, { role: 'OWNER' }])).toBe(1);
+    expect(canInviteOrPromoteRole('OPERATOR')).toBe(true);
+    expect(canInviteOrPromoteRole('OWNER')).toBe(false);
   });
 });

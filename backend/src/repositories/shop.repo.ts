@@ -1,9 +1,11 @@
+import { V1_SHOP_POLICY } from '@printdesk/contracts';
 import { createConflictError } from '@printdesk/server-core';
 import { Types } from 'mongoose';
 import {
   MembershipModel,
   SessionModel,
   ShopModel,
+  UserModel,
   type MembershipDocument,
   type ShopDocument,
   type UserDocument,
@@ -38,33 +40,69 @@ function isDuplicateKeyError(err: unknown): boolean {
 export function createMongoShopRepositories(): ShopRepositories {
   return {
     async createShopWithOwner(input) {
-      let shop: ShopDocument;
-      try {
-        shop = await ShopModel.create({
-          name: input.name,
-          slug: input.slug,
-          isActive: true,
-        });
-      } catch (err) {
-        if (isDuplicateKeyError(err)) {
-          throw createConflictError('A shop with this slug already exists');
-        }
-        throw err;
+      const ownerObjId = new Types.ObjectId(input.ownerUserId);
+      const now = new Date();
+      const lockExpiry = new Date(now.getTime() - 30_000);
+      const lockedUser = await UserModel.findOneAndUpdate(
+        {
+          _id: ownerObjId,
+          $or: [
+            { shopRegistrationLockedAt: null },
+            { shopRegistrationLockedAt: { $exists: false } },
+            { shopRegistrationLockedAt: { $lt: lockExpiry } },
+          ],
+        },
+        { $set: { shopRegistrationLockedAt: now } },
+      ).lean<UserDocument | null>();
+      if (!lockedUser) {
+        throw createConflictError('Shop registration is already in progress. Please try again.');
       }
 
       try {
-        await MembershipModel.create({
-          shopId: shop._id,
-          userId: new Types.ObjectId(input.ownerUserId),
+        const ownedCount = await MembershipModel.countDocuments({
+          userId: ownerObjId,
           role: 'OWNER',
           isActive: true,
         });
-      } catch (err) {
-        await ShopModel.deleteOne({ _id: shop._id }).catch(() => undefined);
-        throw err;
-      }
+        if (ownedCount >= V1_SHOP_POLICY.maxOwnedShopsPerUser) {
+          throw createConflictError(
+            'Additional shop registration is currently unavailable. Each account can own one shop in V1.',
+          );
+        }
 
-      return mapShop(shop);
+        let shop: ShopDocument;
+        try {
+          shop = await ShopModel.create({
+            name: input.name,
+            slug: input.slug,
+            isActive: true,
+          });
+        } catch (err) {
+          if (isDuplicateKeyError(err)) {
+            throw createConflictError('A shop with this slug already exists');
+          }
+          throw err;
+        }
+
+        try {
+          await MembershipModel.create({
+            shopId: shop._id,
+            userId: ownerObjId,
+            role: 'OWNER',
+            isActive: true,
+          });
+        } catch (err) {
+          await ShopModel.deleteOne({ _id: shop._id }).catch(() => undefined);
+          throw err;
+        }
+
+        return mapShop(shop);
+      } finally {
+        await UserModel.updateOne(
+          { _id: ownerObjId },
+          { $set: { shopRegistrationLockedAt: null } },
+        ).catch(() => undefined);
+      }
     },
 
     async findShopById(shopId) {

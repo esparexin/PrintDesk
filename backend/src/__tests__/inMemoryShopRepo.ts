@@ -1,4 +1,9 @@
-import type { MembershipSummaryDto, ShopMemberDto, UserRole } from '@printdesk/contracts';
+import {
+  V1_SHOP_POLICY,
+  type MembershipSummaryDto,
+  type ShopMemberDto,
+  type UserRole,
+} from '@printdesk/contracts';
 import { createConflictError } from '@printdesk/server-core';
 import type { MembershipRecord, ShopRecord, ShopRepositories } from '../repositories/interfaces.js';
 import type { InMemoryAuthStore } from './inMemoryAuthRepo.js';
@@ -6,33 +11,53 @@ import type { InMemoryAuthStore } from './inMemoryAuthRepo.js';
 export function createInMemoryShopRepo(store: InMemoryAuthStore): ShopRepositories {
   const shops = new Map<string, ShopRecord>();
   const memberships = new Map<string, MembershipRecord & { createdAt: Date }>();
+  const inFlightOwners = new Set<string>();
 
   return {
     async createShopWithOwner(input) {
-      for (const existing of shops.values()) {
-        if (existing.slug === input.slug) {
-          throw createConflictError('A shop with this slug already exists');
-        }
+      if (inFlightOwners.has(input.ownerUserId)) {
+        throw createConflictError('Shop registration is already in progress. Please try again.');
       }
-      const shop: ShopRecord = {
-        id: store.nextId('shop'),
-        name: input.name,
-        slug: input.slug,
-        isActive: true,
-        archivedAt: null,
-        createdAt: new Date(),
-      };
-      shops.set(shop.id, shop);
-      const memberId = store.nextId('mem');
-      memberships.set(memberId, {
-        id: memberId,
-        shopId: shop.id,
-        userId: input.ownerUserId,
-        role: 'OWNER',
-        isActive: true,
-        createdAt: new Date(),
-      });
-      return shop;
+      inFlightOwners.add(input.ownerUserId);
+      try {
+        let ownedCount = 0;
+        for (const m of memberships.values()) {
+          if (m.userId === input.ownerUserId && m.role === 'OWNER' && m.isActive) {
+            ownedCount += 1;
+          }
+        }
+        if (ownedCount >= V1_SHOP_POLICY.maxOwnedShopsPerUser) {
+          throw createConflictError(
+            'Additional shop registration is currently unavailable. Each account can own one shop in V1.',
+          );
+        }
+        for (const existing of shops.values()) {
+          if (existing.slug === input.slug) {
+            throw createConflictError('A shop with this slug already exists');
+          }
+        }
+        const shop: ShopRecord = {
+          id: store.nextId('shop'),
+          name: input.name,
+          slug: input.slug,
+          isActive: true,
+          archivedAt: null,
+          createdAt: new Date(),
+        };
+        shops.set(shop.id, shop);
+        const memberId = store.nextId('mem');
+        memberships.set(memberId, {
+          id: memberId,
+          shopId: shop.id,
+          userId: input.ownerUserId,
+          role: 'OWNER',
+          isActive: true,
+          createdAt: new Date(),
+        });
+        return shop;
+      } finally {
+        inFlightOwners.delete(input.ownerUserId);
+      }
     },
 
     findShopById: async (shopId) => shops.get(shopId) ?? null,
