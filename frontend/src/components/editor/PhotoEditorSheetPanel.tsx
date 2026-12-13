@@ -32,12 +32,8 @@ export interface PhotoEditorSheetPanelProps {
 /** Sheet preset, physical dimensions, snapping, cutting guides, layer order, and auto-arrange panel. */
 export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
   const { canvasSpec, selectedCount, clipboardCount, totalItems, disabled } = props;
-  const actions: Array<{ label: string; off: boolean; run: () => void; danger?: boolean }> = [
-    { label: 'Duplicate', off: selectedCount === 0, run: props.onDuplicate },
-    { label: 'Copy', off: selectedCount === 0, run: props.onCopy },
-    { label: `Paste (${clipboardCount})`, off: clipboardCount === 0, run: props.onPaste },
-    { label: 'Front', off: selectedCount === 0, run: () => props.onReorder('front') },
-    { label: 'Back', off: selectedCount === 0, run: () => props.onReorder('back') },
+  const primaryActions = [
+    { label: 'Duplicate', off: selectedCount === 0, run: props.onDuplicate, danger: false },
     {
       label: 'Remove',
       off: totalItems <= 1 || selectedCount === 0,
@@ -45,10 +41,34 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
       danger: true,
     },
   ];
+  const secondaryActions = [
+    { label: 'Copy', off: selectedCount === 0, run: props.onCopy },
+    { label: `Paste (${clipboardCount})`, off: clipboardCount === 0, run: props.onPaste },
+    { label: 'Front', off: selectedCount === 0, run: () => props.onReorder('front') },
+    { label: 'Back', off: selectedCount === 0, run: () => props.onReorder('back') },
+  ];
+
+  const renderActionRow = (
+    list: Array<{ label: string; off: boolean; run: () => void; danger?: boolean }>,
+  ) => (
+    <div className="grid grid-cols-2 gap-1.5">
+      {list.map((act) => (
+        <Button
+          key={act.label}
+          variant={act.danger ? 'danger' : 'secondary'}
+          size="sm"
+          disabled={disabled || act.off}
+          onClick={act.run}
+        >
+          {act.label}
+        </Button>
+      ))}
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[1fr_5.5rem] gap-2">
         <SelectField
           id="editor-sheet-preset"
           label="Sheet preset"
@@ -111,21 +131,16 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
         </label>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5">
-        {actions.map((act) => (
-          <Button
-            key={act.label}
-            variant={act.danger ? 'danger' : 'secondary'}
-            size="sm"
-            disabled={disabled || act.off}
-            onClick={act.run}
-          >
-            {act.label}
-          </Button>
-        ))}
-      </div>
+      {renderActionRow(primaryActions)}
 
       <SheetAutoArrangeBar disabled={disabled} onAutoArrange={props.onAutoArrange} />
+
+      <details className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 py-1.5">
+        <summary className="cursor-pointer select-none font-medium text-[var(--color-text-secondary)]">
+          Clipboard & layer order
+        </summary>
+        <div className="mt-2">{renderActionRow(secondaryActions)}</div>
+      </details>
     </div>
   );
 }

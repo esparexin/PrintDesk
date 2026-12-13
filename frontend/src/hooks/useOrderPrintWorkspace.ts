@@ -30,6 +30,7 @@ export function useOrderPrintWorkspace({
   const [explicitPhase, setExplicitPhase] = useState<pState.PrintWorkspacePhase | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [pdfLoadedUrls, setPdfLoadedUrls] = useState<Record<string, true>>({});
 
   const urlsRef = useRef<pState.LoadedPrintFileEntry[]>([]);
   const seqRef = useRef(0);
@@ -61,6 +62,7 @@ export function useOrderPrintWorkspace({
       urlsRef.current = loaded;
       setEntries(loaded);
       setActiveIndex(0);
+      setPdfLoadedUrls({});
     })();
     return () => {
       ctrl.abort();
@@ -80,6 +82,7 @@ export function useOrderPrintWorkspace({
 
   const triggerNativePrint = useCallback(async () => {
     if (printingRef.current || orderExpired || phase === 'loading') return;
+    if (!classification.allImagesOnly && activeEntry?.status !== 'ready') return;
     printingRef.current = true;
     setExplicitPhase('launching_print');
     setActionMessage(null);
@@ -89,28 +92,36 @@ export function useOrderPrintWorkspace({
         entries: effectiveEntries,
         activeEntry,
         pdfIframe: pdfIframeRef.current,
+        pdfIframeLoaded: Boolean(activeEntry?.objectUrl && pdfLoadedUrls[activeEntry.objectUrl]),
       });
-      if (outcome === 'invoked') {
-        setExplicitPhase('awaiting_confirmation');
-        setActionMessage(
-          'Native print dialog opened. Confirm actual print output below or retry if cancelled.',
-        );
-      } else {
-        setExplicitPhase('error');
-        setActionMessage(
-          'Browser could not open inline print dialog. Use Open PDF in tab or tap Retry Print.',
-        );
-      }
+      const fb = pState.resolvePrintOutcomeFeedback(outcome);
+      setExplicitPhase(fb.phase);
+      setActionMessage(fb.message);
     } finally {
       printingRef.current = false;
     }
-  }, [activeEntry, classification.allImagesOnly, effectiveEntries, orderExpired, phase]);
+  }, [
+    activeEntry,
+    classification.allImagesOnly,
+    effectiveEntries,
+    orderExpired,
+    pdfLoadedUrls,
+    phase,
+  ]);
 
   return {
     entries: effectiveEntries,
     activeEntry,
     activeIndex: clampedIndex,
-    setActiveIndex,
+    setActiveIndex: useCallback((idx: number) => {
+      setActiveIndex(idx);
+      setExplicitPhase(null);
+      setActionMessage(null);
+    }, []),
+    markPdfIframeLoaded: useCallback(
+      (url: string) => setPdfLoadedUrls((m) => (m[url] ? m : { ...m, [url]: true })),
+      [],
+    ),
     classification,
     phase,
     actionMessage,
@@ -126,9 +137,5 @@ export function useOrderPrintWorkspace({
       );
     }, []),
     retryLoad: useCallback(() => setReloadNonce((n) => n + 1), []),
-    markCancelled: useCallback(() => {
-      setExplicitPhase('cancelled');
-      setActionMessage('Printing paused. Tap Retry Print when ready.');
-    }, []),
   };
 }

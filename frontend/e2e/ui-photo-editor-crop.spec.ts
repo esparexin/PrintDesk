@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mockAppApiRoutes } from './fixtures';
-import { buildQuadrantPng } from './quadrantPng';
+import { mockQuadrantPngStream } from './quadrantPng';
 
 async function dragBy(page: Page, locator: Locator, dx: number, dy: number) {
   const box = await locator.boundingBox();
@@ -16,9 +16,7 @@ async function dragBy(page: Page, locator: Locator, dx: number, dy: number) {
 async function setupEditor(page: Page) {
   let savedPayload: Record<string, unknown> | null = null;
   await mockAppApiRoutes(page);
-  await page.route('**/f_1/stream', (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: buildQuadrantPng(64) }),
-  );
+  await mockQuadrantPngStream(page);
   await page.route('**/layouts', async (route) => {
     if (route.request().method() === 'POST') {
       savedPayload = route.request().postDataJSON() as Record<string, unknown>;

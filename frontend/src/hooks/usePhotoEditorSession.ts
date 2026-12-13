@@ -70,53 +70,40 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
   });
   const { pool, workerPool, ensureAdditionalAsset } = assets;
 
-  const runAction = useCallback(
-    async (kind: 'saving' | 'printing', asNew: boolean) => {
-      if (busyAction || orderExpired || editorDoc.items.length === 0) return;
-      setBusyAction(kind);
-      setStatusNotice(null);
-      try {
-        const res = await executeLayoutSaveOrPrint({
-          kind,
-          asNew,
-          shopId,
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          layoutId,
-          layoutName,
-          doc: editorDoc,
-          pool,
-          workerPool,
-        });
-        setLayoutId(res.saved.id);
-        setLayoutName(res.saved.name);
-        setBaseline({ doc: editorDoc, name: res.saved.name });
-        onSaved?.(res.saved);
-        if (kind === 'saving' && !asNew) onClose();
-        else if (res.notice) setNotice(res.errorNotice ? 'error' : 'info', res.notice);
-      } catch (err) {
-        const msg = resolveAuthOrUiError(err, toOperatorErrorMessage(err, 'Editor action failed.'));
-        if (msg) setNotice('error', msg);
-      } finally {
-        setBusyAction(null);
-      }
-    },
-    [
-      pool,
-      workerPool,
-      busyAction,
-      editorDoc,
-      layoutId,
-      layoutName,
-      onClose,
-      onSaved,
-      order.id,
-      order.orderNumber,
-      orderExpired,
-      shopId,
-      setNotice,
-    ],
-  );
+  const applySaved = (s: SavedLayoutDetailDto) => {
+    setLayoutId(s.id);
+    setLayoutName(s.name);
+    setBaseline({ doc: editorDoc, name: s.name });
+    onSaved?.(s);
+  };
+
+  const runAction = async (kind: 'saving' | 'printing', asNew: boolean) => {
+    if (busyAction || orderExpired || editorDoc.items.length === 0) return;
+    setBusyAction(kind);
+    setStatusNotice(null);
+    try {
+      const res = await executeLayoutSaveOrPrint({
+        kind,
+        asNew,
+        shopId,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        layoutId,
+        layoutName,
+        doc: editorDoc,
+        pool,
+        workerPool,
+      });
+      if (res.saved) applySaved(res.saved);
+      if (kind === 'saving' && !asNew && res.saved) onClose();
+      else if (res.notice) setNotice(res.errorNotice ? 'error' : 'info', res.notice);
+    } catch (err) {
+      const msg = resolveAuthOrUiError(err, toOperatorErrorMessage(err, 'Editor action failed.'));
+      if (msg) setNotice('error', msg);
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   const addFileToSheet = useCallback(
     (file: OperatorOrderFileDto) => {

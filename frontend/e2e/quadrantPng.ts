@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 function deflateStore(raw: Buffer): Buffer {
   const len = raw.length;
   let s1 = 1;
@@ -35,7 +37,7 @@ function pngChunk(type: string, data: Buffer): Buffer {
 }
 
 /** Builds a 4-quadrant (Red/Green/Blue/Yellow) uncompressed RGB PNG for WYSIWYG crop tests. */
-export function buildQuadrantPng(size = 64): Buffer {
+function buildQuadrantPng(size = 64): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
@@ -66,4 +68,11 @@ export function buildQuadrantPng(size = 64): Buffer {
     pngChunk('IDAT', deflateStore(raw)),
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+/** Routes `/f_1/stream` to a deterministic 4-quadrant 64x64 PNG. */
+export async function mockQuadrantPngStream(page: Page) {
+  await page.route('**/f_1/stream', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: buildQuadrantPng(64) }),
+  );
 }

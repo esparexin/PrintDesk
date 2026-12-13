@@ -4,7 +4,7 @@ export interface PrintableImageSource {
   objectUrl: string;
 }
 
-export type PrintLaunchOutcome = 'invoked' | 'unsupported' | 'failed';
+export type PrintLaunchOutcome = 'invoked' | 'opened_tab' | 'unsupported' | 'failed';
 
 /**
  * Generates an isolated, watermark-free customer image print HTML document.
@@ -28,12 +28,14 @@ export function buildCustomerImagePrintHtml(images: readonly PrintableImageSourc
   html, body { margin: 0; padding: 0; background: #ffffff; }
   .sheet {
     width: 100%;
-    height: 100vh;
+    height: 99vh;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
     box-sizing: border-box;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
   .page-break { page-break-after: always; break-after: page; }
   img {
@@ -106,10 +108,53 @@ export async function printImageBatchViaIframe(
   }
 }
 
+/** Waits briefly for a PDF iframe to finish loading before triggering native print. */
+export async function waitForPdfIframeReady(
+  iframe: HTMLIFrameElement | null,
+  timeoutMs = 2500,
+): Promise<boolean> {
+  if (!iframe) return false;
+  try {
+    if (iframe.contentDocument?.readyState !== 'loading') return true;
+  } catch {
+    return true;
+  }
+  return new Promise<boolean>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      globalThis.clearTimeout(timer);
+      iframe.removeEventListener?.('load', finish);
+      resolve(true);
+    };
+    const timer = globalThis.setTimeout(finish, timeoutMs);
+    iframe.addEventListener?.('load', finish, { once: true });
+  });
+}
+
+/** Opens a standalone PDF object URL tab when inline iframe printing is unsupported. */
+export function openPdfInNewTabForPrint(objectUrl: string): PrintLaunchOutcome {
+  if (typeof window === 'undefined' || typeof window.open !== 'function') return 'unsupported';
+  try {
+    const win = window.open(objectUrl, '_blank', 'noopener');
+    if (!win) return 'failed';
+    win.focus?.();
+    if (typeof win.print === 'function') win.print();
+    return 'opened_tab';
+  } catch {
+    return 'failed';
+  }
+}
+
 /** Attempts native browser print on an already-loaded same-origin PDF preview iframe. */
 export function printPdfIframeElement(iframe: HTMLIFrameElement | null): PrintLaunchOutcome {
   if (!iframe) return 'unsupported';
   try {
+    const doc = iframe.contentDocument;
+    if (doc?.contentType === 'text/html' && doc.body && doc.body.children.length === 0) {
+      return 'unsupported';
+    }
     const win = iframe.contentWindow;
     if (!win || typeof win.print !== 'function') return 'unsupported';
     win.focus();

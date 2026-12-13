@@ -36,15 +36,19 @@ export function PrintWorkspacePanel({
   const ws = useOrderPrintWorkspace({ shopId, order, selectedFileIds, orderExpired: expired });
   const actions = getContextualStatusActions(order.status);
   const readyCount = ws.entries.filter((e) => e.status === 'ready').length;
+  const canPrintActive = ws.classification.allImagesOnly
+    ? readyCount > 0
+    : ws.activeEntry?.status === 'ready';
   const primaryLabel = getPrintPrimaryCtaLabel(
     ws.phase,
     ws.classification.allImagesOnly,
     readyCount,
     ws.activeEntry?.file.originalFilename,
+    ws.activeEntry?.status,
   );
   const urgent = !expired && Date.parse(order.expiresAt) - nowMs <= 3600_000;
   const printDisabled =
-    expired || ws.phase === 'loading' || ws.phase === 'launching_print' || readyCount === 0;
+    expired || ws.phase === 'loading' || ws.phase === 'launching_print' || !canPrintActive;
   return (
     <Panel className="flex flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-2.5">
@@ -107,6 +111,7 @@ export function PrintWorkspacePanel({
         onSelectIndex={ws.setActiveIndex}
         onRetryLoad={ws.retryLoad}
         onDecodeFailed={ws.markPreviewDecodeFailed}
+        onPdfLoaded={ws.markPdfIframeLoaded}
       />
       {actions.length > 0 && !expired && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3 py-2">
@@ -137,11 +142,6 @@ export function PrintWorkspacePanel({
         >
           {primaryLabel}
         </Button>
-        {ws.phase === 'awaiting_confirmation' && (
-          <Button variant="secondary" onClick={ws.markCancelled} className="w-full sm:w-auto">
-            Cancel
-          </Button>
-        )}
       </StickyActionFooter>
     </Panel>
   );

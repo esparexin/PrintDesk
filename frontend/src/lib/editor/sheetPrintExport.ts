@@ -39,6 +39,7 @@ export async function printComposedSheetViaNativeDialog(input: {
         });
       }
     }
+    if (sources.length === 0) return 'unsupported';
     const outcome = await printImageBatchViaIframe(sources);
     launched = outcome === 'invoked';
     if (launched && typeof window !== 'undefined') {

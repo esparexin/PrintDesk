@@ -9,7 +9,10 @@ const SAMPLE_PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\
 
 export const VIEWPORT_WIDTHS = [320, 375, 768, 1024, 1280, 1440] as const;
 
-export async function mockAppApiRoutes(page: Page) {
+export async function mockAppApiRoutes(
+  page: Page,
+  extraFiles: Array<Record<string, unknown>> = [],
+) {
   const createdAt = '2026-12-13T09:00:00.000Z';
   const expiresAt = new Date(Date.now() + 3600_000 * 6).toISOString();
   const orderSummary = {
@@ -20,7 +23,7 @@ export async function mockAppApiRoutes(page: Page) {
     status: 'RECEIVED',
     downloadAuthorized: true,
     downloadConsentUpdatedAt: createdAt,
-    filesCount: 2,
+    filesCount: 2 + extraFiles.length,
     storageCleanupStatus: 'NONE',
     uploadCompletedAt: createdAt,
     expiresAt,
@@ -52,6 +55,7 @@ export async function mockAppApiRoutes(page: Page) {
         scanStatus: 'VALIDATED',
         failureReason: null,
       },
+      ...extraFiles,
     ],
   };
 
@@ -164,7 +168,7 @@ export async function mockAppApiRoutes(page: Page) {
         status: 'IN_PROGRESS',
         submittedAt: createdAt,
         expiresAt,
-        filesCount: 2,
+        filesCount: 2 + extraFiles.length,
         downloadAuthorized: true,
         downloadConsentUpdatedAt: createdAt,
         files: [
