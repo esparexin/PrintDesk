@@ -3,6 +3,7 @@
 import type { SavedLayoutDetailDto } from '@printdesk/contracts';
 import { useOrderSavedLayouts } from '../../hooks/useOrderSavedLayouts';
 import { Button } from '../ui/Button';
+import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 
 export interface SavedLayoutsSectionProps {
@@ -48,12 +49,14 @@ export function SavedLayoutsSection({
             >
               <div>
                 <p className="font-medium text-[var(--color-text-primary)]">{layout.name}</p>
-                <p className="text-[11px] text-[var(--color-text-secondary)]">
-                  {layout.itemsCount} photo(s) · {layout.pageCount} page(s) ·{' '}
-                  <strong className={isPrinted ? 'text-[var(--color-success)]' : ''}>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--color-text-secondary)]">
+                  <span>
+                    {layout.itemsCount} photo(s) · {layout.pageCount} page(s)
+                  </span>
+                  <StatusBadge tone={isPrinted ? 'success' : 'neutral'}>
                     {isPrinted ? 'Printed' : 'Pending Print'}
-                  </strong>
-                </p>
+                  </StatusBadge>
+                </div>
               </div>
               <div className="flex gap-1.5">
                 <Button

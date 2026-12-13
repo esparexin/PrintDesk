@@ -7,6 +7,7 @@ import {
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { CheckboxField } from '../ui/CheckboxField';
 import { SelectField } from '../ui/SelectField';
 import { PhysicalDimensionInputs } from './PhysicalDimensionInputs';
 import { SheetAutoArrangeBar } from './SheetAutoArrangeBar';
@@ -80,24 +81,20 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-1.5 text-[var(--color-text-primary)]">
-          <input
-            type="checkbox"
-            disabled={disabled}
-            checked={canvasSpec.showCuttingGuides}
-            onChange={(e) => props.onUpdateCanvas({ showCuttingGuides: e.target.checked })}
-          />
-          Cutting guides
-        </label>
-        <label className="flex items-center gap-1.5 text-[var(--color-text-primary)]">
-          <input
-            type="checkbox"
-            disabled={disabled}
-            checked={canvasSpec.snapEnabled}
-            onChange={(e) => props.onUpdateCanvas({ snapEnabled: e.target.checked })}
-          />
-          Snap
-        </label>
+        <CheckboxField
+          label="Cutting guides"
+          checked={canvasSpec.showCuttingGuides}
+          disabled={disabled}
+          onChange={(showCuttingGuides) => props.onUpdateCanvas({ showCuttingGuides })}
+          className="text-xs"
+        />
+        <CheckboxField
+          label="Snap"
+          checked={canvasSpec.snapEnabled}
+          disabled={disabled}
+          onChange={(snapEnabled) => props.onUpdateCanvas({ snapEnabled })}
+          className="text-xs"
+        />
         <label className="flex items-center gap-1 text-[var(--color-text-secondary)]">
           Gap mm
           <input

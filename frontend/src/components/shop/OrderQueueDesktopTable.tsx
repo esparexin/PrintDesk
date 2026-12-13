@@ -3,10 +3,13 @@
 import type { OperatorOrderSummaryDto } from '@printdesk/contracts';
 import { isOrderExpired } from '../../lib/operatorOrderState';
 import {
+  ORDER_STATUS_BADGE_TONE,
   ORDER_STATUS_INFO,
   formatLocalDateTime,
   formatRemainingCountdown,
 } from '../../lib/orderFormatting';
+import { DataTable, type DataTableColumn } from '../ui/DataTable';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface OrderQueueDesktopTableProps {
   items: readonly OperatorOrderSummaryDto[];
@@ -22,71 +25,82 @@ export function OrderQueueDesktopTable({
   nowMs,
   onSelectOrder,
 }: OrderQueueDesktopTableProps) {
+  const columns: readonly DataTableColumn<OperatorOrderSummaryDto>[] = [
+    {
+      key: 'request',
+      header: 'Request',
+      cellClassName: 'whitespace-nowrap font-semibold tabular-nums',
+      renderCell: (item) => (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectOrder(item.id);
+          }}
+          className="cursor-pointer whitespace-nowrap text-left text-[var(--color-text-primary)] underline-offset-2 hover:underline"
+        >
+          {item.orderNumber}
+        </button>
+      ),
+    },
+    {
+      key: 'customer',
+      header: 'Customer',
+      cellClassName: 'max-w-[130px] truncate text-[var(--color-text-primary)]',
+      renderCell: (item) => item.customerName,
+    },
+    {
+      key: 'files',
+      header: 'Files',
+      cellClassName: 'whitespace-nowrap tabular-nums text-[var(--color-text-secondary)]',
+      renderCell: (item) => item.filesCount,
+    },
+    {
+      key: 'received',
+      header: 'Received',
+      headerClassName: 'hidden xl:table-cell',
+      cellClassName:
+        'hidden whitespace-nowrap text-xs text-[var(--color-text-secondary)] xl:table-cell',
+      renderCell: (item) => formatLocalDateTime(item.uploadCompletedAt),
+    },
+    {
+      key: 'expires',
+      header: 'Expires',
+      cellClassName: 'whitespace-nowrap text-xs tabular-nums',
+      renderCell: (item) => (
+        <span
+          className={
+            isOrderExpired(item.expiresAt, nowMs)
+              ? 'font-medium text-[var(--color-danger)]'
+              : 'text-[var(--color-text-secondary)]'
+          }
+        >
+          {formatRemainingCountdown(item.expiresAt, nowMs)}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cellClassName: 'whitespace-nowrap',
+      renderCell: (item) => (
+        <StatusBadge tone={ORDER_STATUS_BADGE_TONE[item.status]}>
+          {ORDER_STATUS_INFO[item.status].label}
+        </StatusBadge>
+      ),
+    },
+  ];
+
   return (
-    <div className="hidden overflow-x-auto md:block">
-      <table className="w-full text-left text-xs">
-        <thead className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
-          <tr>
-            <th className="whitespace-nowrap py-2.5 pl-3.5 pr-2 font-medium">Request</th>
-            <th className="whitespace-nowrap px-2 py-2.5 font-medium">Customer</th>
-            <th className="whitespace-nowrap px-2 py-2.5 font-medium">Files</th>
-            <th className="hidden whitespace-nowrap px-2 py-2.5 font-medium xl:table-cell">
-              Received
-            </th>
-            <th className="whitespace-nowrap px-2 py-2.5 font-medium">Expires</th>
-            <th className="whitespace-nowrap pl-2 pr-3.5 py-2.5 font-medium">Status</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[var(--color-border-subtle)] text-[13px]">
-          {items.map((item) => {
-            const selected = item.id === selectedOrderId;
-            const expired = isOrderExpired(item.expiresAt, nowMs);
-            return (
-              <tr
-                key={item.id}
-                onClick={() => onSelectOrder(item.id)}
-                className={`cursor-pointer transition-colors hover:bg-[var(--color-surface-subtle)] ${
-                  selected ? 'bg-[var(--color-accent-subtle)]' : ''
-                }`}
-              >
-                <td className="whitespace-nowrap py-2.5 pl-3.5 pr-2 font-semibold tabular-nums">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectOrder(item.id);
-                    }}
-                    className="cursor-pointer whitespace-nowrap text-left text-[var(--color-text-primary)] underline-offset-2 hover:underline"
-                  >
-                    {item.orderNumber}
-                  </button>
-                </td>
-                <td className="max-w-[130px] truncate px-2 py-2.5 text-[var(--color-text-primary)]">
-                  {item.customerName}
-                </td>
-                <td className="whitespace-nowrap px-2 py-2.5 tabular-nums text-[var(--color-text-secondary)]">
-                  {item.filesCount}
-                </td>
-                <td className="hidden whitespace-nowrap px-2 py-2.5 text-xs text-[var(--color-text-secondary)] xl:table-cell">
-                  {formatLocalDateTime(item.uploadCompletedAt)}
-                </td>
-                <td
-                  className={`whitespace-nowrap px-2 py-2.5 text-xs tabular-nums ${
-                    expired
-                      ? 'font-medium text-[var(--color-danger)]'
-                      : 'text-[var(--color-text-secondary)]'
-                  }`}
-                >
-                  {formatRemainingCountdown(item.expiresAt, nowMs)}
-                </td>
-                <td className="whitespace-nowrap py-2.5 pl-2 pr-3.5 text-xs font-medium text-[var(--color-text-primary)]">
-                  {ORDER_STATUS_INFO[item.status].label}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      caption="Shop print requests queue"
+      columns={columns}
+      rows={items}
+      getRowKey={(item) => item.id}
+      selectedKey={selectedOrderId}
+      onRowClick={(item) => onSelectOrder(item.id)}
+      density="compact"
+      className="hidden md:block"
+    />
   );
 }

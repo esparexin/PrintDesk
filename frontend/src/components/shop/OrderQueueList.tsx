@@ -2,10 +2,17 @@
 
 import type { OperatorOrderSummaryDto, PaginationMeta } from '@printdesk/contracts';
 import type { OperatorQueueFilterState } from '../../lib/operatorOrderState';
-import { ORDER_STATUS_INFO, formatRemainingCountdown } from '../../lib/orderFormatting';
+import {
+  ORDER_STATUS_BADGE_TONE,
+  ORDER_STATUS_INFO,
+  formatRemainingCountdown,
+} from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
+import { PaginationBar } from '../ui/PaginationBar';
 import { Panel } from '../ui/Panel';
+import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderQueueDesktopTable } from './OrderQueueDesktopTable';
 
@@ -55,23 +62,21 @@ export function OrderQueueList({
   if (items.length === 0) {
     const hasFilter = Boolean(filter.q || filter.status !== 'ALL');
     return (
-      <Panel className="flex flex-col gap-3 text-sm text-[var(--color-text-secondary)]">
-        <p className="font-medium text-[var(--color-text-primary)]">
-          {hasFilter ? 'No matching print requests' : 'No print requests yet'}
-        </p>
-        <p>
-          {hasFilter
+      <EmptyState
+        title={hasFilter ? 'No matching print requests' : 'No print requests yet'}
+        description={
+          hasFilter
             ? 'Adjust your search text or status filter to view other requests.'
-            : 'Customer uploads from your shop QR link will appear here automatically.'}
-        </p>
-        {hasFilter && (
-          <div>
+            : 'Customer uploads from your shop QR link will appear here automatically.'
+        }
+        action={
+          hasFilter ? (
             <Button variant="secondary" onClick={onResetFilters}>
               Clear filters
             </Button>
-          </div>
-        )}
-      </Panel>
+          ) : undefined
+        }
+      />
     );
   }
 
@@ -101,9 +106,9 @@ export function OrderQueueList({
                   <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">
                     {item.orderNumber} · {item.customerName}
                   </span>
-                  <span className="text-xs font-medium text-[var(--color-accent)]">
+                  <StatusBadge tone={ORDER_STATUS_BADGE_TONE[item.status]}>
                     {ORDER_STATUS_INFO[item.status].label}
-                  </span>
+                  </StatusBadge>
                 </div>
                 <p className="text-xs text-[var(--color-text-secondary)] tabular-nums">
                   {item.filesCount} file(s) · {formatRemainingCountdown(item.expiresAt, nowMs)}
@@ -114,29 +119,13 @@ export function OrderQueueList({
         })}
       </ul>
 
-      {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-[var(--color-border-subtle)] px-4 py-3 text-xs">
-          <span className="tabular-nums text-[var(--color-text-secondary)]">
-            Page {pagination.page} of {pagination.totalPages} ({pagination.total})
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              disabled={loading || pagination.page <= 1}
-              onClick={() => onPageChange(pagination.page - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={loading || pagination.page >= pagination.totalPages}
-              onClick={() => onPageChange(pagination.page + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        totalItems={pagination.total}
+        disabled={loading}
+        onPageChange={onPageChange}
+      />
     </Panel>
   );
 }

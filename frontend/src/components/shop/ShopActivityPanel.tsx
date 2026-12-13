@@ -2,6 +2,7 @@
 
 import type { ShopActivityItemDto } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
@@ -49,7 +50,7 @@ export function ShopActivityPanel({
       {loading ? (
         <LoadingState message="Loading activity history..." />
       ) : items.length === 0 ? (
-        <p className="text-sm text-[var(--color-text-secondary)]">No recorded activity yet.</p>
+        <EmptyState bordered={false} description="No recorded activity yet." />
       ) : (
         <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
           {items.map((item) => (

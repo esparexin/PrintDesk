@@ -7,6 +7,7 @@ import {
 } from '@printdesk/contracts';
 import type { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import { Button } from '../ui/Button';
+import { RangeField } from '../ui/RangeField';
 import { MaskBrushControls } from './MaskBrushControls';
 
 const FILL_PRESETS = [
@@ -87,30 +88,26 @@ export function PhotoEditorBackgroundPanel({
             </div>
           )}
 
-          <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-            Edge cutoff ({bg.threshold.toFixed(2)})
-            <input
-              type="range"
-              min={0.15}
-              max={0.85}
-              step={0.05}
-              disabled={disabled}
-              value={bg.threshold}
-              onChange={(e) => ai.updateBackground({ threshold: Number(e.target.value) })}
-            />
-          </label>
-          <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-            Edge feather ({bg.featherPx} px)
-            <input
-              type="range"
-              min={0}
-              max={12}
-              step={1}
-              disabled={disabled}
-              value={bg.featherPx}
-              onChange={(e) => ai.updateBackground({ featherPx: Number(e.target.value) })}
-            />
-          </label>
+          <RangeField
+            label="Edge cutoff"
+            value={bg.threshold}
+            displayValue={bg.threshold.toFixed(2)}
+            min={0.15}
+            max={0.85}
+            step={0.05}
+            disabled={disabled}
+            onChange={(threshold) => ai.updateBackground({ threshold })}
+          />
+          <RangeField
+            label="Edge feather"
+            value={bg.featherPx}
+            displayValue={`${bg.featherPx} px`}
+            min={0}
+            max={12}
+            step={1}
+            disabled={disabled}
+            onChange={(featherPx) => ai.updateBackground({ featherPx })}
+          />
 
           <MaskBrushControls
             brushMode={ai.brushMode}

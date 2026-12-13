@@ -6,6 +6,7 @@ import type { LoadedPrintFileEntry } from '../../lib/print/printWorkspaceState';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
+import { TabList } from '../ui/TabList';
 
 export interface PrintPreviewStageProps {
   entries: readonly LoadedPrintFileEntry[];
@@ -32,28 +33,19 @@ export function PrintPreviewStage({
   return (
     <div className="flex flex-col gap-3">
       {entries.length > 1 && (
-        <div
-          role="tablist"
-          aria-label="Selected files to preview"
-          className="flex gap-1.5 overflow-x-auto pb-0.5"
-        >
-          {entries.map((entry, idx) => (
-            <button
-              key={entry.file.assetId}
-              type="button"
-              role="tab"
-              aria-selected={idx === activeIndex}
-              onClick={() => onSelectIndex(idx)}
-              className={`min-h-11 shrink-0 cursor-pointer rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium ${
-                idx === activeIndex
-                  ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)]'
-                  : 'border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)]'
-              }`}
-            >
-              {idx + 1}. {entry.file.originalFilename}
-            </button>
-          ))}
-        </div>
+        <TabList
+          label="Selected files to preview"
+          variant="subtle"
+          size="sm"
+          scrollable
+          value={String(activeIndex)}
+          onChange={(val) => onSelectIndex(Number(val))}
+          items={entries.map((entry, idx) => ({
+            value: String(idx),
+            label: `${idx + 1}. ${entry.file.originalFilename}`,
+          }))}
+          className="pb-0.5"
+        />
       )}
 
       {!activeEntry || activeEntry.status === 'loading' ? (

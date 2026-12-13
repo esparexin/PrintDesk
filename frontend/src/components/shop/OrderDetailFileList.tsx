@@ -13,6 +13,7 @@ import {
 } from '../../lib/operatorOrderState';
 import { isFileEligibleForDownload } from '../../lib/operatorDetailState';
 import { canPreviewFileThumbnail } from '../../lib/orderFormatting';
+import { CheckboxField } from '../ui/CheckboxField';
 import { FileMetaSummary } from '../ui/FileMetaSummary';
 
 export interface OrderDetailFileListProps {
@@ -83,14 +84,13 @@ export function OrderDetailFileList({
               : '';
 
           return (
-            <li key={file.assetId} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-              <input
-                type="checkbox"
+            <li key={file.assetId} className="flex items-center gap-2 px-3 py-2.5 text-sm">
+              <CheckboxField
+                label={`Select ${file.originalFilename}`}
+                labelHidden
                 checked={selectedFileIds.includes(file.id)}
                 disabled={!clean}
-                aria-label={`Select ${file.originalFilename}`}
                 onChange={() => onToggleFile(file.id)}
-                className="h-5 w-5 shrink-0 accent-[var(--color-accent)] disabled:opacity-40"
               />
               {streamUrl && canPreviewFileThumbnail(file.mimeType) ? (
                 <Image

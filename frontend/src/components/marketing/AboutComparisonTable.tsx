@@ -1,4 +1,8 @@
-const COMPARISON_ROWS = [
+import { DataTable, type DataTableColumn } from '../ui/DataTable';
+
+type ComparisonRow = readonly [area: string, customer: string, operator: string];
+
+const COMPARISON_ROWS: readonly ComparisonRow[] = [
   [
     'Account requirement',
     'No login or app download',
@@ -11,7 +15,28 @@ const COMPARISON_ROWS = [
     'Preview & print PDFs, edit photo sheets, manage staff',
   ],
   ['Privacy scope', 'Private order access & scheduled cleanup', 'Shop-level access isolation'],
-] as const;
+];
+
+const COLUMNS: readonly DataTableColumn<ComparisonRow>[] = [
+  {
+    key: 'area',
+    header: 'Area',
+    cellClassName: 'font-medium text-[var(--color-text-primary)]',
+    renderCell: ([area]) => area,
+  },
+  {
+    key: 'customer',
+    header: 'Customer Flow',
+    cellClassName: 'text-[var(--color-text-secondary)]',
+    renderCell: ([, customer]) => customer,
+  },
+  {
+    key: 'operator',
+    header: 'Shop Operator Flow',
+    cellClassName: 'text-[var(--color-text-secondary)]',
+    renderCell: ([, , operator]) => operator,
+  },
+];
 
 /**
  * Accessible comparison view: stacked cards on mobile and 3-column semantic table on tablet/desktop.
@@ -35,37 +60,15 @@ export function AboutComparisonTable() {
         ))}
       </dl>
 
-      <div className="hidden overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] md:block">
-        <table className="w-full border-collapse text-left text-sm">
-          <caption className="sr-only">
-            Customer experience versus operator workspace overview
-          </caption>
-          <thead>
-            <tr className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-xs uppercase text-[var(--color-text-secondary)]">
-              <th scope="col" className="px-4 py-3 font-semibold">
-                Area
-              </th>
-              <th scope="col" className="px-4 py-3 font-semibold">
-                Customer Flow
-              </th>
-              <th scope="col" className="px-4 py-3 font-semibold">
-                Shop Operator Flow
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--color-border-subtle)]">
-            {COMPARISON_ROWS.map(([area, customer, operator]) => (
-              <tr key={area}>
-                <th scope="row" className="px-4 py-3 font-medium text-[var(--color-text-primary)]">
-                  {area}
-                </th>
-                <td className="px-4 py-3 text-[var(--color-text-secondary)]">{customer}</td>
-                <td className="px-4 py-3 text-[var(--color-text-secondary)]">{operator}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        caption="Customer experience versus operator workspace overview"
+        columns={COLUMNS}
+        rows={COMPARISON_ROWS}
+        getRowKey={([area]) => area}
+        density="comfortable"
+        framed
+        className="hidden md:block"
+      />
     </>
   );
 }

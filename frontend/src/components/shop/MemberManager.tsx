@@ -10,6 +10,7 @@ import {
 } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { Panel } from '../ui/Panel';
 import { MemberInviteForm } from './MemberInviteForm';
 import { PendingInvitationsList } from './PendingInvitationsList';
@@ -49,64 +50,67 @@ export function MemberManager({
     setPendingRemoval(null);
   }
 
+  const columns: readonly DataTableColumn<ShopMemberDto>[] = [
+    {
+      key: 'email',
+      header: 'Email',
+      cellClassName: 'text-[var(--color-text-primary)]',
+      renderCell: (member) => member.email,
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      cellClassName: 'text-[var(--color-text-secondary)]',
+      renderCell: (member) => member.role,
+    },
+    ...(isOwner
+      ? [
+          {
+            key: 'actions',
+            header: 'Actions',
+            align: 'right' as const,
+            renderCell: (member: ShopMemberDto) => {
+              const nextRole: UserRole = member.role === 'OWNER' ? 'OPERATOR' : 'OWNER';
+              return (
+                <div className="flex flex-wrap justify-end gap-2">
+                  {onUpdateRole && canInviteOrPromoteRole(nextRole) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy || archived}
+                      onClick={() => void onUpdateRole({ email: member.email, role: nextRole })}
+                    >
+                      Make {nextRole}
+                    </Button>
+                  )}
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={busy || archived}
+                    onClick={() => setPendingRemoval(member)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              );
+            },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <Panel>
       <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Team access</h2>
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
-          <caption className="sr-only">Shop team members</caption>
-          <thead>
-            <tr className="border-b border-[var(--color-border-subtle)] text-xs uppercase text-[var(--color-text-secondary)]">
-              <th scope="col" className="py-2 pr-4 font-medium">
-                Email
-              </th>
-              <th scope="col" className="py-2 pr-4 font-medium">
-                Role
-              </th>
-              {isOwner && (
-                <th scope="col" className="py-2 text-right font-medium">
-                  Actions
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((member) => {
-              const nextRole: UserRole = member.role === 'OWNER' ? 'OPERATOR' : 'OWNER';
-              return (
-                <tr key={member.memberId} className="border-b border-[var(--color-border-subtle)]">
-                  <td className="py-3 pr-4 text-[var(--color-text-primary)]">{member.email}</td>
-                  <td className="py-3 pr-4 text-[var(--color-text-secondary)]">{member.role}</td>
-                  {isOwner && (
-                    <td className="py-3 text-right">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {onUpdateRole && canInviteOrPromoteRole(nextRole) && (
-                          <Button
-                            variant="secondary"
-                            disabled={busy || archived}
-                            onClick={() =>
-                              void onUpdateRole({ email: member.email, role: nextRole })
-                            }
-                          >
-                            Make {nextRole}
-                          </Button>
-                        )}
-                        <Button
-                          variant="danger"
-                          disabled={busy || archived}
-                          onClick={() => setPendingRemoval(member)}
-                        >
-                          Remove
-                        </Button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="mt-4">
+        <DataTable
+          caption="Shop team members"
+          columns={columns}
+          rows={members}
+          getRowKey={(member) => member.memberId}
+          density="comfortable"
+        />
       </div>
 
       {isOwner && (

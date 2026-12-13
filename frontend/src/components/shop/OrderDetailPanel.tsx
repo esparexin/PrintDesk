@@ -10,6 +10,7 @@ import {
 import { getContextualStatusActions, isOrderExpired } from '../../lib/operatorOrderState';
 import * as fmt from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
@@ -58,9 +59,10 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
   }
   if (!order) {
     return (
-      <Panel className="hidden text-sm text-[var(--color-text-secondary)] lg:block">
-        Select a print request from the queue to inspect files and update pickup status.
-      </Panel>
+      <EmptyState
+        description="Select a print request from the queue to inspect files and update pickup status."
+        className="hidden lg:flex"
+      />
     );
   }
 

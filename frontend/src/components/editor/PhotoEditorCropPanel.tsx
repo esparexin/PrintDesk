@@ -8,6 +8,8 @@ import {
   type PhysicalDimensionUnit,
 } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { CheckboxField } from '../ui/CheckboxField';
+import { RangeField } from '../ui/RangeField';
 import { SelectField } from '../ui/SelectField';
 import { PhysicalDimensionInputs } from './PhysicalDimensionInputs';
 
@@ -66,58 +68,48 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         disabled={disabled}
         onChange={onResizePhysical}
       />
-      <label className="flex min-h-10 items-center gap-2 font-medium text-[var(--color-text-primary)]">
-        <input
-          type="checkbox"
-          disabled={disabled}
-          checked={crop.aspectLocked}
-          onChange={(e) =>
-            onUpdateTransform({
-              crop: {
-                ...crop,
-                aspectLocked: e.target.checked,
-                targetAspectRatio: e.target.checked ? item.widthMm / item.heightMm : null,
-              },
-            })
-          }
-          className="h-4 w-4 accent-[var(--color-accent)]"
-        />
-        Lock crop aspect ratio
-      </label>
-      <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-        Rotate ({item.transform.rotationDeg}°)
-        <input
-          type="range"
-          min={-180}
-          max={180}
-          disabled={disabled}
-          value={item.transform.rotationDeg}
-          onChange={(e) => onUpdateTransform({ rotationDeg: Number(e.target.value) })}
-        />
-      </label>
-      <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-        Zoom ({item.transform.zoom.toFixed(1)}×)
-        <input
-          type="range"
-          min={1}
-          max={4}
-          step={0.1}
-          disabled={disabled}
-          value={item.transform.zoom}
-          onChange={(e) => onUpdateTransform({ zoom: Number(e.target.value) })}
-        />
-      </label>
-      <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-        Perspective tilt ({Math.round(perspective.tl.x * 100)}%)
-        <input
-          type="range"
-          min={-20}
-          max={20}
-          disabled={disabled}
-          value={Math.round(perspective.tl.x * 100)}
-          onChange={(e) => setTilt(Number(e.target.value))}
-        />
-      </label>
+      <CheckboxField
+        label="Lock crop aspect ratio"
+        checked={crop.aspectLocked}
+        disabled={disabled}
+        onChange={(checked) =>
+          onUpdateTransform({
+            crop: {
+              ...crop,
+              aspectLocked: checked,
+              targetAspectRatio: checked ? item.widthMm / item.heightMm : null,
+            },
+          })
+        }
+      />
+      <RangeField
+        label="Rotate"
+        value={item.transform.rotationDeg}
+        displayValue={`${item.transform.rotationDeg}°`}
+        min={-180}
+        max={180}
+        disabled={disabled}
+        onChange={(rotationDeg) => onUpdateTransform({ rotationDeg })}
+      />
+      <RangeField
+        label="Zoom"
+        value={item.transform.zoom}
+        displayValue={`${item.transform.zoom.toFixed(1)}×`}
+        min={1}
+        max={4}
+        step={0.1}
+        disabled={disabled}
+        onChange={(zoom) => onUpdateTransform({ zoom })}
+      />
+      <RangeField
+        label="Perspective tilt"
+        value={Math.round(perspective.tl.x * 100)}
+        displayValue={`${Math.round(perspective.tl.x * 100)}%`}
+        min={-20}
+        max={20}
+        disabled={disabled}
+        onChange={setTilt}
+      />
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"

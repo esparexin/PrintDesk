@@ -2,6 +2,8 @@
 
 import { formatLocalDateTime } from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
+import { CheckboxField } from '../ui/CheckboxField';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export const DOWNLOAD_CONSENT_LABEL =
   'Allow the shop owner and authorized staff to download my files.';
@@ -35,33 +37,25 @@ export function DownloadConsentControl({
   if (mode === 'checkbox') {
     return (
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3">
-        <label
-          htmlFor="download-authorized"
-          className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"
-        >
-          <input
-            id="download-authorized"
-            name="downloadAuthorized"
-            type="checkbox"
-            checked={authorized}
-            disabled={disabled}
-            aria-describedby="download-consent-help download-consent-retention"
-            onChange={(e) => onChange(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
-          />
-          <span className="font-medium text-[var(--color-text-primary)]">
-            {DOWNLOAD_CONSENT_LABEL}
-          </span>
-        </label>
+        <CheckboxField
+          id="download-authorized"
+          name="downloadAuthorized"
+          label={DOWNLOAD_CONSENT_LABEL}
+          checked={authorized}
+          disabled={disabled}
+          describedBy="download-consent-help download-consent-retention"
+          onChange={onChange}
+          className="items-start"
+        />
         <p
           id="download-consent-help"
-          className="mt-1 pl-8 text-xs text-[var(--color-text-secondary)]"
+          className="mt-1 pl-6 text-xs text-[var(--color-text-secondary)]"
         >
           {DOWNLOAD_CONSENT_HELP_TEXT}
         </p>
         <p
           id="download-consent-retention"
-          className="mt-1 pl-8 text-xs text-[var(--color-text-secondary)]"
+          className="mt-1 pl-6 text-xs text-[var(--color-text-secondary)]"
         >
           {DOWNLOAD_CONSENT_RETENTION_NOTICE}
         </p>
@@ -81,11 +75,9 @@ export function DownloadConsentControl({
         >
           File download permission
         </h2>
-        <span
-          className={`text-xs font-medium ${authorized ? 'text-[var(--color-success)]' : 'text-[var(--color-text-secondary)]'}`}
-        >
+        <StatusBadge tone={authorized ? 'success' : 'neutral'}>
           {authorized ? 'Download permission active' : 'Preview and print only'}
-        </span>
+        </StatusBadge>
       </div>
       <p className="font-medium text-[var(--color-text-primary)]">{DOWNLOAD_CONSENT_LABEL}</p>
       <p className="text-xs text-[var(--color-text-secondary)]">{DOWNLOAD_CONSENT_HELP_TEXT}</p>
