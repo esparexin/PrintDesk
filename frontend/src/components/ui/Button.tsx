@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger';
+type ActionButtonVariant = 'primary' | 'secondary' | 'danger';
+export type ButtonVariant = ActionButtonVariant | 'canvas';
 export type ButtonSize = 'md' | 'sm';
 
-const VARIANT_CLASSES: Record<ButtonVariant, string> = {
+const VARIANT_CLASSES: Record<ActionButtonVariant, string> = {
   primary:
     'bg-[var(--color-accent)] text-[var(--color-accent-foreground)] hover:bg-[var(--color-accent-hover)] border-transparent',
   secondary:
@@ -26,6 +27,9 @@ export function buttonClasses(
   extraClass = '',
   size: ButtonSize = 'md',
 ): string {
+  if (variant === 'canvas') {
+    return `absolute touch-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${extraClass}`;
+  }
   return `inline-flex cursor-pointer items-center justify-center rounded-[var(--radius-md)] border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${extraClass}`;
 }
 
@@ -57,7 +61,7 @@ export function Button({
 
 export interface LinkButtonProps {
   href: string;
-  variant?: ButtonVariant;
+  variant?: ActionButtonVariant;
   size?: ButtonSize;
   className?: string;
   children?: ReactNode;

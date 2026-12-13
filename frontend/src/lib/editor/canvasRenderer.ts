@@ -1,10 +1,11 @@
 import {
+  DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
   type LayoutPlacement,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
 import {
-  computeMinimumRotationCoverZoom,
+  computeImageFitSize,
   isPerspectiveIdentity,
   type SheetRectMm,
 } from '@printdesk/editor-core';
@@ -18,7 +19,6 @@ import {
   drawPerspectiveWarpedCanvas,
   drawSheetCuttingGuides,
   hasToneChanges,
-  resolveRenderTransform,
 } from './perspectiveWarp';
 
 export interface SheetCropPreviewSession {
@@ -36,11 +36,13 @@ async function renderSinglePlacement(input: {
   srcW: number;
   srcH: number;
   item: LayoutPlacement;
+  naturalWidth: number;
+  naturalHeight: number;
+  frame: SheetRectMm;
   outW: number;
   outH: number;
   workerPool: AdjustmentWorkerPool;
-  beforeMode: boolean;
-  fullSourcePreview?: boolean | undefined;
+  fullSource: boolean;
   signal?: AbortSignal | undefined;
 }): Promise<HTMLCanvasElement> {
   const work = document.createElement('canvas');
@@ -49,52 +51,47 @@ async function renderSinglePlacement(input: {
   const wCtx = work.getContext('2d', { willReadFrequently: true });
   if (!wCtx) return work;
 
-  const active = resolveRenderTransform(
-    input.item.transform,
-    input.beforeMode,
-    Boolean(input.fullSourcePreview),
-  );
+  const { fullSource } = input;
+  const active = fullSource ? DEFAULT_IMAGE_TRANSFORM : input.item.transform;
   try {
     const sx = active.crop.x * input.srcW;
     const sy = active.crop.y * input.srcH;
     const sw = Math.max(1, active.crop.width * input.srcW);
     const sh = Math.max(1, active.crop.height * input.srcH);
-    const coverZoom =
-      active.crop.aspectLocked && active.rotationDeg !== 0 && !input.beforeMode
-        ? Math.max(
-            active.zoom,
-            computeMinimumRotationCoverZoom(active.rotationDeg, work.width, work.height),
-          )
-        : active.zoom;
-    if (!input.beforeMode && input.item.background?.mode === 'solid') {
+    const frame = { width: input.frame.widthMm, height: input.frame.heightMm };
+    const fit = computeImageFitSize(
+      {
+        width: input.naturalWidth * active.crop.width,
+        height: input.naturalHeight * active.crop.height,
+      },
+      frame,
+      fullSource ? 'fit' : (input.item.imageFit ?? 'fit'),
+      active.rotationDeg,
+    );
+    if (!fullSource && input.item.background?.mode === 'solid') {
       wCtx.fillStyle = input.item.background.fillColor;
       wCtx.fillRect(0, 0, work.width, work.height);
     }
 
     wCtx.save();
-    wCtx.translate(
-      work.width / 2 + active.panX * (work.width / 2),
-      work.height / 2 + active.panY * (work.height / 2),
-    );
+    wCtx.scale(work.width / frame.width, work.height / frame.height);
+    wCtx.translate((frame.width * (1 + active.panX)) / 2, (frame.height * (1 + active.panY)) / 2);
     wCtx.rotate((active.rotationDeg * Math.PI) / 180);
-    wCtx.scale((active.flipX ? -1 : 1) * coverZoom, (active.flipY ? -1 : 1) * coverZoom);
-    const scale = active.crop.aspectLocked
-      ? Math.max(work.width / sw, work.height / sh)
-      : Math.min(work.width / sw, work.height / sh);
+    wCtx.scale((active.flipX ? -1 : 1) * active.zoom, (active.flipY ? -1 : 1) * active.zoom);
     wCtx.drawImage(
       input.source,
       sx,
       sy,
       sw,
       sh,
-      (-sw * scale) / 2,
-      (-sh * scale) / 2,
-      sw * scale,
-      sh * scale,
+      -fit.width / 2,
+      -fit.height / 2,
+      fit.width,
+      fit.height,
     );
     wCtx.restore();
 
-    if (!input.beforeMode && hasToneChanges(input.item.adjustments)) {
+    if (!fullSource && hasToneChanges(input.item.adjustments)) {
       const imgData = wCtx.getImageData(0, 0, work.width, work.height);
       const out = await input.workerPool.process(
         imgData.data,
@@ -107,7 +104,7 @@ async function renderSinglePlacement(input: {
       wCtx.putImageData(imgData, 0, 0);
     }
 
-    if (!input.beforeMode && !isPerspectiveIdentity(active.perspective)) {
+    if (!isPerspectiveIdentity(active.perspective)) {
       const warped = document.createElement('canvas');
       warped.width = work.width;
       warped.height = work.height;
@@ -134,7 +131,7 @@ export async function renderSheetPageCanvas(input: {
   dpi: number;
   beforeMode?: boolean | undefined;
   highResExport?: boolean | undefined;
-  cropPreview?: { itemId: string; fullRect: SheetRectMm } | null | undefined;
+  cropPreview?: SheetCropPreviewSession | null | undefined;
   signal?: AbortSignal | undefined;
 }): Promise<void> {
   const rawW = mmToPixelsAtDpi(input.canvasSpec.widthMm, input.dpi);
@@ -154,9 +151,14 @@ export async function renderSheetPageCanvas(input: {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, pageW, pageH);
 
-  const pxPerMm = pageW / input.canvasSpec.widthMm;
+  const pxPerMmX = pageW / input.canvasSpec.widthMm;
+  const pxPerMmY = pageH / input.canvasSpec.heightMm;
   const pageItems = input.items
-    .filter((i) => i.pageIndex === input.pageIndex)
+    .filter(
+      (i) =>
+        i.pageIndex === input.pageIndex &&
+        (!input.cropPreview || i.id === input.cropPreview.itemId),
+    )
     .sort((a, b) => a.zIndex - b.zIndex);
 
   for (const item of pageItems) {
@@ -165,10 +167,10 @@ export async function renderSheetPageCanvas(input: {
     if (!asset) continue;
     const isFullCropPreview = !input.beforeMode && input.cropPreview?.itemId === item.id;
     const rect = isFullCropPreview && input.cropPreview ? input.cropPreview.fullRect : item;
-    const destX = rect.xMm * pxPerMm;
-    const destY = rect.yMm * pxPerMm;
-    const destW = Math.max(2, rect.widthMm * pxPerMm);
-    const destH = Math.max(2, rect.heightMm * pxPerMm);
+    const destX = rect.xMm * pxPerMmX;
+    const destY = rect.yMm * pxPerMmY;
+    const destW = Math.max(2, rect.widthMm * pxPerMmX);
+    const destH = Math.max(2, rect.heightMm * pxPerMmY);
     let hiBitmap: ImageBitmap | null = null;
     let mattedCanvas: HTMLCanvasElement | null = null;
     try {
@@ -179,7 +181,12 @@ export async function renderSheetPageCanvas(input: {
       const [rawW, rawH] = hiBitmap
         ? [hiBitmap.width, hiBitmap.height]
         : [asset.previewCanvas.width, asset.previewCanvas.height];
-      if (!input.beforeMode && item.background && item.background.mode !== 'original') {
+      if (
+        !input.beforeMode &&
+        !isFullCropPreview &&
+        item.background &&
+        item.background.mode !== 'original'
+      ) {
         const mask = await input.pool.ensureSegmentationMask(item.assetId, input.signal);
         mattedCanvas = createMattedSourceCanvas(
           rawSource,
@@ -195,13 +202,19 @@ export async function renderSheetPageCanvas(input: {
         srcW: mattedCanvas ? mattedCanvas.width : rawW,
         srcH: mattedCanvas ? mattedCanvas.height : rawH,
         item,
+        frame: rect,
+        naturalWidth: asset.naturalWidth,
+        naturalHeight: asset.naturalHeight,
         outW: destW,
         outH: destH,
         workerPool: input.workerPool,
-        beforeMode: Boolean(input.beforeMode),
-        fullSourcePreview: isFullCropPreview,
+        fullSource: Boolean(input.beforeMode) || isFullCropPreview,
         signal: input.signal,
       });
+      if (input.signal?.aborted) {
+        release(rendered);
+        return;
+      }
       ctx.drawImage(rendered, destX, destY, destW, destH);
       if (isFullCropPreview) drawCropScrim(ctx, destX, destY, destW, destH, item.transform.crop);
       release(rendered);
@@ -211,11 +224,12 @@ export async function renderSheetPageCanvas(input: {
     }
   }
 
-  if (input.canvasSpec.showCuttingGuides) {
+  if (!input.cropPreview && input.canvasSpec.showCuttingGuides) {
     drawSheetCuttingGuides(
       ctx,
       generateCuttingGuideSegments(input.items, input.pageIndex, 3),
-      pxPerMm,
+      pxPerMmX,
+      pxPerMmY,
     );
   }
 }

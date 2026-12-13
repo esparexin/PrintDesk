@@ -40,7 +40,7 @@ export async function printComposedSheetViaNativeDialog(input: {
       }
     }
     if (sources.length === 0) return 'unsupported';
-    const outcome = await printImageBatchViaIframe(sources);
+    const outcome = await printImageBatchViaIframe(sources, input.canvasSpec);
     launched = outcome === 'invoked';
     if (launched && typeof window !== 'undefined') {
       window.addEventListener('afterprint', revokeAll, { once: true });

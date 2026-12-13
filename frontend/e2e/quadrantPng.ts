@@ -37,25 +37,28 @@ function pngChunk(type: string, data: Buffer): Buffer {
 }
 
 /** Builds a 4-quadrant (Red/Green/Blue/Yellow) uncompressed RGB PNG for WYSIWYG crop tests. */
-function buildQuadrantPng(size = 64): Buffer {
+function buildQuadrantPng(width: number, height: number): Buffer {
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 2;
-  const raw = Buffer.alloc(size * (1 + size * 3));
-  for (let y = 0; y < size; y++) {
-    const row = y * (1 + size * 3);
-    for (let x = 0; x < size; x++) {
-      const top = y < size / 2;
-      const left = x < size / 2;
-      const [r, g, b] = top
-        ? left
-          ? [220, 40, 40]
-          : [40, 200, 40]
-        : left
-          ? [40, 80, 220]
-          : [230, 200, 40];
+  const raw = Buffer.alloc(height * (1 + width * 3));
+  for (let y = 0; y < height; y++) {
+    const row = y * (1 + width * 3);
+    for (let x = 0; x < width; x++) {
+      const top = y < height / 2;
+      const left = x < width / 2;
+      const edgeMarker = width > height && x < width / 8 && y > height / 4 && y < height / 2;
+      const [r, g, b] = edgeMarker
+        ? [230, 40, 220]
+        : top
+          ? left
+            ? [220, 40, 40]
+            : [40, 200, 40]
+          : left
+            ? [40, 80, 220]
+            : [230, 200, 40];
       const off = row + 1 + x * 3;
       raw[off] = r;
       raw[off + 1] = g;
@@ -71,8 +74,8 @@ function buildQuadrantPng(size = 64): Buffer {
 }
 
 /** Routes `/f_1/stream` to a deterministic 4-quadrant 64x64 PNG. */
-export async function mockQuadrantPngStream(page: Page) {
+export async function mockQuadrantPngStream(page: Page, width = 64, height = 64) {
   await page.route('**/f_1/stream', (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: buildQuadrantPng(64) }),
+    route.fulfill({ status: 200, contentType: 'image/png', body: buildQuadrantPng(width, height) }),
   );
 }

@@ -3,6 +3,7 @@ import {
   DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
   isAssetReadyForAccess,
+  resolveSavedPlacementFit,
   STANDARD_PHOTO_PRESETS,
   type LayoutPlacement,
   type OperatorOrderFileDto,
@@ -12,7 +13,7 @@ import {
 import {
   clampImageTransform,
   computePassportFaceAlignment,
-  computeProportionalFitSize,
+  computeImageFitSize,
   type NormalizedFaceDetection,
 } from '@printdesk/editor-core';
 import { clampPlacementToSheet, DEFAULT_SHEET_CANVAS_SPEC } from '@printdesk/print-engine';
@@ -93,7 +94,7 @@ export function buildPlacementFromFile(
   const asset = pool.get(file.assetId);
   const natW = asset?.naturalWidth ?? 1200;
   const natH = asset?.naturalHeight ?? 900;
-  const fit = computeProportionalFitSize(natW, natH, DEFAULT_IMAGE_TRANSFORM.crop, 88, 120);
+  const fit = computeImageFitSize({ width: natW, height: natH }, { width: 88, height: 120 }, 'fit');
   const col = indexOnPage % 2;
   const row = Math.floor(indexOnPage / 2);
   return clampPlacementToSheet(
@@ -107,6 +108,8 @@ export function buildPlacementFromFile(
       widthMm: fit.width,
       heightMm: fit.height,
       zIndex,
+      imageFit: 'fit',
+      resizeAspectLocked: true,
       transform: {
         ...DEFAULT_IMAGE_TRANSFORM,
         crop: { ...DEFAULT_IMAGE_TRANSFORM.crop },
@@ -131,7 +134,10 @@ export function createInitialEditorSnapshot(
   if (initialLayout) {
     return {
       canvasSpec: initialLayout.canvas,
-      items: initialLayout.items.slice(0, EDITOR_RESOURCE_LIMITS.maxItemsPerLayout),
+      items: initialLayout.items.slice(0, EDITOR_RESOURCE_LIMITS.maxItemsPerLayout).map((item) => ({
+        ...item,
+        imageFit: resolveSavedPlacementFit(item),
+      })),
     };
   }
   const perPage = 4;
@@ -224,11 +230,11 @@ export function resolvePassportAlignedPlacement(input: {
           ...item,
           widthMm: useDefaultPassport ? targetW : item.widthMm,
           heightMm: useDefaultPassport ? targetH : item.heightMm,
+          imageFit: 'fill',
           transform: clampImageTransform({
             ...item.transform,
             crop: suggestion.crop,
             rotationDeg: suggestion.rotationDeg,
-            zoom: Math.max(item.transform.zoom, suggestion.recommendedZoom),
             panX: 0,
             panY: 0,
           }),

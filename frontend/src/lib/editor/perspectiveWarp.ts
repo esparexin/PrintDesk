@@ -1,8 +1,6 @@
 import {
   DEFAULT_IMAGE_ADJUSTMENTS,
-  DEFAULT_IMAGE_TRANSFORM,
   type ImageAdjustments,
-  type LayoutPlacement,
   type NormalizedCropRect,
   type PerspectiveQuad,
 } from '@printdesk/contracts';
@@ -13,22 +11,6 @@ export function hasToneChanges(adj: ImageAdjustments): boolean {
     const key = k as keyof ImageAdjustments;
     return key !== 'autoEnhanced' && adj[key] !== DEFAULT_IMAGE_ADJUSTMENTS[key];
   });
-}
-
-export function resolveRenderTransform(
-  t: LayoutPlacement['transform'],
-  beforeMode: boolean,
-  fullPreview: boolean,
-) {
-  if (beforeMode) {
-    return {
-      ...DEFAULT_IMAGE_TRANSFORM,
-      crop: { ...DEFAULT_IMAGE_TRANSFORM.crop, aspectLocked: false },
-    };
-  }
-  return fullPreview
-    ? { ...t, crop: { ...DEFAULT_IMAGE_TRANSFORM.crop, aspectLocked: t.crop.aspectLocked } }
-    : t;
 }
 
 function drawPerspectiveTriangle(
@@ -132,15 +114,16 @@ export function drawCropScrim(
 export function drawSheetCuttingGuides(
   ctx: CanvasRenderingContext2D,
   segments: readonly CuttingGuideSegment[],
-  pxPerMm: number,
+  pxPerMmX: number,
+  pxPerMmY: number,
 ): void {
   ctx.save();
   ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = Math.max(1, pxPerMm * 0.25);
+  ctx.lineWidth = Math.max(1, pxPerMmX * 0.25);
   ctx.beginPath();
   for (const seg of segments) {
-    ctx.moveTo(seg.x1Mm * pxPerMm, seg.y1Mm * pxPerMm);
-    ctx.lineTo(seg.x2Mm * pxPerMm, seg.y2Mm * pxPerMm);
+    ctx.moveTo(seg.x1Mm * pxPerMmX, seg.y1Mm * pxPerMmY);
+    ctx.lineTo(seg.x2Mm * pxPerMmX, seg.y2Mm * pxPerMmY);
   }
   ctx.stroke();
   ctx.restore();

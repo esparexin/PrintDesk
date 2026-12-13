@@ -23,6 +23,7 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
   const [clipboard, setClipboard] = useState<LayoutPlacement[]>([]);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [beforeMode, setBeforeMode] = useState(false);
+  const [cropMode, setCropMode] = useState(false);
 
   const { history, selectedIds, guides: snapGuides } = state;
   const doc = history.present;
@@ -60,11 +61,19 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     clipboardCount: clipboard.length,
     activePageIndex: Math.min(activePageIndex, doc.canvasSpec.pageCount - 1),
     beforeMode,
+    cropMode,
+    setCropMode,
     snapGuides,
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
-    setActivePageIndex,
-    toggleBeforeMode: () => setBeforeMode((b) => !b),
+    setActivePageIndex: (page: number) => {
+      setCropMode(false);
+      setActivePageIndex(page);
+    },
+    toggleBeforeMode: () => {
+      setCropMode(false);
+      setBeforeMode((b) => !b);
+    },
     clearGuides: () => setState((s) => (s.guides.length ? { ...s, guides: [] } : s)),
     setGestureActive: useCallback(
       (active: boolean) => setState((s) => ({ ...s, gestureActive: active, gesturePushed: false })),
@@ -72,6 +81,7 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     ),
     replaceDoc: useCallback((next: EditorDocumentSnapshot) => {
       setState(createEditorHookState(next));
+      setCropMode(false);
       setActivePageIndex(0);
     }, []),
     selectPlacement: (id: string, additive = false) =>
@@ -90,16 +100,23 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p, ids) => actions.mapSelectedItemsInDoc(p, ids, up), asGesture),
     updateSelectedTransform: (patch: Partial<ImageTransform>, asGesture = false) =>
       applyForSelected((p, ids) => actions.updateTransformInDoc(p, ids, patch), asGesture),
-    dragActiveCrop: (h: ec.CropHandle, dx: number, dy: number, r: number, full?: ec.SheetRectMm) =>
-      applyForSelected((p, ids) => actions.applyCropDragToDoc(p, ids, h, dx, dy, r, full), true),
+    dragActiveCrop: (id: string, h: ec.CropHandle, dx: number, dy: number, r: number) =>
+      applyForSelected((p) => actions.applyCropDragToDoc(p, [id], h, dx, dy, r), true),
     applyPhotoPreset: (pId: string, w: number | null, h: number | null, r: number) =>
       applyForSelected((p, ids) => actions.applyPresetToDoc(p, ids, pId, w, h, r)),
     toggleCropAspectLock: (locked: boolean, r: number) =>
       applyForSelected((p, ids) => actions.toggleAspectLockInDoc(p, ids, locked, r)),
     updateSelectedAdjustments: (patch: Partial<ImageAdjustments>) =>
       applyForSelected((p, ids) => actions.updateAdjustmentsInDoc(p, ids, patch)),
-    resizeActivePhysical: (w: number, h: number, r = 1) =>
-      applyForSelected((p, ids) => actions.resizeSelectedInDoc(p, ids, w, h, r)),
+    resizePlacement: (id: string, size: ec.SheetRectMm, asGesture = false) =>
+      applyForSelected((p) => actions.resizeItemInDoc(p, id, size), asGesture),
+    updateFrameAppearance: (
+      id: string,
+      patch: Pick<LayoutPlacement, 'imageFit' | 'resizeAspectLocked'>,
+    ) =>
+      applyForSelected((p) =>
+        actions.mapSelectedItemsInDoc(p, [id], (item) => ({ ...item, ...patch })),
+      ),
     moveItem: (id: string, xMm: number, yMm: number, asGesture = false) =>
       commitDoc((p) => actions.moveItemInDoc(p, id, xMm, yMm), asGesture),
     reorderActive: (dir: 'front' | 'back') =>

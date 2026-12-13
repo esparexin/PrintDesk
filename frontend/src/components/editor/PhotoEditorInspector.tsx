@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { sizePhotoFrame } from '@printdesk/print-engine';
 import type { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { LoadedEditorSourceAsset } from '../../lib/editor/imageResourcePool';
@@ -30,6 +31,7 @@ export function PhotoEditorInspector({
   const activeItem = editor.activeItem;
   const switchTab = (next: 'crop' | 'adjust' | 'backdrop' | 'sheet') => {
     setTab(next);
+    editor.setCropMode(false);
     if (next !== 'backdrop' && ai.brushMode !== 'off') ai.setBrushMode('off');
   };
 
@@ -42,7 +44,7 @@ export function PhotoEditorInspector({
         value={tab}
         onChange={switchTab}
         items={[
-          { value: 'crop', label: 'Crop' },
+          { value: 'crop', label: 'Photo' },
           { value: 'adjust', label: 'Adjust' },
           { value: 'backdrop', label: 'Backdrop' },
           { value: 'sheet', label: 'Sheet' },
@@ -84,7 +86,22 @@ export function PhotoEditorInspector({
             onUpdateTransform={editor.updateSelectedTransform}
             onApplyPreset={editor.applyPhotoPreset}
             onToggleAspectLock={editor.toggleCropAspectLock}
-            onResizePhysical={editor.resizeActivePhysical}
+            cropMode={editor.cropMode}
+            onCropModeChange={(next) => {
+              if (editor.beforeMode) editor.toggleBeforeMode();
+              editor.setCropMode(next);
+            }}
+            onResizePhysical={(axis, mm) => {
+              const size = sizePhotoFrame(
+                activeItem,
+                axis,
+                mm,
+                editor.doc.canvasSpec,
+                Boolean(activeItem.resizeAspectLocked),
+              );
+              editor.resizePlacement(activeItem.id, { ...activeItem, ...size });
+            }}
+            onUpdateFrame={(patch) => editor.updateFrameAppearance(activeItem.id, patch)}
           />
         </div>
       )}

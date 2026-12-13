@@ -10,7 +10,7 @@ import {
   clonePlacementsWithNewIds,
   computeAutoEnhanceAdjustments,
   computeLaplacianBlurScore,
-  computeProportionalFitSize,
+  computeImageFitSize,
   createEditorHistory,
   mergeBatchAdjustments,
   NINE_POINT_HANDLES,
@@ -39,8 +39,24 @@ describe('@printdesk/editor-core pure editing engine', () => {
     );
     expect(locked.width).toBeCloseTo(locked.height, 4);
 
-    const fit = computeProportionalFitSize(2000, 1000, free, 35, 45);
+    const fit = computeImageFitSize(
+      { width: 2000 * free.width, height: 1000 * free.height },
+      { width: 35, height: 45 },
+      'fit',
+    );
     expect(fit.width / fit.height).toBeCloseTo((2000 * 0.9) / (1000 * 0.8), 2);
+  });
+
+  it('fits or covers the print frame proportionally even when the source is rotated', () => {
+    const image = { width: 200, height: 100 };
+    const frame = { width: 100, height: 200 };
+    expect(computeImageFitSize(image, frame, 'fit')).toEqual({ width: 100, height: 50 });
+    expect(computeImageFitSize(image, frame, 'fill')).toEqual({ width: 400, height: 200 });
+    for (const mode of ['fit', 'fill'] as const) {
+      const rotated = computeImageFitSize(image, frame, mode, 90);
+      expect(rotated.width).toBeCloseTo(200);
+      expect(rotated.height).toBeCloseTo(100);
+    }
   });
 
   it('computes auto enhance, blur score, pixel adjustments, and bounded undo/redo history', () => {

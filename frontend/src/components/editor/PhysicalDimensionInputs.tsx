@@ -10,7 +10,7 @@ export interface PhysicalDimensionInputsProps {
   unit: PhysicalDimensionUnit;
   minMm: number;
   disabled: boolean;
-  onChange: (nextWidthMm: number, nextHeightMm: number) => void;
+  onChange: (axis: 'widthMm' | 'heightMm', valueMm: number) => void;
 }
 
 const INPUT_CLASS =
@@ -25,68 +25,45 @@ export function PhysicalDimensionInputs({
   disabled,
   onChange,
 }: PhysicalDimensionInputsProps) {
-  const [widthDraft, setWidthDraft] = useState<string | null>(null);
-  const [heightDraft, setHeightDraft] = useState<string | null>(null);
-
-  const commitDimension = (axis: 'w' | 'h', draft: string | null) => {
-    const parsed = draft === null ? NaN : Number(draft.trim());
-    if (axis === 'w') {
-      setWidthDraft(null);
-      if (Number.isFinite(parsed) && parsed > 0) {
-        onChange(Math.max(minMm, toMillimeters(parsed, unit)), heightMm);
-      }
-      return;
-    }
-    setHeightDraft(null);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      onChange(widthMm, Math.max(minMm, toMillimeters(parsed, unit)));
-    }
-  };
+  const [draft, setDraft] = useState<{ axis: 'widthMm' | 'heightMm'; value: string } | null>(null);
+  const fields = [
+    { axis: 'widthMm', label: 'Width', mm: widthMm },
+    { axis: 'heightMm', label: 'Height', mm: heightMm },
+  ] as const;
 
   return (
     <div className="grid grid-cols-2 gap-2">
-      <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-        Width ({unit})
-        <input
-          type="number"
-          step="0.5"
-          min={1}
-          disabled={disabled}
-          value={widthDraft ?? String(fromMillimeters(widthMm, unit))}
-          onFocus={(e) => setWidthDraft(e.target.value)}
-          onChange={(e) => setWidthDraft(e.target.value)}
-          onBlur={() => commitDimension('w', widthDraft)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              commitDimension('w', widthDraft);
-              e.currentTarget.blur();
-            }
-          }}
-          className={INPUT_CLASS}
-        />
-      </label>
-      <label className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]">
-        Height ({unit})
-        <input
-          type="number"
-          step="0.5"
-          min={1}
-          disabled={disabled}
-          value={heightDraft ?? String(fromMillimeters(heightMm, unit))}
-          onFocus={(e) => setHeightDraft(e.target.value)}
-          onChange={(e) => setHeightDraft(e.target.value)}
-          onBlur={() => commitDimension('h', heightDraft)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              commitDimension('h', heightDraft);
-              e.currentTarget.blur();
-            }
-          }}
-          className={INPUT_CLASS}
-        />
-      </label>
+      {fields.map(({ axis, label, mm }) => (
+        <label
+          key={axis}
+          className="flex flex-col gap-1 font-medium text-[var(--color-text-secondary)]"
+        >
+          {label} ({unit})
+          <input
+            type="number"
+            step="any"
+            min={fromMillimeters(minMm, unit)}
+            disabled={disabled}
+            value={draft?.axis === axis ? draft.value : String(fromMillimeters(mm, unit))}
+            onChange={(e) => setDraft({ axis, value: e.target.value })}
+            onBlur={() => {
+              if (draft?.axis !== axis) return;
+              setDraft(null);
+              const parsed = Number(draft.value.trim());
+              if (Number.isFinite(parsed) && parsed > 0) {
+                onChange(axis, Math.max(minMm, toMillimeters(parsed, unit)));
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            className={INPUT_CLASS}
+          />
+        </label>
+      ))}
     </div>
   );
 }

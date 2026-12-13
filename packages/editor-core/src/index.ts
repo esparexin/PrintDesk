@@ -3,3 +3,4 @@ export * from './backgroundMatte.js';
 export * from './crop.js';
 export * from './history.js';
 export * from './passportAlign.js';
+export * from './imageFit.js';

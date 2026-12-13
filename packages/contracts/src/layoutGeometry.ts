@@ -178,6 +178,11 @@ export const SheetCanvasSpecSchema = z.object({
 });
 export type SheetCanvasSpec = z.infer<typeof SheetCanvasSpecSchema>;
 
+export const IMAGE_FIT_MODES = ['fit', 'fill'] as const;
+export type ImageFitMode = (typeof IMAGE_FIT_MODES)[number];
+
+export const MIN_PHOTO_FRAME_MM = 5;
+
 export const LayoutPlacementSchema = z.object({
   id: z.string().trim().min(1).max(64),
   fileId: z.string().trim().min(1).max(64),
@@ -189,11 +194,17 @@ export const LayoutPlacementSchema = z.object({
     .max(EDITOR_RESOURCE_LIMITS.maxPagesPerLayout - 1),
   xMm: z.number().min(-500).max(1500),
   yMm: z.number().min(-500).max(1500),
-  widthMm: z.number().min(5).max(1000),
-  heightMm: z.number().min(5).max(1000),
+  widthMm: z.number().min(MIN_PHOTO_FRAME_MM).max(1000),
+  heightMm: z.number().min(MIN_PHOTO_FRAME_MM).max(1000),
   zIndex: z.number().int().min(0).max(1000),
   transform: ImageTransformSchema,
   adjustments: ImageAdjustmentsSchema,
   background: BackgroundReplacementSpecSchema.optional(),
+  imageFit: z.enum(IMAGE_FIT_MODES).optional(),
+  resizeAspectLocked: z.boolean().optional(),
 });
 export type LayoutPlacement = z.infer<typeof LayoutPlacementSchema>;
+
+export function resolveSavedPlacementFit(item: LayoutPlacement): ImageFitMode {
+  return item.imageFit ?? (item.transform.crop.aspectLocked ? 'fill' : 'fit');
+}

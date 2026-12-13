@@ -1,5 +1,6 @@
 import {
   EDITOR_RESOURCE_LIMITS,
+  MIN_PHOTO_FRAME_MM,
   type LayoutPlacement,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
@@ -20,8 +21,8 @@ export function clampPlacementToSheet(
   item: LayoutPlacement,
   canvas: SheetCanvasSpec,
 ): LayoutPlacement {
-  const widthMm = Math.min(canvas.widthMm, Math.max(5, item.widthMm));
-  const heightMm = Math.min(canvas.heightMm, Math.max(5, item.heightMm));
+  const widthMm = Math.min(canvas.widthMm, Math.max(MIN_PHOTO_FRAME_MM, item.widthMm));
+  const heightMm = Math.min(canvas.heightMm, Math.max(MIN_PHOTO_FRAME_MM, item.heightMm));
   const xMm = Math.min(Math.max(0, canvas.widthMm - widthMm), Math.max(0, item.xMm));
   const yMm = Math.min(Math.max(0, canvas.heightMm - heightMm), Math.max(0, item.yMm));
   return {
@@ -102,8 +103,14 @@ export function autoArrangeItemsOnSheet(
 ): { items: LayoutPlacement[]; pageCount: number } {
   if (templates.length === 0) return { items: [], pageCount: 1 };
   const ref = templates[0]!;
-  const cellW = Math.min(ref.widthMm, Math.max(5, canvas.widthMm - canvas.marginMm * 2));
-  const cellH = Math.min(ref.heightMm, Math.max(5, canvas.heightMm - canvas.marginMm * 2));
+  const cellW = Math.min(
+    ref.widthMm,
+    Math.max(MIN_PHOTO_FRAME_MM, canvas.widthMm - canvas.marginMm * 2),
+  );
+  const cellH = Math.min(
+    ref.heightMm,
+    Math.max(MIN_PHOTO_FRAME_MM, canvas.heightMm - canvas.marginMm * 2),
+  );
   const stepX = cellW + canvas.spacingMm;
   const stepY = cellH + canvas.spacingMm;
   const cols = Math.max(

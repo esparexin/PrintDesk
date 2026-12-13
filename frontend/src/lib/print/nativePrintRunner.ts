@@ -1,3 +1,7 @@
+import type { SheetCanvasSpec } from '@printdesk/contracts';
+
+type PrintSheetSize = Pick<SheetCanvasSpec, 'widthMm' | 'heightMm'>;
+
 export interface PrintableImageSource {
   id: string;
   originalFilename: string;
@@ -10,7 +14,10 @@ export type PrintLaunchOutcome = 'invoked' | 'opened_tab' | 'unsupported' | 'fai
  * Generates an isolated, watermark-free customer image print HTML document.
  * Preserves natural image proportions and leaves paper/margin/color/copies to the native print dialog.
  */
-export function buildCustomerImagePrintHtml(images: readonly PrintableImageSource[]): string {
+export function buildCustomerImagePrintHtml(
+  images: readonly PrintableImageSource[],
+  sheetSize?: PrintSheetSize,
+): string {
   const pagesMarkup = images
     .map((img, idx) => {
       const breakClass = idx < images.length - 1 ? ' page-break' : '';
@@ -45,6 +52,16 @@ export function buildCustomerImagePrintHtml(images: readonly PrintableImageSourc
     max-height: 100%;
     object-fit: contain;
   }
+  ${
+    sheetSize
+      ? `.sheet, .sheet img {
+    width: ${sheetSize.widthMm}mm;
+    height: ${sheetSize.heightMm}mm;
+    max-width: none;
+    max-height: none;
+  }`
+      : ''
+  }
 </style>
 </head>
 <body>${pagesMarkup}</body>
@@ -74,6 +91,7 @@ function waitForImagesLoaded(doc: Document): Promise<void> {
 /** Triggers native browser print on an isolated off-screen HTML iframe (zero app chrome). */
 export async function printImageBatchViaIframe(
   images: readonly PrintableImageSource[],
+  sheetSize?: PrintSheetSize,
 ): Promise<PrintLaunchOutcome> {
   if (typeof document === 'undefined' || images.length === 0) return 'unsupported';
   const iframe = document.createElement('iframe');
@@ -94,7 +112,7 @@ export async function printImageBatchViaIframe(
       return 'unsupported';
     }
     doc.open();
-    doc.write(buildCustomerImagePrintHtml(images));
+    doc.write(buildCustomerImagePrintHtml(images, sheetSize));
     doc.close();
     await waitForImagesLoaded(doc);
     win.addEventListener('afterprint', cleanup, { once: true });
