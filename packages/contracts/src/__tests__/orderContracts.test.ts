@@ -16,6 +16,7 @@ import {
   PublicOrderTrackingDtoSchema,
   TARGET_V1_FILE_EXTENSIONS,
   UPLOAD_SESSION_STATUSES,
+  UpdateOrderDownloadConsentSchema,
   getNextOrderStatusTransitions,
   isExtensionMatchingMimeType,
   isValidOrderStatusTransition,
@@ -45,6 +46,11 @@ describe('Phase 06B order, upload, and tracking contracts', () => {
     });
     expect(ok20.files).toHaveLength(20);
     expect(ok20.expiryHours).toBe(DEFAULT_FILE_EXPIRY_HOURS);
+    expect(ok20.downloadAuthorized).toBe(false);
+    expect(
+      UpdateOrderDownloadConsentSchema.parse({ downloadAuthorized: true }).downloadAuthorized,
+    ).toBe(true);
+    expect(() => UpdateOrderDownloadConsentSchema.parse({ downloadAuthorized: 'yes' })).toThrow();
 
     const tooMany21 = Array.from({ length: 21 }, (_, i) => makeFile(i));
     expect(() =>
@@ -163,6 +169,8 @@ describe('Phase 06B order, upload, and tracking contracts', () => {
         shopSlug: 'sri-lakshmi',
         orderNumber: 'PD-1001',
         status: 'RECEIVED',
+        downloadAuthorized: false,
+        downloadConsentUpdatedAt: null,
         filesCount: 1,
         files: [cleanPublicFile],
         submittedAt: '2026-12-12T10:00:00.000Z',

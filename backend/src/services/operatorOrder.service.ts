@@ -7,6 +7,7 @@ import {
   type OperatorOrderListResponse,
   type OperatorOrderSseEvent,
   type OperatorOrderSummaryDto,
+  type UserRole,
 } from '@printdesk/contracts';
 import {
   createConflictError,
@@ -20,6 +21,11 @@ import {
   type OrderStorageAdapter,
   type S3AssetStreamResult,
 } from '@printdesk/server-core';
+import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
+import {
+  executeAuthorizedOrderFileDownload,
+  type OrderFileDownloadStreamResult,
+} from './orderDownload.js';
 import { assertOrderFileReadyAndUnexpired } from './orderVerification.js';
 
 export function toOperatorOrderSummaryDto(
@@ -32,6 +38,10 @@ export function toOperatorOrderSummaryDto(
     orderNumber: order.orderNumber,
     customerName: order.customerName,
     status: order.status,
+    downloadAuthorized: order.downloadAuthorized,
+    downloadConsentUpdatedAt: order.downloadConsentUpdatedAt
+      ? order.downloadConsentUpdatedAt.toISOString()
+      : null,
     filesCount,
     storageCleanupStatus: order.storageCleanupStatus,
     uploadCompletedAt: order.uploadCompletedAt.toISOString(),
@@ -57,6 +67,8 @@ export function toOperatorOrderFileDto(file: OrderFileRecord): OperatorOrderFile
 export interface OperatorOrderServiceDeps {
   orders: MongoOrderPersistence['orders'];
   storage: OrderStorageAdapter | null;
+  authRepos?: Pick<AuthRepositories, 'findUserById' | 'recordAudit'>;
+  shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'>;
   onOrderEvent?: (event: OperatorOrderSseEvent) => void;
   now?: () => Date;
 }
@@ -65,6 +77,8 @@ export interface OperatorOrderFileStreamResult {
   file: OrderFileRecord;
   stream: S3AssetStreamResult;
 }
+
+export type OperatorOrderFileDownloadResult = OrderFileDownloadStreamResult;
 
 export interface OperatorOrderService {
   listShopOrders(shopId: string, rawQuery: unknown): Promise<OperatorOrderListResponse>;
@@ -81,6 +95,21 @@ export interface OperatorOrderService {
     fileId: string,
     rangeHeader?: string,
   ): Promise<OperatorOrderFileStreamResult>;
+  openShopOrderFileDownload(input: {
+    shopId: string;
+    orderId: string;
+    fileId: string;
+    actorUserId: string;
+    fallbackRole?: UserRole;
+  }): Promise<OperatorOrderFileDownloadResult>;
+  recordDownloadStreamOutcome(input: {
+    shopId: string;
+    orderId: string;
+    fileId: string;
+    actorUserId: string;
+    actorRole: UserRole | null;
+    completed: boolean;
+  }): Promise<void>;
 }
 
 /**
@@ -182,6 +211,36 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
         now,
       });
       return { file, stream };
+    },
+
+    async openShopOrderFileDownload(input): Promise<OperatorOrderFileDownloadResult> {
+      return executeAuthorizedOrderFileDownload({
+        shopId: input.shopId,
+        orderId: input.orderId,
+        fileId: input.fileId,
+        actorUserId: input.actorUserId,
+        ...(input.fallbackRole ? { fallbackRole: input.fallbackRole } : {}),
+        orders: deps.orders,
+        storage: deps.storage,
+        ...(deps.authRepos ? { authRepos: deps.authRepos } : {}),
+        ...(deps.shopRepos ? { shopRepos: deps.shopRepos } : {}),
+        now: getNow(),
+      });
+    },
+
+    async recordDownloadStreamOutcome(input): Promise<void> {
+      await deps.authRepos?.recordAudit({
+        shopId: input.shopId,
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        orderId: input.orderId,
+        fileId: input.fileId,
+        action: input.completed
+          ? 'ORDER_FILE_DOWNLOAD_STREAM_COMPLETED'
+          : 'ORDER_FILE_DOWNLOAD_STREAM_FAILED',
+        targetType: 'ORDER_FILE',
+        targetId: input.fileId,
+      });
     },
   };
 }

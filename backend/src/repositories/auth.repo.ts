@@ -219,6 +219,9 @@ export function createMongoAuthRepositories(): AuthRepositories {
           input.actorUserId && Types.ObjectId.isValid(input.actorUserId)
             ? new Types.ObjectId(input.actorUserId)
             : null,
+        actorRole: input.actorRole ?? null,
+        orderId: input.orderId ?? null,
+        fileId: input.fileId ?? null,
         action: input.action,
         targetType: input.targetType,
         targetId: input.targetId ?? null,

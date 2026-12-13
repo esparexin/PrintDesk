@@ -64,6 +64,12 @@ export function OrderDetailMetaSummary({
           {order.printInstructions || 'No special print instructions.'}
         </p>
       </div>
+
+      {order.downloadAuthorized && !expired && (
+        <p className="text-xs font-medium text-[var(--color-success)]">
+          Customer authorized original file downloads for this order.
+        </p>
+      )}
     </>
   );
 }

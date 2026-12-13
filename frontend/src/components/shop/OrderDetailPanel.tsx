@@ -2,6 +2,7 @@
 
 import {
   isAssetReadyForAccess,
+  type DownloadAuthorizationActor,
   type OperatorOrderDetailDto,
   type OrderStatus,
   type SavedLayoutDetailDto,
@@ -24,7 +25,9 @@ export interface OrderDetailPanelProps {
   mutatingStatus: boolean;
   error: string | null;
   nowMs: number;
+  downloadActor?: DownloadAuthorizationActor | undefined;
   getFileStreamUrl: (fileId: string) => string;
+  getFileDownloadUrl?: ((fileId: string) => string) | undefined;
   onBackToQueue: () => void;
   onRetryDetail: () => void;
   onToggleFile: (fileId: string) => void;
@@ -79,10 +82,14 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
         onBackToQueue={props.onBackToQueue}
       />
       <OrderDetailFileList
+        order={order}
         files={order.files}
         selectedFileIds={selectedFileIds}
         expired={expired}
+        nowMs={nowMs}
+        downloadActor={props.downloadActor}
         getFileStreamUrl={props.getFileStreamUrl}
+        getFileDownloadUrl={props.getFileDownloadUrl}
         onToggleFile={props.onToggleFile}
         onToggleAllFiles={props.onToggleAllFiles}
       />

@@ -98,6 +98,8 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
   const operatorOrderService = createOperatorOrderService({
     orders: orderStore.persistence.orders,
     storage: storage as OrderStorageAdapter,
+    authRepos: authStore.authRepos,
+    shopRepos,
     onOrderEvent: (event) => {
       sseEvents.push(event);
       eventsBroker.publish(event);
@@ -106,6 +108,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
   });
   const orderService = createOrderService({
     shopRepos,
+    authRepos: authStore.authRepos,
     orderPersistence: orderStore.persistence,
     storage: storage as OrderStorageAdapter,
     uploadsEnabled: true,
@@ -131,6 +134,8 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
 
   return {
     app,
+    authStore,
+    shopRepos,
     sentOtps,
     sentInvites,
     orderStore,
@@ -147,6 +152,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
       customerName: string;
       rawToken?: string;
       instructions?: string;
+      downloadAuthorized?: boolean;
       completedAtMs?: number;
       files?: Array<{
         assetId: string;
@@ -162,6 +168,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
         orderNumber: input.orderNumber,
         customerName: input.customerName,
         printInstructions: input.instructions ?? '',
+        downloadAuthorized: input.downloadAuthorized ?? false,
         trackingTokenHash: hashOpaqueToken(
           input.rawToken ?? `${input.orderNumber}_${'x'.repeat(35)}`,
         ),

@@ -51,6 +51,7 @@ export function buildUploadSessionFingerprint(
       customerName: input.customerName,
       printInstructions: input.printInstructions,
       expiryHours: input.expiryHours,
+      downloadAuthorized: input.downloadAuthorized,
       files: input.files.map((file) => ({
         originalFilename: file.originalFilename,
         mimeType: file.mimeType,

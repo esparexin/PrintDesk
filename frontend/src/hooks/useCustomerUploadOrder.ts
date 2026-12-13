@@ -124,7 +124,7 @@ export function useCustomerUploadOrder(shopSlug: string, transport?: PresignedUp
     sessionRef.current = null;
     setFiles([]);
     setUi(uiState.INITIAL_UPLOAD_FEEDBACK);
-    setForm((prev) => ({ ...prev, printInstructions: '' }));
+    setForm((prev) => ({ ...prev, printInstructions: '', downloadAuthorized: false }));
   }, []);
 
   return {

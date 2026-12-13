@@ -30,6 +30,7 @@ export interface UploadSessionDocument {
   customerName: string;
   printInstructions: string;
   expiryHours: FileExpiryHours;
+  downloadAuthorized: boolean;
   status: UploadSessionStatus;
   expectedFiles: ExpectedUploadFileSubdoc[];
   orderId: Types.ObjectId | null;
@@ -63,6 +64,7 @@ const uploadSessionSchema = new Schema<UploadSessionDocument>(
     customerName: { type: String, required: true, trim: true },
     printInstructions: { type: String, default: '' },
     expiryHours: { type: Number, enum: FILE_EXPIRY_HOURS_OPTIONS, required: true },
+    downloadAuthorized: { type: Boolean, required: true, default: false },
     status: { type: String, enum: UPLOAD_SESSION_STATUSES, required: true, default: 'INITIATED' },
     expectedFiles: { type: [expectedFileSchema], required: true },
     orderId: { type: Schema.Types.ObjectId, ref: 'Order', default: null },

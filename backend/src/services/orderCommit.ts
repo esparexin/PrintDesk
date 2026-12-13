@@ -2,7 +2,6 @@ import {
   computeOrderExpiryFromCompletion,
   isAssetReadyForAccess,
   type CreateOrderResponse,
-  type PublicOrderTrackingDto,
 } from '@printdesk/contracts';
 import {
   createConflictError,
@@ -14,30 +13,12 @@ import {
   type MongoOrderPersistence,
   type OrderFileRecord,
   type OrderStorageAdapter,
-  type PublicTrackedOrderRecord,
   type UploadSessionRecord,
 } from '@printdesk/server-core';
 import { verifyStagingFilesForOrder } from './orderVerification.js';
 
 export function buildOrderTrackingPath(trackingToken: string): string {
   return `/track/${trackingToken}`;
-}
-
-export function toPublicOrderTrackingDto(
-  shopName: string,
-  shopSlug: string,
-  tracked: PublicTrackedOrderRecord,
-): PublicOrderTrackingDto {
-  return {
-    shopName,
-    shopSlug,
-    orderNumber: tracked.orderNumber,
-    status: tracked.status,
-    filesCount: tracked.filesCount,
-    files: tracked.files,
-    submittedAt: tracked.submittedAt.toISOString(),
-    expiresAt: tracked.expiresAt.toISOString(),
-  };
 }
 
 export function tryRecoverCompletedOrderResponse(
@@ -149,6 +130,7 @@ export async function createOrLoadCommittedOrder(
     customerName: lockedSession.customerName,
     printInstructions: lockedSession.printInstructions,
     trackingTokenHash,
+    downloadAuthorized: lockedSession.downloadAuthorized,
     retentionHours: lockedSession.expiryHours,
     uploadCompletedAt: now,
     expiresAt,

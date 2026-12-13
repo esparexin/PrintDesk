@@ -79,3 +79,7 @@ export async function invokeApp(
     json: <T = unknown>() => JSON.parse(Buffer.concat(chunks).toString('utf8')) as T,
   };
 }
+
+export function fillRouteParams(template: string, params: Record<string, string>): string {
+  return Object.entries(params).reduce((acc, [k, v]) => acc.replace(`:${k}`, v), template);
+}

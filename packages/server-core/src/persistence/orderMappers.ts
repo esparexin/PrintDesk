@@ -10,6 +10,8 @@ export function mapOrderRecord(doc: OrderDocument): OrderRecord {
     customerName: doc.customerName,
     printInstructions: doc.printInstructions,
     status: doc.status,
+    downloadAuthorized: Boolean(doc.downloadAuthorized),
+    downloadConsentUpdatedAt: doc.downloadConsentUpdatedAt ?? null,
     retentionHours: doc.retentionHours,
     uploadCompletedAt: doc.uploadCompletedAt,
     expiresAt: doc.expiresAt,

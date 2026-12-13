@@ -80,7 +80,7 @@ export function createOrderEventsBroker(options: OrderEventsBrokerOptions = {}) 
             shopId,
             order: toOperatorOrderSummaryDto(order, order.filesCount),
           },
-          `order:${order.id}:${order.status}`,
+          `order:${order.id}:${order.status}:${order.downloadAuthorized}`,
         );
       }
       for (const file of updatedFiles) {
@@ -112,7 +112,7 @@ export function createOrderEventsBroker(options: OrderEventsBrokerOptions = {}) 
       }
       const key =
         event.type === 'order.updated'
-          ? `order:${event.order.id}:${event.order.status}`
+          ? `order:${event.order.id}:${event.order.status}:${event.order.downloadAuthorized}`
           : event.type === 'order.file_updated'
             ? `file:${event.file.id}:${event.file.scanStatus}:${event.file.stage ?? ''}`
             : undefined;

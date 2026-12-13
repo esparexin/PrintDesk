@@ -23,6 +23,8 @@ describe('Phase 06E private tracking fetch hygiene, sticky CTA footer, and UI ac
       shopSlug: 'lakshmi-prints',
       orderNumber: 'PD-1009',
       status: 'RECEIVED',
+      downloadAuthorized: false,
+      downloadConsentUpdatedAt: null,
       filesCount: 1,
       files: [
         {

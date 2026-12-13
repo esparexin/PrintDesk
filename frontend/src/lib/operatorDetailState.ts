@@ -1,11 +1,19 @@
-import type {
-  OperatorOrderDetailDto,
-  OperatorOrderListResponse,
-  OperatorOrderSseEvent,
-  OperatorOrderSummaryDto,
-  PaginationMeta,
+import {
+  isOrderFileDownloadAuthorized,
+  type AuthSessionResponse,
+  type DownloadAuthorizationActor,
+  type OperatorOrderDetailDto,
+  type OperatorOrderFileDto,
+  type OperatorOrderListResponse,
+  type OperatorOrderSseEvent,
+  type OperatorOrderSummaryDto,
+  type PaginationMeta,
 } from '@printdesk/contracts';
-import { listShopOrders } from './api/operatorOrders';
+import {
+  buildOperatorOrderFileDownloadUrl,
+  buildOperatorOrderFileStreamUrl,
+  listShopOrders,
+} from './api/operatorOrders';
 import { isRequestAbortedError } from './apiClient';
 import {
   applySseEventToQueue,
@@ -179,4 +187,45 @@ export function resolveDetailErrorState(
   errorMessage: string | null,
 ): ScopedDetailState {
   return { ...prev, loading: false, error: errorMessage ?? prev.error };
+}
+
+/**
+ * Evaluates frontend Download button visibility via the canonical shared download authorization policy.
+ */
+export function isFileEligibleForDownload(
+  order: Pick<OperatorOrderDetailDto, 'downloadAuthorized' | 'expiresAt' | 'storageCleanupStatus'>,
+  file: Pick<OperatorOrderFileDto, 'scanStatus'>,
+  actor: DownloadAuthorizationActor,
+  nowMs: number,
+): boolean {
+  return isOrderFileDownloadAuthorized({ order, file, actor, nowMs });
+}
+
+/** Derives the active shop membership actor context from the single frontend session snapshot. */
+export function resolveShopDownloadActor(
+  session: AuthSessionResponse | null | undefined,
+  shopId: string,
+): DownloadAuthorizationActor {
+  const membership = session?.authenticated
+    ? session.memberships.find((item) => item.shopId === shopId)
+    : undefined;
+  return {
+    isActiveUser: Boolean(session?.authenticated && session.user),
+    hasActiveMembership: Boolean(membership),
+    role: membership?.role ?? null,
+  };
+}
+
+export function createOrderFileAccessors(
+  shopId: string,
+  orderId: string | null | undefined,
+  session: AuthSessionResponse | null | undefined,
+) {
+  return {
+    getFileStreamUrl: (fid: string) =>
+      orderId ? buildOperatorOrderFileStreamUrl(shopId, orderId, fid) : '',
+    getFileDownloadUrl: (fid: string) =>
+      orderId ? buildOperatorOrderFileDownloadUrl(shopId, orderId, fid) : '',
+    downloadActor: resolveShopDownloadActor(session, shopId),
+  };
 }

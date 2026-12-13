@@ -18,10 +18,12 @@ export const ORDER_ROUTES = {
   initUpload: '/api/v1/public/shops/:shopSlug/uploads/init',
   createOrder: '/api/v1/public/shops/:shopSlug/orders',
   trackOrder: '/api/v1/public/orders/:trackingToken',
+  updateTrackingDownloadConsent: '/api/v1/public/orders/:trackingToken/download-consent',
   listOrders: '/api/v1/shops/:shopId/orders',
   orderEventsSse: '/api/v1/shops/:shopId/orders/events',
   orderDetail: '/api/v1/shops/:shopId/orders/:orderId',
   orderFileStream: '/api/v1/shops/:shopId/orders/:orderId/files/:fileId/stream',
+  orderFileDownload: '/api/v1/shops/:shopId/orders/:orderId/files/:fileId/download',
   updateOrderStatus: '/api/v1/shops/:shopId/orders/:orderId/status',
 } as const;
 
@@ -79,6 +81,7 @@ export const InitUploadSessionSchema = z.object({
     .max(1000, { message: 'Print instructions must be 1,000 characters or fewer.' })
     .default(''),
   expiryHours: FileExpiryHoursSchema.default(DEFAULT_FILE_EXPIRY_HOURS),
+  downloadAuthorized: z.boolean().default(false),
   idempotencyKey: IdempotencyKeySchema,
   files: z
     .array(UploadManifestFileInputSchema)
@@ -149,6 +152,8 @@ export const PublicOrderTrackingDtoSchema = z
     shopSlug: ShopSlugSchema,
     orderNumber: OrderNumberSchema,
     status: OrderStatusSchema,
+    downloadAuthorized: z.boolean(),
+    downloadConsentUpdatedAt: z.iso.datetime().nullable(),
     filesCount: z.number().int().min(0),
     files: z.array(PublicOrderFileDtoSchema),
     submittedAt: z.iso.datetime(),
@@ -156,6 +161,9 @@ export const PublicOrderTrackingDtoSchema = z
   })
   .strict();
 export type PublicOrderTrackingDto = z.infer<typeof PublicOrderTrackingDtoSchema>;
+
+export const UpdateOrderDownloadConsentSchema = z.object({ downloadAuthorized: z.boolean() });
+export type UpdateOrderDownloadConsentInput = z.infer<typeof UpdateOrderDownloadConsentSchema>;
 
 export const OperatorOrderFileDtoSchema = z
   .object({
@@ -178,6 +186,8 @@ export const OperatorOrderSummaryDtoSchema = z.object({
   orderNumber: OrderNumberSchema,
   customerName: z.string().min(1),
   status: OrderStatusSchema,
+  downloadAuthorized: z.boolean(),
+  downloadConsentUpdatedAt: z.iso.datetime().nullable(),
   filesCount: z.number().int().nonnegative(),
   storageCleanupStatus: StorageCleanupStatusSchema,
   uploadCompletedAt: z.iso.datetime(),
@@ -203,9 +213,7 @@ export const OperatorOrderListResponseSchema = createPaginatedResponseSchema(
 );
 export type OperatorOrderListResponse = z.infer<typeof OperatorOrderListResponseSchema>;
 
-export const UpdateOrderStatusSchema = z.object({
-  status: OrderStatusSchema,
-});
+export const UpdateOrderStatusSchema = z.object({ status: OrderStatusSchema });
 export type UpdateOrderStatusInput = z.infer<typeof UpdateOrderStatusSchema>;
 
 export const ORDER_SSE_EVENT_NAMES = [

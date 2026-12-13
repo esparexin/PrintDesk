@@ -10,7 +10,17 @@ import { useOrderTracking } from '../../../hooks/useOrderTracking';
 export default function CustomerOrderTrackingPage() {
   const params = useParams<{ trackingToken: string }>();
   const trackingToken = typeof params.trackingToken === 'string' ? params.trackingToken : '';
-  const { order, loading, refreshing, error, nowMs, refresh } = useOrderTracking(trackingToken);
+  const {
+    order,
+    loading,
+    refreshing,
+    error,
+    nowMs,
+    refresh,
+    consentBusy,
+    consentError,
+    updateConsent,
+  } = useOrderTracking(trackingToken);
 
   return (
     <AppShell footerVariant="customer">
@@ -24,7 +34,10 @@ export default function CustomerOrderTrackingPage() {
             order={order}
             nowMs={nowMs}
             refreshing={refreshing}
+            consentBusy={consentBusy}
+            consentError={consentError}
             onRefresh={refresh}
+            onToggleDownloadConsent={(next) => void updateConsent(next)}
           />
         )}
       </div>

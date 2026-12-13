@@ -24,6 +24,8 @@ const SUMMARY_1: OperatorOrderSummaryDto = {
   orderNumber: 'PD-1001',
   customerName: 'Kalyan Rao',
   status: 'RECEIVED',
+  downloadAuthorized: false,
+  downloadConsentUpdatedAt: null,
   filesCount: 2,
   storageCleanupStatus: 'NONE',
   uploadCompletedAt: '2026-12-12T10:00:00.000Z',

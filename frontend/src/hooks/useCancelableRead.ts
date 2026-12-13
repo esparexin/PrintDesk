@@ -42,5 +42,5 @@ export function useCancelableRead<T>(
     return () => controller.abort();
   }, [attempt, fallbackError, loader]);
 
-  return { data, loading, refreshing, error, retry };
+  return { data, setData, loading, refreshing, error, retry };
 }

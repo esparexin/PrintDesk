@@ -61,6 +61,11 @@ export function createOrderRouter(
   router.post(ORDER_ROUTES.initUpload, initLimiter, controller.initUpload);
   router.post(ORDER_ROUTES.createOrder, createLimiter, controller.createOrder);
   router.get(ORDER_ROUTES.trackOrder, trackLimiter, controller.trackOrder);
+  router.patch(
+    ORDER_ROUTES.updateTrackingDownloadConsent,
+    trackLimiter,
+    controller.updateDownloadConsent,
+  );
 
   if (options.authService && options.operatorOrderService) {
     const requireAuth = createRequireAuthMiddleware(options.authService);
@@ -79,6 +84,12 @@ export function createOrderRouter(
       requireAuth,
       requireMember,
       opController.streamOrderFile,
+    );
+    router.get(
+      ORDER_ROUTES.orderFileDownload,
+      requireAuth,
+      requireMember,
+      opController.downloadOrderFile,
     );
     router.patch(
       ORDER_ROUTES.updateOrderStatus,
