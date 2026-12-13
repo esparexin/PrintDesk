@@ -105,6 +105,13 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p, ids) => actions.updateAdjustmentsInDoc(p, ids, patch)),
     resizePlacement: (id: string, size: ec.SheetRectMm, asGesture = false) =>
       applyForSelected((p) => actions.resizeItemInDoc(p, id, size), asGesture),
+    resizeFrameAxis: (item: LayoutPlacement, axis: 'widthMm' | 'heightMm', mm: number) =>
+      applyForSelected((p) =>
+        actions.resizeItemInDoc(p, item.id, {
+          ...item,
+          ...pe.sizePhotoFrame(item, axis, mm, p.canvasSpec, Boolean(item.resizeAspectLocked)),
+        }),
+      ),
     updateFrameAppearance: (
       id: string,
       patch: Pick<LayoutPlacement, 'imageFit' | 'resizeAspectLocked'>,

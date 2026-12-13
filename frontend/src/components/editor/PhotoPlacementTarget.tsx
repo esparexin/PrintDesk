@@ -12,6 +12,7 @@ interface PhotoPlacementTargetProps {
   editor: ReturnType<typeof usePhotoEditorState>;
   surfaceRef: React.RefObject<HTMLDivElement | null>;
   disabled: boolean;
+  onContextMenu?: (x: number, y: number) => void;
 }
 
 export function PhotoPlacementTarget({
@@ -20,6 +21,7 @@ export function PhotoPlacementTarget({
   editor,
   surfaceRef,
   disabled,
+  onContextMenu,
 }: PhotoPlacementTargetProps) {
   const selected = editor.selectedIds.includes(item.id);
   return (
@@ -30,6 +32,12 @@ export function PhotoPlacementTarget({
       aria-pressed={selected}
       title={`${name} · ${item.widthMm}×${item.heightMm} mm (Page ${item.pageIndex + 1})`}
       onPointerDown={(ev) => dispatchCanvasItemPointerDown(ev, surfaceRef.current, item, editor)}
+      onContextMenu={(ev) => {
+        if (disabled || !onContextMenu) return;
+        ev.preventDefault();
+        if (!selected) editor.selectPlacement(item.id, false);
+        onContextMenu(ev.clientX, ev.clientY);
+      }}
       onClick={(ev) => {
         if (ev.detail === 0) editor.selectPlacement(item.id, ev.shiftKey);
       }}

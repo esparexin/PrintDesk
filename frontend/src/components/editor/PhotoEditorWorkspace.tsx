@@ -9,15 +9,14 @@ import { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import { usePhotoEditorSession } from '../../hooks/usePhotoEditorSession';
 import { isOrderExpired } from '../../lib/operatorOrderState';
 import { selectEditableOrderImages } from '../../lib/orderFormatting';
-import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
-import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { EditorAiFeedback } from './EditorAiFeedback';
 import { PhotoEditorCanvasStage } from './PhotoEditorCanvasStage';
 import { PhotoEditorHeader } from './PhotoEditorHeader';
 import { PhotoEditorInspector } from './PhotoEditorInspector';
+import { PhotoEditorSaveFooter } from './PhotoEditorSaveFooter';
 import { PhotoEditorSourceRail } from './PhotoEditorSourceRail';
 
 export interface PhotoEditorWorkspaceProps {
@@ -54,6 +53,14 @@ export function PhotoEditorWorkspace({
   const activeAsset = vm.editor.activeItem ? vm.pool.get(vm.editor.activeItem.assetId) : undefined;
   const locked = expired || vm.busyAction !== null || vm.loadingAssets;
   const ai = useEditorAiTools({ editor: vm.editor, pool: vm.pool, locked, notices: vm });
+  const cropping = Boolean(vm.editor.cropDraft);
+  const notice = expired
+    ? {
+        tone: 'error' as const,
+        message:
+          'Order expired. Editor locked, temporary buffers cleared, and saves/printing disabled.',
+      }
+    : vm.statusNotice;
 
   return (
     <Panel className="flex flex-col gap-3 p-3 sm:p-4">
@@ -65,7 +72,7 @@ export function PhotoEditorWorkspace({
         expired={expired}
         layoutName={vm.layoutName}
         hasUnsavedChanges={vm.hasUnsavedChanges}
-        locked={locked || Boolean(vm.editor.cropDraft)}
+        locked={locked || cropping}
         canUndo={vm.editor.canUndo}
         canRedo={vm.editor.canRedo}
         beforeMode={vm.editor.beforeMode}
@@ -75,24 +82,16 @@ export function PhotoEditorWorkspace({
         onToggleBefore={vm.editor.toggleBeforeMode}
         onClose={onClose}
       />
-      {expired && (
-        <StatusBanner
-          tone="error"
-          message="Order expired. Editor locked, temporary buffers cleared, and saves/printing disabled."
-        />
-      )}
-      {vm.statusNotice && (
-        <StatusBanner tone={vm.statusNotice.tone} message={vm.statusNotice.message} />
-      )}
+      {notice && <StatusBanner tone={notice.tone} message={notice.message} />}
       <EditorAiFeedback ai={ai} locked={locked} />
       {vm.loadingAssets ? (
         <LoadingState message="Loading secure customer photos…" />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[210px_minmax(0,1fr)_316px] xl:grid-cols-[232px_minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[210px_minmax(0,1fr)_316px] xl:grid-cols-[232px_minmax(0,1fr)_340px]">
           <PhotoEditorSourceRail
             files={cleanImages}
             printInstructions={order.printInstructions}
-            expired={locked || Boolean(vm.editor.cropDraft)}
+            expired={locked || cropping}
             onAddFile={vm.addFileToSheet}
           />
           <PhotoEditorCanvasStage
@@ -105,46 +104,28 @@ export function PhotoEditorWorkspace({
             brushMode={ai.brushMode}
             brushRadiusNorm={ai.brushRadiusNorm}
             onCommitBrushStroke={ai.appendBrushStroke}
+            onExitBrush={() => ai.setBrushMode('off')}
             onRenderError={(msg) => vm.setNotice('error', msg)}
           />
           <PhotoEditorInspector
             editor={vm.editor}
             ai={ai}
             activeAsset={activeAsset}
+            orderFiles={order.files}
             locked={locked}
           />
         </div>
       )}
-      <StickyActionFooter
-        summary={`${vm.editor.doc.items.length} photo(s) · ${vm.editor.doc.canvasSpec.pageCount} page(s)`}
-      >
-        <Button
-          variant="primary"
-          disabled={locked || Boolean(vm.editor.cropDraft) || vm.editor.doc.items.length === 0}
-          onClick={() => void vm.saveAndPrint()}
-          className="w-full sm:w-auto"
-        >
-          {vm.busyAction === 'printing' ? 'Preparing print…' : 'Save & Print'}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={locked || Boolean(vm.editor.cropDraft) || vm.editor.doc.items.length === 0}
-          onClick={() => void vm.saveAndClose(false)}
-          className="w-full sm:w-auto"
-        >
-          {vm.busyAction === 'saving' ? 'Saving…' : 'Save & Close'}
-        </Button>
-        {vm.layoutId && (
-          <Button
-            variant="secondary"
-            disabled={locked || Boolean(vm.editor.cropDraft) || vm.editor.doc.items.length === 0}
-            onClick={() => void vm.saveAndClose(true)}
-            className="w-full sm:w-auto"
-          >
-            Save as New
-          </Button>
-        )}
-      </StickyActionFooter>
+      <PhotoEditorSaveFooter
+        itemCount={vm.editor.doc.items.length}
+        pageCount={vm.editor.doc.canvasSpec.pageCount}
+        busyAction={vm.busyAction}
+        disabled={locked || cropping || vm.editor.doc.items.length === 0}
+        hasLayoutId={Boolean(vm.layoutId)}
+        onSaveAndPrint={() => void vm.saveAndPrint()}
+        onSaveAndClose={() => void vm.saveAndClose(false)}
+        onSaveAsNew={() => void vm.saveAndClose(true)}
+      />
     </Panel>
   );
 }

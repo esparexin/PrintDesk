@@ -104,7 +104,7 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
 
     await page.getByRole('button', { name: 'Edit Selected (1)' }).click();
     await expect(page.locator('[data-canvas-surface="true"]')).toBeVisible();
-    await page.getByRole('tab', { name: 'Adjust' }).click();
+    await page.getByRole('button', { name: /Photo Enhancement/ }).click();
     await expect(page.getByRole('slider', { name: 'Brightness' })).toBeVisible();
     await expectNoOverflowAndCleanA11y(page, 'photo-editor 1280px');
     await captureShot(page, 'pr5-editor-desktop-1280.png');

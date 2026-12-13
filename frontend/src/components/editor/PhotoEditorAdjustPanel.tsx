@@ -2,6 +2,7 @@
 
 import { DEFAULT_IMAGE_ADJUSTMENTS, type ImageAdjustments } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
+import { DisclosureSection } from '../ui/DisclosureSection';
 import { RangeField } from '../ui/RangeField';
 import { StatusBadge } from '../ui/StatusBadge';
 
@@ -47,13 +48,13 @@ const FINE_TUNE_FIELDS: typeof PRIMARY_FIELDS = [
   { key: 'noiseReduction', label: 'Noise Reduction', min: 0, max: 100 },
 ];
 
-/** Tone, color, sharpening, noise reduction, Auto Enhance, and blur indicator supporting batch edits. */
+/** Tone, color, sharpening, noise reduction, Auto Enhance, and blur warning supporting batch edits. */
 export function PhotoEditorAdjustPanel(props: PhotoEditorAdjustPanelProps) {
   const { adjustments, selectedCount, blurScore, suggestedAutoEnhance, disabled, onChange } = props;
   const isBlurry = blurScore > 0 && blurScore < 80;
 
   const renderSliderGrid = (fields: typeof PRIMARY_FIELDS) => (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-1">
       {fields.map((field) => (
         <RangeField
           key={field.key}
@@ -89,21 +90,18 @@ export function PhotoEditorAdjustPanel(props: PhotoEditorAdjustPanelProps) {
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-[var(--color-text-secondary)]">
-        <StatusBadge tone={isBlurry ? 'warning' : 'success'}>
-          {isBlurry ? 'Soft focus' : 'Clear focus'}
-        </StatusBadge>
-        {selectedCount > 1 && <span>Batch editing {selectedCount} photos</span>}
-      </div>
+      {(isBlurry || selectedCount > 1) && (
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-[var(--color-text-secondary)]">
+          {isBlurry && <StatusBadge tone="warning">Soft focus</StatusBadge>}
+          {selectedCount > 1 && <span>Batch editing {selectedCount} photos</span>}
+        </div>
+      )}
 
       {renderSliderGrid(PRIMARY_FIELDS)}
 
-      <details className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 py-1.5">
-        <summary className="cursor-pointer select-none font-medium text-[var(--color-text-secondary)]">
-          Fine-tune color & noise
-        </summary>
-        <div className="mt-2">{renderSliderGrid(FINE_TUNE_FIELDS)}</div>
-      </details>
+      <DisclosureSection title="Fine-tune color & noise" variant="nested" defaultOpen={false}>
+        {renderSliderGrid(FINE_TUNE_FIELDS)}
+      </DisclosureSection>
     </div>
   );
 }

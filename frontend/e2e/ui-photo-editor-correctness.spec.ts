@@ -7,18 +7,20 @@ test('arrangement preserves unselected photos and page selection, and rejects ou
   const { getSaved } = await setupEditor(page, 96, 48);
   const canvas = page.locator(canvasSurface);
   const photos = canvas.locator('button[aria-pressed]');
-  await page.getByRole('tab', { name: 'Sheet' }).click();
+  await page.getByRole('button', { name: /Paper & Print Layout/ }).click();
+  await page.getByRole('button', { name: 'Layout options' }).click();
   const gap = page.getByLabel('Gap (mm)');
   await gap.fill('99');
   await gap.press('Enter');
   await expect(gap).toHaveValue('3');
   await expect(gap).toHaveAttribute('aria-invalid', 'true');
 
-  const sheetWidth = page.getByLabel('Width (mm)', { exact: true });
+  const sheetWidth = page.getByLabel('Width (mm)').first();
   await sheetWidth.fill('1001');
   await sheetWidth.press('Enter');
   await expect(sheetWidth).toHaveValue('210');
-  await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+  await page.getByRole('button', { name: 'Photo actions' }).click();
+  await page.getByRole('menuitem', { name: /Duplicate/ }).click();
   const copies = page.getByLabel('Copies', { exact: true });
   await copies.fill('1');
   await page.getByRole('button', { name: 'Auto Arrange', exact: true }).click();
@@ -47,8 +49,9 @@ test('brush strokes map to the visible source after rotating, zooming and fillin
   await page.getByRole('slider', { name: 'Rotate', exact: true }).press('ArrowRight');
   await page.getByRole('slider', { name: 'Image zoom', exact: true }).press('End');
   await page.getByLabel('Image fit').selectOption('fill');
-  await page.getByRole('tab', { name: 'Backdrop' }).click();
+  await page.getByRole('button', { name: /Background Removal & Color/ }).click();
   await page.getByRole('button', { name: 'Remove Background', exact: true }).click();
+  await page.getByRole('button', { name: 'Refine edges' }).click();
   await page.getByRole('button', { name: 'erase', exact: true }).click();
   const brush = page.getByRole('button', { name: 'Brush on source photo', exact: true });
   await dragBy(page, brush, 20, 10);
