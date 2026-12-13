@@ -9,6 +9,7 @@ import {
 } from '../../lib/operatorOrderState';
 import { Button } from '../ui/Button';
 import { SearchInput } from '../ui/SearchInput';
+import { StatusBadge } from '../ui/StatusBadge';
 import { TabList } from '../ui/TabList';
 
 export interface OrderQueueFiltersProps {
@@ -24,9 +25,7 @@ export interface OrderQueueFiltersProps {
   onRefresh: () => void;
 }
 
-/**
- * Compact mobile-first search row, scrollable status filters, and subtle secondary sync controls.
- */
+/** Compact responsive queue toolbar combining search, status tabs, live SSE indicator, and refresh. */
 export function OrderQueueFilters({
   searchInput,
   activeQuery,
@@ -44,16 +43,17 @@ export function OrderQueueFilters({
     onSearchSubmit();
   }
 
-  const dotTone =
+  const sseTone =
     sseState === 'live'
-      ? 'bg-[var(--color-success)]'
+      ? 'success'
       : sseState === 'offline' || sseState === 'disconnected'
-        ? 'bg-[var(--color-danger)]'
-        : 'bg-[var(--color-warning)]';
+        ? 'danger'
+        : 'warning';
+  const sseShort = sseState === 'live' ? 'Live' : sseState === 'offline' ? 'Offline' : 'Sync';
 
   return (
-    <div className="flex flex-col gap-2">
-      <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
+    <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+      <form onSubmit={handleSubmit} className="flex items-center gap-1.5 lg:w-80 lg:shrink-0">
         <SearchInput
           label="Search by request ID or customer name"
           placeholder="Search customer or PD-1001"
@@ -61,12 +61,12 @@ export function OrderQueueFilters({
           onChange={onSearchInputChange}
           onClear={activeQuery || searchInput ? onClearSearch : undefined}
         />
-        <Button type="submit" variant="secondary" className="shrink-0">
+        <Button type="submit" variant="secondary" size="sm" className="shrink-0">
           Search
         </Button>
       </form>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
         <TabList
           label="Filter print requests by status"
           variant="subtle"
@@ -78,27 +78,20 @@ export function OrderQueueFilters({
           className="flex-1"
         />
 
-        <div className="flex shrink-0 items-center gap-2">
-          <span
-            title={STREAM_STATUS_TEXT[sseState]}
-            className="hidden items-center gap-1.5 text-xs text-[var(--color-text-secondary)] sm:inline-flex"
-          >
-            <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full ${dotTone}`} />
-            {STREAM_STATUS_TEXT[sseState]}
-          </span>
-          <button
-            type="button"
+        <div className="flex shrink-0 items-center gap-1.5">
+          <StatusBadge tone={sseTone} dot className="hidden sm:inline-flex">
+            <span title={STREAM_STATUS_TEXT[sseState]}>{sseShort}</span>
+          </StatusBadge>
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={loading}
             aria-label={`Refresh requests (${STREAM_STATUS_TEXT[sseState]})`}
             onClick={onRefresh}
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-xs font-medium text-[var(--color-text-secondary)] underline-offset-2 hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)] hover:underline disabled:opacity-50"
+            className="shrink-0"
           >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-2 w-2 rounded-full sm:hidden ${dotTone}`}
-            />
             {loading ? 'Syncing…' : 'Refresh'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -104,8 +104,8 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
               onRefresh={vm.refreshAll}
             />
           </div>
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
-            <div className={`lg:col-span-7 ${showingMobileDetail ? 'hidden lg:block' : 'block'}`}>
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+            <div className={`lg:col-span-6 ${showingMobileDetail ? 'hidden lg:block' : 'block'}`}>
               <OrderQueueList
                 items={vm.orders}
                 pagination={vm.pagination}
@@ -121,7 +121,7 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
               />
             </div>
             <div
-              className={`lg:sticky lg:top-4 lg:col-span-5 ${showingMobileDetail ? 'block' : 'hidden lg:block'}`}
+              className={`lg:sticky lg:top-3 lg:col-span-6 ${showingMobileDetail ? 'block' : 'hidden lg:block'}`}
             >
               <OrderDetailPanel
                 order={activeOrder}

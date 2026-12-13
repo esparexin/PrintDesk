@@ -136,8 +136,7 @@ export function useOperatorOrderDetail(
     }, [selectedOrder, state.selectedFileIds]),
     updateStatus,
     reconcileDetailEvent: useCallback(
-      (ev: OperatorOrderSseEvent) =>
-        setState((p) => ({ ...p, order: opState.applySseEventToDetail(p.order, ev) })),
+      (ev: OperatorOrderSseEvent) => setState((p) => detailState.reconcileDetailSseUpdate(p, ev)),
       [],
     ),
     ...accessors,

@@ -3,10 +3,15 @@
 import type { OperatorOrderDetailDto, OrderStatus } from '@printdesk/contracts';
 import { useOrderPrintWorkspace } from '../../hooks/useOrderPrintWorkspace';
 import { getContextualStatusActions, isOrderExpired } from '../../lib/operatorOrderState';
-import { ORDER_STATUS_INFO, formatRemainingCountdown } from '../../lib/orderFormatting';
+import {
+  ORDER_STATUS_BADGE_TONE,
+  ORDER_STATUS_INFO,
+  formatRemainingCountdown,
+} from '../../lib/orderFormatting';
 import { getPrintPrimaryCtaLabel } from '../../lib/print/printWorkspaceState';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
+import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { PrintPreviewStage } from './PrintPreviewStage';
@@ -40,10 +45,17 @@ export function PrintWorkspacePanel(props: PrintWorkspacePanelProps) {
     <Panel className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-3">
         <div>
-          <p className="text-xs text-[var(--color-text-secondary)]">
-            {order.orderNumber} · {order.customerName} · {ORDER_STATUS_INFO[order.status].label}
-          </p>
-          <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Print Preview</h2>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {order.orderNumber} · {order.customerName}
+            </span>
+            <StatusBadge tone={ORDER_STATUS_BADGE_TONE[order.status]}>
+              {ORDER_STATUS_INFO[order.status].label}
+            </StatusBadge>
+          </div>
+          <h2 className="mt-0.5 text-lg font-semibold text-[var(--color-text-primary)]">
+            Print Preview
+          </h2>
         </div>
         <div className="flex items-center gap-2">
           <span
@@ -51,7 +63,7 @@ export function PrintWorkspacePanel(props: PrintWorkspacePanelProps) {
           >
             {expired ? 'Expired' : formatRemainingCountdown(order.expiresAt, nowMs)}
           </span>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Back to order
           </Button>
         </div>

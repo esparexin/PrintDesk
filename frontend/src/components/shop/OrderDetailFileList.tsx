@@ -13,6 +13,7 @@ import {
 } from '../../lib/operatorOrderState';
 import { isFileEligibleForDownload } from '../../lib/operatorDetailState';
 import { canPreviewFileThumbnail } from '../../lib/orderFormatting';
+import { buttonClasses } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
 import { FileMetaSummary } from '../ui/FileMetaSummary';
 
@@ -121,7 +122,7 @@ export function OrderDetailFileList({
                     href={streamUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--color-surface-subtle)]"
+                    className={buttonClasses('secondary', 'shrink-0', 'sm')}
                   >
                     Open
                   </a>
@@ -129,7 +130,7 @@ export function OrderDetailFileList({
                     <a
                       href={downloadUrl}
                       download={sanitizeDownloadFilename(file.originalFilename)}
-                      className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--color-surface-subtle)]"
+                      className={buttonClasses('secondary', 'shrink-0', 'sm')}
                     >
                       Download
                     </a>

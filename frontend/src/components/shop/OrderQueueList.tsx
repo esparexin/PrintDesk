@@ -81,7 +81,10 @@ export function OrderQueueList({
   }
 
   return (
-    <Panel padding="none" className="flex flex-col gap-3">
+    <Panel
+      padding="none"
+      className={`flex flex-col transition-opacity ${loading ? 'opacity-75' : ''}`}
+    >
       <OrderQueueDesktopTable
         items={items}
         selectedOrderId={selectedOrderId}
@@ -91,26 +94,33 @@ export function OrderQueueList({
       <ul className="divide-y divide-[var(--color-border-subtle)] md:hidden">
         {items.map((item) => {
           const selected = item.id === selectedOrderId;
+          const expired = Date.parse(item.expiresAt) <= nowMs;
           return (
             <li key={item.id}>
               <button
                 type="button"
                 onClick={() => onSelectOrder(item.id)}
-                className={`flex min-h-11 w-full cursor-pointer flex-col gap-1 px-4 py-3 text-left transition-colors ${
+                className={`flex min-h-11 w-full cursor-pointer flex-col gap-1.5 px-4 py-3 text-left transition-colors ${
                   selected
                     ? 'bg-[var(--color-accent-subtle)]'
                     : 'hover:bg-[var(--color-surface-subtle)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">
+                  <span className="min-w-0 truncate font-semibold tabular-nums text-[var(--color-text-primary)]">
                     {item.orderNumber} · {item.customerName}
                   </span>
                   <StatusBadge tone={ORDER_STATUS_BADGE_TONE[item.status]}>
                     {ORDER_STATUS_INFO[item.status].label}
                   </StatusBadge>
                 </div>
-                <p className="text-xs text-[var(--color-text-secondary)] tabular-nums">
+                <p
+                  className={`text-xs tabular-nums ${
+                    expired
+                      ? 'font-medium text-[var(--color-danger)]'
+                      : 'text-[var(--color-text-secondary)]'
+                  }`}
+                >
                   {item.filesCount} file(s) · {formatRemainingCountdown(item.expiresAt, nowMs)}
                 </p>
               </button>

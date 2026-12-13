@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OperatorOrderSseEvent, OperatorOrderSummaryDto } from '@printdesk/contracts';
 import * as dState from '../lib/operatorDetailState';
 import * as opState from '../lib/operatorOrderState';
+import * as qState from '../lib/operatorQueueSlice';
 import { useOperatorOrderDetail } from './useOperatorOrderDetail';
 import { useOperatorOrderEvents } from './useOperatorOrderEvents';
 
@@ -11,9 +12,9 @@ import { useOperatorOrderEvents } from './useOperatorOrderEvents';
 export function useOperatorOrders(shopId: string) {
   const [filter, setFilter] = useState(opState.INITIAL_OPERATOR_FILTER);
   const [searchInput, setSearchInputState] = useState('');
-  const [actionBanner, setActionBanner] = useState<dState.OperatorBanner | null>(null);
+  const [actionBanner, setActionBanner] = useState<qState.OperatorBanner | null>(null);
   const [queue, setQueue] = useState(() =>
-    dState.createInitialQueueSlice(opState.INITIAL_OPERATOR_PAGINATION),
+    qState.createInitialQueueSlice(opState.INITIAL_OPERATOR_PAGINATION),
   );
   const refs = useRef({
     shopId,
@@ -26,13 +27,14 @@ export function useOperatorOrders(shopId: string) {
   });
 
   const syncQueueState = useCallback((items: OperatorOrderSummaryDto[], total?: number) => {
-    if (typeof total === 'number') setQueue((p) => dState.patchQueueSlice(p, items, total));
-    dState.clearStaleOrderSelection(refs.current.detail, items);
+    if (typeof total === 'number') setQueue((p) => qState.patchQueueSlice(p, items, total));
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+    dState.syncDetailSelectionWithQueue(refs.current.detail, items, isDesktop);
   }, []);
 
   const onOrderUpdated = useCallback(
     (updated: OperatorOrderSummaryDto) => {
-      const next = dState.resolveOrderStatusOutcome(
+      const next = qState.resolveOrderStatusOutcome(
         refs.current.queue,
         refs.current.filter,
         updated,
@@ -56,7 +58,7 @@ export function useOperatorOrders(shopId: string) {
       const ctrl = new AbortController();
       r.abort = ctrl;
       setQueue((p) => ({ ...p, loadingList: true, listError: null }));
-      const outcome = await dState.fetchOperatorQueueResult(targetShop, qFilter, ctrl.signal);
+      const outcome = await qState.fetchOperatorQueueResult(targetShop, qFilter, ctrl.signal);
       if (
         ctrl.signal.aborted ||
         r.seq !== seq ||
@@ -65,10 +67,10 @@ export function useOperatorOrders(shopId: string) {
       )
         return;
       if (outcome.kind === 'error') {
-        setQueue((p) => dState.resolveQueueErrorSlice(p, outcome.message));
+        setQueue((p) => qState.resolveQueueErrorSlice(p, outcome.message));
         return;
       }
-      setQueue(dState.resolveQueueLoadedSlice(outcome.data));
+      setQueue(qState.resolveQueueLoadedSlice(outcome.data));
       syncQueueState(outcome.data.items);
     },
     [syncQueueState],
@@ -91,7 +93,7 @@ export function useOperatorOrders(shopId: string) {
   const handleSseEvent = useCallback(
     (ev: OperatorOrderSseEvent) => {
       if (ev.shopId !== refs.current.shopId) return;
-      const out = dState.resolveSseQueueOutcome(refs.current.queue, refs.current.filter, ev);
+      const out = qState.resolveSseQueueOutcome(refs.current.queue, refs.current.filter, ev);
       if (out.banner) setActionBanner(out.banner);
       detail.reconcileDetailEvent(ev);
       syncQueueState(out.items, out.total);
