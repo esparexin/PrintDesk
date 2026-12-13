@@ -18,5 +18,9 @@ function correlationMiddleware(req: Request, res: Response, next: NextFunction):
 }
 
 export function createSecurityMiddleware(): RequestHandler[] {
-  return [helmet(), correlationMiddleware, express.json({ limit: '64kb' })];
+  return [
+    helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }),
+    correlationMiddleware,
+    express.json({ limit: '64kb' }),
+  ];
 }

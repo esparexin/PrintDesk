@@ -37,6 +37,7 @@ describe('backend infrastructure', () => {
     });
     expect(liveRes.status).toBe(200);
     expect(liveRes.headers['access-control-allow-origin']).toBe('https://shop.printdesk.example');
+    expect(liveRes.headers['cross-origin-resource-policy']).toBe('same-site');
     expect(liveRes.headers['x-content-type-options']).toBe('nosniff');
     expect(liveRes.headers['x-request-id']).toBeTruthy();
 
