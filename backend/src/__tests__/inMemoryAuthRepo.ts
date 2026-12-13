@@ -48,14 +48,20 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       return created;
     },
 
-    findUserById: async (userId) => users.get(userId) ?? null,
-    findUserByEmail: async (email) => findUserNormalized(email),
+    findUserById: async (userId) => {
+      const target = users.get(userId);
+      return target ? { ...target } : null;
+    },
+    findUserByEmail: async (email) => {
+      const target = findUserNormalized(email);
+      return target ? { ...target } : null;
+    },
 
     async updateUserName(userId, name) {
       const target = users.get(userId);
       if (!target) return null;
       target.name = name;
-      return target;
+      return { ...target };
     },
 
     async updateUserEmail(userId, email) {
@@ -68,7 +74,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       const target = users.get(userId);
       if (!target) return null;
       target.email = normalized;
-      return target;
+      return { ...target };
     },
 
     async findLatestOtpByEmail(email) {

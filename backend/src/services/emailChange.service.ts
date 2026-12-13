@@ -178,20 +178,28 @@ export function createEmailChangeActions(deps: EmailChangeDeps) {
         throw createUnauthorizedError('Verification codes have already been used or expired');
       }
 
+      const originalEmail = user.email;
       const updatedUser = await deps.repos.updateUserEmail(user.id, parsed.newEmail);
       if (!updatedUser) {
         throw createUnauthorizedError('Authentication required');
       }
 
-      await deps.repos.revokeAllSessionsForUser(user.id, currentTime);
-      const issued = await issueAuthenticatedSession({
-        repos: deps.repos,
-        shopRepos: deps.shopRepos,
-        config: deps.config,
-        now: currentTime,
-        user: updatedUser,
-        preferredShopId: session.activeShopId,
-      });
+      let issued: Awaited<ReturnType<typeof issueAuthenticatedSession>>;
+      try {
+        await deps.repos.revokeAllSessionsForUser(user.id, currentTime);
+        issued = await issueAuthenticatedSession({
+          repos: deps.repos,
+          shopRepos: deps.shopRepos,
+          config: deps.config,
+          now: currentTime,
+          user: updatedUser,
+          preferredShopId: session.activeShopId,
+        });
+      } catch (err) {
+        // Compensate non-transactional email update if session revocation or rotation fails.
+        await deps.repos.updateUserEmail(user.id, originalEmail).catch(() => undefined);
+        throw err;
+      }
 
       await deps.audit(
         user.id,
