@@ -4,115 +4,23 @@ import {
   type LayoutPlacement,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
-import {
-  computePlacementImageGeometry,
-  isPerspectiveIdentity,
-  type SheetRectMm,
-} from '@printdesk/editor-core';
+import { isPerspectiveIdentity, type SheetRectMm } from '@printdesk/editor-core';
 import { generateCuttingGuideSegments, mmToPixelsAtDpi } from '@printdesk/print-engine';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
-import { createMattedSourceCanvas } from './backgroundMatteCanvas';
+import { ensureMattedSourceCanvas } from './backgroundMatteCanvas';
 import type { EditorImageResourcePool } from './imageResourcePool';
+import { drawSheetCuttingGuides, hasToneChanges } from './perspectiveWarp';
 import {
-  drawPerspectiveWarpedCanvas,
-  drawSheetCuttingGuides,
-  hasToneChanges,
-} from './perspectiveWarp';
+  acquireExportBitmap,
+  drawFittedImage,
+  releaseCanvas,
+  renderBufferedPlacement,
+} from './placementRenderer';
 
 export interface SheetSourcePreview {
   tool: 'crop' | 'brush';
   itemId: string;
   fullRect: SheetRectMm;
-}
-
-const release = (c: HTMLCanvasElement) => {
-  c.width = 0;
-  c.height = 0;
-};
-
-async function renderSinglePlacement(input: {
-  source: CanvasImageSource;
-  srcW: number;
-  srcH: number;
-  item: LayoutPlacement;
-  naturalWidth: number;
-  naturalHeight: number;
-  frame: SheetRectMm;
-  outW: number;
-  outH: number;
-  workerPool: AdjustmentWorkerPool;
-  sourceView: boolean;
-  showBackdrop: boolean;
-  signal?: AbortSignal | undefined;
-}): Promise<HTMLCanvasElement> {
-  const work = document.createElement('canvas');
-  work.width = Math.max(2, Math.round(input.outW));
-  work.height = Math.max(2, Math.round(input.outH));
-  const wCtx = work.getContext('2d', { willReadFrequently: true });
-  if (!wCtx) return work;
-
-  const { sourceView } = input;
-  const active = sourceView ? DEFAULT_IMAGE_TRANSFORM : input.item.transform;
-  try {
-    const { crop } = active;
-    const frame = { width: input.frame.widthMm, height: input.frame.heightMm };
-    const fit = computePlacementImageGeometry(
-      { width: input.naturalWidth, height: input.naturalHeight },
-      frame,
-      sourceView ? 'fit' : (input.item.imageFit ?? 'fit'),
-      active,
-    );
-    if (input.showBackdrop && input.item.background?.mode === 'solid') {
-      wCtx.fillStyle = input.item.background.fillColor;
-      wCtx.fillRect(0, 0, work.width, work.height);
-    }
-
-    wCtx.save();
-    wCtx.scale(work.width / frame.width, work.height / frame.height);
-    wCtx.translate(fit.centerX, fit.centerY);
-    wCtx.rotate((active.rotationDeg * Math.PI) / 180);
-    wCtx.scale(active.flipX ? -1 : 1, active.flipY ? -1 : 1);
-    wCtx.drawImage(
-      input.source,
-      crop.x * input.srcW,
-      crop.y * input.srcH,
-      crop.width * input.srcW,
-      crop.height * input.srcH,
-      -fit.width / 2,
-      -fit.height / 2,
-      fit.width,
-      fit.height,
-    );
-    wCtx.restore();
-
-    if (!sourceView && hasToneChanges(input.item.adjustments)) {
-      const imgData = wCtx.getImageData(0, 0, work.width, work.height);
-      const out = await input.workerPool.process(
-        imgData.data,
-        work.width,
-        work.height,
-        input.item.adjustments,
-        input.signal,
-      );
-      imgData.data.set(out);
-      wCtx.putImageData(imgData, 0, 0);
-    }
-
-    if (!isPerspectiveIdentity(active.perspective)) {
-      const warped = document.createElement('canvas');
-      warped.width = work.width;
-      warped.height = work.height;
-      const warpCtx = warped.getContext('2d');
-      if (warpCtx)
-        drawPerspectiveWarpedCanvas(warpCtx, work, active.perspective, warped.width, warped.height);
-      release(work);
-      return warped;
-    }
-    return work;
-  } catch (err) {
-    release(work);
-    throw err;
-  }
 }
 
 export async function renderSheetPageCanvas(input: {
@@ -125,6 +33,7 @@ export async function renderSheetPageCanvas(input: {
   dpi: number;
   beforeMode?: boolean | undefined;
   highResExport?: boolean | undefined;
+  exportBitmaps?: Map<string, ImageBitmap> | undefined;
   sourcePreview?: SheetSourcePreview | null | undefined;
   signal?: AbortSignal | undefined;
 }): Promise<void> {
@@ -155,63 +64,115 @@ export async function renderSheetPageCanvas(input: {
     )
     .sort((a, b) => a.zIndex - b.zIndex);
 
-  for (const item of pageItems) {
-    if (input.signal?.aborted) return;
-    const asset = input.pool.get(item.assetId);
-    if (!asset) continue;
-    const rect = input.sourcePreview?.fullRect ?? item;
-    const showBackdrop = !input.beforeMode && input.sourcePreview?.tool !== 'crop';
-    const destX = rect.xMm * pxPerMmX;
-    const destY = rect.yMm * pxPerMmY;
-    const destW = Math.max(2, rect.widthMm * pxPerMmX);
-    const destH = Math.max(2, rect.heightMm * pxPerMmY);
-    let hiBitmap: ImageBitmap | null = null;
-    let mattedCanvas: HTMLCanvasElement | null = null;
-    try {
-      if (input.highResExport && typeof createImageBitmap === 'function') {
-        hiBitmap = await createImageBitmap(asset.blob);
-      }
+  const ownsBitmaps = !input.exportBitmaps;
+  const bitmapCache = input.exportBitmaps ?? new Map<string, ImageBitmap>();
+  try {
+    for (const item of pageItems) {
+      if (input.signal?.aborted) return;
+      const asset = input.pool.get(item.assetId);
+      if (!asset) continue;
+      const rect = input.sourcePreview?.fullRect ?? item;
+      const showBackdrop = !input.beforeMode && input.sourcePreview?.tool !== 'crop';
+      const sourceView = Boolean(input.beforeMode || input.sourcePreview);
+      const [destX, destY] = [rect.xMm * pxPerMmX, rect.yMm * pxPerMmY];
+      const [destW, destH] = [
+        Math.max(2, rect.widthMm * pxPerMmX),
+        Math.max(2, rect.heightMm * pxPerMmY),
+      ];
+
+      const hiBitmap =
+        input.highResExport && typeof createImageBitmap === 'function'
+          ? await acquireExportBitmap(asset, bitmapCache)
+          : null;
       const rawSource = hiBitmap ?? asset.previewCanvas;
-      const [rawW, rawH] = hiBitmap
+      const [rawSrcW, rawSrcH] = hiBitmap
         ? [hiBitmap.width, hiBitmap.height]
         : [asset.previewCanvas.width, asset.previewCanvas.height];
-      if (showBackdrop && item.background && item.background.mode !== 'original') {
-        const mask = await input.pool.ensureSegmentationMask(item.assetId, {
-          signal: input.signal,
-        });
-        mattedCanvas = createMattedSourceCanvas(
-          rawSource,
-          rawW,
-          rawH,
-          mask,
-          item.background,
-          Boolean(input.highResExport),
-        );
+      let matted: { canvas: HTMLCanvasElement; ownedByCaller: boolean } | null = null;
+      try {
+        if (showBackdrop && item.background && item.background.mode !== 'original') {
+          const mask = await input.pool.ensureSegmentationMask(item.assetId, {
+            signal: input.signal,
+          });
+          matted = await ensureMattedSourceCanvas({
+            source: rawSource,
+            srcW: rawSrcW,
+            srcH: rawSrcH,
+            mask,
+            spec: item.background,
+            highResExport: Boolean(input.highResExport),
+            workerPool: input.workerPool,
+            asset,
+            signal: input.signal,
+          });
+        }
+        const src = matted ? matted.canvas : rawSource;
+        const [srcW, srcH] = matted
+          ? [matted.canvas.width, matted.canvas.height]
+          : [rawSrcW, rawSrcH];
+        const active = sourceView ? DEFAULT_IMAGE_TRANSFORM : item.transform;
+        const canDirectDraw =
+          typeof ctx.clip === 'function' &&
+          typeof ctx.rect === 'function' &&
+          (sourceView || !hasToneChanges(item.adjustments)) &&
+          isPerspectiveIdentity(active.perspective);
+
+        if (canDirectDraw) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(destX, destY, destW, destH);
+          ctx.clip();
+          if (showBackdrop && item.background?.mode === 'solid') {
+            ctx.fillStyle = item.background.fillColor;
+            ctx.fillRect(destX, destY, destW, destH);
+          }
+          ctx.translate(destX, destY);
+          drawFittedImage(
+            ctx,
+            src,
+            srcW,
+            srcH,
+            asset.naturalWidth,
+            asset.naturalHeight,
+            rect,
+            destW,
+            destH,
+            active,
+            sourceView,
+            item.imageFit,
+          );
+          ctx.restore();
+        } else {
+          const rendered = await renderBufferedPlacement({
+            source: src,
+            srcW,
+            srcH,
+            item,
+            frame: rect,
+            naturalWidth: asset.naturalWidth,
+            naturalHeight: asset.naturalHeight,
+            outW: destW,
+            outH: destH,
+            workerPool: input.workerPool,
+            sourceView,
+            showBackdrop,
+            signal: input.signal,
+          });
+          if (input.signal?.aborted) {
+            releaseCanvas(rendered);
+            return;
+          }
+          ctx.drawImage(rendered, destX, destY, destW, destH);
+          releaseCanvas(rendered);
+        }
+      } finally {
+        if (matted?.ownedByCaller) releaseCanvas(matted.canvas);
       }
-      const rendered = await renderSinglePlacement({
-        source: mattedCanvas ?? rawSource,
-        srcW: mattedCanvas ? mattedCanvas.width : rawW,
-        srcH: mattedCanvas ? mattedCanvas.height : rawH,
-        item,
-        frame: rect,
-        naturalWidth: asset.naturalWidth,
-        naturalHeight: asset.naturalHeight,
-        outW: destW,
-        outH: destH,
-        workerPool: input.workerPool,
-        sourceView: Boolean(input.beforeMode || input.sourcePreview),
-        showBackdrop,
-        signal: input.signal,
-      });
-      if (input.signal?.aborted) {
-        release(rendered);
-        return;
-      }
-      ctx.drawImage(rendered, destX, destY, destW, destH);
-      release(rendered);
-    } finally {
-      if (mattedCanvas) release(mattedCanvas);
-      hiBitmap?.close();
+    }
+  } finally {
+    if (ownsBitmaps) {
+      bitmapCache.forEach((bmp) => bmp.close());
+      bitmapCache.clear();
     }
   }
 

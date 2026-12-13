@@ -1,5 +1,13 @@
-import { EDITOR_RESOURCE_LIMITS, type ImageAdjustments } from '@printdesk/contracts';
-import { applyPixelAdjustmentsToRgba } from '@printdesk/editor-core';
+import {
+  EDITOR_RESOURCE_LIMITS,
+  type BackgroundReplacementSpec,
+  type ImageAdjustments,
+} from '@printdesk/contracts';
+import {
+  applyBackgroundMatteToRgba,
+  applyPixelAdjustmentsToRgba,
+  type SegmentationConfidenceMask,
+} from '@printdesk/editor-core';
 import type { AdjustmentRequest } from './adjustmentWorker';
 
 interface PendingJob {
@@ -44,18 +52,15 @@ export class AdjustmentWorkerPool {
     }
   }
 
-  async process(
+  private enqueue(
     rgba: Uint8ClampedArray,
-    width: number,
-    height: number,
-    adj: ImageAdjustments,
+    makeRequest: (buffer: ArrayBuffer) => AdjustmentRequest,
+    fallback: () => Uint8ClampedArray,
     signal?: AbortSignal,
   ): Promise<Uint8ClampedArray> {
     signal?.throwIfAborted();
     if (typeof Worker === 'undefined' || rgba.byteLength < 65_536) {
-      const output = new Uint8ClampedArray(rgba.length);
-      applyPixelAdjustmentsToRgba(rgba, output, width, height, adj);
-      return output;
+      return Promise.resolve(fallback());
     }
     return new Promise((resolve, reject) => {
       const onAbort = () => {
@@ -63,7 +68,7 @@ export class AdjustmentWorkerPool {
         job.complete(new DOMException('Aborted', 'AbortError'));
       };
       const job: PendingJob = {
-        request: { buffer: new Uint8ClampedArray(rgba).buffer, width, height, adj },
+        request: makeRequest(new Uint8ClampedArray(rgba).buffer),
         complete: (result) => {
           signal?.removeEventListener('abort', onAbort);
           if (result instanceof Error) reject(result);
@@ -74,6 +79,41 @@ export class AdjustmentWorkerPool {
       this.queue.push(job);
       this.drain();
     });
+  }
+
+  process(
+    rgba: Uint8ClampedArray,
+    width: number,
+    height: number,
+    adj: ImageAdjustments,
+    signal?: AbortSignal,
+  ): Promise<Uint8ClampedArray> {
+    return this.enqueue(
+      rgba,
+      (buffer) => ({ kind: 'adjust', buffer, width, height, adj }),
+      () => {
+        const output = new Uint8ClampedArray(rgba.length);
+        applyPixelAdjustmentsToRgba(rgba, output, width, height, adj);
+        return output;
+      },
+      signal,
+    );
+  }
+
+  processMatte(
+    rgba: Uint8ClampedArray,
+    width: number,
+    height: number,
+    mask: SegmentationConfidenceMask,
+    spec: BackgroundReplacementSpec,
+    signal?: AbortSignal,
+  ): Promise<Uint8ClampedArray> {
+    return this.enqueue(
+      rgba,
+      (buffer) => ({ kind: 'matte', buffer, width, height, mask, spec }),
+      () => applyBackgroundMatteToRgba(rgba, width, height, mask, spec),
+      signal,
+    );
   }
 
   terminateAll(): void {

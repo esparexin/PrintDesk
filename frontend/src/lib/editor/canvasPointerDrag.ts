@@ -29,13 +29,31 @@ function attachPointerDragListeners(
   pointerId: number,
   onMove: (me: PointerEvent) => void,
   onFinish: (endEv: PointerEvent) => void,
+  coalesce = false,
 ): void {
   capturePointerSafely(targetEl, pointerId);
+  let rafId = 0;
+  let pendingMove: PointerEvent | null = null;
+  const flushMove = () => {
+    rafId = 0;
+    if (!pendingMove) return;
+    const ev = pendingMove;
+    pendingMove = null;
+    onMove(ev);
+  };
   const onPointerMove = (ev: PointerEvent) => {
-    if (ev.pointerId === pointerId) onMove(ev);
+    if (ev.pointerId !== pointerId) return;
+    if (!coalesce || typeof requestAnimationFrame !== 'function') {
+      onMove(ev);
+      return;
+    }
+    pendingMove = ev;
+    if (!rafId) rafId = requestAnimationFrame(flushMove);
   };
   const onEnd = (endEv: PointerEvent) => {
     if (endEv.pointerId !== pointerId) return;
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    flushMove();
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onEnd);
     window.removeEventListener('pointercancel', onEnd);
@@ -65,6 +83,7 @@ export function startSheetFrameDrag(input: {
         ((me.clientY - clientY) / rect.height) * input.canvasSpec.heightMm,
       ),
     input.onFinish,
+    true,
   );
 }
 
@@ -109,6 +128,7 @@ export function startCanvasCropDrag(input: {
       input.onDragCrop(dx, dy);
     },
     input.onEndCrop,
+    true,
   );
 }
 
