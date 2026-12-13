@@ -4,6 +4,38 @@ export const PHYSICAL_DIMENSION_UNITS = ['mm', 'cm', 'in'] as const;
 export const PhysicalDimensionUnitSchema = z.enum(PHYSICAL_DIMENSION_UNITS);
 export type PhysicalDimensionUnit = z.infer<typeof PhysicalDimensionUnitSchema>;
 
+export const MASK_BRUSH_MODES = ['keep', 'erase'] as const;
+export const MaskBrushModeSchema = z.enum(MASK_BRUSH_MODES);
+export type MaskBrushMode = z.infer<typeof MaskBrushModeSchema>;
+
+export const BACKGROUND_MODES = ['original', 'transparent', 'solid'] as const;
+export const BackgroundModeSchema = z.enum(BACKGROUND_MODES);
+export type BackgroundMode = z.infer<typeof BackgroundModeSchema>;
+
+export const MaskBrushPointSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+});
+
+export const MaskBrushStrokeSchema = z.object({
+  mode: MaskBrushModeSchema,
+  radiusNorm: z.number().min(0.005).max(0.15),
+  points: z.array(MaskBrushPointSchema).min(1).max(256),
+});
+export type MaskBrushStroke = z.infer<typeof MaskBrushStrokeSchema>;
+
+export const BackgroundReplacementSpecSchema = z.object({
+  mode: BackgroundModeSchema.default('original'),
+  fillColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .default('#ffffff'),
+  threshold: z.number().min(0.1).max(0.9).default(0.5),
+  featherPx: z.number().min(0).max(16).default(2),
+  brushStrokes: z.array(MaskBrushStrokeSchema).max(64).default([]),
+});
+export type BackgroundReplacementSpec = z.infer<typeof BackgroundReplacementSpecSchema>;
+
 export const EDITOR_RESOURCE_LIMITS = {
   maxWorkingImagePixels: 16_000_000,
   defaultPreviewMaxEdgePx: 1280,
@@ -106,6 +138,14 @@ export const DEFAULT_PERSPECTIVE_QUAD: PerspectiveQuad = {
   bl: { x: 0, y: 1 },
 };
 
+export const DEFAULT_BACKGROUND_SPEC: BackgroundReplacementSpec = {
+  mode: 'original',
+  fillColor: '#ffffff',
+  threshold: 0.5,
+  featherPx: 2,
+  brushStrokes: [],
+};
+
 export const DEFAULT_IMAGE_TRANSFORM: ImageTransform = {
   rotationDeg: 0,
   flipX: false,
@@ -154,5 +194,6 @@ export const LayoutPlacementSchema = z.object({
   zIndex: z.number().int().min(0).max(1000),
   transform: ImageTransformSchema,
   adjustments: ImageAdjustmentsSchema,
+  background: BackgroundReplacementSpecSchema.optional(),
 });
 export type LayoutPlacement = z.infer<typeof LayoutPlacementSchema>;
