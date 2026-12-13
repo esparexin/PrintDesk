@@ -27,6 +27,7 @@ export interface LoadedEditorSourceAsset {
   suggestedAutoEnhance: ReturnType<typeof computeAutoEnhanceAdjustments>;
   faceDetections?: NormalizedFaceDetection[] | undefined;
   segmentationMask?: SegmentationConfidenceMask | undefined;
+  mattedCache?: { key: string; canvas: HTMLCanvasElement } | undefined;
 }
 
 async function decodeImageElement(objectUrl: string): Promise<HTMLImageElement> {
@@ -224,6 +225,11 @@ export class EditorImageResourcePool {
       }
       asset.faceDetections = undefined;
       asset.segmentationMask = undefined;
+      if (asset.mattedCache) {
+        asset.mattedCache.canvas.width = 0;
+        asset.mattedCache.canvas.height = 0;
+        asset.mattedCache = undefined;
+      }
       asset.previewCanvas.width = 0;
       asset.previewCanvas.height = 0;
     }

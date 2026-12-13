@@ -14,6 +14,7 @@ export async function printComposedSheetViaNativeDialog(input: {
 }) {
   const sources: PrintableImageSource[] = [];
   const offscreen = document.createElement('canvas');
+  const exportBitmaps = new Map<string, ImageBitmap>();
   const revokeAll = () => sources.forEach((s) => URL.revokeObjectURL(s.objectUrl));
   let launched = false;
   try {
@@ -28,6 +29,7 @@ export async function printComposedSheetViaNativeDialog(input: {
         workerPool: input.workerPool,
         dpi: 300,
         highResExport: true,
+        exportBitmaps,
         signal: input.signal,
       });
       const blob = await new Promise<Blob | null>((res) => offscreen.toBlob(res, 'image/png'));
@@ -49,6 +51,8 @@ export async function printComposedSheetViaNativeDialog(input: {
     return outcome;
   } finally {
     if (!launched) revokeAll();
+    exportBitmaps.forEach((bmp) => bmp.close());
+    exportBitmaps.clear();
     offscreen.width = 0;
     offscreen.height = 0;
   }
