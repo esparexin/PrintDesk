@@ -5,6 +5,7 @@ import type {
   OperatorOrderFileDto,
   SavedLayoutDetailDto,
 } from '@printdesk/contracts';
+import { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import { usePhotoEditorSession } from '../../hooks/usePhotoEditorSession';
 import { isOrderExpired } from '../../lib/operatorOrderState';
 import { selectEditableOrderImages } from '../../lib/orderFormatting';
@@ -43,6 +44,12 @@ export function PhotoEditorWorkspace(props: PhotoEditorWorkspaceProps) {
   });
   const activeAsset = vm.editor.activeItem ? vm.pool.get(vm.editor.activeItem.assetId) : undefined;
   const locked = expired || vm.busyAction !== null || vm.loadingAssets;
+  const ai = useEditorAiTools({
+    editor: vm.editor,
+    pool: vm.pool,
+    locked,
+    onNotice: vm.setNotice,
+  });
 
   return (
     <Panel className="flex flex-col gap-4">
@@ -92,10 +99,18 @@ export function PhotoEditorWorkspace(props: PhotoEditorWorkspaceProps) {
               workerPool={vm.workerPool}
               assetVersion={vm.assetVersion}
               disabled={locked}
+              brushMode={ai.brushMode}
+              brushRadiusNorm={ai.brushRadiusNorm}
+              onCommitBrushStroke={ai.appendBrushStroke}
             />
           </div>
           <div className="lg:col-span-4">
-            <PhotoEditorInspector editor={vm.editor} activeAsset={activeAsset} locked={locked} />
+            <PhotoEditorInspector
+              editor={vm.editor}
+              ai={ai}
+              activeAsset={activeAsset}
+              locked={locked}
+            />
           </div>
         </div>
       )}

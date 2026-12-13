@@ -129,6 +129,7 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     layoutName,
     setLayoutName,
     statusNotice,
+    setNotice: (tone: 'error' | 'info', message: string) => setStatusNotice({ tone, message }),
     editor,
     addFileToSheet,
     saveAndClose: (asNew: boolean) => runAction('saving', asNew),

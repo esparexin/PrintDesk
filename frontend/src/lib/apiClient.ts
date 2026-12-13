@@ -198,6 +198,36 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   return executeRawRequest<T>(url, requestInit, fetchFn, options.signal, timeoutMs);
 }
 
+/** Fetches a same-origin static text asset (e.g. self-hosted WASM loader) through centralized timeout/abort logic. */
+export async function fetchSameOriginText(path: string, signal?: AbortSignal): Promise<string> {
+  const response = await executeRawFetch(
+    path,
+    { method: 'GET', headers: {} },
+    fetch,
+    signal,
+    30_000,
+  );
+  if (!response.ok)
+    throw new ApiClientError(response.status, 'SERVICE_UNAVAILABLE', 'Asset unavailable');
+  return response.text();
+}
+
+/** Restricts Web Worker fetch calls to same-origin/blob assets so third-party ML telemetry is blocked. */
+export function installWorkerSameOriginGuard(): void {
+  if (typeof self === 'undefined' || typeof self.fetch !== 'function' || !self.location) return;
+  const baseFetch = self.fetch.bind(self);
+  const originPrefix = self.location.origin;
+  self.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const rawUrl =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const isHttp = rawUrl.startsWith('http://') || rawUrl.startsWith('https://');
+    if (isHttp && !rawUrl.startsWith(originPrefix)) {
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    return baseFetch(input, init);
+  };
+}
+
 /** Replaces :param segments inside shared route templates with URL-encoded identifiers. */
 export function interpolateRoutePath(template: string, params: Record<string, string>): string {
   let resolved = template;

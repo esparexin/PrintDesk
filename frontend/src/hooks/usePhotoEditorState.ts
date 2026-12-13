@@ -84,6 +84,7 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       commit({ ...doc, items: [...doc.items, placement] });
       setSelectedIds([placement.id]);
     },
+    updateSelected,
     updateSelectedTransform: (patch: Partial<ImageTransform>) =>
       updateSelected((i) => ({
         ...i,

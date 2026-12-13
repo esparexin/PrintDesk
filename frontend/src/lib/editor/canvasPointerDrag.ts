@@ -1,4 +1,9 @@
-import type { LayoutPlacement, SheetCanvasSpec } from '@printdesk/contracts';
+import type {
+  LayoutPlacement,
+  MaskBrushMode,
+  MaskBrushStroke,
+  SheetCanvasSpec,
+} from '@printdesk/contracts';
 import type { CropHandle } from '@printdesk/editor-core';
 
 export function startCanvasPlacementDrag(input: {
@@ -75,4 +80,76 @@ export function startCanvasCropDrag(input: {
   };
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+}
+
+/** Captures normalized [0..1] brush points across an active photo box and commits one stroke on release. */
+export function startCanvasMaskBrushDraw(input: {
+  ev: React.PointerEvent;
+  itemEl: HTMLElement;
+  item: LayoutPlacement;
+  mode: MaskBrushMode;
+  radiusNorm: number;
+  onCommitStroke: (stroke: MaskBrushStroke) => void;
+}): void {
+  const rect = input.itemEl.getBoundingClientRect();
+  const crop = input.item.transform.crop;
+  const toPoint = (clientX: number, clientY: number) => {
+    const bx = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+    const by = Math.min(1, Math.max(0, (clientY - rect.top) / Math.max(1, rect.height)));
+    return {
+      x: Number(Math.min(1, Math.max(0, crop.x + bx * crop.width)).toFixed(4)),
+      y: Number(Math.min(1, Math.max(0, crop.y + by * crop.height)).toFixed(4)),
+    };
+  };
+  const points = [toPoint(input.ev.clientX, input.ev.clientY)];
+  const onMove = (me: PointerEvent) => {
+    if (points.length >= 256) return;
+    const pt = toPoint(me.clientX, me.clientY);
+    const prev = points[points.length - 1]!;
+    if (Math.hypot(pt.x - prev.x, pt.y - prev.y) >= 0.004) points.push(pt);
+  };
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    input.onCommitStroke({ mode: input.mode, radiusNorm: input.radiusNorm, points });
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+}
+
+/** Routes item pointer interaction to either mask brush capture or placement move drag. */
+export function dispatchCanvasItemPointerDown(input: {
+  ev: React.PointerEvent<HTMLElement>;
+  surface: HTMLDivElement;
+  item: LayoutPlacement;
+  canvasSpec: SheetCanvasSpec;
+  isSelected: boolean;
+  brushMode: 'off' | MaskBrushMode;
+  brushRadiusNorm: number;
+  onCommitBrushStroke?: ((stroke: MaskBrushStroke) => void) | undefined;
+  onSelect: (id: string, additive: boolean) => void;
+  onMoveItem: (id: string, xMm: number, yMm: number) => void;
+  onClearGuides: () => void;
+}): void {
+  input.ev.stopPropagation();
+  if (input.isSelected && input.brushMode !== 'off' && input.onCommitBrushStroke) {
+    startCanvasMaskBrushDraw({
+      ev: input.ev,
+      itemEl: input.ev.currentTarget,
+      item: input.item,
+      mode: input.brushMode,
+      radiusNorm: input.brushRadiusNorm,
+      onCommitStroke: input.onCommitBrushStroke,
+    });
+    return;
+  }
+  input.onSelect(input.item.id, input.ev.shiftKey || input.ev.metaKey || input.ev.ctrlKey);
+  startCanvasPlacementDrag({
+    ev: input.ev,
+    surface: input.surface,
+    item: input.item,
+    canvasSpec: input.canvasSpec,
+    onMoveItem: input.onMoveItem,
+    onClearGuides: input.onClearGuides,
+  });
 }

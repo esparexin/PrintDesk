@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { OperatorOrderFileDto } from '@printdesk/contracts';
+import type { MaskBrushMode, MaskBrushStroke, OperatorOrderFileDto } from '@printdesk/contracts';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { AdjustmentWorkerPool } from '../../lib/editor/adjustmentWorkerClient';
 import {
+  dispatchCanvasItemPointerDown,
   getPlacementBoxStyle,
   handlePlacementArrowKey,
-  startCanvasPlacementDrag,
 } from '../../lib/editor/canvasPointerDrag';
 import { renderSheetPageCanvas } from '../../lib/editor/canvasRenderer';
 import type { EditorImageResourcePool } from '../../lib/editor/imageResourcePool';
@@ -21,6 +21,9 @@ export interface PhotoEditorCanvasStageProps {
   workerPool: AdjustmentWorkerPool;
   assetVersion: number;
   disabled: boolean;
+  brushMode?: 'off' | MaskBrushMode;
+  brushRadiusNorm?: number;
+  onCommitBrushStroke?: (stroke: MaskBrushStroke) => void;
 }
 
 /** Interactive multi-image sheet canvas with 9-point freeform crop handles and page selector. */
@@ -31,11 +34,15 @@ export function PhotoEditorCanvasStage({
   workerPool,
   assetVersion,
   disabled,
+  brushMode = 'off',
+  brushRadiusNorm = 0.04,
+  onCommitBrushStroke,
 }: PhotoEditorCanvasStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const { canvasSpec, items } = editor.doc;
   const pageItems = items.filter((i) => i.pageIndex === editor.activePageIndex);
+  const brushActive = brushMode !== 'off' && Boolean(onCommitBrushStroke);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -94,23 +101,27 @@ export function PhotoEditorCanvasStage({
               aria-label={`${srcFile?.originalFilename ?? 'Photo'} ${item.widthMm}×${item.heightMm}mm`}
               title={`${srcFile?.originalFilename ?? 'Photo'} · ${item.widthMm}×${item.heightMm} mm (Page ${item.pageIndex + 1})`}
               onPointerDown={(ev) => {
-                if (disabled || !surfaceRef.current) return;
-                ev.stopPropagation();
-                editor.selectPlacement(item.id, ev.shiftKey || ev.metaKey || ev.ctrlKey);
-                startCanvasPlacementDrag({
-                  ev,
-                  surface: surfaceRef.current,
-                  item,
-                  canvasSpec,
-                  onMoveItem: editor.moveItem,
-                  onClearGuides: editor.clearGuides,
-                });
+                if (!disabled && surfaceRef.current) {
+                  dispatchCanvasItemPointerDown({
+                    ev,
+                    surface: surfaceRef.current,
+                    item,
+                    canvasSpec,
+                    isSelected,
+                    brushMode,
+                    brushRadiusNorm,
+                    onCommitBrushStroke,
+                    onSelect: editor.selectPlacement,
+                    onMoveItem: editor.moveItem,
+                    onClearGuides: editor.clearGuides,
+                  });
+                }
               }}
               onKeyDown={(e) => handlePlacementArrowKey(e.key, item, editor.moveItem)}
               style={getPlacementBoxStyle(item, canvasSpec)}
-              className={`absolute cursor-move outline-none ${isSelected ? 'ring-2 ring-[var(--color-accent)]' : 'hover:ring-1 hover:ring-[var(--color-border-strong)]'}`}
+              className={`absolute outline-none ${isSelected && brushActive ? 'cursor-crosshair' : 'cursor-move'} ${isSelected ? 'ring-2 ring-[var(--color-accent)]' : 'hover:ring-1 hover:ring-[var(--color-border-strong)]'}`}
             >
-              {editor.activeItem?.id === item.id && (
+              {editor.activeItem?.id === item.id && !brushActive && (
                 <CropOverlaySvg
                   item={item}
                   canvasSpec={canvasSpec}

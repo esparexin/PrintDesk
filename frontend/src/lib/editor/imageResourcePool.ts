@@ -1,5 +1,10 @@
 import type { OperatorOrderFileDto } from '@printdesk/contracts';
-import { computeAutoEnhanceAdjustments, computeLaplacianBlurScore } from '@printdesk/editor-core';
+import {
+  computeAutoEnhanceAdjustments,
+  computeLaplacianBlurScore,
+  type NormalizedFaceDetection,
+  type SegmentationConfidenceMask,
+} from '@printdesk/editor-core';
 import { computeWorkingImageDimensions } from '@printdesk/print-engine';
 import { fetchShopOrderFileBlob } from '../api/operatorOrders';
 
@@ -12,6 +17,8 @@ export interface LoadedEditorSourceAsset {
   previewCanvas: HTMLCanvasElement;
   blurScore: number;
   suggestedAutoEnhance: ReturnType<typeof computeAutoEnhanceAdjustments>;
+  faceDetections?: NormalizedFaceDetection[] | undefined;
+  segmentationMask?: SegmentationConfidenceMask | undefined;
 }
 
 async function decodeImageElement(objectUrl: string): Promise<HTMLImageElement> {
@@ -48,6 +55,8 @@ function drawPreviewSurface(
 export class EditorImageResourcePool {
   private readonly assets = new Map<string, LoadedEditorSourceAsset>();
   private readonly inFlight = new Map<string, Promise<LoadedEditorSourceAsset>>();
+  private readonly maskInFlight = new Map<string, Promise<SegmentationConfidenceMask>>();
+  private aiDisposer: (() => void) | null = null;
 
   get(assetId: string): LoadedEditorSourceAsset | undefined {
     return this.assets.get(assetId);
@@ -121,15 +130,59 @@ export class EditorImageResourcePool {
     return job;
   }
 
+  async detectFacesForAsset(
+    assetId: string,
+    signal?: AbortSignal,
+  ): Promise<NormalizedFaceDetection[]> {
+    const asset = this.assets.get(assetId);
+    if (!asset) throw new Error('Source image not loaded yet.');
+    if (asset.faceDetections) return asset.faceDetections;
+    const { getSharedAiRuntime } = await import('./aiRuntimeManager');
+    const rt = getSharedAiRuntime();
+    this.aiDisposer = () => rt.disposeAll();
+    const faces = await rt.detectFaces(asset.previewCanvas, signal);
+    if (this.assets.get(assetId) === asset) asset.faceDetections = faces;
+    return faces;
+  }
+
+  async ensureSegmentationMask(
+    assetId: string,
+    signal?: AbortSignal,
+  ): Promise<SegmentationConfidenceMask> {
+    const asset = this.assets.get(assetId);
+    if (!asset) throw new Error('Source image not loaded yet.');
+    if (asset.segmentationMask) return asset.segmentationMask;
+    const pending = this.maskInFlight.get(assetId);
+    if (pending) return pending;
+
+    const job = (async () => {
+      const { getSharedAiRuntime } = await import('./aiRuntimeManager');
+      const rt = getSharedAiRuntime();
+      this.aiDisposer = () => rt.disposeAll();
+      const mask = await rt.segmentPortrait(asset.previewCanvas, signal);
+      if (this.assets.get(assetId) === asset) asset.segmentationMask = mask;
+      return mask;
+    })().finally(() => {
+      this.maskInFlight.delete(assetId);
+    });
+    this.maskInFlight.set(assetId, job);
+    return job;
+  }
+
   disposeAll(): void {
+    this.aiDisposer?.();
+    this.aiDisposer = null;
     for (const asset of this.assets.values()) {
       if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
         URL.revokeObjectURL(asset.objectUrl);
       }
+      asset.faceDetections = undefined;
+      asset.segmentationMask = undefined;
       asset.previewCanvas.width = 0;
       asset.previewCanvas.height = 0;
     }
     this.assets.clear();
     this.inFlight.clear();
+    this.maskInFlight.clear();
   }
 }

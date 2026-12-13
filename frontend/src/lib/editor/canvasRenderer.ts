@@ -10,6 +10,7 @@ import { isPerspectiveIdentity } from '@printdesk/editor-core';
 import { generateCuttingGuideSegments, mmToPixelsAtDpi } from '@printdesk/print-engine';
 import { printImageBatchViaIframe, type PrintableImageSource } from '../print/nativePrintRunner';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
+import { createMattedSourceCanvas } from './backgroundMatteCanvas';
 import type { EditorImageResourcePool } from './imageResourcePool';
 import { drawPerspectiveWarpedCanvas } from './perspectiveWarp';
 
@@ -145,14 +146,30 @@ export async function renderSheetPageCanvas(input: {
     const destW = Math.max(2, item.widthMm * pxPerMm);
     const destH = Math.max(2, item.heightMm * pxPerMm);
     let hiBitmap: ImageBitmap | null = null;
+    let mattedCanvas: HTMLCanvasElement | null = null;
     try {
       if (input.highResExport && typeof createImageBitmap === 'function') {
         hiBitmap = await createImageBitmap(asset.blob);
       }
+      const rawSource = hiBitmap ?? asset.previewCanvas;
+      const rawW = hiBitmap ? hiBitmap.width : asset.previewCanvas.width;
+      const rawH = hiBitmap ? hiBitmap.height : asset.previewCanvas.height;
+      const bg = item.background;
+      if (!input.beforeMode && bg && bg.mode !== 'original') {
+        const mask = await input.pool.ensureSegmentationMask(item.assetId, input.signal);
+        mattedCanvas = createMattedSourceCanvas(
+          rawSource,
+          rawW,
+          rawH,
+          mask,
+          bg,
+          Boolean(input.highResExport),
+        );
+      }
       const rendered = await renderSinglePlacement({
-        source: hiBitmap ?? asset.previewCanvas,
-        srcW: hiBitmap ? hiBitmap.width : asset.previewCanvas.width,
-        srcH: hiBitmap ? hiBitmap.height : asset.previewCanvas.height,
+        source: mattedCanvas ?? rawSource,
+        srcW: mattedCanvas ? mattedCanvas.width : rawW,
+        srcH: mattedCanvas ? mattedCanvas.height : rawH,
         item,
         outW: destW,
         outH: destH,
@@ -163,6 +180,10 @@ export async function renderSheetPageCanvas(input: {
       ctx.drawImage(rendered, destX, destY, destW, destH);
       rendered.width = 0;
     } finally {
+      if (mattedCanvas) {
+        mattedCanvas.width = 0;
+        mattedCanvas.height = 0;
+      }
       hiBitmap?.close();
     }
   }
