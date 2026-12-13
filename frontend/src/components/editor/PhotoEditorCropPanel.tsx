@@ -100,15 +100,22 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         disabled={disabled}
         onChange={(zoom) => onUpdateTransform({ zoom })}
       />
-      <RangeField
-        label="Perspective tilt"
-        value={Math.round(perspective.tl.x * 100)}
-        displayValue={`${Math.round(perspective.tl.x * 100)}%`}
-        min={-20}
-        max={20}
-        disabled={disabled}
-        onChange={setTilt}
-      />
+      <details className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 py-1.5">
+        <summary className="cursor-pointer select-none font-medium text-[var(--color-text-secondary)]">
+          Advanced geometry
+        </summary>
+        <div className="mt-2">
+          <RangeField
+            label="Perspective tilt"
+            value={Math.round(perspective.tl.x * 100)}
+            displayValue={`${Math.round(perspective.tl.x * 100)}%`}
+            min={-20}
+            max={20}
+            disabled={disabled}
+            onChange={setTilt}
+          />
+        </div>
+      </details>
       <div className="grid grid-cols-3 gap-1.5 pt-1">
         <Button
           variant="secondary"

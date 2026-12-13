@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  isAssetReadyForAccess,
   type DownloadAuthorizationActor,
   type OperatorOrderDetailDto,
   type OrderStatus,
@@ -9,6 +8,7 @@ import {
 } from '@printdesk/contracts';
 import { getContextualStatusActions, isOrderExpired } from '../../lib/operatorOrderState';
 import * as fmt from '../../lib/orderFormatting';
+import { isEditableOrderImage } from '../../lib/print/printWorkspaceState';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
@@ -69,9 +69,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
   const expired = isOrderExpired(order.expiresAt, nowMs);
   const actions = getContextualStatusActions(order.status);
   const canPrint = Boolean(props.onOpenPrint && !expired && selectedFileIds.length > 0);
-  const cleanImages = order.files.filter(
-    (f) => isAssetReadyForAccess(f.scanStatus) && f.mimeType !== 'application/pdf',
-  );
+  const cleanImages = order.files.filter(isEditableOrderImage);
   const editableCount = cleanImages.filter((f) => selectedFileIds.includes(f.id)).length;
   const canEdit = Boolean(props.onOpenEditor && !expired && editableCount > 0);
 

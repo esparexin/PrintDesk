@@ -118,7 +118,7 @@ export function PhotoEditorWorkspace({
       >
         <Button
           variant="primary"
-          disabled={locked}
+          disabled={locked || vm.editor.doc.items.length === 0}
           onClick={() => void vm.saveAndPrint()}
           className="w-full sm:w-auto"
         >
@@ -126,7 +126,7 @@ export function PhotoEditorWorkspace({
         </Button>
         <Button
           variant="secondary"
-          disabled={locked}
+          disabled={locked || vm.editor.doc.items.length === 0}
           onClick={() => void vm.saveAndClose(false)}
           className="w-full sm:w-auto"
         >
@@ -135,7 +135,7 @@ export function PhotoEditorWorkspace({
         {vm.layoutId && (
           <Button
             variant="secondary"
-            disabled={locked}
+            disabled={locked || vm.editor.doc.items.length === 0}
             onClick={() => void vm.saveAndClose(true)}
             className="w-full sm:w-auto"
           >

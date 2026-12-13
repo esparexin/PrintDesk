@@ -16,6 +16,7 @@ export interface PrintPreviewStageProps {
   onSelectIndex: (idx: number) => void;
   onRetryLoad: () => void;
   onDecodeFailed: (fileId: string) => void;
+  onPdfLoaded?: (objectUrl: string) => void;
 }
 
 /**
@@ -29,6 +30,7 @@ export function PrintPreviewStage({
   onSelectIndex,
   onRetryLoad,
   onDecodeFailed,
+  onPdfLoaded,
 }: PrintPreviewStageProps) {
   const countLabel = entries.length > 1 ? ` · File ${activeIndex + 1} of ${entries.length}` : '';
 
@@ -85,6 +87,7 @@ export function PrintPreviewStage({
           <iframe
             ref={pdfIframeRef}
             src={activeEntry.objectUrl}
+            onLoad={() => activeEntry.objectUrl && onPdfLoaded?.(activeEntry.objectUrl)}
             title={`Print preview for ${activeEntry.file.originalFilename}`}
             className="h-[56dvh] min-h-[380px] w-full max-h-[720px] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] sm:min-h-[480px]"
           />

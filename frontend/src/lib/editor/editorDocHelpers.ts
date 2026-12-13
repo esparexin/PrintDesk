@@ -165,23 +165,31 @@ export async function executeLayoutSaveOrPrint(input: {
   doc: EditorDocumentSnapshot;
   pool: EditorImageResourcePool;
   workerPool: AdjustmentWorkerPool;
-}): Promise<{ saved: SavedLayoutDetailDto; notice: string | null; errorNotice?: boolean }> {
-  const saved = await saveEditorLayoutDocument(input);
+}): Promise<{ saved: SavedLayoutDetailDto | null; notice: string | null; errorNotice?: boolean }> {
   if (input.kind === 'saving') {
-    return {
-      saved,
-      notice: input.asNew ? `Saved new layout "${saved.name}".` : null,
-    };
+    const saved = await saveEditorLayoutDocument(input);
+    return { saved, notice: input.asNew ? `Saved new layout "${saved.name}".` : null };
   }
+  const saveResultPromise = saveEditorLayoutDocument(input).then(
+    (saved) => ({ saved, saveFailed: false }),
+    () => ({ saved: null as SavedLayoutDetailDto | null, saveFailed: true }),
+  );
   const outcome = await printComposedSheetViaNativeDialog({
-    canvasSpec: input.doc.canvasSpec,
-    items: input.doc.items,
+    ...input.doc,
     pool: input.pool,
     workerPool: input.workerPool,
   });
-  return outcome === 'invoked'
-    ? { saved, notice: 'Layout saved and print dialog opened.' }
-    : { saved, notice: 'Saved layout, but native print could not start.', errorNotice: true };
+  const { saved, saveFailed } = await saveResultPromise;
+  if (outcome === 'invoked') {
+    const msg = saveFailed
+      ? 'Print dialog opened, but layout could not be saved.'
+      : 'Layout saved and print dialog opened.';
+    return { saved, notice: msg, errorNotice: saveFailed };
+  }
+  const errMsg = saveFailed
+    ? 'Could not save layout or start native print.'
+    : 'Saved layout, but native print could not start.';
+  return { saved, notice: errMsg, errorNotice: true };
 }
 
 /** Computes passport-aligned crop/rotation/preset updates cleanly for one placement. */
