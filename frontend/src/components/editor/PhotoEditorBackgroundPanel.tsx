@@ -2,7 +2,7 @@
 
 import {
   DEFAULT_BACKGROUND_SPEC,
-  type BackgroundMode,
+  BACKGROUND_MODES,
   type BackgroundReplacementSpec,
 } from '@printdesk/contracts';
 import type { useEditorAiTools } from '../../hooks/useEditorAiTools';
@@ -37,27 +37,26 @@ export function PhotoEditorBackgroundPanel({
         <Button
           variant="primary"
           size="sm"
-          disabled={disabled || ai.aiBusy !== null}
+          disabled={disabled || ai.aiBusy}
           onClick={() => void ai.runBackgroundRemoval()}
           className="flex-1"
         >
-          {ai.aiBusy === 'segment' ? 'Removing background…' : 'Remove Background'}
+          Remove Background
         </Button>
-        {ai.aiBusy !== null && (
-          <Button variant="secondary" size="sm" onClick={ai.cancelAi}>
-            Cancel
-          </Button>
-        )}
       </div>
 
       <div className="grid grid-cols-3 gap-1.5">
-        {(['original', 'solid', 'transparent'] as BackgroundMode[]).map((mode) => (
+        {BACKGROUND_MODES.map((mode) => (
           <Button
             key={mode}
             variant={bg.mode === mode ? 'primary' : 'secondary'}
             size="sm"
-            disabled={disabled || ai.aiBusy !== null}
-            onClick={() => ai.updateBackground({ mode })}
+            disabled={disabled || ai.aiBusy}
+            onClick={() =>
+              mode === 'original'
+                ? ai.updateBackground({ mode })
+                : void ai.runBackgroundRemoval(mode)
+            }
             className="capitalize"
           >
             {mode}

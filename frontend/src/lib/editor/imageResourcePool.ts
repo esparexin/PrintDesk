@@ -7,6 +7,14 @@ import {
 } from '@printdesk/editor-core';
 import { computeWorkingImageDimensions } from '@printdesk/print-engine';
 import { fetchShopOrderFileBlob } from '../api/operatorOrders';
+import type { AiTaskOptions, AiTaskPhase } from './aiTaskState';
+
+interface MaskJob {
+  promise: Promise<SegmentationConfidenceMask>;
+  controller: AbortController;
+  listeners: Set<(phase: AiTaskPhase) => void>;
+  phase: AiTaskPhase;
+}
 
 export interface LoadedEditorSourceAsset {
   file: OperatorOrderFileDto;
@@ -55,7 +63,7 @@ function drawPreviewSurface(
 export class EditorImageResourcePool {
   private readonly assets = new Map<string, LoadedEditorSourceAsset>();
   private readonly inFlight = new Map<string, Promise<LoadedEditorSourceAsset>>();
-  private readonly maskInFlight = new Map<string, Promise<SegmentationConfidenceMask>>();
+  private readonly maskInFlight = new Map<string, MaskJob>();
   private aiDisposer: (() => void) | null = null;
 
   get(assetId: string): LoadedEditorSourceAsset | undefined {
@@ -132,44 +140,82 @@ export class EditorImageResourcePool {
 
   async detectFacesForAsset(
     assetId: string,
-    signal?: AbortSignal,
+    options: AiTaskOptions = {},
   ): Promise<NormalizedFaceDetection[]> {
     const asset = this.assets.get(assetId);
     if (!asset) throw new Error('Source image not loaded yet.');
+    options.signal?.throwIfAborted();
     if (asset.faceDetections) return asset.faceDetections;
     const { getSharedAiRuntime } = await import('./aiRuntimeManager');
     const rt = getSharedAiRuntime();
     this.aiDisposer = () => rt.disposeAll();
-    const faces = await rt.detectFaces(asset.previewCanvas, signal);
+    const faces = await rt.detectFaces(asset.previewCanvas, options);
     if (this.assets.get(assetId) === asset) asset.faceDetections = faces;
     return faces;
   }
 
   async ensureSegmentationMask(
     assetId: string,
-    signal?: AbortSignal,
+    { signal, onPhase }: AiTaskOptions = {},
   ): Promise<SegmentationConfidenceMask> {
+    signal?.throwIfAborted();
     const asset = this.assets.get(assetId);
     if (!asset) throw new Error('Source image not loaded yet.');
     if (asset.segmentationMask) return asset.segmentationMask;
     const pending = this.maskInFlight.get(assetId);
-    if (pending) return pending;
-
-    const job = (async () => {
-      const { getSharedAiRuntime } = await import('./aiRuntimeManager');
-      const rt = getSharedAiRuntime();
-      this.aiDisposer = () => rt.disposeAll();
-      const mask = await rt.segmentPortrait(asset.previewCanvas, signal);
-      if (this.assets.get(assetId) === asset) asset.segmentationMask = mask;
-      return mask;
-    })().finally(() => {
-      this.maskInFlight.delete(assetId);
+    const job = pending && !pending.controller.signal.aborted ? pending : this.startMaskJob(asset);
+    return new Promise((resolve, reject) => {
+      const listener = (phase: AiTaskPhase) => onPhase?.(phase);
+      const stopListening = () => {
+        signal?.removeEventListener('abort', onAbort);
+        job.listeners.delete(listener);
+      };
+      const onAbort = () => {
+        stopListening();
+        if (!job.listeners.size) job.controller.abort();
+        reject(signal?.reason);
+      };
+      job.listeners.add(listener);
+      signal?.addEventListener('abort', onAbort, { once: true });
+      listener(job.phase);
+      void job.promise.then(resolve, reject).finally(stopListening);
     });
+  }
+
+  private startMaskJob(asset: LoadedEditorSourceAsset): MaskJob {
+    const { assetId } = asset.file;
+    const controller = new AbortController();
+    const job: MaskJob = {
+      controller,
+      listeners: new Set(),
+      phase: 'loading',
+      promise: import('./aiRuntimeManager')
+        .then(({ getSharedAiRuntime }) => {
+          controller.signal.throwIfAborted();
+          const rt = getSharedAiRuntime();
+          this.aiDisposer = () => rt.disposeAll();
+          return rt.segmentPortrait(asset.previewCanvas, {
+            signal: controller.signal,
+            onPhase: (phase) => {
+              job.phase = phase;
+              job.listeners.forEach((notify) => notify(phase));
+            },
+          });
+        })
+        .then((mask) => {
+          if (this.assets.get(assetId) === asset) asset.segmentationMask = mask;
+          return mask;
+        })
+        .finally(() => {
+          if (this.maskInFlight.get(assetId) === job) this.maskInFlight.delete(assetId);
+        }),
+    };
     this.maskInFlight.set(assetId, job);
     return job;
   }
 
   disposeAll(): void {
+    this.maskInFlight.forEach(({ controller }) => controller.abort());
     this.aiDisposer?.();
     this.aiDisposer = null;
     for (const asset of this.assets.values()) {

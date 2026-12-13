@@ -1,13 +1,11 @@
+import type { AiTaskKind } from './aiTaskState';
 import type { NormalizedFaceDetection } from '@printdesk/editor-core';
 import { installWorkerSameOriginGuard } from './workerFetchGuard';
 import { createMediaPipeSession, type LoadedMediaPipeSession } from './mediapipeTasks';
 
 installWorkerSameOriginGuard();
 
-export type AiWorkerRequest =
-  | { id: number; kind: 'detect_face'; bitmap: ImageBitmap }
-  | { id: number; kind: 'segment_portrait'; bitmap: ImageBitmap }
-  | { id: number; kind: 'dispose' };
+type AiWorkerRequest = { id: number; kind: AiTaskKind; bitmap: ImageBitmap };
 
 export type AiWorkerResponse =
   | { id: number; ok: true; kind: 'detect_face'; faces: NormalizedFaceDetection[] }
@@ -19,7 +17,9 @@ export type AiWorkerResponse =
       height: number;
       maskBuffer: ArrayBuffer;
     }
-  | { id: number; ok: false; message: string };
+  | { id: number; ok: false };
+
+export type AiWorkerEvent = AiWorkerResponse | { id: number; phase: 'processing' };
 
 let sessionPromise: Promise<LoadedMediaPipeSession> | null = null;
 
@@ -31,16 +31,6 @@ async function getSession() {
 self.addEventListener('message', async (ev: MessageEvent<AiWorkerRequest>) => {
   const msg = ev.data;
   if (!msg || typeof msg !== 'object') return;
-  if (msg.kind === 'dispose') {
-    try {
-      const s = await sessionPromise?.catch(() => null);
-      s?.close();
-    } finally {
-      sessionPromise = null;
-      self.close();
-    }
-    return;
-  }
 
   try {
     if (
@@ -53,6 +43,8 @@ self.addEventListener('message', async (ev: MessageEvent<AiWorkerRequest>) => {
       throw new Error('Invalid image frame for local AI processing.');
     }
     const session = await getSession();
+    await session.prepare(msg.kind);
+    self.postMessage({ id: msg.id, phase: 'processing' } satisfies AiWorkerEvent);
     if (msg.kind === 'detect_face') {
       const faces = await session.detectFaces(msg.bitmap, msg.bitmap.width, msg.bitmap.height);
       const reply: AiWorkerResponse = { id: msg.id, ok: true, kind: 'detect_face', faces };
@@ -72,13 +64,8 @@ self.addEventListener('message', async (ev: MessageEvent<AiWorkerRequest>) => {
     } else {
       throw new Error('Unsupported AI task kind.');
     }
-  } catch (err) {
-    const reply: AiWorkerResponse = {
-      id: msg.id,
-      ok: false,
-      message: err instanceof Error ? err.message : 'Local AI processing failed.',
-    };
-    self.postMessage(reply);
+  } catch {
+    self.postMessage({ id: msg.id, ok: false } satisfies AiWorkerResponse);
   } finally {
     msg.bitmap?.close();
   }

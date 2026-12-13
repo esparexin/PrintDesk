@@ -1,8 +1,12 @@
 import type { NormalizedFaceDetection, SegmentationConfidenceMask } from '@printdesk/editor-core';
-import type { AiWorkerResponse } from './aiVisionWorker';
+import type { AiWorkerEvent, AiWorkerResponse } from './aiVisionWorker';
+import { AiTaskError, type AiTaskKind, type AiTaskOptions, type AiTaskPhase } from './aiTaskState';
 
 const MAX_AI_EDGE_PX = 512;
-const AI_TASK_TIMEOUT_MS = 25_000;
+const AI_PHASE_TIMEOUT_MS: Record<AiTaskPhase, number> = {
+  loading: 90_000,
+  processing: 25_000,
+};
 
 function drawBoundedAiCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
   if (
@@ -44,104 +48,95 @@ class SharedAiRuntimeManager {
   }
 
   private terminateWorker(): void {
-    const pendingReject = this.abortPending;
-    this.abortPending = null;
-    if (this.worker) {
-      try {
-        this.worker.postMessage({ id: 0, kind: 'dispose' });
-      } catch {
-        // Ignore postMessage failure on closing worker
-      }
-      this.worker.terminate();
-      this.worker = null;
-    }
-    pendingReject?.(new DOMException('Aborted', 'AbortError'));
+    this.worker?.terminate();
+    this.worker = null;
   }
 
   private async runInWorker(
-    kind: 'detect_face' | 'segment_portrait',
+    kind: AiTaskKind,
     scaledCanvas: HTMLCanvasElement,
-    signal?: AbortSignal,
+    { signal, onPhase }: AiTaskOptions,
   ): Promise<AiWorkerResponse> {
     if (typeof Worker === 'undefined' || typeof createImageBitmap !== 'function') {
-      throw new Error('Local AI processing requires Web Worker support.');
+      throw new AiTaskError('unsupported');
     }
     const bitmap = await createImageBitmap(scaledCanvas);
-    if (signal?.aborted) {
+    const id = ++this.reqSeq;
+    try {
+      signal?.throwIfAborted();
+      this.worker ??= new Worker(new URL('./aiVisionWorker.ts', import.meta.url));
+    } catch (err) {
       bitmap.close();
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    if (!this.worker) {
-      this.worker = new Worker(new URL('./aiVisionWorker.ts', import.meta.url));
+      if (signal?.aborted) throw err;
+      throw new AiTaskError('worker-failed');
     }
     const worker = this.worker;
-    const id = ++this.reqSeq;
 
     return new Promise<AiWorkerResponse>((resolve, reject) => {
-      let settled = false;
+      let phase: AiTaskPhase = 'loading';
+      let timer: ReturnType<typeof setTimeout>;
       const cleanup = () => {
-        globalThis.clearTimeout(timer);
+        clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
         worker.removeEventListener('message', onMessage);
         worker.removeEventListener('error', onError);
         this.abortPending = null;
       };
-      const settleReject = (err: Error) => {
-        if (settled) return;
-        settled = true;
+      const fail = (err: Error) => {
         cleanup();
+        this.terminateWorker();
         reject(err);
       };
-      const timer = globalThis.setTimeout(() => {
-        this.abortPending = null;
-        this.terminateWorker();
-        settleReject(new Error('Local AI analysis timed out.'));
-      }, AI_TASK_TIMEOUT_MS);
+      const beginPhase = (next: AiTaskPhase) => {
+        clearTimeout(timer);
+        phase = next;
+        onPhase?.(phase);
+        timer = setTimeout(
+          () => fail(new AiTaskError(phase === 'loading' ? 'load-timeout' : 'processing-timeout')),
+          AI_PHASE_TIMEOUT_MS[phase],
+        );
+      };
+      const onAbort = () => fail(new DOMException('Aborted', 'AbortError'));
+      const onError = () => fail(new AiTaskError('worker-failed'));
+      const onMessage = ({ data }: MessageEvent<AiWorkerEvent>) => {
+        if (data.id !== id) return;
+        if ('phase' in data) {
+          beginPhase(data.phase);
+        } else if (!data.ok) {
+          fail(new AiTaskError(phase === 'loading' ? 'load-failed' : 'processing-failed'));
+        } else {
+          cleanup();
+          resolve(data);
+        }
+      };
 
-      const onAbort = () => {
-        this.abortPending = null;
-        this.terminateWorker();
-        settleReject(new DOMException('Aborted', 'AbortError'));
-      };
-      const onMessage = (ev: MessageEvent<AiWorkerResponse>) => {
-        if (ev.data.id !== id || settled) return;
-        settled = true;
-        cleanup();
-        resolve(ev.data);
-      };
-      const onError = (err: ErrorEvent) => {
-        this.abortPending = null;
-        this.terminateWorker();
-        settleReject(new Error(err.message || 'WORKER_RUNTIME_ERROR'));
-      };
-
-      this.abortPending = (err) => settleReject(err);
+      this.abortPending = fail;
       signal?.addEventListener('abort', onAbort, { once: true });
       worker.addEventListener('message', onMessage);
       worker.addEventListener('error', onError);
+      beginPhase('loading');
       try {
         worker.postMessage({ id, kind, bitmap }, [bitmap]);
-      } catch (err) {
+      } catch {
         bitmap.close();
-        settleReject(err instanceof Error ? err : new Error('Failed to send image to AI worker.'));
+        onError();
       }
     });
   }
 
   private async runTask<T>(
     sourceCanvas: HTMLCanvasElement,
-    kind: 'detect_face' | 'segment_portrait',
+    kind: AiTaskKind,
     fromWorker: (res: Extract<AiWorkerResponse, { ok: true }>) => T | null,
-    signal?: AbortSignal,
+    options: AiTaskOptions,
   ): Promise<T> {
     return this.runSerialized(async () => {
-      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      options.signal?.throwIfAborted();
       const scaled = drawBoundedAiCanvas(sourceCanvas);
       try {
-        const res = await this.runInWorker(kind, scaled, signal);
-        if (!res.ok) throw new Error(res.message);
-        const out = fromWorker(res);
-        if (out === null) throw new Error('Invalid local AI worker response.');
+        const res = await this.runInWorker(kind, scaled, options);
+        const out = res.ok ? fromWorker(res) : null;
+        if (out === null) throw new AiTaskError('processing-failed');
         return out;
       } finally {
         scaled.width = 0;
@@ -152,19 +147,19 @@ class SharedAiRuntimeManager {
 
   detectFaces(
     sourceCanvas: HTMLCanvasElement,
-    signal?: AbortSignal,
+    options: AiTaskOptions = {},
   ): Promise<NormalizedFaceDetection[]> {
     return this.runTask(
       sourceCanvas,
       'detect_face',
       (res) => (res.kind === 'detect_face' ? res.faces : null),
-      signal,
+      options,
     );
   }
 
   segmentPortrait(
     sourceCanvas: HTMLCanvasElement,
-    signal?: AbortSignal,
+    options: AiTaskOptions = {},
   ): Promise<SegmentationConfidenceMask> {
     return this.runTask(
       sourceCanvas,
@@ -173,12 +168,13 @@ class SharedAiRuntimeManager {
         res.kind === 'segment_portrait'
           ? { width: res.width, height: res.height, data: new Float32Array(res.maskBuffer) }
           : null,
-      signal,
+      options,
     );
   }
 
   disposeAll(): void {
-    this.terminateWorker();
+    if (this.abortPending) this.abortPending(new DOMException('Aborted', 'AbortError'));
+    else this.terminateWorker();
   }
 }
 
