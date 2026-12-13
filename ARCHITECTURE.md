@@ -2,7 +2,7 @@
 
 ## 1. Repository Structure (Implemented vs Planned)
 
-### Implemented (Phase 01–03)
+### Implemented (Phase 01–09)
 
 - `packages/contracts` (`@printdesk/contracts`): Browser-safe authoritative owner for shared API route paths (`AUTH_ROUTES`, `SHOP_ROUTES`, `ORDER_ROUTES`, `LAYOUT_ROUTES`, `HEALTH_ROUTES`), HTTP methods, request/response DTOs, Zod schemas (`auth.ts`, `shop.ts`, `orders.ts`, `layoutGeometry.ts`, `layouts.ts`, `printing.ts`, `api.ts`), inferred TypeScript types, error codes, role/status enums, pagination contracts, OTP/session/upload/print eligibility/editor resource limit policies (`20` files, `50 MB` file, `150 MB` order, `1/6/24/48/72h` presets, `16 MP` working buffer, `1280 px` preview edge, `25` undo steps, `2` max workers), slug/order-number (`PD-1001`) rules, and format/expiry constants.
 - `packages/editor-core` (`@printdesk/editor-core`): Pure browser-safe non-destructive photo editing engine — 9-point freeform crop geometry with center move and optional lock (`crop.ts`), passport face alignment math (`passportAlign.ts`), pixel tone/color adjustments, Auto Enhance, Laplacian blur detection (`adjustments.ts`), bilinear segmentation matte/feather/manual brush compositing (`backgroundMatte.ts`), bounded 25-step undo/redo history, multi-selection, and duplicate/copy/paste placement helpers (`history.ts`). Zero external runtime dependencies.
@@ -22,9 +22,14 @@
 - `worker` (`@printdesk/worker`): Background worker runtime lifecycle sharing `@printdesk/server-core` for env validation, logging, S3 malware scan promotion, verified expiry cleanup (including order-scoped `SavedLayout` purge), and MongoDB Atlas connection/disconnection.
 - `scripts/` & `.github/`: Automated governance (`check-line-budget.sh`, `check-ssot.mjs`, `check-hygiene.mjs`), DangerJS (`dangerfile.ts`), and CI workflow (`.github/workflows/ci.yml`).
 
-### Planned (Future Phases — Not Yet Implemented)
+### Planned (Phase 10 Roadmap — Subject to Pending Owner Configuration)
 
-- Optional local browser AI features (`PR 09.3`: local MediaPipe face detection, passport alignment assistance, background removal & replacement after model weight/licensing evaluation). Live customer upload activation remains gated behind `CUSTOMER_UPLOADS_ENABLED=false` until production AWS GuardDuty/MongoDB/MSG91 configuration completes.
+- **PR 10.1 (`fix/ai-runtime-and-passport-accuracy`)**: Strict `URL.origin` worker fetch guard without global browser `fetch` overrides, removal of main-thread AI fallback on worker failure/timeout/cancellation, exact trigonometric passport rotation cover zoom, and blank-edge export prevention.
+- **PR 10.2**: Account profile editing, dual-OTP secure email change, and multi-device session listing/revocation.
+- **PR 10.3**: Explicit 24-hour staff email invitations & acceptance (`OWNER`/`OPERATOR`), shop lifecycle enhancements, and owner-visible activity timelines (`AuditLog` / `OrderEvent`).
+- **PR 10.4**: Dedicated secure `SUPER_ADMIN` boundary, per-owner subscription & 30-day free-trial models, configurable entitlement enforcement blocking new customer orders on expired subscriptions while allowing existing authorized orders to complete.
+- **PR 10.5**: One centralized billing, minor-unit payment transaction, invoice/receipt, and idempotent activation core shared by mandatory Razorpay online checkout (server-verified orders/webhooks, on-demand Checkout script loading only) and manual offline Super Admin payment verification.
+- **PR 10.6**: Owner-approved `/contact`, `/privacy`, `/terms`, horizontal rate-limit/SSE hardening, live MongoDB/MSG91/Razorpay/GuardDuty/printer verification, and controlled `CUSTOMER_UPLOADS_ENABLED=true` rollout. Pending decisions: plan prices, entitlement quotas, GST/tax, refund policies, and recurring mandates.
 
 ## 2. Dependency Boundaries
 

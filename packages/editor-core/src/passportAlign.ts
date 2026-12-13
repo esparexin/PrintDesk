@@ -21,8 +21,46 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function assertPositiveFinite(value: number, label: string): void {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error(`${label} must be a positive finite number.`);
+  }
+}
+
+/**
+ * Computes the exact trigonometric minimum uniform zoom ensuring a rotated rectangle
+ * fills its target bounding box from corner to corner without blank corner triangles.
+ */
+export function computeMinimumRotationCoverZoom(
+  rotationDeg: number,
+  width: number,
+  height: number,
+): number {
+  if (typeof rotationDeg !== 'number' || !Number.isFinite(rotationDeg)) {
+    throw new Error('rotationDeg must be a finite number.');
+  }
+  assertPositiveFinite(width, 'width');
+  assertPositiveFinite(height, 'height');
+  const normDeg = Math.abs(((rotationDeg % 360) + 360) % 360);
+  const acuteDeg = Math.min(normDeg, 360 - normDeg);
+  const foldedDeg = acuteDeg > 90 ? Math.abs(180 - acuteDeg) : acuteDeg;
+  if (foldedDeg < 1e-6) return 1;
+  const rad = (foldedDeg * Math.PI) / 180;
+  const aspect = Math.max(width / height, height / width);
+  const raw = Math.cos(rad) + aspect * Math.sin(rad) + 0.004;
+  return clamp(Math.ceil(raw * 1000) / 1000, 1, 8);
+}
+
 function computeEyeStraightenDeg(face: NormalizedFaceDetection, imageRatio: number): number {
   if (!face.leftEye || !face.rightEye) return 0;
+  if (
+    !Number.isFinite(face.leftEye.x) ||
+    !Number.isFinite(face.leftEye.y) ||
+    !Number.isFinite(face.rightEye.x) ||
+    !Number.isFinite(face.rightEye.y)
+  ) {
+    return 0;
+  }
   // Sort horizontally so dx is always positive regardless of anatomical vs viewer-space ordering.
   const [viewerLeft, viewerRight] =
     face.leftEye.x <= face.rightEye.x
@@ -38,7 +76,7 @@ function computeEyeStraightenDeg(face: NormalizedFaceDetection, imageRatio: numb
 
 /**
  * Computes an ICAO/passport crop suggestion and gentle head-leveling angle around the primary face.
- * Always preserves physical output aspect ratio and never scales facial proportions non-uniformly.
+ * Validates inputs, preserves physical output aspect ratio, and guarantees corner-to-corner bleed.
  */
 export function computePassportFaceAlignment(input: {
   faces: readonly NormalizedFaceDetection[];
@@ -48,12 +86,32 @@ export function computePassportFaceAlignment(input: {
   targetHeightMm: number;
   presetId: string;
 }): PassportAlignmentSuggestion | null {
-  if (input.faces.length === 0) return null;
-  const primary = [...input.faces].sort((a, b) => b.width * b.height - a.width * a.height)[0]!;
-  const safeImgW = Math.max(1, input.imageWidth);
-  const safeImgH = Math.max(1, input.imageHeight);
-  const imageRatio = safeImgW / safeImgH;
-  const physicalRatio = Math.max(0.1, input.targetWidthMm) / Math.max(0.1, input.targetHeightMm);
+  if (!input || !Array.isArray(input.faces)) {
+    throw new Error('faces array is required for passport alignment.');
+  }
+  assertPositiveFinite(input.imageWidth, 'imageWidth');
+  assertPositiveFinite(input.imageHeight, 'imageHeight');
+  assertPositiveFinite(input.targetWidthMm, 'targetWidthMm');
+  assertPositiveFinite(input.targetHeightMm, 'targetHeightMm');
+  if (typeof input.presetId !== 'string' || input.presetId.trim().length === 0) {
+    throw new Error('presetId is required for passport alignment.');
+  }
+
+  const validFaces = input.faces.filter(
+    (f) =>
+      f &&
+      Number.isFinite(f.x) &&
+      Number.isFinite(f.y) &&
+      Number.isFinite(f.width) &&
+      Number.isFinite(f.height) &&
+      f.width > 0 &&
+      f.height > 0,
+  );
+  if (validFaces.length === 0) return null;
+
+  const primary = [...validFaces].sort((a, b) => b.width * b.height - a.width * a.height)[0]!;
+  const imageRatio = input.imageWidth / input.imageHeight;
+  const physicalRatio = input.targetWidthMm / input.targetHeightMm;
   const normRatio = physicalRatio / imageRatio;
 
   // Head + shoulder framing: face height occupies ~44%–52% of crop height with crown headroom above.
@@ -62,27 +120,32 @@ export function computePassportFaceAlignment(input: {
   let cropH = desiredCropH;
   if (cropW > 1) {
     cropW = 1;
-    cropH = clamp(cropW / normRatio, 0.05, 1);
+    cropH = clamp(cropW / normRatio, 0.02, 1);
+    cropW = clamp(cropH * normRatio, 0.02, 1);
   }
   if (cropH > 1) {
     cropH = 1;
-    cropW = clamp(cropH * normRatio, 0.05, 1);
+    cropW = clamp(cropH * normRatio, 0.02, 1);
+    cropH = clamp(cropW / normRatio, 0.02, 1);
   }
 
   const faceCenterX = primary.x + primary.width / 2;
   const eyeCenterY =
-    primary.leftEye && primary.rightEye
+    primary.leftEye &&
+    primary.rightEye &&
+    Number.isFinite(primary.leftEye.y) &&
+    Number.isFinite(primary.rightEye.y)
       ? (primary.leftEye.y + primary.rightEye.y) / 2
       : primary.y + primary.height * 0.38;
 
   const rawX = faceCenterX - cropW / 2;
   const rawY = eyeCenterY - cropH * 0.42;
-  const x = Number(clamp(rawX, 0, Math.max(0, 1 - cropW)).toFixed(6));
-  const y = Number(clamp(rawY, 0, Math.max(0, 1 - cropH)).toFixed(6));
+  const x = Number(clamp(rawX, 0, Math.min(0.98, Math.max(0, 1 - cropW))).toFixed(6));
+  const y = Number(clamp(rawY, 0, Math.min(0.98, Math.max(0, 1 - cropH))).toFixed(6));
 
   const notes: string[] = [];
-  if (input.faces.length > 1) {
-    notes.push(`${input.faces.length} faces found; aligned to the primary face.`);
+  if (validFaces.length > 1) {
+    notes.push(`${validFaces.length} faces found; aligned to the primary face.`);
   }
   if (rawY < 0) {
     notes.push('Limited headroom above hair; review top crop edge.');
@@ -92,9 +155,11 @@ export function computePassportFaceAlignment(input: {
   }
 
   const rotationDeg = computeEyeStraightenDeg(primary, imageRatio);
-  const rad = (Math.abs(rotationDeg) * Math.PI) / 180;
-  const recommendedZoom =
-    rotationDeg === 0 ? 1 : Number(clamp(1 + Math.sin(rad) * 1.25, 1, 1.35).toFixed(2));
+  const recommendedZoom = computeMinimumRotationCoverZoom(
+    rotationDeg,
+    input.targetWidthMm,
+    input.targetHeightMm,
+  );
 
   return {
     crop: {
@@ -104,7 +169,7 @@ export function computePassportFaceAlignment(input: {
       height: Number(cropH.toFixed(6)),
       aspectLocked: true,
       targetAspectRatio: physicalRatio,
-      presetId: input.presetId,
+      presetId: input.presetId.trim(),
     },
     rotationDeg,
     recommendedZoom,

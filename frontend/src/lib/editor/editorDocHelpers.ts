@@ -17,7 +17,7 @@ import {
 import { clampPlacementToSheet, DEFAULT_SHEET_CANVAS_SPEC } from '@printdesk/print-engine';
 import { createOrderSavedLayout, updateOrderSavedLayout } from '../api/savedLayouts';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
-import { printComposedSheetViaNativeDialog } from './canvasRenderer';
+import { printComposedSheetViaNativeDialog } from './sheetPrintExport';
 import type { EditorImageResourcePool } from './imageResourcePool';
 
 export async function saveEditorLayoutDocument(input: {
@@ -220,6 +220,8 @@ export function resolvePassportAlignedPlacement(input: {
             crop: suggestion.crop,
             rotationDeg: suggestion.rotationDeg,
             zoom: Math.max(item.transform.zoom, suggestion.recommendedZoom),
+            panX: 0,
+            panY: 0,
           }),
         },
         input.canvasSpec,
