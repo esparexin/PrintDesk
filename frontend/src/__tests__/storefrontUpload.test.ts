@@ -121,8 +121,8 @@ describe('Phase 06E customer upload validation, real byte progress, and recovery
   });
 
   it('recovers partial failures, handles intentional cancellation, and resets expired grants', async () => {
-    const file1 = new File(['one'], 'page-1.pdf', { type: 'application/pdf' });
-    const file2 = new File(['two'], 'page-2.png', { type: 'image/png' });
+    const file1 = new File(['%PDF-1.4\n'], 'page-1.pdf', { type: 'application/pdf' });
+    const file2 = new File([Buffer.from('89504e470d0a1a0a', 'hex')], 'page-2.png');
     let items: UploadQueueItem[] = createUploadQueueItems([
       { file: file1, mimeType: 'application/pdf' },
       { file: file2, mimeType: 'image/png' },

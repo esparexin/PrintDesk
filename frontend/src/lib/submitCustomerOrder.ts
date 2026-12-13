@@ -11,7 +11,9 @@ import {
   buildCustomerOrderFingerprint,
   createClientRequestKey,
   isReusableUploadSession,
+  shouldResetUploadSession,
   toManifestFiles,
+  validateQueueItemsMagicHeaders,
   type ActiveUploadSession,
   type UploadQueueItem,
 } from './uploadQueueState';
@@ -50,16 +52,8 @@ export type SubmitCustomerOrderResult =
   | { outcome: 'aborted' }
   | { outcome: 'error'; message: string; failureKind: UploadFailureKind };
 
-function isOfflineNow(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
 function offlineErrorResult(): SubmitCustomerOrderResult {
-  const err = new ApiClientError(
-    0,
-    'OFFLINE',
-    'You are offline. Check your internet connection and try again.',
-  );
+  const err = new ApiClientError(0, 'OFFLINE', 'You are offline.');
   return {
     outcome: 'error',
     failureKind: 'offline',
@@ -74,14 +68,17 @@ export async function executeCustomerOrderSubmission(
   params: SubmitCustomerOrderParams,
 ): Promise<SubmitCustomerOrderResult> {
   const downloadAuthorized = params.downloadAuthorized ?? false;
-  params.onPhaseChange('validating');
-  const validation = validateCustomerOrderForm({
-    customerName: params.customerName,
-    printInstructions: params.printInstructions,
+  const formInput = {
+    customerName: params.customerName.trim(),
+    printInstructions: params.printInstructions.trim(),
     expiryHours: params.expiryHours,
     downloadAuthorized,
-    idempotencyKey: 'validation_placeholder_key',
     files: toManifestFiles(params.items),
+  };
+  params.onPhaseChange('validating');
+  const validation = validateCustomerOrderForm({
+    ...formInput,
+    idempotencyKey: 'validation_placeholder_key',
   });
   if (!validation.success) {
     return {
@@ -91,21 +88,24 @@ export async function executeCustomerOrderSubmission(
       firstErrorField: Object.keys(validation.fieldErrors)[0] ?? 'customerName',
     };
   }
-  if (isOfflineNow()) return offlineErrorResult();
+  const headerError = await validateQueueItemsMagicHeaders(params.items);
+  if (headerError) {
+    return {
+      outcome: 'validation_error',
+      fieldErrors: { files: headerError },
+      message: headerError,
+      firstErrorField: 'files',
+    };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return offlineErrorResult();
 
   const uploadFn = params.transport ?? uploadFileToPresignedUrl;
-  const fingerprint = buildCustomerOrderFingerprint({
-    shopSlug: params.shopSlug,
-    customerName: params.customerName,
-    printInstructions: params.printInstructions,
-    expiryHours: params.expiryHours,
-    downloadAuthorized,
-    items: params.items,
-  });
+  const fingerprint = buildCustomerOrderFingerprint({ ...params, downloadAuthorized });
 
   let session = isReusableUploadSession(params.activeSession, fingerprint)
     ? params.activeSession
     : null;
+  let commitStarted = false;
 
   try {
     if (!session) {
@@ -113,25 +113,16 @@ export async function executeCustomerOrderSubmission(
       const initIdempotencyKey = createClientRequestKey('init');
       const initRes = await initCustomerUploadSession(
         params.shopSlug,
-        {
-          customerName: params.customerName.trim(),
-          printInstructions: params.printInstructions.trim(),
-          expiryHours: params.expiryHours,
-          downloadAuthorized,
-          idempotencyKey: initIdempotencyKey,
-          files: toManifestFiles(params.items),
-        },
+        { ...formInput, idempotencyKey: initIdempotencyKey },
         { signal: params.signal },
       );
-      const grantsByClientId: ActiveUploadSession['grantsByClientId'] = {};
-      for (const grant of initRes.grants) grantsByClientId[grant.clientFileId] = grant;
       session = {
         uploadSessionId: initRes.uploadSessionId,
         expiresAtMs: Date.parse(initRes.expiresAt),
         manifestFingerprint: fingerprint,
         initIdempotencyKey,
         commitIdempotencyKey: createClientRequestKey('ord'),
-        grantsByClientId,
+        grantsByClientId: Object.fromEntries(initRes.grants.map((g) => [g.clientFileId, g])),
       };
       params.onSessionReady(session);
     }
@@ -144,28 +135,34 @@ export async function executeCustomerOrderSubmission(
       let lastFailureMessage: string | null = null;
       let grantExpired = false;
 
+      const setIdleOrFailed = (
+        id: string,
+        status: 'ready' | 'uploading' | 'failed',
+        msg: string | null,
+      ) =>
+        params.onFileUpdate(id, {
+          status,
+          uploadedBytes: 0,
+          progressPercent: 0,
+          errorMessage: msg,
+        });
+
       for (const item of pendingItems) {
         if (params.signal.aborted) return { outcome: 'aborted' };
         const grant = session.grantsByClientId[item.clientFileId];
         if (!grant) {
           failedCount += 1;
           grantExpired = true;
-          params.onFileUpdate(item.clientFileId, {
-            status: 'failed',
-            uploadedBytes: 0,
-            progressPercent: 0,
-            errorMessage: 'Upload authorization expired. Retry to request a fresh link.',
-          });
+          setIdleOrFailed(
+            item.clientFileId,
+            'failed',
+            'Upload authorization expired. Retry to request a fresh link.',
+          );
           continue;
         }
 
         let lastPercentSent: number | null | undefined = 0;
-        params.onFileUpdate(item.clientFileId, {
-          status: 'uploading',
-          uploadedBytes: 0,
-          progressPercent: 0,
-          errorMessage: null,
-        });
+        setIdleOrFailed(item.clientFileId, 'uploading', null);
 
         try {
           await uploadFn({
@@ -187,12 +184,7 @@ export async function executeCustomerOrderSubmission(
           });
         } catch (err) {
           if (isRequestAbortedError(err) || params.signal.aborted) {
-            params.onFileUpdate(item.clientFileId, {
-              status: 'ready',
-              uploadedBytes: 0,
-              progressPercent: 0,
-              errorMessage: null,
-            });
+            setIdleOrFailed(item.clientFileId, 'ready', null);
             return { outcome: 'aborted' };
           }
           failedCount += 1;
@@ -200,12 +192,7 @@ export async function executeCustomerOrderSubmission(
           if (lastFailureKind === 'expired') grantExpired = true;
           const msg = formatFailureMessage(err, 'Upload failed. Please retry.');
           lastFailureMessage = msg;
-          params.onFileUpdate(item.clientFileId, {
-            status: 'failed',
-            uploadedBytes: 0,
-            progressPercent: 0,
-            errorMessage: msg,
-          });
+          setIdleOrFailed(item.clientFileId, 'failed', msg);
         }
       }
 
@@ -228,6 +215,7 @@ export async function executeCustomerOrderSubmission(
       }
     }
 
+    commitStarted = true;
     params.onPhaseChange('creating_order');
     const order = await createCustomerOrder(
       params.shopSlug,
@@ -238,7 +226,15 @@ export async function executeCustomerOrderSubmission(
   } catch (err) {
     if (isRequestAbortedError(err) || params.signal.aborted) return { outcome: 'aborted' };
     const failureKind = classifyUploadFailure(err);
-    if (failureKind === 'expired') params.onSessionExpired?.();
+    if (
+      shouldResetUploadSession(
+        err instanceof ApiClientError ? err.statusCode : null,
+        failureKind,
+        commitStarted,
+      )
+    ) {
+      params.onSessionExpired?.();
+    }
     const message = formatFailureMessage(
       err,
       'Unable to send print request right now. Please try again.',

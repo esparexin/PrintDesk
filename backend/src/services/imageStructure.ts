@@ -11,6 +11,7 @@ export interface FileStructureValidationInput {
 export interface FileStructureValidationResult {
   valid: boolean;
   reason?: string;
+  resolvedExtension?: TargetV1FileExtension;
 }
 
 const PNG_IEND = [0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82] as const;
