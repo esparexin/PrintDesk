@@ -78,7 +78,7 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
   };
 
   const runAction = async (kind: 'saving' | 'printing', asNew: boolean) => {
-    if (busyAction || orderExpired || editorDoc.items.length === 0) return;
+    if (busyAction || orderExpired || editor.cropDraft || editorDoc.items.length === 0) return;
     setBusyAction(kind);
     setStatusNotice(null);
     try {
@@ -124,7 +124,8 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     layoutId,
     layoutName,
     hasUnsavedChanges:
-      baseline !== null && (baseline.doc !== editorDoc || baseline.name !== layoutName),
+      Boolean(editor.cropDraft) ||
+      (baseline !== null && (baseline.doc !== editorDoc || baseline.name !== layoutName)),
     setLayoutName,
     statusNotice,
     setNotice,

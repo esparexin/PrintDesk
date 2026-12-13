@@ -70,3 +70,64 @@ describe('@printdesk/print-engine sheet layout and dimensions', () => {
     expect(generateCuttingGuideSegments(filled.items, 0)).toHaveLength(30 * 8);
   });
 });
+
+describe('arrangement with occupied pages', () => {
+  it('keeps unselected photos and existing pages while placing mixed physical sizes without overlap', () => {
+    const first = { ...PASSPORT_TEMPLATE, id: 'tall', widthMm: 45, heightMm: 80 };
+    const second = { ...PASSPORT_TEMPLATE, id: 'wide', widthMm: 80, heightMm: 35, xMm: 60 };
+    const fixed = { ...PASSPORT_TEMPLATE, id: 'fixed', xMm: 100, yMm: 125 };
+    const other = { ...PASSPORT_TEMPLATE, id: 'existing-page', pageIndex: 1 };
+    let ids = 0;
+    const result = autoArrangeItemsOnSheet(
+      [first, second, fixed, other],
+      { ...A4_CANVAS, pageCount: 3 },
+      { kind: 'count', copiesPerTemplate: 8 },
+      () => `copy-${++ids}`,
+      0,
+      [first.id, second.id],
+    );
+    expect(result.pageCount).toBeGreaterThanOrEqual(3);
+    expect(result.items).toHaveLength(18);
+    expect(result.items.find((item) => item.id === fixed.id)).toEqual(fixed);
+    expect(result.items.filter((item) => item.pageIndex === 1)).toEqual([other]);
+    expect(result.items.filter((item) => item.widthMm === 45 && item.heightMm === 80)).toHaveLength(
+      8,
+    );
+    expect(result.items.filter((item) => item.widthMm === 80 && item.heightMm === 35)).toHaveLength(
+      8,
+    );
+    for (const [index, photo] of result.items.entries()) {
+      for (const later of result.items
+        .slice(index + 1)
+        .filter((item) => item.pageIndex === photo.pageIndex)) {
+        expect(
+          photo.xMm + photo.widthMm <= later.xMm ||
+            later.xMm + later.widthMm <= photo.xMm ||
+            photo.yMm + photo.heightMm <= later.yMm ||
+            later.yMm + later.heightMm <= photo.yMm,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('fills only the active page, leaving a saturated layout intact', () => {
+    const photo = {
+      ...PASSPORT_TEMPLATE,
+      pageIndex: 1,
+      xMm: 5,
+      yMm: 5,
+      widthMm: 200,
+      heightMm: 287,
+    };
+    const fixed = { ...PASSPORT_TEMPLATE, id: 'first-page' };
+    const result = autoArrangeItemsOnSheet(
+      [fixed, photo],
+      { ...A4_CANVAS, pageCount: 2 },
+      { kind: 'fill_page' },
+      () => 'unexpected',
+      1,
+    );
+    expect(result.items).toEqual([fixed, photo]);
+    expect(result.pageCount).toBe(2);
+  });
+});

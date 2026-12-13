@@ -62,6 +62,8 @@ A saved placement stores the physical print frame, a normalized source crop, ima
 
 `packages/editor-core` computes proportional image fitting in physical units. The editor preview and 300 DPI sheet export use the same renderer, and cutting guides mark the physical frame edges in both. The native composed-sheet print document gives the raster the saved sheet width and height in millimeters.
 
+Arrangement packs the current page selection at each photo’s existing physical size. Other placements reserve their space, other pages are preserved, and counted overflow is appended after existing pages. Fill Page uses only the current page. The source crop is a local draft until it is applied as one history step. Crop and backdrop refinement use the same fitted source coordinate system. The sheet preview publishes completed renders, and the adjustment worker uses the same pure tone and spatial filters as the editor’s fallback.
+
 ### Local portrait tools
 
 Background removal, Solid and Transparent backdrop choices, and Passport Face Align start through the editor AI hook. The worker loads the same-origin runtime and the requested model on demand. Runtime and model initialization share a 90-second deadline. A worker readiness message starts a separate 25-second analysis deadline. Cancel or failure tears down the current worker, and a retry can start a fresh one. The image resource pool shares in-flight segmentation and caches bounded masks per source for preview, refinements, and export.

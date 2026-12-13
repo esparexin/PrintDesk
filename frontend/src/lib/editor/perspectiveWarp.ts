@@ -1,7 +1,6 @@
 import {
   DEFAULT_IMAGE_ADJUSTMENTS,
   type ImageAdjustments,
-  type NormalizedCropRect,
   type PerspectiveQuad,
 } from '@printdesk/contracts';
 import type { CuttingGuideSegment } from '@printdesk/print-engine';
@@ -92,23 +91,6 @@ export function drawPerspectiveWarpedCanvas(
       );
     }
   }
-}
-
-export function drawCropScrim(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  crop: NormalizedCropRect,
-): void {
-  ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.rect(x + crop.x * w, y + crop.y * h, crop.width * w, crop.height * h);
-  ctx.fill('evenodd');
-  ctx.restore();
 }
 
 export function drawSheetCuttingGuides(

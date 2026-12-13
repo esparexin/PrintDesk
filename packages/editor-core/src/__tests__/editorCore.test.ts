@@ -110,3 +110,29 @@ describe('@printdesk/editor-core pure editing engine', () => {
     expect(clone?.xMm).toBe(14);
   });
 });
+
+it('applies noise reduction before sharpening when both are enabled', () => {
+  const source = new Uint8ClampedArray(7 * 7 * 4);
+  for (let i = 0; i < source.length; i += 4) {
+    const value = i % 12 === 0 ? 120 : 70;
+    source.set([value, value, value, 255], i);
+  }
+  const both = new Uint8ClampedArray(source.length);
+  const reduced = new Uint8ClampedArray(source.length);
+  const sharpened = new Uint8ClampedArray(source.length);
+  applyPixelAdjustmentsToRgba(source, reduced, 7, 7, {
+    ...DEFAULT_IMAGE_ADJUSTMENTS,
+    noiseReduction: 70,
+  });
+  applyPixelAdjustmentsToRgba(source, sharpened, 7, 7, {
+    ...DEFAULT_IMAGE_ADJUSTMENTS,
+    sharpening: 85,
+  });
+  applyPixelAdjustmentsToRgba(source, both, 7, 7, {
+    ...DEFAULT_IMAGE_ADJUSTMENTS,
+    noiseReduction: 70,
+    sharpening: 85,
+  });
+  expect(both).not.toEqual(sharpened);
+  expect(both).not.toEqual(reduced);
+});

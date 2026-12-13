@@ -10,7 +10,6 @@ interface PhotoPlacementTargetProps {
   item: LayoutPlacement;
   name: string;
   editor: ReturnType<typeof usePhotoEditorState>;
-  brush: Parameters<typeof dispatchCanvasItemPointerDown>[4];
   surfaceRef: React.RefObject<HTMLDivElement | null>;
   disabled: boolean;
 }
@@ -19,7 +18,6 @@ export function PhotoPlacementTarget({
   item,
   name,
   editor,
-  brush,
   surfaceRef,
   disabled,
 }: PhotoPlacementTargetProps) {
@@ -31,9 +29,7 @@ export function PhotoPlacementTarget({
       aria-label={`${name} ${item.widthMm}×${item.heightMm}mm`}
       aria-pressed={selected}
       title={`${name} · ${item.widthMm}×${item.heightMm} mm (Page ${item.pageIndex + 1})`}
-      onPointerDown={(ev) =>
-        dispatchCanvasItemPointerDown(ev, surfaceRef.current, item, selected, brush, editor)
-      }
+      onPointerDown={(ev) => dispatchCanvasItemPointerDown(ev, surfaceRef.current, item, editor)}
       onClick={(ev) => {
         if (ev.detail === 0) editor.selectPlacement(item.id, ev.shiftKey);
       }}
@@ -43,7 +39,7 @@ export function PhotoPlacementTarget({
         )
       }
       style={getPlacementBoxStyle(item, editor.doc.canvasSpec)}
-      className={`${selected && brush.mode !== 'off' ? 'cursor-crosshair' : 'cursor-move'} ${selected ? 'ring-2 ring-[var(--color-accent)]' : 'hover:ring-1 hover:ring-[var(--color-border-strong)]'}`}
+      className={`cursor-move ${selected ? 'ring-2 ring-[var(--color-accent)]' : 'hover:ring-1 hover:ring-[var(--color-border-strong)]'}`}
     />
   );
 }

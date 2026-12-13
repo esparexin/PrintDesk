@@ -31,7 +31,6 @@ export function PhotoEditorInspector({
   const activeItem = editor.activeItem;
   const switchTab = (next: 'crop' | 'adjust' | 'backdrop' | 'sheet') => {
     setTab(next);
-    editor.setCropMode(false);
     if (next !== 'backdrop' && ai.brushMode !== 'off') ai.setBrushMode('off');
   };
 
@@ -45,9 +44,9 @@ export function PhotoEditorInspector({
         onChange={switchTab}
         items={[
           { value: 'crop', label: 'Photo' },
-          { value: 'adjust', label: 'Adjust' },
-          { value: 'backdrop', label: 'Backdrop' },
-          { value: 'sheet', label: 'Sheet' },
+          { value: 'adjust', label: 'Adjust', disabled: Boolean(editor.cropDraft) },
+          { value: 'backdrop', label: 'Backdrop', disabled: Boolean(editor.cropDraft) },
+          { value: 'sheet', label: 'Sheet', disabled: Boolean(editor.cropDraft) },
         ]}
         className="grid grid-cols-4"
       />
@@ -60,29 +59,30 @@ export function PhotoEditorInspector({
       ) : null}
       {tab === 'crop' && activeItem && (
         <div className="flex flex-col gap-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={locked || ai.aiBusy}
-            onClick={() => void ai.runPassportFaceAlign()}
-          >
-            Passport Face Align
-          </Button>
+          {!editor.cropDraft && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={locked || ai.aiBusy}
+              onClick={() => void ai.runPassportFaceAlign()}
+            >
+              Passport Face Align
+            </Button>
+          )}
           <PhotoEditorCropPanel
             item={activeItem}
             unit={editor.doc.canvasSpec.unit}
             imgRatio={
               activeAsset ? activeAsset.naturalWidth / Math.max(1, activeAsset.naturalHeight) : 1
             }
-            disabled={locked}
+            disabled={locked || ai.aiBusy}
             onUpdateTransform={editor.updateSelectedTransform}
             onApplyPreset={editor.applyPhotoPreset}
             onToggleAspectLock={editor.toggleCropAspectLock}
-            cropMode={editor.cropMode}
-            onCropModeChange={(next) => {
-              if (editor.beforeMode) editor.toggleBeforeMode();
-              editor.setCropMode(next);
-            }}
+            cropDraft={editor.cropDraft?.crop}
+            onStartCrop={editor.startCrop}
+            onFinishCrop={editor.finishCrop}
+            onResetCrop={editor.resetCropDraft}
             onResizePhysical={(axis, mm) => {
               const size = sizePhotoFrame(
                 activeItem,
@@ -124,6 +124,7 @@ export function PhotoEditorInspector({
           onDelete={editor.deleteSelected}
           onReorder={editor.reorderActive}
           onAutoArrange={editor.autoArrange}
+          arrangeLimited={editor.arrangeLimited}
         />
       )}
     </aside>

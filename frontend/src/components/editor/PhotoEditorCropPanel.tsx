@@ -4,11 +4,12 @@ import {
   DEFAULT_IMAGE_TRANSFORM,
   STANDARD_PHOTO_PRESETS,
   type ImageTransform,
+  type NormalizedCropRect,
   type LayoutPlacement,
   type PhysicalDimensionUnit,
 } from '@printdesk/contracts';
 import { Button } from '../ui/Button';
-import { CheckboxField } from '../ui/CheckboxField';
+import { PhotoCropDraftControls } from './PhotoCropDraftControls';
 import { RangeField } from '../ui/RangeField';
 import { SelectField } from '../ui/SelectField';
 import { PhotoFrameSizing } from './PhotoFrameSizing';
@@ -26,8 +27,10 @@ export interface PhotoEditorCropPanelProps {
     imgRatio: number,
   ) => void;
   onToggleAspectLock: (locked: boolean, imgRatio: number) => void;
-  cropMode: boolean;
-  onCropModeChange: (active: boolean) => void;
+  cropDraft?: NormalizedCropRect | undefined;
+  onStartCrop: () => void;
+  onFinishCrop: (apply: boolean) => void;
+  onResetCrop: () => void;
   onResizePhysical: (axis: 'widthMm' | 'heightMm', mm: number) => void;
   onUpdateFrame: (patch: Pick<LayoutPlacement, 'imageFit' | 'resizeAspectLocked'>) => void;
 }
@@ -48,6 +51,17 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
     });
   };
 
+  if (props.cropDraft)
+    return (
+      <PhotoCropDraftControls
+        crop={props.cropDraft}
+        disabled={disabled}
+        onLock={(locked) => onToggleAspectLock(locked, imgRatio)}
+        onFinish={props.onFinishCrop}
+        onReset={props.onResetCrop}
+      />
+    );
+
   return (
     <div className="flex flex-col gap-3 text-xs">
       <SelectField
@@ -61,24 +75,10 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         }}
         options={STANDARD_PHOTO_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
       />
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={disabled}
-        onClick={() => props.onCropModeChange(!props.cropMode)}
-      >
-        {props.cropMode ? 'Done cropping' : 'Crop photo'}
+      <Button variant="secondary" size="sm" disabled={disabled} onClick={props.onStartCrop}>
+        Crop photo
       </Button>
-      {props.cropMode ? (
-        <CheckboxField
-          label="Lock crop aspect ratio"
-          checked={crop.aspectLocked}
-          disabled={disabled}
-          onChange={(checked) => onToggleAspectLock(checked, imgRatio)}
-        />
-      ) : (
-        <PhotoFrameSizing {...props} />
-      )}
+      <PhotoFrameSizing {...props} />
       <RangeField
         label="Rotate"
         value={item.transform.rotationDeg}
@@ -135,9 +135,9 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
           variant="secondary"
           size="sm"
           disabled={disabled}
-          onClick={() => onUpdateTransform(DEFAULT_IMAGE_TRANSFORM)}
+          onClick={() => onUpdateTransform({ ...DEFAULT_IMAGE_TRANSFORM, crop })}
         >
-          Reset
+          Reset image transform
         </Button>
       </div>
     </div>

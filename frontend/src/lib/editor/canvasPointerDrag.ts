@@ -116,21 +116,16 @@ export function startCanvasCropDrag(input: {
 export function startCanvasMaskBrushDraw(input: {
   ev: React.PointerEvent;
   itemEl: HTMLElement;
-  item: LayoutPlacement;
   mode: MaskBrushMode;
   radiusNorm: number;
   onCommitStroke: (stroke: MaskBrushStroke) => void;
 }): void {
   const rect = input.itemEl.getBoundingClientRect();
-  const crop = input.item.transform.crop;
-  const toPoint = (clientX: number, clientY: number) => {
-    const bx = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
-    const by = Math.min(1, Math.max(0, (clientY - rect.top) / Math.max(1, rect.height)));
-    return {
-      x: Number(Math.min(1, Math.max(0, crop.x + bx * crop.width)).toFixed(4)),
-      y: Number(Math.min(1, Math.max(0, crop.y + by * crop.height)).toFixed(4)),
-    };
-  };
+  const normalize = (value: number) => Number(Math.min(1, Math.max(0, value)).toFixed(4));
+  const toPoint = (clientX: number, clientY: number) => ({
+    x: normalize((clientX - rect.left) / rect.width),
+    y: normalize((clientY - rect.top) / rect.height),
+  });
   const points = [toPoint(input.ev.clientX, input.ev.clientY)];
   attachPointerDragListeners(
     input.itemEl,
@@ -149,17 +144,11 @@ export function startCanvasMaskBrushDraw(input: {
   );
 }
 
-/** Routes item pointer interaction to either mask brush capture or placement move drag. */
+/** Starts a sheet placement move without interacting with source coordinates. */
 export function dispatchCanvasItemPointerDown(
   ev: React.PointerEvent<HTMLElement>,
   surface: HTMLDivElement | null,
   item: LayoutPlacement,
-  isSelected: boolean,
-  brush: {
-    mode?: 'off' | MaskBrushMode;
-    radiusNorm?: number;
-    onCommit?: ((stroke: MaskBrushStroke) => void) | undefined;
-  },
   editor: {
     doc: { canvasSpec: SheetCanvasSpec };
     selectPlacement: (id: string, additive: boolean) => void;
@@ -170,18 +159,6 @@ export function dispatchCanvasItemPointerDown(
 ): void {
   if (!surface || !ev.isPrimary || ev.button !== 0) return;
   ev.stopPropagation();
-  const mode = brush.mode ?? 'off';
-  if (isSelected && mode !== 'off' && brush.onCommit) {
-    startCanvasMaskBrushDraw({
-      ev,
-      itemEl: ev.currentTarget,
-      item,
-      mode,
-      radiusNorm: brush.radiusNorm ?? 0.04,
-      onCommitStroke: brush.onCommit,
-    });
-    return;
-  }
   editor.selectPlacement(item.id, ev.shiftKey || ev.metaKey || ev.ctrlKey);
   editor.setGestureActive(true);
   startSheetFrameDrag({

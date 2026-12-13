@@ -3,14 +3,18 @@
 import {
   PHYSICAL_DIMENSION_UNITS,
   STANDARD_SHEET_PRESETS,
+  SHEET_DIMENSION_MM_SCHEMA,
+  SHEET_SPACING_MM_SCHEMA,
   type PhysicalDimensionUnit,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
+import { StatusBanner } from '../ui/StatusBanner';
 import { Button } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
 import { SelectField } from '../ui/SelectField';
 import { PhysicalDimensionInputs } from './PhysicalDimensionInputs';
 import { SheetAutoArrangeBar } from './SheetAutoArrangeBar';
+import { PhysicalMeasureInput } from './PhysicalMeasureInput';
 
 export interface PhotoEditorSheetPanelProps {
   canvasSpec: SheetCanvasSpec;
@@ -18,6 +22,7 @@ export interface PhotoEditorSheetPanelProps {
   clipboardCount: number;
   totalItems: number;
   disabled: boolean;
+  arrangeLimited?: boolean;
   onUpdateCanvas: (patch: Partial<SheetCanvasSpec>) => void;
   onDuplicate: () => void;
   onCopy: () => void;
@@ -29,7 +34,6 @@ export interface PhotoEditorSheetPanelProps {
   ) => void;
 }
 
-/** Sheet preset, physical dimensions, snapping, cutting guides, layer order, and auto-arrange panel. */
 export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
   const { canvasSpec, selectedCount, clipboardCount, totalItems, disabled } = props;
   const primaryActions = [
@@ -49,13 +53,13 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
   ];
 
   const renderActionRow = (
-    list: Array<{ label: string; off: boolean; run: () => void; danger?: boolean }>,
+    list: ((typeof primaryActions)[number] | (typeof secondaryActions)[number])[],
   ) => (
     <div className="grid grid-cols-2 gap-1.5">
       {list.map((act) => (
         <Button
           key={act.label}
-          variant={act.danger ? 'danger' : 'secondary'}
+          variant={'danger' in act && act.danger ? 'danger' : 'secondary'}
           size="sm"
           disabled={disabled || act.off}
           onClick={act.run}
@@ -95,7 +99,7 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
         widthMm={canvasSpec.widthMm}
         heightMm={canvasSpec.heightMm}
         unit={canvasSpec.unit}
-        minMm={10}
+        schema={SHEET_DIMENSION_MM_SCHEMA}
         disabled={disabled}
         onChange={(axis, mm) => props.onUpdateCanvas({ [axis]: mm })}
       />
@@ -115,24 +119,24 @@ export function PhotoEditorSheetPanel(props: PhotoEditorSheetPanelProps) {
           onChange={(snapEnabled) => props.onUpdateCanvas({ snapEnabled })}
           className="text-xs"
         />
-        <label className="flex items-center gap-1 text-[var(--color-text-secondary)]">
-          Gap mm
-          <input
-            type="number"
-            min={0}
-            max={30}
-            disabled={disabled}
-            value={canvasSpec.spacingMm}
-            onChange={(e) =>
-              props.onUpdateCanvas({ spacingMm: Math.max(0, Number(e.target.value) || 0) })
-            }
-            className="min-h-11 w-16 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2 text-base tabular-nums text-[var(--color-text-primary)] sm:min-h-9 sm:w-14 sm:text-sm"
-          />
-        </label>
+        <PhysicalMeasureInput
+          label="Gap"
+          unit="mm"
+          schema={SHEET_SPACING_MM_SCHEMA}
+          mm={canvasSpec.spacingMm}
+          disabled={disabled}
+          onChange={(spacingMm) => props.onUpdateCanvas({ spacingMm })}
+        />
       </div>
 
       {renderActionRow(primaryActions)}
 
+      {props.arrangeLimited && (
+        <StatusBanner
+          tone="warning"
+          message="Some copies could not fit within the print layout limits."
+        />
+      )}
       <SheetAutoArrangeBar disabled={disabled} onAutoArrange={props.onAutoArrange} />
 
       <details className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 py-1.5">

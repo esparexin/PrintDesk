@@ -2,7 +2,7 @@
 
 import {
   IMAGE_FIT_MODES,
-  MIN_PHOTO_FRAME_MM,
+  PHOTO_FRAME_MM_SCHEMA,
   type ImageFitMode,
   type LayoutPlacement,
   type PhysicalDimensionUnit,
@@ -38,7 +38,7 @@ export function PhotoFrameSizing({
         widthMm={item.widthMm}
         heightMm={item.heightMm}
         unit={unit}
-        minMm={MIN_PHOTO_FRAME_MM}
+        schema={PHOTO_FRAME_MM_SCHEMA}
         disabled={disabled}
         onChange={onResizePhysical}
       />

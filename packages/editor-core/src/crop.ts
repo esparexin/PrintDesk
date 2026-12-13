@@ -197,3 +197,15 @@ export function clampImageTransform(transform: ImageTransform): ImageTransform {
     perspective: normalizePerspectiveQuad(transform.perspective),
   };
 }
+
+export function setCropAspectLock(
+  crop: NormalizedCropRect,
+  locked: boolean,
+  imageAspect: number,
+): NormalizedCropRect {
+  return {
+    ...crop,
+    aspectLocked: locked,
+    targetAspectRatio: locked ? Math.min(20, (imageAspect * crop.width) / crop.height) : null,
+  };
+}

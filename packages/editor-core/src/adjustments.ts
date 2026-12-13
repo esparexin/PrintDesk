@@ -167,8 +167,10 @@ export function applyPixelAdjustmentsToRgba(
     dst[i + 3] = src[i + 3] ?? 255;
   }
 
-  if ((adj.sharpening > 0 || adj.noiseReduction > 0) && width >= 3 && height >= 3) {
-    applySpatialFilter(dst, width, height, adj.sharpening, adj.noiseReduction);
+  if (width >= 3 && height >= 3) {
+    if (adj.noiseReduction > 0)
+      applySpatialFilter(dst, width, height, -(adj.noiseReduction / 100) * 0.6);
+    if (adj.sharpening > 0) applySpatialFilter(dst, width, height, (adj.sharpening / 100) * 0.75);
   }
 }
 
@@ -176,11 +178,9 @@ function applySpatialFilter(
   buf: Uint8ClampedArray,
   width: number,
   height: number,
-  sharpening: number,
-  noiseReduction: number,
+  amount: number,
 ): void {
   const copy = new Uint8ClampedArray(buf);
-  const amount = sharpening > 0 ? (sharpening / 100) * 0.75 : -(noiseReduction / 100) * 0.6;
   for (let y = 1; y < height - 1; y += 1) {
     for (let x = 1; x < width - 1; x += 1) {
       const idx = (y * width + x) * 4;

@@ -65,7 +65,7 @@ export function PhotoEditorWorkspace({
         expired={expired}
         layoutName={vm.layoutName}
         hasUnsavedChanges={vm.hasUnsavedChanges}
-        locked={locked}
+        locked={locked || Boolean(vm.editor.cropDraft)}
         canUndo={vm.editor.canUndo}
         canRedo={vm.editor.canRedo}
         beforeMode={vm.editor.beforeMode}
@@ -92,7 +92,7 @@ export function PhotoEditorWorkspace({
           <PhotoEditorSourceRail
             files={cleanImages}
             printInstructions={order.printInstructions}
-            expired={locked}
+            expired={locked || Boolean(vm.editor.cropDraft)}
             onAddFile={vm.addFileToSheet}
           />
           <PhotoEditorCanvasStage
@@ -120,7 +120,7 @@ export function PhotoEditorWorkspace({
       >
         <Button
           variant="primary"
-          disabled={locked || vm.editor.doc.items.length === 0}
+          disabled={locked || Boolean(vm.editor.cropDraft) || vm.editor.doc.items.length === 0}
           onClick={() => void vm.saveAndPrint()}
           className="w-full sm:w-auto"
         >
@@ -128,7 +128,7 @@ export function PhotoEditorWorkspace({
         </Button>
         <Button
           variant="secondary"
-          disabled={locked || vm.editor.doc.items.length === 0}
+          disabled={locked || Boolean(vm.editor.cropDraft) || vm.editor.doc.items.length === 0}
           onClick={() => void vm.saveAndClose(false)}
           className="w-full sm:w-auto"
         >
@@ -137,7 +137,7 @@ export function PhotoEditorWorkspace({
         {vm.layoutId && (
           <Button
             variant="secondary"
-            disabled={locked || vm.editor.doc.items.length === 0}
+            disabled={locked || Boolean(vm.editor.cropDraft) || vm.editor.doc.items.length === 0}
             onClick={() => void vm.saveAndClose(true)}
             className="w-full sm:w-auto"
           >
