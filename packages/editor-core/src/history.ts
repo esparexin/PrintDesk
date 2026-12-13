@@ -22,6 +22,13 @@ export function pushHistorySnapshot<T>(
   return { past: nextPast, present: nextPresent, future: [], maxDepth: state.maxDepth };
 }
 
+export function replacePresentSnapshot<T>(
+  state: EditorHistoryState<T>,
+  nextPresent: T,
+): EditorHistoryState<T> {
+  return { ...state, present: nextPresent, future: [] };
+}
+
 export function undoHistorySnapshot<T>(state: EditorHistoryState<T>): EditorHistoryState<T> {
   if (state.past.length === 0) return state;
   const previous = state.past[state.past.length - 1]!;

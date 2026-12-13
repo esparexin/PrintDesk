@@ -1,4 +1,35 @@
-import type { PerspectiveQuad } from '@printdesk/contracts';
+import {
+  DEFAULT_IMAGE_ADJUSTMENTS,
+  DEFAULT_IMAGE_TRANSFORM,
+  type ImageAdjustments,
+  type LayoutPlacement,
+  type NormalizedCropRect,
+  type PerspectiveQuad,
+} from '@printdesk/contracts';
+import type { CuttingGuideSegment } from '@printdesk/print-engine';
+
+export function hasToneChanges(adj: ImageAdjustments): boolean {
+  return Object.keys(DEFAULT_IMAGE_ADJUSTMENTS).some((k) => {
+    const key = k as keyof ImageAdjustments;
+    return key !== 'autoEnhanced' && adj[key] !== DEFAULT_IMAGE_ADJUSTMENTS[key];
+  });
+}
+
+export function resolveRenderTransform(
+  t: LayoutPlacement['transform'],
+  beforeMode: boolean,
+  fullPreview: boolean,
+) {
+  if (beforeMode) {
+    return {
+      ...DEFAULT_IMAGE_TRANSFORM,
+      crop: { ...DEFAULT_IMAGE_TRANSFORM.crop, aspectLocked: false },
+    };
+  }
+  return fullPreview
+    ? { ...t, crop: { ...DEFAULT_IMAGE_TRANSFORM.crop, aspectLocked: t.crop.aspectLocked } }
+    : t;
+}
 
 function drawPerspectiveTriangle(
   ctx: CanvasRenderingContext2D,
@@ -79,4 +110,38 @@ export function drawPerspectiveWarpedCanvas(
       );
     }
   }
+}
+
+export function drawCropScrim(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  crop: NormalizedCropRect,
+): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.rect(x + crop.x * w, y + crop.y * h, crop.width * w, crop.height * h);
+  ctx.fill('evenodd');
+  ctx.restore();
+}
+
+export function drawSheetCuttingGuides(
+  ctx: CanvasRenderingContext2D,
+  segments: readonly CuttingGuideSegment[],
+  pxPerMm: number,
+): void {
+  ctx.save();
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = Math.max(1, pxPerMm * 0.25);
+  ctx.beginPath();
+  for (const seg of segments) {
+    ctx.moveTo(seg.x1Mm * pxPerMm, seg.y1Mm * pxPerMm);
+    ctx.lineTo(seg.x2Mm * pxPerMm, seg.y2Mm * pxPerMm);
+  }
+  ctx.stroke();
+  ctx.restore();
 }

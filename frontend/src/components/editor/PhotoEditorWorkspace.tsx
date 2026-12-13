@@ -103,6 +103,7 @@ export function PhotoEditorWorkspace({
             brushMode={ai.brushMode}
             brushRadiusNorm={ai.brushRadiusNorm}
             onCommitBrushStroke={ai.appendBrushStroke}
+            onRenderError={(msg) => vm.setNotice('error', msg)}
           />
           <PhotoEditorInspector
             editor={vm.editor}
