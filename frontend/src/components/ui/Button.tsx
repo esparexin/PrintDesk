@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger';
+export type ButtonSize = 'md' | 'sm';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
@@ -12,17 +13,27 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'bg-[var(--color-danger-bg)] text-[var(--color-danger)] border-[var(--color-danger-border)] hover:opacity-90',
 };
 
+const SIZE_CLASSES: Record<ButtonSize, string> = {
+  md: 'min-h-11 px-4 py-2 text-sm',
+  sm: 'min-h-11 px-2.5 py-1.5 text-xs sm:min-h-9',
+};
+
 /**
  * Computes consistent accessible button styling for both native buttons and action links.
  */
-export function buttonClasses(variant: ButtonVariant = 'primary', extraClass = ''): string {
-  return `inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[var(--radius-md)] border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${extraClass}`;
+export function buttonClasses(
+  variant: ButtonVariant = 'primary',
+  extraClass = '',
+  size: ButtonSize = 'md',
+): string {
+  return `inline-flex cursor-pointer items-center justify-center rounded-[var(--radius-md)] border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${extraClass}`;
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
   ref?: Ref<HTMLButtonElement>;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 /**
@@ -30,6 +41,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  */
 export function Button({
   variant = 'primary',
+  size = 'md',
   type = 'button',
   ref,
   className = '',
@@ -37,7 +49,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   return (
-    <button ref={ref} type={type} className={buttonClasses(variant, className)} {...rest}>
+    <button ref={ref} type={type} className={buttonClasses(variant, className, size)} {...rest}>
       {children}
     </button>
   );
@@ -46,8 +58,9 @@ export function Button({
 export interface LinkButtonProps {
   href: string;
   variant?: ButtonVariant;
+  size?: ButtonSize;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 /**
@@ -56,11 +69,12 @@ export interface LinkButtonProps {
 export function LinkButton({
   href,
   variant = 'primary',
+  size = 'md',
   className = '',
   children,
 }: LinkButtonProps) {
   return (
-    <Link href={href} className={buttonClasses(variant, className)}>
+    <Link href={href} className={buttonClasses(variant, className, size)}>
       {children}
     </Link>
   );

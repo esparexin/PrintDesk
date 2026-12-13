@@ -60,16 +60,11 @@ export function OrderQueueFilters({
           onChange={(e) => onSearchInputChange(e.target.value)}
           className="min-h-11 min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-1.5 text-base text-[var(--color-text-primary)] sm:text-sm"
         />
-        <Button type="submit" variant="secondary" className="shrink-0 px-3">
+        <Button type="submit" variant="secondary" className="shrink-0">
           Search
         </Button>
         {activeQuery && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onClearSearch}
-            className="shrink-0 px-3"
-          >
+          <Button type="button" variant="secondary" onClick={onClearSearch} className="shrink-0">
             Clear
           </Button>
         )}

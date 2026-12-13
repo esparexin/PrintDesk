@@ -74,7 +74,7 @@ export function PhotoEditorCanvasStage({
       <div
         ref={surfaceRef}
         style={{ aspectRatio: `${canvasSpec.widthMm} / ${canvasSpec.heightMm}` }}
-        className="relative max-h-[540px] w-full max-w-[460px] touch-none select-none overflow-hidden border border-[var(--color-border-strong)] bg-white shadow-sm"
+        className="relative max-h-[540px] w-full max-w-[460px] touch-none select-none overflow-hidden border border-[var(--color-border-strong)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]"
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
         {editor.snapGuides.map((g, idx) => (

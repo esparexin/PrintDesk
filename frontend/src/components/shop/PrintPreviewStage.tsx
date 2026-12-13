@@ -91,12 +91,12 @@ export function PrintPreviewStage({
             ref={pdfIframeRef}
             src={activeEntry.objectUrl}
             title={`Print preview for ${activeEntry.file.originalFilename}`}
-            className="h-[400px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-white sm:h-[520px]"
+            className="h-[400px] w-full rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] sm:h-[520px]"
           />
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3 sm:p-5">
-          <div className="flex max-h-[480px] w-full items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-white p-2 shadow-sm">
+          <div className="flex max-h-[480px] w-full items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-sm)]">
             <Image
               src={activeEntry.objectUrl}
               alt={activeEntry.file.originalFilename}

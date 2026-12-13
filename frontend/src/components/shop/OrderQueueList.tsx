@@ -76,7 +76,7 @@ export function OrderQueueList({
   }
 
   return (
-    <Panel className="flex flex-col gap-3 p-0 sm:p-0">
+    <Panel padding="none" className="flex flex-col gap-3">
       <OrderQueueDesktopTable
         items={items}
         selectedOrderId={selectedOrderId}

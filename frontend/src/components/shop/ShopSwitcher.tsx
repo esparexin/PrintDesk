@@ -1,6 +1,7 @@
 'use client';
 
 import type { MembershipSummaryDto, ShopDetailDto } from '@printdesk/contracts';
+import { SelectField } from '../ui/SelectField';
 
 export interface ShopSwitcherProps {
   memberships: MembershipSummaryDto[];
@@ -31,22 +32,21 @@ export function ShopSwitcher({
     <div className="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5">
         {memberships.length > 1 ? (
-          <>
+          <div className="min-w-0 flex-1 sm:flex-none">
             <h1 className="sr-only">Shop workspace</h1>
-            <select
+            <SelectField
               id="active-shop-select"
-              aria-label="Active shop workspace"
+              label="Active shop workspace"
+              labelHidden
               value={activeShopId ?? ''}
               onChange={(e) => onSelectShop(e.target.value)}
-              className="min-h-11 min-w-0 max-w-full flex-1 cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm font-semibold text-[var(--color-text-primary)] sm:flex-none"
-            >
-              {memberships.map((m) => (
-                <option key={m.shopId} value={m.shopId}>
-                  {m.shopName} ({m.role})
-                </option>
-              ))}
-            </select>
-          </>
+              options={memberships.map((m) => ({
+                value: m.shopId,
+                label: `${m.shopName} (${m.role})`,
+              }))}
+              className="cursor-pointer font-semibold"
+            />
+          </div>
         ) : (
           <h1 className="truncate text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">
             {displayName}

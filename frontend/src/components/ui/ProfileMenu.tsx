@@ -44,15 +44,26 @@ export function ProfileMenu({ userEmail, onOpenAccount, onLogout }: ProfileMenuP
         className="inline-flex min-h-11 max-w-[170px] cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)] sm:max-w-[230px]"
       >
         <span className="truncate">{shortLabel}</span>
-        <span aria-hidden="true" className="text-[10px] text-[var(--color-text-secondary)]">
-          ▾
-        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-secondary)]"
+          fill="none"
+        >
+          <path
+            d="M4 6l4 4 4-4"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
 
       <div
         role="menu"
         hidden={!open}
-        className="absolute right-0 z-30 mt-1.5 w-60 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2 shadow-sm"
+        className="absolute right-0 z-30 mt-1.5 w-60 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-md)]"
       >
         <p className="truncate border-b border-[var(--color-border-subtle)] px-2 py-1.5 text-xs text-[var(--color-text-secondary)]">
           {userEmail}

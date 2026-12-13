@@ -50,14 +50,15 @@ export function PhotoEditorInspector({
           <div className="flex gap-2">
             <Button
               variant="secondary"
+              size="sm"
               disabled={locked || ai.aiBusy !== null}
               onClick={() => void ai.runPassportFaceAlign()}
-              className="flex-1 text-xs"
+              className="flex-1"
             >
               {ai.aiBusy === 'face' ? 'Detecting face…' : 'Passport Face Align'}
             </Button>
             {ai.aiBusy === 'face' && (
-              <Button variant="secondary" onClick={ai.cancelAi} className="text-xs">
+              <Button variant="secondary" size="sm" onClick={ai.cancelAi}>
                 Cancel
               </Button>
             )}

@@ -70,7 +70,7 @@ export function ConfirmDialog({
           onClose();
         }
       }}
-      className="m-auto w-[min(100%-2rem,28rem)] max-h-[85dvh] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-6 text-[var(--color-text-primary)]"
+      className="m-auto w-[min(100%-2rem,28rem)] max-h-[85dvh] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 text-[var(--color-text-primary)] shadow-[var(--shadow-md)] sm:p-6"
     >
       <h3 id={titleId} className="text-lg font-semibold text-[var(--color-text-primary)]">
         {title}
@@ -78,11 +78,16 @@ export function ConfirmDialog({
       <p id={descriptionId} className="mt-2 text-sm text-[var(--color-text-secondary)]">
         {description}
       </p>
-      <div className="mt-6 flex flex-wrap justify-end gap-3">
-        <Button variant="secondary" disabled={busy} onClick={onClose}>
+      <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end sm:gap-3">
+        <Button variant="secondary" disabled={busy} onClick={onClose} className="w-full sm:w-auto">
           {cancelLabel}
         </Button>
-        <Button variant={confirmTone} disabled={busy} onClick={onConfirm}>
+        <Button
+          variant={confirmTone}
+          disabled={busy}
+          onClick={onConfirm}
+          className="w-full sm:w-auto"
+        >
           {busy ? 'Working...' : confirmLabel}
         </Button>
       </div>

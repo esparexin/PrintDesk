@@ -36,9 +36,10 @@ export function PhotoEditorSourceRail({
             </span>
             <Button
               variant="secondary"
+              size="sm"
               disabled={expired}
               onClick={() => onAddFile(file)}
-              className="min-h-9 shrink-0 px-2.5 text-xs"
+              className="shrink-0"
             >
               + Add
             </Button>

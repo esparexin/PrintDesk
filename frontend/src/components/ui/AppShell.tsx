@@ -60,7 +60,7 @@ export function AppShell({
       <main className={`mx-auto w-full ${maxWidthClass} flex-1 ${mainPaddingClass}`}>
         {children}
       </main>
-      <BrandAttributionFooter variant={footerVariant} />
+      <BrandAttributionFooter variant={footerVariant} contentWidth={contentWidth} />
     </div>
   );
 }
