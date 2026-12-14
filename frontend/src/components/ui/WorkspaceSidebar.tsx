@@ -91,25 +91,30 @@ export function WorkspaceSidebar<K extends string>(props: WorkspaceSidebarProps<
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3 py-2 lg:hidden">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-text-secondary)]">
-            {props.ariaLabel}
-          </p>
-          <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-            {activeItem?.label ?? ''}
-          </p>
+      <div className="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3 py-2.5 lg:hidden">
+        {props.header && (
+          <div className="border-b border-[var(--color-border-subtle)] pb-2">{props.header}</div>
+        )}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-text-secondary)]">
+              {props.ariaLabel}
+            </p>
+            <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
+              {activeItem?.label ?? ''}
+            </p>
+          </div>
+          <Button
+            ref={triggerRef}
+            variant="secondary"
+            size="sm"
+            aria-expanded={drawerOpen}
+            aria-controls={drawerId}
+            onClick={() => setDrawerOpen(true)}
+          >
+            Menu
+          </Button>
         </div>
-        <Button
-          ref={triggerRef}
-          variant="secondary"
-          size="sm"
-          aria-expanded={drawerOpen}
-          aria-controls={drawerId}
-          onClick={() => setDrawerOpen(true)}
-        >
-          Menu
-        </Button>
       </div>
       <dialog
         ref={dialogRef}
@@ -127,7 +132,11 @@ export function WorkspaceSidebar<K extends string>(props: WorkspaceSidebarProps<
             Close
           </Button>
         </div>
-        <SidebarNavContent {...props} onSelect={(key) => (props.onSelect(key), closeDrawer())} />
+        <SidebarNavContent
+          {...props}
+          header={undefined}
+          onSelect={(key) => (props.onSelect(key), closeDrawer())}
+        />
       </dialog>
       <aside className="hidden w-60 shrink-0 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-sm)] lg:sticky lg:top-3 lg:block">
         <SidebarNavContent {...props} />

@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import type { MembershipSummaryDto, ShopDetailDto } from '@printdesk/contracts';
 import { SelectField } from '../ui/SelectField';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -20,6 +21,7 @@ export function ShopSwitcher({
   detail,
   onSelectShop,
 }: ShopSwitcherProps) {
+  const selectId = useId();
   const activeMembership = memberships.find((m) => m.shopId === activeShopId) ?? memberships[0];
   const displayName = detail?.name ?? activeMembership?.shopName ?? 'Print shop';
   const displaySlug = detail?.slug ?? activeMembership?.shopSlug ?? '';
@@ -29,7 +31,7 @@ export function ShopSwitcher({
     <div className="flex flex-col gap-1.5">
       {memberships.length > 1 ? (
         <SelectField
-          id="active-shop-select"
+          id={selectId}
           label="Active shop workspace"
           labelHidden
           value={activeShopId ?? ''}
