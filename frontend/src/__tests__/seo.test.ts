@@ -70,6 +70,10 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(titles.size).toBe(INDEXABLE_PUBLIC_ROUTES.length);
     expect(descriptions.size).toBe(INDEXABLE_PUBLIC_ROUTES.length);
 
+    for (const key of ['contact', 'privacy', 'terms'] as const) {
+      expect(buildPublicPageMetadata(key, prodEnv).robots).toEqual({ index: false, follow: false });
+    }
+
     expect(loginMetadata.robots).toEqual({ index: false, follow: false });
     expect(registerMetadata.robots).toEqual({ index: false, follow: false });
     expect(dashboardMetadata.robots).toEqual({ index: false, follow: false });
@@ -122,7 +126,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(howTo.step).toHaveLength(5);
   });
 
-  it('renders marketing header, footer, and all public pages with single H1 and zero deferred links', () => {
+  it('renders marketing header, footer, and all public pages with single H1 and legal/contact footer links', () => {
     const headerHtml = renderToStaticMarkup(createElement(MarketingHeader));
     const footerHtml = renderToStaticMarkup(createElement(MarketingFooter));
     expect(headerHtml).toContain('/branding/header.svg');
@@ -133,13 +137,14 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(footerHtml).toContain('rel="noopener noreferrer"');
     expect(footerHtml).toContain('referrerPolicy="no-referrer"');
     expect(footerHtml).toContain('data-brand-footer="marketing"');
-    expect(footerHtml).not.toMatch(/\/(contact|privacy|terms)/);
+    expect(footerHtml).toContain('href="/contact"');
+    expect(footerHtml).toContain('href="/privacy"');
+    expect(footerHtml).toContain('href="/terms"');
 
     for (const PageComponent of [HomePage, FeaturesPage, HowItWorksPage, AboutPage, FaqPage]) {
       const html = renderToStaticMarkup(createElement(PageComponent));
       const h1Matches = html.match(/<h1\b/g) ?? [];
       expect(h1Matches).toHaveLength(1);
-      expect(html).not.toMatch(/href="\/(contact|privacy|terms)"/);
       expect(html).not.toMatch(/PDF merge|PDF split|editable PDF|Live now/i);
     }
   });
