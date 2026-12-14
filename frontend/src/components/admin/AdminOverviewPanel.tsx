@@ -1,11 +1,12 @@
 import type { AdminDashboardSummaryDto } from '@printdesk/contracts';
-import type { AdminTabKey } from '../../hooks/useAdminConsole';
+import type { AdminPlansSubView, AdminTabKey } from '../../hooks/useAdminConsole';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 
 export interface AdminOverviewPanelProps {
   summary: AdminDashboardSummaryDto | null;
   onNavigateTab: (tab: AdminTabKey) => void;
+  onOpenPlans: (subView: AdminPlansSubView) => void;
 }
 
 const STAT_CELLS = (summary: AdminDashboardSummaryDto) => [
@@ -37,7 +38,11 @@ const STAT_CELLS = (summary: AdminDashboardSummaryDto) => [
 /**
  * Compact Super Admin overview summarizing platform owners, shops, staff, and subscriptions.
  */
-export function AdminOverviewPanel({ summary, onNavigateTab }: AdminOverviewPanelProps) {
+export function AdminOverviewPanel({
+  summary,
+  onNavigateTab,
+  onOpenPlans,
+}: AdminOverviewPanelProps) {
   if (!summary) return null;
 
   return (
@@ -56,11 +61,11 @@ export function AdminOverviewPanel({ summary, onNavigateTab }: AdminOverviewPane
             <Button variant="secondary" size="sm" onClick={() => onNavigateTab('shops')}>
               Manage shops
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => onNavigateTab('plans')}>
-              Manage plans
+            <Button variant="secondary" size="sm" onClick={() => onOpenPlans('catalog')}>
+              Plan catalog
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => onNavigateTab('subscriptions')}>
-              Subscriptions
+            <Button variant="secondary" size="sm" onClick={() => onOpenPlans('subscriptions')}>
+              Owner subscriptions
             </Button>
           </div>
         </div>

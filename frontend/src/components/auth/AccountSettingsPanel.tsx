@@ -12,7 +12,7 @@ import { AccountSessionsSection } from './AccountSessionsSection';
 
 export interface AccountSettingsPanelProps {
   user: AuthUserDto;
-  onBack: () => void;
+  onBack?: () => void;
 }
 
 /**
@@ -34,9 +34,11 @@ export function AccountSettingsPanel({ user, onBack }: AccountSettingsPanelProps
             Manage your profile name, login email, and active devices.
           </p>
         </div>
-        <Button variant="secondary" onClick={onBack}>
-          Back to workspace
-        </Button>
+        {onBack && (
+          <Button variant="secondary" onClick={onBack}>
+            Back to workspace
+          </Button>
+        )}
       </div>
 
       {account.error && <StatusBanner tone="error" message={account.error} />}

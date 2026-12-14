@@ -3,19 +3,17 @@
 import type { AuthSessionResponse } from '@printdesk/contracts';
 import { useAdminConsole, type AdminTabKey } from '../../hooks/useAdminConsole';
 import { useAdminMutations } from '../../hooks/useAdminPlanMutations';
-import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { AppShell } from '../ui/AppShell';
-import { Button, LinkButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList, type TabOption } from '../ui/TabList';
 import { AdminActivityPanel } from './AdminActivityPanel';
 import { AdminBillingPanel } from './AdminBillingPanel';
 import { AdminOverviewPanel } from './AdminOverviewPanel';
-import { AdminPlansPanel } from './AdminPlansPanel';
+import { AdminPlansWorkspace } from './AdminPlansWorkspace';
+import { AdminProfileWorkspace } from './AdminProfileWorkspace';
 import { AdminShopsPanel } from './AdminShopsPanel';
-import { AdminSiteLegalPanel } from './AdminSiteLegalPanel';
-import { AdminSubscriptionsPanel } from './AdminSubscriptionsPanel';
 
 export interface AdminConsoleViewProps {
   session: AuthSessionResponse;
@@ -26,9 +24,8 @@ const ADMIN_TABS: readonly TabOption<AdminTabKey>[] = [
   { value: 'overview', label: 'Overview' },
   { value: 'shops', label: 'Shops' },
   { value: 'plans', label: 'Plans' },
-  { value: 'subscriptions', label: 'Subscriptions' },
   { value: 'payments', label: 'Payments' },
-  { value: 'siteLegal', label: 'Site & Legal' },
+  { value: 'profile', label: 'Profile' },
   { value: 'activity', label: 'Activity' },
 ];
 
@@ -38,9 +35,9 @@ const ADMIN_TABS: readonly TabOption<AdminTabKey>[] = [
 export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
   const admin = useAdminConsole(true);
   const mutations = useAdminMutations({
-    setShops: admin.setShops,
+    setShops: admin.shopsList.setItems,
     setPlans: admin.setPlans,
-    setSubscriptions: admin.setSubscriptions,
+    setSubscriptions: admin.subsList.setItems,
   });
 
   const bannerError = mutations.error ?? admin.loadError;
@@ -63,9 +60,6 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <LinkButton href={AUTH_NAV_ROUTES.dashboard} variant="secondary" size="sm">
-              Operator Workspace
-            </LinkButton>
             <Button
               variant="secondary"
               size="sm"
@@ -92,51 +86,48 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
         ) : (
           <div role="tabpanel" aria-label={admin.tab}>
             {admin.tab === 'overview' && (
-              <AdminOverviewPanel summary={admin.dashboard} onNavigateTab={admin.setTab} />
+              <AdminOverviewPanel
+                summary={admin.dashboard}
+                onNavigateTab={admin.setTab}
+                onOpenPlans={admin.openPlansTab}
+              />
             )}
             {admin.tab === 'shops' && (
               <AdminShopsPanel
-                shops={admin.shops}
-                pagination={admin.shopsPagination}
-                search={admin.shopSearch}
+                shops={admin.shopsList.items}
+                pagination={admin.shopsList.pagination}
+                search={admin.shopsList.search}
                 busy={mutations.busy}
-                onSearchChange={admin.setShopSearch}
-                onPageChange={admin.setShopsPage}
+                onSearchChange={admin.shopsList.setSearch}
+                onPageChange={admin.shopsList.setPage}
                 onToggleShop={(s) => mutations.toggleShopStatus(s, 'isActive')}
                 onToggleOwner={(s) => mutations.toggleShopStatus(s, 'ownerActive')}
               />
             )}
             {admin.tab === 'plans' && (
-              <AdminPlansPanel
+              <AdminPlansWorkspace
+                subView={admin.plansSubView}
+                onChangeSubView={admin.setPlansSubView}
                 plans={admin.plans}
-                busy={mutations.busy}
-                onCreatePlan={mutations.createPlan}
-                onUpdatePlan={mutations.updatePlan}
-                onPublishPlan={mutations.publishPlan}
-                onArchivePlan={mutations.archivePlan}
-              />
-            )}
-            {admin.tab === 'subscriptions' && (
-              <AdminSubscriptionsPanel
-                subscriptions={admin.subscriptions}
-                plans={admin.plans}
-                pagination={admin.subsPagination}
-                search={admin.subsSearch}
-                busy={mutations.busy}
-                onSearchChange={admin.setSubsSearch}
-                onPageChange={admin.setSubsPage}
-                onUpdateSubscription={mutations.updateOwnerSubscription}
+                subscriptions={admin.subsList.items}
+                subsPagination={admin.subsList.pagination}
+                subsSearch={admin.subsList.search}
+                mutations={mutations}
+                onSubsSearchChange={admin.subsList.setSearch}
+                onSubsPageChange={admin.subsList.setPage}
               />
             )}
             {admin.tab === 'payments' && <AdminBillingPanel />}
-            {admin.tab === 'siteLegal' && <AdminSiteLegalPanel />}
+            {admin.tab === 'profile' && session.user && (
+              <AdminProfileWorkspace user={session.user} />
+            )}
             {admin.tab === 'activity' && (
               <AdminActivityPanel
-                items={admin.activity}
-                pagination={admin.activityPagination}
-                search={admin.activitySearch}
-                onSearchChange={admin.setActivitySearch}
-                onPageChange={admin.setActivityPage}
+                items={admin.activityList.items}
+                pagination={admin.activityList.pagination}
+                search={admin.activityList.search}
+                onSearchChange={admin.activityList.setSearch}
+                onPageChange={admin.activityList.setPage}
               />
             )}
           </div>
