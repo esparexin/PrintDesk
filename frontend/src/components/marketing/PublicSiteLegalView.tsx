@@ -2,6 +2,7 @@
 
 import { usePublicSiteLegal } from '../../hooks/useSiteLegal';
 import { formatDisplayTimestamp } from '../../lib/formatting';
+import { buildPublicContactRows } from '../../lib/site/siteLegalFields';
 import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
@@ -51,38 +52,29 @@ export function PublicSiteLegalView({ kind }: PublicSiteLegalViewProps) {
   }
 
   if (kind === 'contact') {
-    const rows: Array<[string, string | null, boolean?]> = [
-      ['Support email', settings.supportEmail, true],
-      ['Phone', settings.supportPhone],
-      ['Support hours', settings.supportHours],
-      ['Business location', settings.businessAddress],
-      ['Operator / Entity', settings.entityName],
-      ['Jurisdiction', settings.jurisdiction],
-    ];
+    const rows = buildPublicContactRows(settings);
     return (
       <Panel>
         <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-          {rows
-            .filter(([, val]) => Boolean(val))
-            .map(([label, val, isEmail]) => (
-              <div key={label} className="flex flex-col gap-1">
-                <dt className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-secondary)]">
-                  {label}
-                </dt>
-                <dd className="font-medium text-[var(--color-text-primary)]">
-                  {isEmail ? (
-                    <a
-                      href={`mailto:${val}`}
-                      className="text-[var(--color-accent)] underline underline-offset-2"
-                    >
-                      {val}
-                    </a>
-                  ) : (
-                    val
-                  )}
-                </dd>
-              </div>
-            ))}
+          {rows.map((row) => (
+            <div key={row.label} className="flex flex-col gap-1">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-secondary)]">
+                {row.label}
+              </dt>
+              <dd className="font-medium text-[var(--color-text-primary)]">
+                {row.href ? (
+                  <a
+                    href={row.href}
+                    className="text-[var(--color-accent)] underline underline-offset-2"
+                  >
+                    {row.value}
+                  </a>
+                ) : (
+                  row.value
+                )}
+              </dd>
+            </div>
+          ))}
         </dl>
       </Panel>
     );
