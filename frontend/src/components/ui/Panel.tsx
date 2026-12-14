@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 export type PanelPadding = 'none' | 'sm' | 'md' | 'lg';
 export type PanelTone = 'surface' | 'subtle';
@@ -21,6 +21,7 @@ export interface PanelProps {
   tone?: PanelTone;
   className?: string;
   as?: 'div' | 'section';
+  panelRef?: Ref<HTMLElement> | undefined;
 }
 
 /**
@@ -32,9 +33,11 @@ export function Panel({
   tone = 'surface',
   className = '',
   as: Tag = 'section',
+  panelRef,
 }: PanelProps) {
   return (
     <Tag
+      ref={panelRef as Ref<HTMLDivElement>}
       className={`rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] ${TONE_CLASSES[tone]} ${PADDING_CLASSES[padding]} ${className}`}
     >
       {children}

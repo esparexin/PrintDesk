@@ -1,5 +1,5 @@
 import {
-  isOrderFileDownloadAuthorized,
+  resolveOrderFileCapabilities,
   type AuthSessionResponse,
   type DownloadAuthorizationActor,
   type OperatorOrderDetailDto,
@@ -148,18 +148,6 @@ export function resolveDetailErrorState(
   return { ...prev, loading: false, error: errorMessage ?? prev.error };
 }
 
-/**
- * Evaluates frontend Download button visibility via the canonical shared download authorization policy.
- */
-export function isFileEligibleForDownload(
-  order: Pick<OperatorOrderDetailDto, 'downloadAuthorized' | 'expiresAt' | 'storageCleanupStatus'>,
-  file: Pick<OperatorOrderFileDto, 'scanStatus'>,
-  actor: DownloadAuthorizationActor,
-  nowMs: number,
-): boolean {
-  return isOrderFileDownloadAuthorized({ order, file, actor, nowMs });
-}
-
 /** Derives the active shop membership actor context from the single frontend session snapshot. */
 export function resolveShopDownloadActor(
   session: AuthSessionResponse | null | undefined,
@@ -186,5 +174,68 @@ export function createOrderFileAccessors(
     getFileDownloadUrl: (fid: string) =>
       orderId ? buildOperatorOrderFileDownloadUrl(shopId, orderId, fid) : '',
     downloadActor: resolveShopDownloadActor(session, shopId),
+  };
+}
+
+export interface WorkspaceScrollSnapshot {
+  windowY: number;
+  detailTop: number;
+}
+
+export function captureWorkspaceScroll(detailEl: HTMLElement | null): WorkspaceScrollSnapshot {
+  return {
+    windowY: typeof window !== 'undefined' ? window.scrollY : 0,
+    detailTop: detailEl?.scrollTop ?? 0,
+  };
+}
+
+export function restoreWorkspaceScroll(
+  detailEl: HTMLElement | null,
+  snap: WorkspaceScrollSnapshot | null,
+): void {
+  if (!snap) return;
+  if (typeof window !== 'undefined') {
+    window.scrollTo({ top: snap.windowY, behavior: 'instant' });
+  }
+  if (detailEl) detailEl.scrollTop = snap.detailTop;
+}
+
+export function resolveLivePreviewFile(
+  order: OperatorOrderDetailDto | null,
+  preview: { orderId: string; fileId: string } | null,
+): OperatorOrderFileDto | null {
+  if (!order || !preview || preview.orderId !== order.id) return null;
+  return order.files.find((f) => f.id === preview.fileId) ?? null;
+}
+
+export function resolveEditorInitialFiles(
+  order: OperatorOrderDetailDto | null,
+  selectedFileIds: readonly string[],
+  singleFiles: readonly OperatorOrderFileDto[] | null,
+  actor: DownloadAuthorizationActor | undefined,
+  nowMs: number,
+): OperatorOrderFileDto[] {
+  if (!order) return [];
+  const source = singleFiles ?? order.files.filter((f) => selectedFileIds.includes(f.id));
+  return source.filter(
+    (file) => resolveOrderFileCapabilities({ order, file, actor, nowMs }).canEdit,
+  );
+}
+
+export function resolveOrderEditSummary(
+  order: OperatorOrderDetailDto,
+  selectedFileIds: readonly string[],
+  actor: DownloadAuthorizationActor | undefined,
+  nowMs: number,
+) {
+  const expired =
+    isOrderExpired(order.expiresAt, nowMs) || order.storageCleanupStatus === 'VERIFIED';
+  const editableFiles = order.files.filter(
+    (file) => resolveOrderFileCapabilities({ order, file, actor, nowMs }).canEdit,
+  );
+  return {
+    expired,
+    hasEditableImages: editableFiles.length > 0,
+    editableSelectedCount: editableFiles.filter((f) => selectedFileIds.includes(f.id)).length,
   };
 }

@@ -43,7 +43,7 @@ const NO_CAPABILITIES: RoleCapabilities = {
 /** Returns the authoritative capability flags for a shop membership role (fail-closed if absent). */
 export function getRoleCapabilities(role: UserRole | null | undefined): RoleCapabilities {
   if (!role) return NO_CAPABILITIES;
-  return ROLE_CAPABILITIES[role];
+  return Object.hasOwn(ROLE_CAPABILITIES, role) ? ROLE_CAPABILITIES[role] : NO_CAPABILITIES;
 }
 
 /** Evaluates whether a membership role grants a specific operator capability. */

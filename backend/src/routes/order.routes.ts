@@ -6,7 +6,7 @@ import { createSavedLayoutController } from '../controllers/savedLayout.controll
 import {
   createRequireAuthMiddleware,
   createRequireCsrfMiddleware,
-  createRequireShopMembershipMiddleware,
+  createRequireShopCapabilityMiddleware,
 } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import type { AuthService } from '../services/auth.service.js';
@@ -70,7 +70,7 @@ export function createOrderRouter(
   if (options.authService && options.operatorOrderService) {
     const requireAuth = createRequireAuthMiddleware(options.authService);
     const requireCsrf = createRequireCsrfMiddleware(options.authService);
-    const requireMember = createRequireShopMembershipMiddleware();
+    const requireMember = createRequireShopCapabilityMiddleware('canOperateOrders');
     const opController = createOperatorOrderController(
       options.operatorOrderService,
       options.eventsBroker,

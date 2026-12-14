@@ -1,11 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import type { OperatorOrderFileDto, SavedLayoutDetailDto } from '@printdesk/contracts';
 import { useDirectOrderPrint } from '../../hooks/useDirectOrderPrint';
+import { useOperatorOrderView } from '../../hooks/useOperatorOrderView';
 import { useOperatorOrders } from '../../hooks/useOperatorOrders';
-import { isOrderExpired } from '../../lib/operatorOrderState';
-import { selectEditableOrderImages } from '../../lib/orderFormatting';
 import { LazyPhotoEditorWorkspace } from '../editor/LazyPhotoEditor';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderDetailPanel } from './OrderDetailPanel';
@@ -13,72 +10,40 @@ import { OrderQueueFilters } from './OrderQueueFilters';
 import { OrderQueueList } from './OrderQueueList';
 import { ProtectedDocumentPreviewDialog } from './ProtectedDocumentPreviewDialog';
 
-const scrollWindowY = (top = 0) =>
-  typeof window !== 'undefined' && window.scrollTo({ top, behavior: 'instant' });
-
 /** Primary operational Print Requests workspace combining live SSE queue, direct print, and lazy editor. */
 export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
   const vm = useOperatorOrders(shopId);
-  const [editorState, setEditorState] = useState<{
-    orderId: string;
-    layout: SavedLayoutDetailDto | null;
-  } | null>(null);
-  const [preview, setPreview] = useState<{ orderId: string; file: OperatorOrderFileDto } | null>(
-    null,
-  );
-  const savedScrollYRef = useRef(0);
-
   const activeOrder = vm.selectedOrder;
-  const expired = activeOrder ? isOrderExpired(activeOrder.expiresAt, vm.nowMs) : false;
-  const previewFile = activeOrder && preview?.orderId === activeOrder.id ? preview.file : null;
-  const directPrint = useDirectOrderPrint(shopId, activeOrder, vm.selectedFileIds, expired);
-  const isEditing = editorState !== null && activeOrder?.id === editorState.orderId;
-  const showingMobileDetail = Boolean(vm.selectedOrderId);
-
-  function handleSelectOrder(orderId: string) {
-    setEditorState(null);
-    if (typeof window !== 'undefined' && window.innerWidth < 1024 && !showingMobileDetail) {
-      savedScrollYRef.current = window.scrollY;
-      scrollWindowY();
-    }
-    void vm.selectOrder(orderId);
-  }
-  function handleBackToQueue() {
-    setEditorState(null);
-    vm.clearSelection();
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      requestAnimationFrame(() => scrollWindowY(savedScrollYRef.current));
-    }
-  }
-  const openEditor = (layout?: SavedLayoutDetailDto) => {
-    if (!activeOrder) return;
-    scrollWindowY();
-    setEditorState({ orderId: activeOrder.id, layout: layout ?? null });
-  };
-  const editFiles = activeOrder
-    ? selectEditableOrderImages(activeOrder.files, vm.selectedFileIds)
-    : [];
+  const view = useOperatorOrderView({
+    activeOrder,
+    selectedOrderId: vm.selectedOrderId,
+    selectedFileIds: vm.selectedFileIds,
+    downloadActor: vm.downloadActor,
+    nowMs: vm.nowMs,
+    selectOrder: vm.selectOrder,
+    clearSelection: vm.clearSelection,
+  });
+  const directPrint = useDirectOrderPrint(shopId, activeOrder, vm.selectedFileIds, view.expired);
 
   return (
     <div className="flex flex-col gap-3">
       {vm.actionBanner && (
         <StatusBanner tone={vm.actionBanner.tone} message={vm.actionBanner.message} />
       )}
-
-      {isEditing && activeOrder ? (
+      {view.isEditing && activeOrder ? (
         <LazyPhotoEditorWorkspace
-          key={`ed:${activeOrder.shopId}:${activeOrder.id}:${editorState.layout?.id ?? 'new'}`}
+          key={`ed:${activeOrder.shopId}:${activeOrder.id}:${view.editorKey}`}
           shopId={shopId}
           order={activeOrder}
-          initialFiles={editFiles}
-          initialLayout={editorState.layout}
+          initialFiles={view.editFiles}
+          initialLayout={view.initialLayout}
           nowMs={vm.nowMs}
           onSaved={() => undefined}
-          onClose={() => setEditorState(null)}
+          onClose={view.closeEditor}
         />
       ) : (
         <>
-          <div className={showingMobileDetail ? 'hidden lg:block' : 'block'}>
+          <div className={view.showingMobileDetail ? 'hidden lg:block' : 'block'}>
             <OrderQueueFilters
               searchInput={vm.searchInput}
               activeQuery={vm.filter.q}
@@ -93,7 +58,9 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
             />
           </div>
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-            <div className={`lg:col-span-6 ${showingMobileDetail ? 'hidden lg:block' : 'block'}`}>
+            <div
+              className={`lg:col-span-6 ${view.showingMobileDetail ? 'hidden lg:block' : 'block'}`}
+            >
               <OrderQueueList
                 items={vm.orders}
                 pagination={vm.pagination}
@@ -102,14 +69,14 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
                 loading={vm.loadingList}
                 error={vm.listError}
                 nowMs={vm.nowMs}
-                onSelectOrder={handleSelectOrder}
+                onSelectOrder={view.handleSelectOrder}
                 onPageChange={vm.goToPage}
                 onRetry={vm.refreshAll}
                 onResetFilters={vm.resetFilters}
               />
             </div>
             <div
-              className={`lg:sticky lg:top-3 lg:col-span-6 ${showingMobileDetail ? 'block' : 'hidden lg:block'}`}
+              className={`lg:sticky lg:top-3 lg:col-span-6 ${view.showingMobileDetail ? 'block' : 'hidden lg:block'}`}
             >
               <OrderDetailPanel
                 order={activeOrder}
@@ -119,18 +86,22 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
                 error={vm.detailError}
                 nowMs={vm.nowMs}
                 downloadActor={vm.downloadActor}
+                panelRef={view.detailPanelRef}
                 getFileStreamUrl={vm.getFileStreamUrl}
                 getFileDownloadUrl={vm.getFileDownloadUrl}
-                onBackToQueue={handleBackToQueue}
+                onBackToQueue={view.handleBackToQueue}
                 onRetryDetail={() => vm.selectedOrderId && void vm.selectOrder(vm.selectedOrderId)}
-                onOpenFile={(file) => activeOrder && setPreview({ orderId: activeOrder.id, file })}
+                onEditFile={(file) => view.openEditor(undefined, [file])}
+                onPrintFile={(file) => void directPrint.triggerPrintFile(file.id)}
+                onOpenFile={view.openPreview}
                 onToggleFile={vm.toggleFileSelection}
                 onToggleAllFiles={vm.toggleAllEligibleFiles}
                 onStatusTransition={(status) => void vm.updateStatus(status)}
                 printing={directPrint.printing}
+                printingFileId={directPrint.printingFileId}
                 printError={directPrint.printError}
                 onOpenPrint={() => void directPrint.triggerPrintSelected()}
-                onOpenEditor={(layout) => openEditor(layout)}
+                onOpenEditor={(layout) => view.openEditor(layout)}
               />
             </div>
           </div>
@@ -138,9 +109,14 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
             <ProtectedDocumentPreviewDialog
               shopId={activeOrder.shopId}
               orderId={activeOrder.id}
-              file={previewFile}
-              expired={expired}
-              onClose={() => setPreview(null)}
+              order={activeOrder}
+              file={view.previewFile}
+              expired={view.expired}
+              nowMs={vm.nowMs}
+              downloadActor={vm.downloadActor}
+              getFileDownloadUrl={vm.getFileDownloadUrl}
+              onEditFile={(file) => view.openEditor(undefined, [file])}
+              onClose={view.closePreview}
             />
           )}
         </>

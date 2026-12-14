@@ -8,7 +8,7 @@ export interface PrintableImageSource {
   objectUrl: string;
 }
 
-export type PrintLaunchOutcome = 'invoked' | 'opened_tab' | 'unsupported' | 'failed';
+export type PrintLaunchOutcome = 'invoked' | 'unsupported' | 'failed';
 
 /**
  * Generates an isolated, watermark-free customer image print HTML document.
@@ -149,28 +149,6 @@ function waitForPdfIframeLoad(iframe: HTMLIFrameElement, timeoutMs = 2000): Prom
   });
 }
 
-/** Opens a standalone PDF object URL tab when inline iframe printing is unsupported. */
-export function openPdfInNewTabForPrint(objectUrl: string): PrintLaunchOutcome {
-  if (typeof window === 'undefined' || typeof window.open !== 'function') return 'unsupported';
-  try {
-    const win = window.open(objectUrl, '_blank');
-    if (!win) return 'failed';
-    win.focus?.();
-    const triggerPrint = () => {
-      try {
-        if (typeof win.print === 'function') win.print();
-      } catch {
-        // Ignore browser print errors on detached PDF tabs.
-      }
-    };
-    win.addEventListener?.('load', () => globalThis.setTimeout(triggerPrint, 100), { once: true });
-    globalThis.setTimeout(triggerPrint, 350);
-    return 'opened_tab';
-  } catch {
-    return 'failed';
-  }
-}
-
 /** Attempts native browser print on an already-loaded same-origin PDF preview iframe. */
 export function printPdfIframeElement(iframe: HTMLIFrameElement | null): PrintLaunchOutcome {
   if (!iframe) return 'unsupported';
@@ -194,7 +172,7 @@ export function printPdfIframeElement(iframe: HTMLIFrameElement | null): PrintLa
   }
 }
 
-/** Triggers native browser print on a temporary off-screen PDF iframe, falling back to a new tab. */
+/** Triggers native browser print on a temporary off-screen PDF iframe without opening a visible viewer tab. */
 export async function printPdfViaIframe(objectUrl: string): Promise<PrintLaunchOutcome> {
   if (typeof document === 'undefined') return 'unsupported';
   const iframe = document.createElement('iframe');
@@ -218,9 +196,9 @@ export async function printPdfViaIframe(objectUrl: string): Promise<PrintLaunchO
       return 'invoked';
     }
     cleanup();
-    return openPdfInNewTabForPrint(objectUrl);
+    return outcome;
   } catch {
     cleanup();
-    return openPdfInNewTabForPrint(objectUrl);
+    return 'failed';
   }
 }

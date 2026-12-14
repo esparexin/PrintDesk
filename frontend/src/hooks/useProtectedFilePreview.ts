@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  isDirectBrowserPreviewSupported,
+  isOrderFileEditable,
   isOrderFileNativePrintable,
+  isOrderFileOpenable,
+  resolveOrderFileCapabilities,
+  type DownloadAuthorizationActor,
+  type OperatorOrderDetailDto,
   type OperatorOrderFileDto,
 } from '@printdesk/contracts';
 import {
@@ -13,19 +17,45 @@ import {
   type LoadedPrintFileEntry,
 } from '../lib/print/printWorkspaceState';
 
-/** Fetches an authorized order file into memory, manages modal focus, and runs centralized native print. */
-export function useProtectedFilePreview(
-  shopId: string,
-  orderId: string,
-  file: OperatorOrderFileDto | null,
-  expired: boolean,
-) {
+export interface UseProtectedFilePreviewInput {
+  shopId: string;
+  orderId: string;
+  order?:
+    | Pick<OperatorOrderDetailDto, 'downloadAuthorized' | 'expiresAt' | 'storageCleanupStatus'>
+    | undefined;
+  file: OperatorOrderFileDto | null;
+  expired: boolean;
+  nowMs?: number | undefined;
+  downloadActor?: DownloadAuthorizationActor | undefined;
+}
+
+/** Fetches an authorized order file into memory, reconciles live access, and runs centralized native print. */
+export function useProtectedFilePreview({
+  shopId,
+  orderId,
+  order,
+  file,
+  expired,
+  nowMs,
+  downloadActor,
+}: UseProtectedFilePreviewInput) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const printingRef = useRef(false);
-  const activeKey = file && !expired ? `${shopId}:${orderId}:${file.id}` : '';
-  const canPreview = Boolean(file && !expired && isDirectBrowserPreviewSupported(file.mimeType));
-  const canPrint = Boolean(file && isOrderFileNativePrintable(file, expired));
+  const capabilities = file
+    ? order
+      ? resolveOrderFileCapabilities({ order, file, actor: downloadActor, nowMs })
+      : {
+          canOpen: isOrderFileOpenable(file, expired),
+          canEdit: isOrderFileEditable(file, expired),
+          canDownload: false,
+          canPrint: isOrderFileNativePrintable(file, expired),
+        }
+    : { canOpen: false, canEdit: false, canDownload: false, canPrint: false };
+
+  const canPreview = capabilities.canOpen;
+  const canPrint = capabilities.canPrint;
+  const activeKey = file && canPreview ? `${shopId}:${orderId}:${file.id}` : '';
 
   const [loaded, setLoaded] = useState<{ key: string; entry: LoadedPrintFileEntry | null }>({
     key: '',
@@ -42,7 +72,7 @@ export function useProtectedFilePreview(
     if (!dialog) return;
     if (!file) {
       if (dialog.open) dialog.close();
-      openerRef.current?.focus();
+      openerRef.current?.focus({ preventScroll: true });
       openerRef.current = null;
       return;
     }
@@ -69,16 +99,16 @@ export function useProtectedFilePreview(
     };
   }, [activeKey, canPreview, file, orderId, shopId]);
 
-  const entry = loaded.key === activeKey ? loaded.entry : null;
-  const printing = printState.key === activeKey && printState.printing;
-  const printError = printState.key === activeKey ? printState.error : null;
+  const entry = activeKey && loaded.key === activeKey ? loaded.entry : null;
+  const printing = Boolean(activeKey) && printState.key === activeKey && printState.printing;
+  const printError = activeKey && printState.key === activeKey ? printState.error : null;
 
   const triggerPrint = useCallback(async () => {
     if (!entry || !canPrint || printingRef.current) return;
     printingRef.current = true;
     setPrintState({ key: activeKey, printing: true, error: null });
     try {
-      const res = await printSingleLoadedEntry(entry, expired);
+      const res = await printSingleLoadedEntry(entry, expired || !canPrint);
       setPrintState({ key: activeKey, printing: false, error: res.errorMessage });
     } finally {
       printingRef.current = false;
@@ -90,6 +120,7 @@ export function useProtectedFilePreview(
 
   return {
     dialogRef,
+    capabilities,
     canPreview,
     canPrint,
     objectUrl: entry?.status === 'ready' ? entry.objectUrl : null,

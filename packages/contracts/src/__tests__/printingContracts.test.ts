@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   isDirectBrowserPreviewSupported,
   isOrderFileDownloadAuthorized,
+  isOrderFileEditable,
   isOrderFileEligibleForPrint,
   isOrderFileNativePrintable,
+  isOrderFileOpenable,
+  resolveOrderFileCapabilities,
   sanitizeDownloadFilename,
 } from '../index.js';
 
@@ -122,5 +125,79 @@ describe('PrintDesk Phase 08 print contracts', () => {
     expect(sanitizeDownloadFilename('../../secret/passport.pdf')).toBe('passport.pdf');
     expect(sanitizeDownloadFilename('C:\\Users\\test\\doc\r\nname";.jpg')).toBe('doc__name__.jpg');
     expect(sanitizeDownloadFilename('...')).toBe('document');
+  });
+
+  it('resolves unified Open, Edit, Download, and Print file capabilities across formats, state, and roles', () => {
+    const nowMs = Date.UTC(2026, 11, 14, 12, 0, 0);
+    const future = new Date(nowMs + 60_000).toISOString();
+    const past = new Date(nowMs - 1_000).toISOString();
+    const actor = { isActiveUser: true, hasActiveMembership: true, role: 'OPERATOR' as const };
+
+    expect(isOrderFileEditable({ mimeType: 'image/jpeg', scanStatus: 'CLEAN' }, false)).toBe(true);
+    expect(isOrderFileEditable({ mimeType: 'application/pdf', scanStatus: 'CLEAN' }, false)).toBe(
+      false,
+    );
+    expect(isOrderFileEditable({ mimeType: 'image/heic', scanStatus: 'CLEAN' }, false)).toBe(false);
+    expect(isOrderFileEditable({ mimeType: 'image/tiff', scanStatus: 'CLEAN' }, false)).toBe(false);
+    expect(
+      isOrderFileOpenable({ mimeType: 'application/pdf', scanStatus: 'VALIDATED' }, false),
+    ).toBe(true);
+    expect(isOrderFileOpenable({ mimeType: 'image/heic', scanStatus: 'CLEAN' }, false)).toBe(false);
+
+    // Editable image with download consent
+    expect(
+      resolveOrderFileCapabilities({
+        order: { downloadAuthorized: true, expiresAt: future, storageCleanupStatus: 'NONE' },
+        file: { mimeType: 'image/png', scanStatus: 'CLEAN' },
+        actor,
+        nowMs,
+      }),
+    ).toEqual({ canOpen: true, canEdit: true, canDownload: true, canPrint: true });
+
+    // PDF without download consent: Open & Print only
+    expect(
+      resolveOrderFileCapabilities({
+        order: { downloadAuthorized: false, expiresAt: future, storageCleanupStatus: 'NONE' },
+        file: { mimeType: 'application/pdf', scanStatus: 'VALIDATED' },
+        actor,
+        nowMs,
+      }),
+    ).toEqual({ canOpen: true, canEdit: false, canDownload: false, canPrint: true });
+
+    // HEIC with download consent: Download only
+    expect(
+      resolveOrderFileCapabilities({
+        order: { downloadAuthorized: true, expiresAt: future, storageCleanupStatus: 'NONE' },
+        file: { mimeType: 'image/heic', scanStatus: 'CLEAN' },
+        actor,
+        nowMs,
+      }),
+    ).toEqual({ canOpen: false, canEdit: false, canDownload: true, canPrint: false });
+
+    // Expired, cleaned/deleted, pending scan, or revoked membership: all false
+    const baseOrder = {
+      downloadAuthorized: true,
+      expiresAt: future,
+      storageCleanupStatus: 'NONE' as const,
+    };
+    const baseFile = { mimeType: 'image/jpeg' as const, scanStatus: 'CLEAN' as const };
+    for (const denied of [
+      { order: { ...baseOrder, expiresAt: past }, file: baseFile, actor },
+      { order: { ...baseOrder, storageCleanupStatus: 'VERIFIED' as const }, file: baseFile, actor },
+      { order: baseOrder, file: { ...baseFile, deletedAt: new Date(nowMs) }, actor },
+      { order: baseOrder, file: { ...baseFile, scanStatus: 'PENDING_SCAN' as const }, actor },
+      {
+        order: baseOrder,
+        file: baseFile,
+        actor: { isActiveUser: true, hasActiveMembership: false, role: 'OPERATOR' as const },
+      },
+    ]) {
+      expect(resolveOrderFileCapabilities({ ...denied, nowMs })).toEqual({
+        canOpen: false,
+        canEdit: false,
+        canDownload: false,
+        canPrint: false,
+      });
+    }
   });
 });

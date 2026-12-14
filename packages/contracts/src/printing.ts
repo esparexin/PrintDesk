@@ -5,6 +5,7 @@ import {
   type AssetScanStatus,
   type SupportedUploadMimeType,
 } from './formats.js';
+import { canRolePerform } from './operatorNavigation.js';
 import type { StorageCleanupStatus } from './status.js';
 
 export const BROWSER_PREVIEWABLE_IMAGE_MIME_TYPES: readonly SupportedUploadMimeType[] = [
@@ -47,6 +48,31 @@ export function isOrderFileNativePrintable(
   );
 }
 
+/** Returns true when an order file is a validated/clean, unexpired image supported by the photo editor. */
+export function isOrderFileEditable(
+  file: { mimeType: SupportedUploadMimeType; scanStatus: AssetScanStatus },
+  orderExpired: boolean,
+): boolean {
+  return (
+    !orderExpired &&
+    isAssetReadyForAccess(file.scanStatus) &&
+    file.mimeType !== 'application/pdf' &&
+    PREVIEWABLE_IMAGE_SET.has(file.mimeType)
+  );
+}
+
+/** Returns true when an order file can be opened in the protected browser preview viewer. */
+export function isOrderFileOpenable(
+  file: { mimeType: SupportedUploadMimeType; scanStatus: AssetScanStatus },
+  orderExpired: boolean,
+): boolean {
+  return (
+    !orderExpired &&
+    isAssetReadyForAccess(file.scanStatus) &&
+    isDirectBrowserPreviewSupported(file.mimeType)
+  );
+}
+
 export interface DownloadAuthorizationActor {
   isActiveUser: boolean;
   hasActiveMembership: boolean;
@@ -67,6 +93,50 @@ export interface DownloadAuthorizationPolicyInput {
   nowMs?: number;
 }
 
+export interface OrderFileCapabilities {
+  canOpen: boolean;
+  canEdit: boolean;
+  canDownload: boolean;
+  canPrint: boolean;
+}
+
+export interface OrderFileCapabilityPolicyInput {
+  order: {
+    downloadAuthorized?: boolean | null;
+    expiresAt: string | Date;
+    storageCleanupStatus?: StorageCleanupStatus;
+  };
+  file: {
+    mimeType: SupportedUploadMimeType;
+    scanStatus: AssetScanStatus;
+    deletedAt?: string | Date | null;
+  };
+  actor?: DownloadAuthorizationActor | undefined;
+  nowMs?: number | undefined;
+}
+
+function isOrderFileUnavailable(
+  order: { expiresAt: string | Date; storageCleanupStatus?: StorageCleanupStatus },
+  file: { deletedAt?: string | Date | null },
+  nowMs: number,
+): boolean {
+  if (order.storageCleanupStatus === 'VERIFIED' || file.deletedAt) {
+    return true;
+  }
+  const expiresAtMs =
+    typeof order.expiresAt === 'string' ? Date.parse(order.expiresAt) : order.expiresAt.getTime();
+  return !Number.isFinite(expiresAtMs) || nowMs >= expiresAtMs;
+}
+
+function hasOperatorFileAccess(actor: DownloadAuthorizationActor | undefined): boolean {
+  if (!actor) return true;
+  return (
+    actor.isActiveUser &&
+    actor.hasActiveMembership &&
+    canRolePerform(actor.role, 'canOperateOrders')
+  );
+}
+
 /**
  * Canonical V1 customer-authorized file download policy shared across frontend visibility and backend enforcement.
  * Consent stays completely independent of Preview, Edit, and Print eligibility.
@@ -75,29 +145,42 @@ export function isOrderFileDownloadAuthorized(input: DownloadAuthorizationPolicy
   if (input.order.downloadAuthorized !== true) {
     return false;
   }
-  if (input.order.storageCleanupStatus === 'VERIFIED' || input.file.deletedAt) {
+  const currentMs = input.nowMs ?? Date.now();
+  if (isOrderFileUnavailable(input.order, input.file, currentMs)) {
     return false;
   }
   if (!isAssetReadyForAccess(input.file.scanStatus)) {
     return false;
   }
-  const expiresAtMs =
-    typeof input.order.expiresAt === 'string'
-      ? Date.parse(input.order.expiresAt)
-      : input.order.expiresAt.getTime();
+  return hasOperatorFileAccess(input.actor);
+}
+
+/**
+ * Authoritative SSOT resolver for operator file actions (Open, Edit, Download, Print)
+ * across individual file rows, preview viewer headers, and bulk/editor/print entry points.
+ */
+export function resolveOrderFileCapabilities(
+  input: OrderFileCapabilityPolicyInput,
+): OrderFileCapabilities {
   const currentMs = input.nowMs ?? Date.now();
-  if (!Number.isFinite(expiresAtMs) || currentMs >= expiresAtMs) {
-    return false;
-  }
-  if (input.actor) {
-    if (!input.actor.isActiveUser || !input.actor.hasActiveMembership) {
-      return false;
-    }
-    if (input.actor.role !== 'OWNER' && input.actor.role !== 'OPERATOR') {
-      return false;
-    }
-  }
-  return true;
+  const unavailable =
+    isOrderFileUnavailable(input.order, input.file, currentMs) ||
+    !hasOperatorFileAccess(input.actor);
+
+  return {
+    canOpen: isOrderFileOpenable(input.file, unavailable),
+    canEdit: isOrderFileEditable(input.file, unavailable),
+    canDownload: Boolean(
+      input.actor &&
+      isOrderFileDownloadAuthorized({
+        order: input.order,
+        file: input.file,
+        actor: input.actor,
+        nowMs: currentMs,
+      }),
+    ),
+    canPrint: isOrderFileNativePrintable(input.file, unavailable),
+  };
 }
 
 /** Sanitizes an original customer filename for safe local saving and HTTP Content-Disposition headers. */

@@ -2,39 +2,59 @@
 
 import Image from 'next/image';
 import { useId } from 'react';
-import type { OperatorOrderFileDto } from '@printdesk/contracts';
+import {
+  isDirectBrowserPreviewSupported,
+  type DownloadAuthorizationActor,
+  type OperatorOrderDetailDto,
+  type OperatorOrderFileDto,
+} from '@printdesk/contracts';
 import { useProtectedFilePreview } from '../../hooks/useProtectedFilePreview';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
+import { OrderFileActions } from './OrderFileActions';
 
 export interface ProtectedDocumentPreviewDialogProps {
   shopId: string;
   orderId: string;
+  order?:
+    | Pick<OperatorOrderDetailDto, 'downloadAuthorized' | 'expiresAt' | 'storageCleanupStatus'>
+    | undefined;
   file: OperatorOrderFileDto | null;
   expired: boolean;
+  nowMs?: number | undefined;
+  downloadActor?: DownloadAuthorizationActor | undefined;
+  getFileDownloadUrl?: ((fileId: string) => string) | undefined;
+  onEditFile?: ((file: OperatorOrderFileDto) => void) | undefined;
   onClose: () => void;
 }
 
-/** In-memory protected document/image preview dialog with native print and drag/context-menu guards. */
+/** In-memory protected document/image preview dialog with SSOT file actions and drag/context guards. */
 export function ProtectedDocumentPreviewDialog({
   shopId,
   orderId,
+  order,
   file,
   expired,
+  nowMs,
+  downloadActor,
+  getFileDownloadUrl,
+  onEditFile,
   onClose,
 }: ProtectedDocumentPreviewDialogProps) {
   const titleId = useId();
-  const {
-    dialogRef,
-    canPreview,
-    canPrint,
-    objectUrl,
-    errorMsg,
-    printing,
-    printError,
-    triggerPrint,
-  } = useProtectedFilePreview(shopId, orderId, file, expired);
+  const { dialogRef, canPreview, objectUrl, errorMsg, printing, printError, triggerPrint } =
+    useProtectedFilePreview({
+      shopId,
+      orderId,
+      order,
+      file,
+      expired,
+      nowMs,
+      downloadActor,
+    });
+
+  const cleanedUp = order?.storageCleanupStatus === 'VERIFIED';
 
   return (
     <dialog
@@ -48,22 +68,24 @@ export function ProtectedDocumentPreviewDialog({
     >
       {file && (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-2.5">
-            <h2 id={titleId} className="min-w-0 truncate text-sm font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-2.5">
+            <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-semibold">
               {file.originalFilename}
             </h2>
-            <div className="flex shrink-0 items-center gap-2">
-              {canPrint && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  disabled={printing || !objectUrl}
-                  onClick={() => void triggerPrint()}
-                >
-                  {printing ? 'Preparing print…' : 'Print'}
-                </Button>
-              )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              <OrderFileActions
+                order={order}
+                file={file}
+                expired={expired}
+                nowMs={nowMs}
+                downloadActor={downloadActor}
+                layout="modal"
+                printing={printing}
+                printDisabled={!objectUrl}
+                getFileDownloadUrl={getFileDownloadUrl}
+                onEdit={onEditFile}
+                onPrint={() => void triggerPrint()}
+              />
               <Button type="button" variant="secondary" size="sm" autoFocus onClick={onClose}>
                 Close
               </Button>
@@ -74,15 +96,20 @@ export function ProtectedDocumentPreviewDialog({
             onContextMenu={(e) => e.preventDefault()}
             className="flex min-h-[240px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2 select-none"
           >
-            {expired ? (
+            {expired || cleanedUp ? (
               <StatusBanner
                 tone="error"
                 message="Order expired. Temporary files are no longer accessible."
               />
-            ) : !canPreview ? (
+            ) : !isDirectBrowserPreviewSupported(file.mimeType) ? (
               <StatusBanner
                 tone="info"
                 message={`${file.extension.toUpperCase()} preview is not natively supported by this browser.`}
+              />
+            ) : !canPreview ? (
+              <StatusBanner
+                tone="error"
+                message="File access is unavailable because verification or shop authorization changed."
               />
             ) : errorMsg ? (
               <StatusBanner tone="error" message={errorMsg} />

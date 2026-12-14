@@ -13,10 +13,12 @@ import { executeLayoutSaveOrPrint, DEFAULT_SHEET_CANVAS } from '../lib/editor/ed
 import * as sheetPrintExport from '../lib/editor/sheetPrintExport';
 import type { EditorImageResourcePool } from '../lib/editor/imageResourcePool';
 import type { AdjustmentWorkerPool } from '../lib/editor/adjustmentWorkerClient';
+import { selectEditableOrderImages } from '../lib/orderFormatting';
 import * as nativePrintRunner from '../lib/print/nativePrintRunner';
 import {
   isEditableOrderImage,
   printLoadedEntriesInOrder,
+  printSingleLoadedEntry,
   type LoadedPrintFileEntry,
 } from '../lib/print/printWorkspaceState';
 
@@ -42,15 +44,24 @@ const makeFile = (
 });
 
 describe('PR 2 print reliability, unsupported format gating, and decoupled Save & Print', () => {
-  it('excludes PDF and browser-undecodable images from Edit Selected eligibility', () => {
-    expect(isEditableOrderImage(makeFile('img', 'image/png', 'png'))).toBe(true);
-    expect(isEditableOrderImage(makeFile('jpg', 'image/jpeg', 'jpg'))).toBe(true);
-    expect(isEditableOrderImage(makeFile('heic', 'image/heic', 'heic'))).toBe(false);
-    expect(isEditableOrderImage(makeFile('tiff', 'image/tiff', 'tiff'))).toBe(false);
-    expect(isEditableOrderImage(makeFile('pdf', 'application/pdf', 'pdf'))).toBe(false);
+  it('excludes PDF and browser-undecodable images from both Edit eligibility helpers', () => {
+    const files = [
+      makeFile('img', 'image/png', 'png'),
+      makeFile('jpg', 'image/jpeg', 'jpg'),
+      makeFile('heic', 'image/heic', 'heic'),
+      makeFile('tiff', 'image/tiff', 'tiff'),
+      makeFile('pdf', 'application/pdf', 'pdf'),
+    ];
+    expect(isEditableOrderImage(files[0]!)).toBe(true);
+    expect(isEditableOrderImage(files[1]!)).toBe(true);
+    expect(isEditableOrderImage(files[2]!)).toBe(false);
+    expect(isEditableOrderImage(files[3]!)).toBe(false);
+    expect(isEditableOrderImage(files[4]!)).toBe(false);
+    expect(selectEditableOrderImages(files).map((f) => f.id)).toEqual(['img', 'jpg']);
+    expect(selectEditableOrderImages(files, undefined, true)).toEqual([]);
   });
 
-  it('prints mixed images and PDFs in file order via centralized native runners', async () => {
+  it('prints mixed images and PDFs in file order via centralized native runners without opening PDF tabs', async () => {
     const callOrder: string[] = [];
     vi.spyOn(nativePrintRunner, 'printImageBatchViaIframe').mockImplementation(async (imgs) => {
       callOrder.push(`imgs:${imgs.map((i) => i.id).join(',')}`);
@@ -58,7 +69,7 @@ describe('PR 2 print reliability, unsupported format gating, and decoupled Save 
     });
     vi.spyOn(nativePrintRunner, 'printPdfViaIframe').mockImplementation(async (url) => {
       callOrder.push(`pdf:${url}`);
-      return 'opened_tab';
+      return 'invoked';
     });
 
     const entries: LoadedPrintFileEntry[] = [
@@ -90,6 +101,11 @@ describe('PR 2 print reliability, unsupported format gating, and decoupled Save 
     const outcome = await printLoadedEntriesInOrder(entries);
     expect(outcome).toBe('invoked');
     expect(callOrder).toEqual(['imgs:i1,i2', 'pdf:blob:p1', 'imgs:i3']);
+
+    vi.spyOn(nativePrintRunner, 'printPdfViaIframe').mockResolvedValueOnce('unsupported');
+    const unsupportedPdf = await printSingleLoadedEntry(entries[2]!, false);
+    expect(unsupportedPdf.launched).toBe(false);
+    expect(unsupportedPdf.errorMessage).toContain('Direct native printing is not supported');
   });
 
   it('allows Save & Print to finish printing cleanly even if backend layout save fails', async () => {
