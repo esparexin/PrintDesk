@@ -23,7 +23,7 @@ export function createMongoShopRepositories(): ShopRepositories {
       return existing ? mapShopDocument(existing) : null;
     }
     const doc = await ShopModel.findOneAndUpdate(filter, update, {
-      new: true,
+      returnDocument: 'after',
     }).lean<ShopDocument | null>();
     return doc ? mapShopDocument(doc) : null;
   }

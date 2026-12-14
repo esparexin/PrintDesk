@@ -8,7 +8,7 @@ export async function executeSoftDeleteShopCascade(shopId: string, now: Date): P
   const updated = await ShopModel.findOneAndUpdate(
     { _id: shopObjId, deletedAt: null },
     { $set: { deletedAt: now, isActive: false }, $unset: { logo: '' } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) return false;
   await Promise.all([

@@ -89,6 +89,22 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
     await expect(page.getByRole('button', { name: 'Print Selected (2)' })).toBeVisible();
     await captureShot(page, 'pr5-dashboard-desktop-1280.png');
 
+    await page.getByRole('button', { name: 'Shop Profile' }).click();
+    await expect(page.getByRole('heading', { name: 'Business Identity & Address' })).toBeVisible();
+    await expectNoOverflowAndCleanA11y(page, 'dashboard shop-profile 1280px');
+
+    await page.getByRole('button', { name: 'Activity History' }).click();
+    await expect(page.getByRole('heading', { name: 'Activity history' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Apply filters' })).toBeVisible();
+    await expectNoOverflowAndCleanA11y(page, 'dashboard activity 1280px');
+
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByRole('heading', { name: 'Danger zone' })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete shop' }).click();
+    await expect(page.getByRole('heading', { name: 'Delete Sunrise Print?' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Delete Sunrise Print?' })).not.toBeVisible();
+
     await page.getByRole('button', { name: 'Staff' }).click();
     await expect(page.getByRole('heading', { name: 'Team access' })).toBeVisible();
     await page.getByRole('button', { name: 'Remove' }).first().click();

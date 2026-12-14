@@ -27,6 +27,8 @@ export function FilePickerButton({
         id={inputId}
         type="file"
         accept={accept}
+        aria-label={label}
+        tabIndex={-1}
         disabled={disabled}
         className="sr-only"
         onChange={(event) => {
