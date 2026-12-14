@@ -11,6 +11,7 @@ import { SelectField } from '../ui/SelectField';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList } from '../ui/TabList';
 import { AdminInvoicesCard } from './AdminInvoicesCard';
+import { AdminPaymentConfigCard } from './AdminPaymentConfigCard';
 import { AdminPaymentsCard } from './AdminPaymentsCard';
 import { AdminRejectPaymentDialog } from './AdminRejectPaymentDialog';
 
@@ -33,6 +34,7 @@ export function AdminBillingPanel() {
           items={[
             { value: 'payments', label: 'Payments & Approvals' },
             { value: 'invoices', label: 'Invoices & Receipts' },
+            { value: 'config', label: 'Payment Configuration' },
           ]}
         />
         {billing.subView === 'payments' && (
@@ -65,7 +67,7 @@ export function AdminBillingPanel() {
           onReject={setRejectTarget}
           onViewInvoice={(id) => void billing.openInvoice(id)}
         />
-      ) : (
+      ) : billing.subView === 'invoices' ? (
         <AdminInvoicesCard
           invoices={billing.invoices}
           pagination={billing.invoicesPagination}
@@ -75,6 +77,8 @@ export function AdminBillingPanel() {
           onPageChange={billing.setInvoicesPage}
           onViewInvoice={(id) => void billing.openInvoice(id)}
         />
+      ) : (
+        <AdminPaymentConfigCard config={billing.config} />
       )}
       <ConfirmDialog
         open={approveTarget !== null}

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
   AdminActivityResponseSchema,
+  AdminBillingConfigDtoSchema,
   AdminDashboardSummaryDtoSchema,
   AdminShopListResponseSchema,
   AdminShopRowDtoSchema,
@@ -142,6 +143,11 @@ export function createAdminController(adminService: AdminService, billingService
       applyPrivateNoStoreHeaders(res);
       const payload = await requireBilling().listAdminInvoices(req.query);
       sendValidatedJson(res, 200, BillingInvoiceListResponseSchema, payload);
+    }),
+
+    getPaymentConfig: asyncHandler(async (_req: Request, res: Response) => {
+      applyPrivateNoStoreHeaders(res);
+      sendValidatedJson(res, 200, AdminBillingConfigDtoSchema, requireBilling().getAdminConfig());
     }),
   };
 }

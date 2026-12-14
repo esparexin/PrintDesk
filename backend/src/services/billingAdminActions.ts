@@ -1,7 +1,9 @@
 import {
   AdminBillingListQuerySchema,
   AdminOfflinePaymentDecisionSchema,
+  BILLING_ROUTES,
   createPaginationMeta,
+  type AdminBillingConfigDto,
   type BillingInvoiceListResponse,
   type BillingPaymentDto,
   type BillingPaymentListResponse,
@@ -13,6 +15,7 @@ import {
   type BillingInvoiceRepository,
   type BillingPaymentRepository,
   type OwnerSubscriptionRepository,
+  type RazorpayGateway,
 } from '@printdesk/server-core';
 import type { AuthRepositories } from '../repositories/interfaces.js';
 import { activateBillingPayment } from './billingActivation.js';
@@ -23,6 +26,7 @@ export interface AdminBillingActionsDeps {
   invoiceRepos: BillingInvoiceRepository;
   subscriptionRepos: OwnerSubscriptionRepository;
   authRepos: Pick<AuthRepositories, 'recordAudit'>;
+  razorpay: Pick<RazorpayGateway, 'isConfigured' | 'isWebhookConfigured' | 'getKeyId'>;
   now: () => Date;
 }
 
@@ -95,6 +99,23 @@ export function createAdminBillingActions(deps: AdminBillingActionsDeps) {
       return {
         items: items.map(toBillingInvoiceDto),
         pagination: createPaginationMeta(query.page, query.limit, total),
+      };
+    },
+
+    getAdminConfig(): AdminBillingConfigDto {
+      const configured = deps.razorpay.isConfigured();
+      const keyId = deps.razorpay.getKeyId() ?? '';
+      const razorpayMode = !configured
+        ? 'unconfigured'
+        : keyId.startsWith('rzp_live_')
+          ? 'live'
+          : 'test';
+      return {
+        razorpayCheckoutConfigured: configured,
+        razorpayWebhookConfigured: deps.razorpay.isWebhookConfigured(),
+        razorpayMode,
+        webhookPath: BILLING_ROUTES.razorpayWebhook,
+        manualOfflineEnabled: true,
       };
     },
   };

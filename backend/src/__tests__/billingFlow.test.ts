@@ -1,5 +1,6 @@
 import {
   BILLING_ROUTES,
+  type AdminBillingConfigDto,
   type BillingInvoiceDto,
   type BillingInvoiceListResponse,
   type BillingPaymentDto,
@@ -116,5 +117,22 @@ describe('Phase 10.5B Razorpay checkout, webhooks idempotency, and invoices', ()
     });
     expect(adminInv.status).toBe(200);
     expect(adminInv.json<BillingInvoiceListResponse>().items).toHaveLength(1);
+
+    const ownerCfg = await invokeApp(h.app, 'GET', BILLING_ROUTES.adminConfig, {
+      headers: { cookie: owner.cookie },
+    });
+    expect(ownerCfg.status).toBe(403);
+
+    const adminCfg = await invokeApp(h.app, 'GET', BILLING_ROUTES.adminConfig, {
+      headers: { cookie: admin.cookie },
+    });
+    expect(adminCfg.status).toBe(200);
+    expect(adminCfg.json<AdminBillingConfigDto>()).toEqual({
+      razorpayCheckoutConfigured: true,
+      razorpayWebhookConfigured: true,
+      razorpayMode: 'test',
+      webhookPath: BILLING_ROUTES.razorpayWebhook,
+      manualOfflineEnabled: true,
+    });
   });
 });

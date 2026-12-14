@@ -99,6 +99,12 @@ export function createAdminRouter(
       requireSuperAdmin,
       controller.listInvoices,
     );
+    router.get(
+      BILLING_ROUTES.adminConfig,
+      requireAuth,
+      requireSuperAdmin,
+      controller.getPaymentConfig,
+    );
   }
 
   return router;
