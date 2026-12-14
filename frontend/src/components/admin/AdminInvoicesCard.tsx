@@ -1,11 +1,12 @@
 'use client';
 
 import type { BillingInvoiceDto, PaginationMeta } from '@printdesk/contracts';
-import { formatAdminTimestamp, formatInrFromMinor } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting';
 import { getInvoiceStatusTone } from '../../lib/billingFormatting';
 import type { DataTableColumn } from '../ui/DataTable';
+import { RowActions } from '../ui/RowActions';
 import { StatusBadge } from '../ui/StatusBadge';
-import { AdminRowActions, AdminTableCard } from './AdminTableCard';
+import { AdminTableCard } from './AdminTableCard';
 
 export interface AdminInvoicesCardProps {
   invoices: BillingInvoiceDto[];
@@ -41,7 +42,7 @@ export function AdminInvoicesCard({
     },
     { key: 'plan', header: 'Plan', renderCell: (r) => `${r.planName} (${r.billingCycle})` },
     { key: 'amt', header: 'Amount', renderCell: (r) => formatInrFromMinor(r.amountMinor) },
-    { key: 'date', header: 'Issued', renderCell: (r) => formatAdminTimestamp(r.issuedAt) },
+    { key: 'date', header: 'Issued', renderCell: (r) => formatDisplayTimestamp(r.issuedAt) },
     {
       key: 'status',
       header: 'Status',
@@ -54,7 +55,7 @@ export function AdminInvoicesCard({
       header: 'Record',
       align: 'right',
       renderCell: (r) => (
-        <AdminRowActions
+        <RowActions
           items={[
             {
               label: 'View',

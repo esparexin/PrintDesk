@@ -13,26 +13,9 @@ import {
   type UpdateSubscriptionPlanInput,
 } from '@printdesk/contracts';
 import type { Dispatch, SetStateAction } from 'react';
-import type { AdminActionItem } from '../components/admin/AdminTableCard';
+import type { RowActionItem } from '../components/ui/RowActions';
 import type { BadgeTone } from '../components/ui/StatusBadge';
 import { validateWithSchema, type ValidationResult } from './validation';
-
-const INR_FORMATTER = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
-const DATE_FORMATTER = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
-export function formatInrFromMinor(minorUnits: number | null): string {
-  if (minorUnits === null) return 'Free Trial';
-  return INR_FORMATTER.format(minorUnits / 100);
-}
 
 export function toRupeesInput(minorUnits: number): string {
   return String(minorUnits / 100);
@@ -43,18 +26,6 @@ export function parseRupeesToMinor(rawRupees: string): number | null {
   if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return null;
   const minor = Math.round(Number(trimmed) * 100);
   return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
-}
-
-export function formatAdminTimestamp(iso: string | null): string {
-  if (!iso) return '—';
-  const parsed = new Date(iso);
-  return Number.isNaN(parsed.getTime()) ? '—' : DATE_FORMATTER.format(parsed);
-}
-
-export function getSubscriptionTone(status: OwnerSubscriptionStatus): BadgeTone {
-  if (status === 'ACTIVE') return 'success';
-  if (status === 'TRIAL') return 'info';
-  return 'danger';
 }
 
 export interface PlanFieldMeta {
@@ -169,7 +140,7 @@ export function buildPlanActionItems(input: {
   onEdit: () => void;
   onPublish: (id: string) => Promise<boolean>;
   onArchive: () => void;
-}): AdminActionItem[] {
+}): RowActionItem[] {
   return [
     {
       label: 'Edit',

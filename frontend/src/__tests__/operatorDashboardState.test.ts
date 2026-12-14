@@ -161,9 +161,7 @@ describe('PR 3 operator dashboard selection, SSE sync, and UI rendering', () => 
         ],
         activeShopId: 'shop_1',
         detail: null,
-        activeTab: 'orders',
         onSelectShop: noop,
-        onSelectTab: noop,
       }),
     );
     expect(switcherHtml).toContain('Sunrise Print (OWNER)');

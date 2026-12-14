@@ -19,6 +19,7 @@ export function listShopOrders(
   params.set('limit', String(query.limit));
   if (query.q?.trim()) params.set('q', query.q.trim());
   if (query.status) params.set('status', query.status);
+  if (query.expired) params.set('expired', query.expired);
 
   const path = `${interpolateRoutePath(ORDER_ROUTES.listOrders, { shopId })}?${params.toString()}`;
   return apiRequest<OperatorOrderListResponse>(path, {

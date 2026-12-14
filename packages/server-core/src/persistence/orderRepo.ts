@@ -179,6 +179,10 @@ export function createMongoOrderRepository(): OrderRepository {
       }
       const filter: Record<string, unknown> = { shopId: new Types.ObjectId(shopId) };
       if (query.status) filter['status'] = query.status;
+      if (query.expired === 'only' || query.expired === 'exclude') {
+        const now = query.now ?? new Date();
+        filter['expiresAt'] = query.expired === 'only' ? { $lte: now } : { $gt: now };
+      }
       if (query.q && query.q.trim().length > 0) {
         const pattern = new RegExp(escapeSearchRegex(query.q.trim()), 'i');
         filter['$or'] = [{ orderNumber: pattern }, { customerName: pattern }];

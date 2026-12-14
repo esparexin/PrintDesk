@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { BillingPaymentDto } from '@printdesk/contracts';
-import { formatInrFromMinor } from '../../lib/adminFormatting';
+import { formatInrFromMinor } from '../../lib/formatting';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
 

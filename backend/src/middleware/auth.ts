@@ -1,5 +1,11 @@
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
-import { SESSION_POLICY, type AuthUserDto, type UserRole } from '@printdesk/contracts';
+import {
+  canRolePerform,
+  SESSION_POLICY,
+  type AuthUserDto,
+  type OperatorCapability,
+  type UserRole,
+} from '@printdesk/contracts';
 import { createForbiddenError, createUnauthorizedError } from '@printdesk/server-core';
 import type { SessionRecord } from '../repositories/interfaces.js';
 import type { AuthService, AuthServiceConfig, SessionContext } from '../services/auth.service.js';
@@ -116,10 +122,10 @@ export function createRequireCsrfMiddleware(authService: AuthService): RequestHa
   };
 }
 
-/**
- * Enforces active shop membership and optional role authorization on shop-scoped routes.
- */
-export function createRequireShopMembershipMiddleware(requiredRole?: UserRole): RequestHandler {
+function requireShopAccess(
+  authorize: (role: UserRole) => boolean,
+  deniedMessage: string,
+): RequestHandler {
   return (req, res, next) => {
     try {
       const { context } = getAuthenticatedState(res);
@@ -129,8 +135,8 @@ export function createRequireShopMembershipMiddleware(requiredRole?: UserRole): 
         next(createForbiddenError('Shop membership required'));
         return;
       }
-      if (requiredRole && membership.role !== requiredRole) {
-        next(createForbiddenError('Owner permission required'));
+      if (!authorize(membership.role)) {
+        next(createForbiddenError(deniedMessage));
         return;
       }
       res.locals.shopRole = membership.role;
@@ -139,6 +145,21 @@ export function createRequireShopMembershipMiddleware(requiredRole?: UserRole): 
       next(error);
     }
   };
+}
+
+/** Enforces active shop membership and optional role authorization on shop-scoped routes. */
+export function createRequireShopMembershipMiddleware(requiredRole?: UserRole): RequestHandler {
+  return requireShopAccess(
+    (role) => !requiredRole || role === requiredRole,
+    'Owner permission required',
+  );
+}
+
+/** Enforces active shop membership plus a centralized operator capability from shared contracts. */
+export function createRequireShopCapabilityMiddleware(
+  capability: OperatorCapability,
+): RequestHandler {
+  return requireShopAccess((role) => canRolePerform(role, capability), 'Owner permission required');
 }
 
 export function createRequireSuperAdminMiddleware(): RequestHandler {

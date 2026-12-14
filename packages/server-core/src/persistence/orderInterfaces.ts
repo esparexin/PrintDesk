@@ -1,6 +1,7 @@
 import type {
   AssetScanStatus,
   FileExpiryHours,
+  OperatorOrderListQuery,
   OrderAssetStage,
   OrderEventActor,
   OrderStatus,
@@ -195,7 +196,7 @@ export interface OrderRepository {
   findOrderFileScoped(sid: string, oid: string, fid: string): Promise<OrderFileRecord | null>;
   listOrdersByShop(
     shopId: string,
-    query: { page: number; limit: number; q?: string; status?: OrderStatus },
+    query: OperatorOrderListQuery & { now?: Date },
   ): Promise<OrderListResult>;
   transitionOrderStatusScoped(input: {
     shopId: string;

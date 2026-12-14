@@ -1,8 +1,12 @@
 import {
+  DEFAULT_OPERATOR_ORDER_QUEUE_FILTER,
   getNextOrderStatusTransitions,
   isAssetReadyForAccess,
+  matchesOperatorOrderQueueFilter,
+  toOperatorOrderListQuery,
   type OperatorOrderDetailDto,
   type OperatorOrderFileDto,
+  type OperatorOrderQueueFilter,
   type OperatorOrderSseEvent,
   type OperatorOrderSummaryDto,
   type OrderStatus,
@@ -10,7 +14,7 @@ import {
 import { classifyApiErrorKind, toUiErrorMessage, type UiErrorKind } from './apiClient';
 import { FILE_SCAN_LABELS } from './orderFormatting';
 
-export type OrderStatusFilterValue = 'ALL' | OrderStatus;
+export type OrderStatusFilterValue = OperatorOrderQueueFilter;
 export type SseConnectionState =
   'connecting' | 'live' | 'reconnecting' | 'disconnected' | 'offline';
 
@@ -25,7 +29,7 @@ export const INITIAL_OPERATOR_FILTER: OperatorQueueFilterState = {
   page: 1,
   limit: 20,
   q: '',
-  status: 'ALL',
+  status: DEFAULT_OPERATOR_ORDER_QUEUE_FILTER,
 };
 export const INITIAL_OPERATOR_PAGINATION = { page: 1, limit: 20, total: 0, totalPages: 0 };
 
@@ -33,11 +37,12 @@ export const OPERATOR_STATUS_FILTERS: ReadonlyArray<{
   value: OrderStatusFilterValue;
   label: string;
 }> = [
-  { value: 'ALL', label: 'All' },
   { value: 'RECEIVED', label: 'Received' },
   { value: 'IN_PROGRESS', label: 'In progress' },
   { value: 'READY_FOR_PICKUP', label: 'Ready' },
   { value: 'COLLECTED', label: 'Collected' },
+  { value: 'EXPIRED', label: 'Expired' },
+  { value: 'ALL', label: 'All' },
 ];
 
 export const TRANSITION_ACTION_LABELS: Record<OrderStatus, string> = {
@@ -96,35 +101,16 @@ export function getContextualStatusActions(
   }));
 }
 
-function matchesQueueFilter(
-  order: OperatorOrderSummaryDto,
-  filter: OperatorQueueFilterState,
-): boolean {
-  if (filter.status !== 'ALL' && order.status !== filter.status) return false;
-  const q = filter.q.trim().toLowerCase();
-  if (!q) return true;
-  return (
-    order.orderNumber.toLowerCase().includes(q) || order.customerName.toLowerCase().includes(q)
-  );
-}
-
-/** Returns true only when selectedOrderId exists in the current queue items. */
-export function shouldRetainSelectedOrder(
-  items: readonly OperatorOrderSummaryDto[],
-  selectedOrderId: string | null,
-): boolean {
-  return selectedOrderId !== null && items.some((item) => item.id === selectedOrderId);
-}
-
 /** Reconciles an updated order against active filters, preserving valid items and total counts. */
 export function reconcileQueueOrderUpdate(
   current: readonly OperatorOrderSummaryDto[],
   totalCount: number,
   filter: OperatorQueueFilterState,
   incoming: OperatorOrderSummaryDto,
+  nowMs: number = Date.now(),
 ): { items: OperatorOrderSummaryDto[]; total: number } {
   const exists = current.some((item) => item.id === incoming.id);
-  const matches = matchesQueueFilter(incoming, filter);
+  const matches = matchesOperatorOrderQueueFilter(incoming, filter.status, filter.q, nowMs);
   if (exists && !matches) {
     return {
       items: current.filter((item) => item.id !== incoming.id),
@@ -144,14 +130,20 @@ export function reconcileQueueOrderUpdate(
   };
 }
 
-/**
- * Reconciles incoming SSE order events into the visible queue without duplicate rows.
- */
+/** Returns true only when selectedOrderId exists in the current queue items. */
+export function shouldRetainSelectedOrder(
+  items: readonly OperatorOrderSummaryDto[],
+  selectedOrderId: string | null,
+): boolean {
+  return selectedOrderId !== null && items.some((item) => item.id === selectedOrderId);
+}
+
 export function applySseEventToQueue(
   current: readonly OperatorOrderSummaryDto[],
   totalCount: number,
   filter: OperatorQueueFilterState,
   event: OperatorOrderSseEvent,
+  nowMs: number = Date.now(),
 ): { items: OperatorOrderSummaryDto[]; total: number; newOrderReceived: boolean } {
   if (event.type === 'connected' || event.type === 'order.file_updated') {
     return { items: [...current], total: totalCount, newOrderReceived: false };
@@ -166,7 +158,7 @@ export function applySseEventToQueue(
         newOrderReceived: false,
       };
     }
-    if (!matchesQueueFilter(incoming, filter)) {
+    if (!matchesOperatorOrderQueueFilter(incoming, filter.status, filter.q, nowMs)) {
       return { items: [...current], total: totalCount, newOrderReceived: false };
     }
     const nextTotal = totalCount + 1;
@@ -180,7 +172,7 @@ export function applySseEventToQueue(
     };
   }
   return {
-    ...reconcileQueueOrderUpdate(current, totalCount, filter, incoming),
+    ...reconcileQueueOrderUpdate(current, totalCount, filter, incoming, nowMs),
     newOrderReceived: false,
   };
 }
@@ -214,12 +206,12 @@ const OPERATOR_ERROR_MESSAGES: Partial<Record<UiErrorKind, string>> = {
 };
 
 export function toOperatorListQuery(filter: OperatorQueueFilterState) {
-  return {
+  return toOperatorOrderListQuery({
     page: filter.page,
     limit: filter.limit,
-    ...(filter.q ? { q: filter.q } : {}),
-    ...(filter.status !== 'ALL' ? { status: filter.status } : {}),
-  };
+    q: filter.q,
+    queueFilter: filter.status,
+  });
 }
 
 export function toOperatorErrorMessage(error: unknown, fallback: string): string {

@@ -7,9 +7,10 @@ import {
   type StaffInvitationDto,
   type UserRole,
 } from '@printdesk/contracts';
-import { formatAdminTimestamp, getSubscriptionTone } from '../../lib/adminFormatting';
-import type { AdminActionItem } from '../admin/AdminTableCard';
+import { formatDisplayTimestamp, getSubscriptionTone } from '../../lib/formatting';
+import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
+import type { RowActionItem } from '../ui/RowActions';
 import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 
@@ -18,7 +19,7 @@ export function buildMemberActionItems(input: {
   disabled: boolean;
   onUpdateRole?: ((data: AddShopMemberInput) => Promise<boolean>) | undefined;
   onRemove: () => void;
-}): AdminActionItem[] {
+}): RowActionItem[] {
   const nextRole: UserRole = input.member.role === 'OWNER' ? 'OPERATOR' : 'OWNER';
   return [
     ...(input.onUpdateRole && canInviteOrPromoteRole(nextRole)
@@ -58,6 +59,7 @@ export function getShopStaffQuota(
 export interface ShopSubscriptionBannerProps {
   detail: ShopDetailDto;
   compactWarningOnly?: boolean;
+  onGoToBilling?: (() => void) | undefined;
 }
 
 /**
@@ -66,15 +68,28 @@ export interface ShopSubscriptionBannerProps {
 export function ShopSubscriptionBanner({
   detail,
   compactWarningOnly = false,
+  onGoToBilling,
 }: ShopSubscriptionBannerProps) {
   const sub = detail.subscription;
   if (!sub) return null;
 
   if (sub.status === 'EXPIRED') {
+    const isOwner = detail.myRole === 'OWNER';
     return (
       <StatusBanner
         tone="warning"
-        message="Subscription expired. New customer upload orders and team invitations are paused until renewal. Existing active orders can still be completed and printed."
+        message={
+          isOwner
+            ? 'Subscription expired. New customer upload orders and team invitations are paused until renewal. Existing active orders can still be completed and printed.'
+            : 'Subscription expired. New customer upload orders are paused until the shop owner renews the plan. Existing active orders can still be completed and printed.'
+        }
+        action={
+          isOwner && onGoToBilling ? (
+            <Button variant="secondary" size="sm" onClick={onGoToBilling}>
+              Open Billing &amp; Plan
+            </Button>
+          ) : undefined
+        }
       />
     );
   }
@@ -94,7 +109,7 @@ export function ShopSubscriptionBanner({
             {sub.planName}
           </span>
           <span className="text-xs text-[var(--color-text-secondary)]">
-            {endLabel}: {formatAdminTimestamp(endIso)}
+            {endLabel}: {formatDisplayTimestamp(endIso)}
           </span>
         </div>
         <span className="text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">

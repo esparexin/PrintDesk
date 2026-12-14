@@ -2,8 +2,8 @@
 
 import type { BillingPaymentDto } from '@printdesk/contracts';
 import { useOwnerBilling } from '../../hooks/useOwnerBilling';
-import { formatAdminTimestamp, formatInrFromMinor } from '../../lib/adminFormatting';
 import { formatPaymentMethodRef, getPaymentStatusTone } from '../../lib/billingFormatting';
+import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting';
 import { Button } from '../ui/Button';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { EmptyState } from '../ui/EmptyState';
@@ -14,13 +14,13 @@ import { StatusBanner } from '../ui/StatusBanner';
 import { BillingCheckoutForm } from './BillingCheckoutForm';
 import { BillingInvoiceDialog } from './BillingInvoiceDialog';
 
-export interface ShopBillingPanelProps {
+export interface OwnerBillingSectionProps {
   enabled: boolean;
   onSubscriptionUpdated: () => void;
 }
 
-/** Owner subscription renewal, payment history, and invoice/receipt viewer inside Shop & QR. */
-export function ShopBillingPanel({ enabled, onSubscriptionUpdated }: ShopBillingPanelProps) {
+/** Owner subscription renewal, payment history, and invoice/receipt viewer. */
+export function OwnerBillingSection({ enabled, onSubscriptionUpdated }: OwnerBillingSectionProps) {
   const billing = useOwnerBilling({ enabled, onActivated: onSubscriptionUpdated });
 
   const columns: Array<DataTableColumn<BillingPaymentDto>> = [
@@ -28,7 +28,7 @@ export function ShopBillingPanel({ enabled, onSubscriptionUpdated }: ShopBilling
       key: 'date',
       header: 'Date',
       renderCell: (row) => (
-        <span className="whitespace-nowrap">{formatAdminTimestamp(row.submittedAt)}</span>
+        <span className="whitespace-nowrap">{formatDisplayTimestamp(row.submittedAt)}</span>
       ),
     },
     {
@@ -95,7 +95,7 @@ export function ShopBillingPanel({ enabled, onSubscriptionUpdated }: ShopBilling
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
-              Subscription Renewal & Billing History
+              Subscription Renewal &amp; Billing History
             </h2>
             <p className="text-xs text-[var(--color-text-secondary)]">
               Renew monthly or yearly. Plan price updates apply only to future renewals.

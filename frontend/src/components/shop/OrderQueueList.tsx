@@ -1,6 +1,10 @@
 'use client';
 
-import type { OperatorOrderSummaryDto, PaginationMeta } from '@printdesk/contracts';
+import {
+  DEFAULT_OPERATOR_ORDER_QUEUE_FILTER,
+  type OperatorOrderSummaryDto,
+  type PaginationMeta,
+} from '@printdesk/contracts';
 import type { OperatorQueueFilterState } from '../../lib/operatorOrderState';
 import {
   ORDER_STATUS_BADGE_TONE,
@@ -60,15 +64,19 @@ export function OrderQueueList({
   }
 
   if (items.length === 0) {
-    const hasFilter = Boolean(filter.q || filter.status !== 'ALL');
+    const hasFilter = Boolean(filter.q || filter.status !== DEFAULT_OPERATOR_ORDER_QUEUE_FILTER);
+    const title = hasFilter
+      ? filter.status === 'EXPIRED' && !filter.q
+        ? 'No expired print requests'
+        : 'No matching print requests'
+      : 'No received print requests';
+    const description = hasFilter
+      ? 'Adjust your search text or status filter to view other requests.'
+      : 'New customer uploads from your shop QR link will appear here automatically.';
     return (
       <EmptyState
-        title={hasFilter ? 'No matching print requests' : 'No print requests yet'}
-        description={
-          hasFilter
-            ? 'Adjust your search text or status filter to view other requests.'
-            : 'Customer uploads from your shop QR link will appear here automatically.'
-        }
+        title={title}
+        description={description}
         action={
           hasFilter ? (
             <Button variant="secondary" onClick={onResetFilters}>

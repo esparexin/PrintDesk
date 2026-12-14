@@ -131,10 +131,13 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
 
     async listOrdersByShop(shopId, query) {
       const needle = query.q?.trim().toLowerCase() ?? '';
+      const nowMs = (query.now ?? new Date()).getTime();
       const filtered = orders
         .filter((e) => {
           if (e.order.shopId !== shopId) return false;
           if (query.status && e.order.status !== query.status) return false;
+          if (query.expired === 'only' && e.order.expiresAt.getTime() > nowMs) return false;
+          if (query.expired === 'exclude' && e.order.expiresAt.getTime() <= nowMs) return false;
           if (!needle) return true;
           return (
             e.order.orderNumber.toLowerCase().includes(needle) ||

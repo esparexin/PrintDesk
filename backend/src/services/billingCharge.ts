@@ -1,4 +1,5 @@
 import {
+  canRolePerform,
   resolvePlanCyclePriceMinor,
   type OfflinePaymentMode,
   type PaidBillingCycle,
@@ -42,7 +43,7 @@ export async function preparePendingBillingCharge(
     deps.planRepos.findById(planId),
   ]);
   if (!user) throw createNotFoundError('Owner account not found');
-  const owned = memberships.find((m) => m.role === 'OWNER');
+  const owned = memberships.find((m) => canRolePerform(m.role, 'canManageBilling'));
   if (memberships.length > 0 && !owned) {
     throw createForbiddenError('Only shop owners can manage subscriptions and billing');
   }

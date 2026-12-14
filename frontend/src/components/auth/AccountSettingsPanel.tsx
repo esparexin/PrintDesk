@@ -12,33 +12,25 @@ import { AccountSessionsSection } from './AccountSessionsSection';
 
 export interface AccountSettingsPanelProps {
   user: AuthUserDto;
-  onBack?: () => void;
 }
 
 /**
  * Provides authenticated profile management, dual-OTP email replacement, and session revocation.
  */
-export function AccountSettingsPanel({ user, onBack }: AccountSettingsPanelProps) {
+export function AccountSettingsPanel({ user }: AccountSettingsPanelProps) {
   const account = useAccountSettings();
   const [name, setName] = useState(user.name ?? '');
   const nameRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">
-            Account & Security
-          </h2>
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            Manage your profile name, login email, and active devices.
-          </p>
-        </div>
-        {onBack && (
-          <Button variant="secondary" onClick={onBack}>
-            Back to workspace
-          </Button>
-        )}
+      <div>
+        <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">
+          Account &amp; Security
+        </h2>
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          Manage your profile name, login email, and active devices.
+        </p>
       </div>
 
       {account.error && <StatusBanner tone="error" message={account.error} />}

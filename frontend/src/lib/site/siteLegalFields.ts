@@ -1,4 +1,8 @@
-import type { AdminSiteLegalDto, UpdateSiteLegalSettingsInput } from '@printdesk/contracts';
+import type {
+  AdminSiteLegalDto,
+  PublicSiteLegalDto,
+  UpdateSiteLegalSettingsInput,
+} from '@printdesk/contracts';
 import { BRANDING_ATTRIBUTION } from '../branding';
 
 export type SiteLegalStringFieldKey = Exclude<keyof UpdateSiteLegalSettingsInput, 'published'>;
@@ -143,4 +147,31 @@ export function mergeSiteLegalStarterDraft(
     }
   }
   return next;
+}
+
+export interface PublicContactRow {
+  label: string;
+  value: string;
+  href?: string;
+}
+
+/** Builds visible support and legal contact rows from published DTO without fabricating defaults. */
+export function buildPublicContactRows(settings: PublicSiteLegalDto): PublicContactRow[] {
+  const candidates: Array<PublicContactRow | null> = [
+    settings.supportEmail
+      ? {
+          label: 'Support email',
+          value: settings.supportEmail,
+          href: `mailto:${settings.supportEmail}`,
+        }
+      : null,
+    settings.supportPhone ? { label: 'Phone', value: settings.supportPhone } : null,
+    settings.supportHours ? { label: 'Support hours', value: settings.supportHours } : null,
+    settings.businessAddress
+      ? { label: 'Business location', value: settings.businessAddress }
+      : null,
+    settings.entityName ? { label: 'Operator / Entity', value: settings.entityName } : null,
+    settings.jurisdiction ? { label: 'Jurisdiction', value: settings.jurisdiction } : null,
+  ];
+  return candidates.filter((row): row is PublicContactRow => row !== null);
 }

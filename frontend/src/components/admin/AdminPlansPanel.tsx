@@ -6,13 +6,15 @@ import type {
   SubscriptionPlanDto,
   UpdateSubscriptionPlanInput,
 } from '@printdesk/contracts';
-import { buildPlanActionItems, formatInrFromMinor, getPlanTone } from '../../lib/adminFormatting';
+import { buildPlanActionItems, getPlanTone } from '../../lib/adminFormatting';
+import { formatInrFromMinor } from '../../lib/formatting';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import type { DataTableColumn } from '../ui/DataTable';
+import { RowActions } from '../ui/RowActions';
 import { StatusBadge } from '../ui/StatusBadge';
 import { AdminPlanForm } from './AdminPlanForm';
-import { AdminRowActions, AdminTableCard } from './AdminTableCard';
+import { AdminTableCard } from './AdminTableCard';
 
 export interface AdminPlansPanelProps {
   plans: readonly SubscriptionPlanDto[];
@@ -74,7 +76,7 @@ export function AdminPlansPanel({
       header: 'Actions',
       align: 'right',
       renderCell: (row) => (
-        <AdminRowActions
+        <RowActions
           items={buildPlanActionItems({
             id: row.id,
             status: row.status,

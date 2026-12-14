@@ -1,14 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ADMIN_ROUTES, SESSION_POLICY } from '@printdesk/contracts';
 import robots from '../app/robots';
-import {
-  formatAdminTimestamp,
-  formatInrFromMinor,
-  getPlanTone,
-  getSubscriptionTone,
-  parseRupeesToMinor,
-  toRupeesInput,
-} from '../lib/adminFormatting';
+import { getPlanTone, parseRupeesToMinor, toRupeesInput } from '../lib/adminFormatting';
+import { formatDisplayTimestamp, formatInrFromMinor, getSubscriptionTone } from '../lib/formatting';
 import { createAdminPlan, listAdminShops, updateAdminShopStatus } from '../lib/api/admin';
 import { setClientCsrfToken } from '../lib/apiClient';
 import { NON_INDEXABLE_ROUTE_PREFIXES } from '../lib/seo/config';
@@ -34,7 +28,7 @@ describe('Phase 10.4C frontend Super Admin formatting, SEO, and API client', () 
     expect(parseRupeesToMinor('0')).toBeNull();
     expect(parseRupeesToMinor('-10')).toBeNull();
     expect(parseRupeesToMinor('12.345')).toBeNull();
-    expect(formatAdminTimestamp(null)).toBe('—');
+    expect(formatDisplayTimestamp(null)).toBe('—');
     expect(getSubscriptionTone('ACTIVE')).toBe('success');
     expect(getSubscriptionTone('TRIAL')).toBe('info');
     expect(getSubscriptionTone('EXPIRED')).toBe('danger');

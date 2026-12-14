@@ -208,9 +208,7 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
         ],
         activeShopId: 'shop_1',
         detail: SAMPLE_SHOP,
-        activeTab: 'orders',
         onSelectShop: noop,
-        onSelectTab: noop,
       }),
     );
     expect(switcherHtml.match(/Sunrise Print/g)).toHaveLength(1);

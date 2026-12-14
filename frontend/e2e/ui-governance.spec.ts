@@ -89,7 +89,7 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
     await expect(page.getByRole('button', { name: 'Print Selected (2)' })).toBeVisible();
     await captureShot(page, 'pr5-dashboard-desktop-1280.png');
 
-    await page.getByRole('tab', { name: 'Shop & QR' }).click();
+    await page.getByRole('button', { name: 'Staff' }).click();
     await expect(page.getByRole('heading', { name: 'Team access' })).toBeVisible();
     await page.getByRole('button', { name: 'Remove' }).first().click();
     await expect(page.getByRole('heading', { name: 'Remove team member?' })).toBeVisible();

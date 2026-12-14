@@ -11,7 +11,7 @@ import type {
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { Panel } from '../ui/Panel';
-import { AdminRowActions } from '../admin/AdminTableCard';
+import { RowActions } from '../ui/RowActions';
 import { MemberInviteForm } from './MemberInviteForm';
 import { PendingInvitationsList } from './PendingInvitationsList';
 import { buildMemberActionItems, getShopStaffQuota } from './ShopSubscriptionBanner';
@@ -74,7 +74,7 @@ export function MemberManager({
             header: 'Actions',
             align: 'right' as const,
             renderCell: (member: ShopMemberDto) => (
-              <AdminRowActions
+              <RowActions
                 items={buildMemberActionItems({
                   member,
                   disabled: busy || archived,
@@ -111,6 +111,10 @@ export function MemberManager({
 
       {isOwner && (
         <>
+          <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
+            V1 roles: Owners manage shop settings, staff, and billing; Operators handle print
+            requests and counter QR.
+          </p>
           <MemberInviteForm
             busy={busy}
             disabled={archived || quotaReached}
