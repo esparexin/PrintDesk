@@ -82,13 +82,14 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
     await page.getByText('Fine-tune color & noise').click();
     await expect(page.getByRole('slider', { name: 'Exposure' })).toBeVisible();
 
-    await page.getByRole('button', { name: /Paper & Print Layout/ }).click();
-    await expect(page.getByLabel('Sheet preset')).toBeVisible();
-    await expect(page.getByLabel('Gap (mm)')).not.toBeVisible();
-    await page.getByRole('button', { name: 'Layout options' }).click();
-    await expect(page.getByLabel('Gap (mm)')).toBeVisible();
+    await page.getByRole('button', { name: /Paper Size/ }).click();
+    await expect(page.getByLabel('Paper Sizes')).toBeVisible();
+    await expect(page.getByLabel('Units')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Photo actions' }).click();
+    await page
+      .locator('[data-canvas-surface="true"] button[aria-pressed]')
+      .first()
+      .click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: /Duplicate/ })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: /Copy/ })).toBeVisible();
     await page.keyboard.press('Escape');

@@ -9,6 +9,8 @@ import {
   touchDragBy,
 } from './photoEditorFixtures';
 
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
 function cropHandle(page: Page, handle: string) {
   return page.getByRole('button', { name: `Crop handle ${handle}`, exact: true });
 }
@@ -36,7 +38,7 @@ test('manual crop changes source content while preserving the physical frame', a
   const beforeMove = (await placement.boundingBox())!;
   await dragBy(page, placement, 24, 18);
   expect((await placement.boundingBox())!.x).toBeGreaterThan(beforeMove.x + 10);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.keyboard.press(`${mod}+z`);
 
   await page.getByRole('button', { name: 'Crop photo' }).click();
   const handles = [
@@ -72,7 +74,7 @@ test('manual crop changes source content while preserving the physical frame', a
   await dragBy(page, west, sourceWidth * 0.51, 0);
   await west.press('ArrowRight');
   await west.press('Enter');
-  await expect(page.getByText('Selected 88×88 mm')).toBeVisible();
+  await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue('88');
   await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([40, 200, 40]);
   await page.getByRole('button', { name: 'Before / After' }).click();
   await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([220, 40, 40]);
@@ -102,6 +104,6 @@ test('supports touch crop dragging on a mobile viewport', async ({ browser }) =>
     expect(after.x).toBeLessThan(before.x - 10);
     expect(after.y).toBeLessThan(before.y - 10);
     await page.getByRole('button', { name: 'Apply crop' }).click();
-    await expect(page.getByText('Selected 88×88 mm')).toBeVisible();
+    await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue('88');
   });
 });

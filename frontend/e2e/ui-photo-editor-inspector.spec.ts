@@ -12,11 +12,14 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   const canvas = page.locator(canvasSurface);
   const photos = canvas.locator('button[aria-pressed]');
 
-  // Visible paper summary while collapsed + last-photo guard.
-  const paperToggle = page.getByRole('button', { name: /Paper & Print Layout/ });
+  // Visible paper summary while collapsed; removed UI elements are absent.
+  const paperToggle = page.getByRole('button', { name: /Paper Size/ });
   await expect(paperToggle).toContainText('A4 · 210×297 mm · 1 pg');
   await expect(paperToggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByText('Keep at least one photo on the sheet.')).toBeVisible();
+  await expect(page.getByText('Keep at least one photo on the sheet.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Photo actions' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Redo' })).toHaveCount(0);
 
   // Persistent Clear focus badge is removed; Flip H/V live inside Advanced geometry.
   await expect(page.getByRole('button', { name: 'Flip H' })).toHaveCount(0);
@@ -26,9 +29,12 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   // Session disclosure state is remembered across reload.
   await paperToggle.click();
   await expect(paperToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByLabel('Paper Sizes')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Auto Arrange' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Fill Page' })).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Edit Selected (1)' }).click();
-  await expect(page.getByRole('button', { name: /Paper & Print Layout/ })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: /Paper Size/ })).toHaveAttribute(
     'aria-expanded',
     'true',
   );
@@ -37,10 +43,11 @@ test('supports inspector disclosure persistence, photo actions menu, context men
     'true',
   );
 
-  // Stacking controls hidden for single photo, shown for multi-photo context menu.
-  await page.getByRole('button', { name: 'Photo actions' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Bring to front' })).toHaveCount(0);
-  await expect(page.getByRole('menuitem', { name: /Remove/ })).toBeDisabled();
+  // Stacking controls hidden for single photo in right-click context menu.
+  await photoPlacement(page).click({ button: 'right' });
+  const singleMenu = page.getByRole('menu', { name: 'Photo context menu' });
+  await expect(singleMenu.getByRole('menuitem', { name: 'Bring to front' })).toHaveCount(0);
+  await expect(singleMenu.getByRole('menuitem', { name: /Remove/ })).toBeDisabled();
   await page.keyboard.press('Escape');
 
   // Shortcuts inside Layout name input stay native and do not copy/paste/delete sheet placements.
@@ -99,7 +106,7 @@ test('keeps simplified inspector accessible with 44px mobile targets across tabl
   await expectNoOverflowAndCleanA11y(page, 'photo-editor tablet 820px');
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(page.getByRole('button', { name: 'Photo actions' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zoom in canvas' })).toBeVisible();
   await expectMobileInputAndTouchCompliance(page);
   await expectNoOverflowAndCleanA11y(page, 'photo-editor mobile 375px');
 });

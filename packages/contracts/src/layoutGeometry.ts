@@ -57,6 +57,7 @@ export const STANDARD_PHOTO_PRESETS = [
 ] as const;
 
 export const STANDARD_SHEET_PRESETS = [
+  { id: 'sheet_a3', label: 'A3 Sheet (297×420 mm)', widthMm: 297, heightMm: 420 },
   { id: 'sheet_a4', label: 'A4 Sheet (210×297 mm)', widthMm: 210, heightMm: 297 },
   { id: 'sheet_a5', label: 'A5 Sheet (148×210 mm)', widthMm: 148, heightMm: 210 },
   { id: 'sheet_letter', label: 'Letter Sheet (8.5×11 in)', widthMm: 215.9, heightMm: 279.4 },

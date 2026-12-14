@@ -1,6 +1,5 @@
 'use client';
 
-import type { OperatorOrderFileDto } from '@printdesk/contracts';
 import type { useEditorAiTools } from '../../hooks/useEditorAiTools';
 import { useInspectorSections } from '../../hooks/useInspectorSections';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
@@ -13,13 +12,11 @@ import { PhotoEditorAdjustPanel } from './PhotoEditorAdjustPanel';
 import { PhotoEditorBackgroundPanel } from './PhotoEditorBackgroundPanel';
 import { PhotoEditorCropPanel } from './PhotoEditorCropPanel';
 import { PhotoEditorSheetPanel } from './PhotoEditorSheetPanel';
-import { PhotoSelectionBar } from './PhotoSelectionBar';
 
 export interface PhotoEditorInspectorProps {
   editor: ReturnType<typeof usePhotoEditorState>;
   ai: ReturnType<typeof useEditorAiTools>;
   activeAsset: LoadedEditorSourceAsset | undefined;
-  orderFiles?: readonly OperatorOrderFileDto[] | undefined;
   locked: boolean;
 }
 
@@ -32,7 +29,6 @@ export function PhotoEditorInspector({
   editor,
   ai,
   activeAsset,
-  orderFiles = [],
   locked,
 }: PhotoEditorInspectorProps) {
   const { sections, toggleSection } = useInspectorSections(() => {
@@ -47,9 +43,8 @@ export function PhotoEditorInspector({
 
   return (
     <aside className="flex min-w-0 flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3 md:sticky md:top-3 md:max-h-[calc(100dvh-9.5rem)] md:overflow-y-auto">
-      <PhotoSelectionBar editor={editor} orderFiles={orderFiles} locked={locked} />
       <DisclosureSection
-        title="Paper & Print Layout"
+        title="Paper Size"
         summary={formatPaperSummary(doc.canvasSpec)}
         open={sections.paper}
         disabled={cropping}
@@ -58,9 +53,7 @@ export function PhotoEditorInspector({
         <PhotoEditorSheetPanel
           canvasSpec={doc.canvasSpec}
           disabled={locked || cropping}
-          arrangeLimited={editor.arrangeLimited}
           onUpdateCanvas={editor.updateCanvasSpec}
-          onAutoArrange={editor.autoArrange}
         />
       </DisclosureSection>
       <DisclosureSection

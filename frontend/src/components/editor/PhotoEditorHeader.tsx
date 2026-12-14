@@ -15,17 +15,13 @@ export interface PhotoEditorHeaderProps {
   layoutName: string;
   hasUnsavedChanges: boolean;
   locked: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
   beforeMode: boolean;
   onNameChange: (name: string) => void;
-  onUndo: () => void;
-  onRedo: () => void;
   onToggleBefore: () => void;
   onClose: () => void;
 }
 
-/** Compact top toolbar with order retention display, layout naming, undo/redo, and unsaved exit guard. */
+/** Compact top toolbar with order retention display, layout naming, before/after, and unsaved exit guard. */
 export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const remainingMs = Date.parse(props.expiresAt) - props.nowMs;
@@ -55,24 +51,6 @@ export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
         />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          variant="secondary"
-          size="sm"
-          title="Undo last edit"
-          disabled={props.locked || !props.canUndo}
-          onClick={props.onUndo}
-        >
-          Undo
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          title="Redo edit"
-          disabled={props.locked || !props.canRedo}
-          onClick={props.onRedo}
-        >
-          Redo
-        </Button>
         <Button
           variant={props.beforeMode ? 'primary' : 'secondary'}
           size="sm"

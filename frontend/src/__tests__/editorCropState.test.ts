@@ -10,6 +10,7 @@ import {
   applyPresetToDoc,
   resizeItemInDoc,
   autoArrangeInDoc,
+  updateCanvasSpecInDoc,
 } from '../lib/editor/editorStateActions';
 import { createCropDraftControls } from '../lib/editor/editorCropDraft';
 import {
@@ -114,5 +115,16 @@ describe('editor crop and physical frame state', () => {
       .items[0]!;
     expect(resized).toMatchObject({ widthMm: 100, heightMm: 200, imageFit: 'fit' });
     expect(resized.transform).toBe(item.transform);
+  });
+
+  it('changes paper size without resizing, moving, stretching, or cropping placed images', () => {
+    const doc = makeDoc({ xMm: 25, yMm: 30, widthMm: 180, heightMm: 240 });
+    const next = updateCanvasSpecInDoc(doc, {
+      presetId: 'sheet_a5',
+      widthMm: 148,
+      heightMm: 210,
+    });
+    expect(next.canvasSpec).toMatchObject({ presetId: 'sheet_a5', widthMm: 148, heightMm: 210 });
+    expect(next.items[0]).toBe(doc.items[0]);
   });
 });
