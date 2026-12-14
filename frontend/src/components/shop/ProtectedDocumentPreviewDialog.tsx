@@ -16,7 +16,7 @@ export interface ProtectedDocumentPreviewDialogProps {
   onClose: () => void;
 }
 
-/** In-memory protected document/image preview dialog with native context-menu and drag suppression. */
+/** In-memory protected document/image preview dialog with native print and drag/context-menu guards. */
 export function ProtectedDocumentPreviewDialog({
   shopId,
   orderId,
@@ -25,12 +25,16 @@ export function ProtectedDocumentPreviewDialog({
   onClose,
 }: ProtectedDocumentPreviewDialogProps) {
   const titleId = useId();
-  const { dialogRef, canPreview, objectUrl, errorMsg } = useProtectedFilePreview(
-    shopId,
-    orderId,
-    file,
-    expired,
-  );
+  const {
+    dialogRef,
+    canPreview,
+    canPrint,
+    objectUrl,
+    errorMsg,
+    printing,
+    printError,
+    triggerPrint,
+  } = useProtectedFilePreview(shopId, orderId, file, expired);
 
   return (
     <dialog
@@ -48,10 +52,24 @@ export function ProtectedDocumentPreviewDialog({
             <h2 id={titleId} className="min-w-0 truncate text-sm font-semibold">
               {file.originalFilename}
             </h2>
-            <Button type="button" variant="secondary" size="sm" autoFocus onClick={onClose}>
-              Close
-            </Button>
+            <div className="flex shrink-0 items-center gap-2">
+              {canPrint && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={printing || !objectUrl}
+                  onClick={() => void triggerPrint()}
+                >
+                  {printing ? 'Preparing print…' : 'Print'}
+                </Button>
+              )}
+              <Button type="button" variant="secondary" size="sm" autoFocus onClick={onClose}>
+                Close
+              </Button>
+            </div>
           </div>
+          {printError && <StatusBanner tone="error" message={printError} />}
           <div
             onContextMenu={(e) => e.preventDefault()}
             className="flex min-h-[240px] items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2 select-none"

@@ -1,13 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { isDirectBrowserPreviewSupported, type OperatorOrderFileDto } from '@printdesk/contracts';
-import { fetchShopOrderFileBlob } from '../lib/api/operatorOrders';
-import { isRequestAbortedError } from '../lib/apiClient';
-import { toOperatorErrorMessage } from '../lib/operatorOrderState';
-import { resolveAuthOrUiError } from '../lib/sessionStore';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  isDirectBrowserPreviewSupported,
+  isOrderFileNativePrintable,
+  type OperatorOrderFileDto,
+} from '@printdesk/contracts';
+import {
+  loadSinglePrintableEntry,
+  printSingleLoadedEntry,
+  revokeLoadedPrintUrls,
+  type LoadedPrintFileEntry,
+} from '../lib/print/printWorkspaceState';
 
-/** Fetches an authorized order file into a short-lived memory object URL and manages modal dialog focus. */
+/** Fetches an authorized order file into memory, manages modal focus, and runs centralized native print. */
 export function useProtectedFilePreview(
   shopId: string,
   orderId: string,
@@ -16,13 +22,20 @@ export function useProtectedFilePreview(
 ) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const printingRef = useRef(false);
   const activeKey = file && !expired ? `${shopId}:${orderId}:${file.id}` : '';
   const canPreview = Boolean(file && !expired && isDirectBrowserPreviewSupported(file.mimeType));
-  const [loaded, setLoaded] = useState<{ key: string; url: string | null; err: string | null }>({
+  const canPrint = Boolean(file && isOrderFileNativePrintable(file, expired));
+
+  const [loaded, setLoaded] = useState<{ key: string; entry: LoadedPrintFileEntry | null }>({
     key: '',
-    url: null,
-    err: null,
+    entry: null,
   });
+  const [printState, setPrintState] = useState<{
+    key: string;
+    printing: boolean;
+    error: string | null;
+  }>({ key: '', printing: false, error: null });
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -41,32 +54,48 @@ export function useProtectedFilePreview(
   useEffect(() => {
     if (!file || !canPreview) return;
     const ctrl = new AbortController();
-    let createdUrl: string | null = null;
-    void fetchShopOrderFileBlob(shopId, orderId, file.id, { signal: ctrl.signal })
-      .then(({ blob }) => {
-        if (ctrl.signal.aborted) return;
-        createdUrl = URL.createObjectURL(blob);
-        setLoaded({ key: activeKey, url: createdUrl, err: null });
-      })
-      .catch((err) => {
-        if (ctrl.signal.aborted || isRequestAbortedError(err)) return;
-        const msg = resolveAuthOrUiError(
-          err,
-          toOperatorErrorMessage(err, 'Unable to load preview.'),
-        );
-        setLoaded({ key: activeKey, url: null, err: msg ?? 'Unable to load preview.' });
-      });
+    let loadedEntry: LoadedPrintFileEntry | null = null;
+    void loadSinglePrintableEntry(shopId, orderId, file, ctrl.signal).then((entry) => {
+      if (ctrl.signal.aborted) {
+        revokeLoadedPrintUrls([entry]);
+        return;
+      }
+      loadedEntry = entry;
+      setLoaded({ key: activeKey, entry });
+    });
     return () => {
       ctrl.abort();
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
+      if (loadedEntry) revokeLoadedPrintUrls([loadedEntry]);
     };
   }, [activeKey, canPreview, file, orderId, shopId]);
 
-  const matched = loaded.key === activeKey;
+  const entry = loaded.key === activeKey ? loaded.entry : null;
+  const printing = printState.key === activeKey && printState.printing;
+  const printError = printState.key === activeKey ? printState.error : null;
+
+  const triggerPrint = useCallback(async () => {
+    if (!entry || !canPrint || printingRef.current) return;
+    printingRef.current = true;
+    setPrintState({ key: activeKey, printing: true, error: null });
+    try {
+      const res = await printSingleLoadedEntry(entry, expired);
+      setPrintState({ key: activeKey, printing: false, error: res.errorMessage });
+    } finally {
+      printingRef.current = false;
+      setPrintState((prev) =>
+        prev.key === activeKey && prev.printing ? { ...prev, printing: false } : prev,
+      );
+    }
+  }, [activeKey, canPrint, entry, expired]);
+
   return {
     dialogRef,
     canPreview,
-    objectUrl: matched ? loaded.url : null,
-    errorMsg: matched ? loaded.err : null,
+    canPrint,
+    objectUrl: entry?.status === 'ready' ? entry.objectUrl : null,
+    errorMsg: entry?.error ?? null,
+    printing,
+    printError,
+    triggerPrint,
   };
 }

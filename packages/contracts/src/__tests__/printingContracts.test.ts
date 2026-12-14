@@ -3,6 +3,7 @@ import {
   isDirectBrowserPreviewSupported,
   isOrderFileDownloadAuthorized,
   isOrderFileEligibleForPrint,
+  isOrderFileNativePrintable,
   sanitizeDownloadFilename,
 } from '../index.js';
 
@@ -30,6 +31,22 @@ describe('PrintDesk Phase 08 print contracts', () => {
     expect(isDirectBrowserPreviewSupported('image/png')).toBe(true);
     expect(isDirectBrowserPreviewSupported('image/tiff')).toBe(false);
     expect(isDirectBrowserPreviewSupported('image/heic')).toBe(false);
+
+    expect(
+      isOrderFileNativePrintable({ mimeType: 'application/pdf', scanStatus: 'VALIDATED' }, false),
+    ).toBe(true);
+    expect(isOrderFileNativePrintable({ mimeType: 'image/webp', scanStatus: 'CLEAN' }, false)).toBe(
+      true,
+    );
+    expect(isOrderFileNativePrintable({ mimeType: 'image/heic', scanStatus: 'CLEAN' }, false)).toBe(
+      false,
+    );
+    expect(
+      isOrderFileNativePrintable({ mimeType: 'application/pdf', scanStatus: 'CLEAN' }, true),
+    ).toBe(false);
+    expect(
+      isOrderFileNativePrintable({ mimeType: 'image/png', scanStatus: 'PENDING_SCAN' }, false),
+    ).toBe(false);
   });
 
   it('enforces canonical download authorization and filename sanitization', () => {

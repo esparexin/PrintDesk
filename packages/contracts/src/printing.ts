@@ -36,6 +36,17 @@ export function isDirectBrowserPreviewSupported(mimeType: SupportedUploadMimeTyp
   return mimeType === 'application/pdf' || PREVIEWABLE_IMAGE_SET.has(mimeType);
 }
 
+/** Returns true when an order file is validated/clean, unexpired, and natively printable by the browser. */
+export function isOrderFileNativePrintable(
+  file: { mimeType: SupportedUploadMimeType; scanStatus: AssetScanStatus },
+  orderExpired: boolean,
+): boolean {
+  return (
+    isOrderFileEligibleForPrint(file, orderExpired) &&
+    isDirectBrowserPreviewSupported(file.mimeType)
+  );
+}
+
 export interface DownloadAuthorizationActor {
   isActiveUser: boolean;
   hasActiveMembership: boolean;
