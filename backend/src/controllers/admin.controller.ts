@@ -4,13 +4,18 @@ import {
   AdminDashboardSummaryDtoSchema,
   AdminShopListResponseSchema,
   AdminShopRowDtoSchema,
+  BillingInvoiceListResponseSchema,
+  BillingPaymentDtoSchema,
+  BillingPaymentListResponseSchema,
   createPaginatedResponseSchema,
   OwnerSubscriptionDtoSchema,
   SubscriptionPlanDtoSchema,
   SubscriptionPlanListResponseSchema,
 } from '@printdesk/contracts';
+import { createServiceUnavailableError } from '@printdesk/server-core';
 import { getAuthenticatedState } from '../middleware/auth.js';
 import type { AdminService } from '../services/admin.service.js';
+import type { BillingService } from '../services/billing.service.js';
 import {
   applyPrivateNoStoreHeaders,
   asyncHandler,
@@ -23,7 +28,14 @@ const OwnerSubscriptionListSchema = createPaginatedResponseSchema(OwnerSubscript
 /**
  * Express request handlers for Super Admin dashboard, shops, plans, subscriptions, and activity.
  */
-export function createAdminController(adminService: AdminService) {
+export function createAdminController(adminService: AdminService, billingService?: BillingService) {
+  function requireBilling(): BillingService {
+    if (!billingService) {
+      throw createServiceUnavailableError('Billing service unavailable');
+    }
+    return billingService;
+  }
+
   return {
     getDashboard: asyncHandler(async (_req: Request, res: Response) => {
       applyPrivateNoStoreHeaders(res);
@@ -107,6 +119,29 @@ export function createAdminController(adminService: AdminService) {
       applyPrivateNoStoreHeaders(res);
       const payload = await adminService.listActivity(req.query);
       sendValidatedJson(res, 200, AdminActivityResponseSchema, payload);
+    }),
+
+    listPayments: asyncHandler(async (req: Request, res: Response) => {
+      applyPrivateNoStoreHeaders(res);
+      const payload = await requireBilling().listAdminPayments(req.query);
+      sendValidatedJson(res, 200, BillingPaymentListResponseSchema, payload);
+    }),
+
+    decideOfflinePayment: asyncHandler(async (req: Request, res: Response) => {
+      const { user } = getAuthenticatedState(res);
+      applyPrivateNoStoreHeaders(res);
+      const updated = await requireBilling().decideOfflinePayment(
+        readRouteParam(req, 'paymentId'),
+        user.id,
+        req.body,
+      );
+      sendValidatedJson(res, 200, BillingPaymentDtoSchema, updated);
+    }),
+
+    listInvoices: asyncHandler(async (req: Request, res: Response) => {
+      applyPrivateNoStoreHeaders(res);
+      const payload = await requireBilling().listAdminInvoices(req.query);
+      sendValidatedJson(res, 200, BillingInvoiceListResponseSchema, payload);
     }),
   };
 }

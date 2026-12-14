@@ -28,7 +28,11 @@ export async function invokeApp(
 
   let payloadBuffer: Buffer | null = null;
   if (options.body !== undefined) {
-    payloadBuffer = Buffer.from(JSON.stringify(options.body), 'utf8');
+    payloadBuffer = Buffer.isBuffer(options.body)
+      ? options.body
+      : typeof options.body === 'string'
+        ? Buffer.from(options.body, 'utf8')
+        : Buffer.from(JSON.stringify(options.body), 'utf8');
     headers['content-type'] = headers['content-type'] ?? 'application/json';
     headers['content-length'] = String(payloadBuffer.length);
   }
