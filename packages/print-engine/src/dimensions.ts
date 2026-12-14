@@ -9,7 +9,7 @@ export const DEFAULT_SHEET_CANVAS_SPEC: SheetCanvasSpec = {
   widthMm: 210,
   heightMm: 297,
   unit: 'mm',
-  showCuttingGuides: true,
+  showCuttingGuides: false,
   snapEnabled: true,
   spacingMm: 3,
   marginMm: 5,

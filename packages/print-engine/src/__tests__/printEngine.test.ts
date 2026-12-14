@@ -5,7 +5,6 @@ import {
   type LayoutPlacement,
 } from '@printdesk/contracts';
 import {
-  autoArrangeItemsOnSheet,
   computeWorkingImageDimensions,
   DEFAULT_SHEET_CANVAS_SPEC,
   fromMillimeters,
@@ -23,8 +22,8 @@ const PASSPORT_TEMPLATE: LayoutPlacement = {
   fileId: 'file_1',
   assetId: 'asset_1',
   pageIndex: 0,
-  xMm: 0,
-  yMm: 0,
+  xMm: 5,
+  yMm: 5,
   widthMm: 35,
   heightMm: 45,
   zIndex: 0,
@@ -33,7 +32,8 @@ const PASSPORT_TEMPLATE: LayoutPlacement = {
 };
 
 describe('@printdesk/print-engine sheet layout and dimensions', () => {
-  it('converts physical dimensions and enforces 16 MP working pixel budget', () => {
+  it('converts physical dimensions, disables cutting guides by default, and enforces 16 MP cap', () => {
+    expect(A4_CANVAS.showCuttingGuides).toBe(false);
     expect(toMillimeters(2, 'in')).toBe(50.8);
     expect(fromMillimeters(35, 'cm')).toBe(3.5);
     expect(mmToPixelsAtDpi(25.4, 300)).toBe(300);
@@ -45,89 +45,48 @@ describe('@printdesk/print-engine sheet layout and dimensions', () => {
     expect(capped.width * capped.height).toBeLessThanOrEqual(16_000_000);
   });
 
-  it('auto-arranges copies across multiple pages, snaps, reorders, and creates cutting guides', () => {
-    let seq = 0;
-    const filled = autoArrangeItemsOnSheet(
-      [PASSPORT_TEMPLATE],
-      A4_CANVAS,
-      { kind: 'count', copiesPerTemplate: 35 },
-      () => `item_${++seq}`,
-    );
-    expect(filled.pageCount).toBe(2);
-    expect(filled.items).toHaveLength(35);
-    expect(filled.items[34]?.pageIndex).toBe(1);
-
-    const snapped = snapPlacementToGuides(
+  it('snaps margins, right/bottom edges, and centers accurately with rotated cutting guides', () => {
+    const marginSnap = snapPlacementToGuides(
       { ...PASSPORT_TEMPLATE, id: 'moving', xMm: 6.2, yMm: 5.8 },
-      [filled.items[0]!],
+      [],
       A4_CANVAS,
     );
-    expect(snapped.placement.xMm).toBe(5);
-    expect(snapped.guides.length).toBeGreaterThan(0);
+    expect(marginSnap.placement.xMm).toBe(5);
+    expect(marginSnap.placement.yMm).toBe(5);
 
-    const reordered = reorderPlacementLayer(filled.items.slice(0, 2), filled.items[0]!.id, 'front');
-    expect(reordered[1]?.id).toBe(filled.items[0]!.id);
-    expect(generateCuttingGuideSegments(filled.items, 0)).toHaveLength(30 * 8);
-  });
-});
+    const centerSnap = snapPlacementToGuides(
+      { ...PASSPORT_TEMPLATE, id: 'center', xMm: 210 / 2 - 35 / 2 + 1.1, yMm: 50 },
+      [],
+      A4_CANVAS,
+    );
+    expect(centerSnap.placement.xMm).toBeCloseTo(210 / 2 - 35 / 2, 2);
+    expect(centerSnap.guides).toContainEqual({ axis: 'x', positionMm: 105 });
 
-describe('arrangement with occupied pages', () => {
-  it('keeps unselected photos and existing pages while placing mixed physical sizes without overlap', () => {
-    const first = { ...PASSPORT_TEMPLATE, id: 'tall', widthMm: 45, heightMm: 80 };
-    const second = { ...PASSPORT_TEMPLATE, id: 'wide', widthMm: 80, heightMm: 35, xMm: 60 };
-    const fixed = { ...PASSPORT_TEMPLATE, id: 'fixed', xMm: 100, yMm: 125 };
-    const other = { ...PASSPORT_TEMPLATE, id: 'existing-page', pageIndex: 1 };
-    let ids = 0;
-    const result = autoArrangeItemsOnSheet(
-      [first, second, fixed, other],
-      { ...A4_CANVAS, pageCount: 3 },
-      { kind: 'count', copiesPerTemplate: 8 },
-      () => `copy-${++ids}`,
+    const rightEdgeSnap = snapPlacementToGuides(
+      { ...PASSPORT_TEMPLATE, id: 'right', xMm: 210 - 5 - 35 - 1.0, yMm: 50 },
+      [],
+      A4_CANVAS,
+    );
+    expect(rightEdgeSnap.placement.xMm).toBe(170);
+    expect(rightEdgeSnap.guides).toContainEqual({ axis: 'x', positionMm: 205 });
+
+    const second = { ...PASSPORT_TEMPLATE, id: 'tpl_2', xMm: 43, yMm: 5, zIndex: 1 };
+    const reordered = reorderPlacementLayer([PASSPORT_TEMPLATE, second], 'tpl_1', 'front');
+    expect(reordered[1]?.id).toBe('tpl_1');
+
+    const guides = generateCuttingGuideSegments(
+      [
+        PASSPORT_TEMPLATE,
+        {
+          ...second,
+          transform: { ...DEFAULT_IMAGE_TRANSFORM, rotationDeg: 90 },
+        },
+      ],
       0,
-      [first.id, second.id],
     );
-    expect(result.pageCount).toBeGreaterThanOrEqual(3);
-    expect(result.items).toHaveLength(18);
-    expect(result.items.find((item) => item.id === fixed.id)).toEqual(fixed);
-    expect(result.items.filter((item) => item.pageIndex === 1)).toEqual([other]);
-    expect(result.items.filter((item) => item.widthMm === 45 && item.heightMm === 80)).toHaveLength(
-      8,
-    );
-    expect(result.items.filter((item) => item.widthMm === 80 && item.heightMm === 35)).toHaveLength(
-      8,
-    );
-    for (const [index, photo] of result.items.entries()) {
-      for (const later of result.items
-        .slice(index + 1)
-        .filter((item) => item.pageIndex === photo.pageIndex)) {
-        expect(
-          photo.xMm + photo.widthMm <= later.xMm ||
-            later.xMm + later.widthMm <= photo.xMm ||
-            photo.yMm + photo.heightMm <= later.yMm ||
-            later.yMm + later.heightMm <= photo.yMm,
-        ).toBe(true);
-      }
-    }
-  });
-
-  it('fills only the active page, leaving a saturated layout intact', () => {
-    const photo = {
-      ...PASSPORT_TEMPLATE,
-      pageIndex: 1,
-      xMm: 5,
-      yMm: 5,
-      widthMm: 200,
-      heightMm: 287,
-    };
-    const fixed = { ...PASSPORT_TEMPLATE, id: 'first-page' };
-    const result = autoArrangeItemsOnSheet(
-      [fixed, photo],
-      { ...A4_CANVAS, pageCount: 2 },
-      { kind: 'fill_page' },
-      () => 'unexpected',
-      1,
-    );
-    expect(result.items).toEqual([fixed, photo]);
-    expect(result.pageCount).toBe(2);
+    expect(guides).toHaveLength(16);
+    // Offset marks start outside corners instead of touching photo edges.
+    expect(guides[0]!.x1Mm).toBeCloseTo(4.25, 2);
+    expect(guides[0]!.x2Mm).toBeCloseTo(2.25, 2);
   });
 });

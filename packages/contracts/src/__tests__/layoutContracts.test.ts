@@ -4,23 +4,42 @@ import {
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
+  getPassportBiometricStandard,
+  getRotatedRectMetrics,
+  isPassportPhotoPreset,
   LAYOUT_ROUTES,
   LayoutPlacementSchema,
   resolveSavedPlacementFit,
+  SheetCanvasSpecSchema,
   STANDARD_PHOTO_PRESETS,
   STANDARD_SHEET_PRESETS,
   UpdateSavedLayoutStatusSchema,
 } from '../index.js';
 
 describe('Phase 09.1 shared layout and editor geometry contracts', () => {
-  it('validates unrestricted default crop, sheet presets, and saved layout creation', () => {
+  it('validates unrestricted default crop, sheet presets, passport standards, and saved layout creation', () => {
     expect(DEFAULT_IMAGE_TRANSFORM.crop.aspectLocked).toBe(false);
     expect(EDITOR_RESOURCE_LIMITS.maxUndoHistory).toBe(25);
     expect(EDITOR_RESOURCE_LIMITS.maxWorkingImagePixels).toBe(16_000_000);
     expect(STANDARD_PHOTO_PRESETS.some((p) => p.id === 'passport_35x45')).toBe(true);
+    expect(STANDARD_PHOTO_PRESETS.some((p) => p.id === 'photo_6x8')).toBe(true);
+    expect(STANDARD_PHOTO_PRESETS.some((p) => p.id === 'photo_8x10')).toBe(true);
+    expect(STANDARD_PHOTO_PRESETS.some((p) => p.id === 'photo_8x12')).toBe(true);
+    expect(isPassportPhotoPreset('passport_35x45')).toBe(true);
+    expect(isPassportPhotoPreset('photo_4x6')).toBe(false);
+    expect(getPassportBiometricStandard('passport_2x2').targetHeadHeightRatio).toBe(0.6);
+    expect(SheetCanvasSpecSchema.parse({}).showCuttingGuides).toBe(false);
     expect(STANDARD_SHEET_PRESETS.some((p) => p.id === 'sheet_a3')).toBe(true);
     expect(STANDARD_SHEET_PRESETS.some((p) => p.id === 'sheet_a4')).toBe(true);
     expect(LAYOUT_ROUTES.updateLayoutStatus).toContain(':layoutId/status');
+
+    const metrics = getRotatedRectMetrics({ xMm: 10, yMm: 20, widthMm: 40, heightMm: 20 }, 90);
+    expect(metrics.cx).toBe(30);
+    expect(metrics.cy).toBe(30);
+    expect(metrics.aabb.minX).toBeCloseTo(20, 4);
+    expect(metrics.aabb.maxX).toBeCloseTo(40, 4);
+    expect(metrics.aabb.minY).toBeCloseTo(10, 4);
+    expect(metrics.aabb.maxY).toBeCloseTo(50, 4);
 
     const parsed = CreateSavedLayoutSchema.parse({
       name: 'Passport Sheet 1',

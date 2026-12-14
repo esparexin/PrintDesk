@@ -104,38 +104,30 @@ test('proportional resizing grows the actual photo, and explicit Fit and Fill su
   await expect(page.getByLabel('Height (mm)')).toHaveValue('80');
   await expect.poll(box).toEqual([5, 5, 160, 80]);
 
-  await page.getByLabel('Lock resize aspect ratio').uncheck();
   await enterDimension(page, 'Width (mm)', '100');
-  await enterDimension(page, 'Height (mm)', '200');
-  await expect(page.getByLabel('Width (mm)')).toHaveValue('100');
-  await expect(page.getByLabel('Height (mm)')).toHaveValue('200');
-  const fit = page.getByLabel('Image fit', { exact: true });
-  await expect(fit).toHaveValue('fit');
-  await expect.poll(box).toEqual([5, 80, 100, 50]);
+  await enterDimension(page, 'Height (mm)', '100');
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('200');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('100');
+  await expect.poll(box).toEqual([5, 5, 200, 100]);
   expect(await readRenderedPhoto(canvas)).toMatchObject({ colors: 4, edgeMarker: true });
-  expect((await readRenderedPhoto(canvas)).guideGray).toBeLessThan(240);
+  expect((await readRenderedPhoto(canvas)).guideGray).toBe(255);
 
-  await fit.selectOption('fill');
-  await expect.poll(box).toEqual([5, 5, 100, 200]);
-  expect(await readRenderedPhoto(canvas)).toMatchObject({ colors: 4, edgeMarker: false });
   await photoPlacement(page).focus();
   await page.keyboard.press(`${mod}+z`);
-  await expect.poll(box).toEqual([5, 80, 100, 50]);
+  await expect.poll(box).toEqual([5, 5, 100, 50]);
   await page.keyboard.press(`${mod}+Shift+z`);
-  await expect.poll(box).toEqual([5, 5, 100, 200]);
+  await expect.poll(box).toEqual([5, 5, 200, 100]);
 
   expect(await saveAndClose(page, getSaved)).toMatchObject({
-    widthMm: 100,
-    heightMm: 200,
-    imageFit: 'fill',
-    resizeAspectLocked: false,
+    widthMm: 200,
+    heightMm: 100,
+    resizeAspectLocked: true,
     transform: { zoom: 1, crop: { x: 0, y: 0, width: 1, height: 1, aspectLocked: false } },
   });
   await page.getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(page.getByLabel('Width (mm)')).toHaveValue('100');
-  await expect(page.getByLabel('Height (mm)')).toHaveValue('200');
-  await expect(fit).toHaveValue('fill');
-  await expect.poll(box).toEqual([5, 5, 100, 200]);
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('200');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('100');
+  await expect.poll(box).toEqual([5, 5, 200, 100]);
 
   await page.getByRole('button', { name: 'Save & Print', exact: true }).click();
   await expect(page.getByText('Layout saved and print dialog opened.')).toBeVisible();
@@ -146,11 +138,11 @@ test('proportional resizing grows the actual photo, and explicit Fit and Fill su
     .poll(() => readRenderedPhoto(image))
     .toMatchObject({
       pixels: [2480, 3508],
-      rectMm: [5, 5, 100, 200],
+      rectMm: [5, 5, 200, 100],
       colors: 4,
-      edgeMarker: false,
+      edgeMarker: true,
     });
-  expect((await readRenderedPhoto(image)).guideGray).toBeLessThan(240);
+  expect((await readRenderedPhoto(image)).guideGray).toBe(255);
   const printMm = await image.evaluate((element) => {
     const { width, height } = getComputedStyle(element);
     return [width, height].map((px) => Math.round((Number.parseFloat(px) * 25.4) / 96));
@@ -158,16 +150,20 @@ test('proportional resizing grows the actual photo, and explicit Fit and Fill su
   expect(printMm).toEqual([210, 297]);
 });
 
-test('supports independent touch resizing of an edge and a corner', async ({ browser }) => {
+test('supports proportional touch resizing of an edge and a corner without white space', async ({
+  browser,
+}) => {
   await withTouchEditor(browser, async (page) => {
     await setupEditor(page, 96, 48);
-    await page.getByLabel('Lock resize aspect ratio').uncheck();
-    await touchDragBy(page, resizeHandle(page, 'e'), 25, 10);
-    await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+    await touchDragBy(page, resizeHandle(page, 'e'), 25, 0);
     const width = Number(await page.getByLabel('Width (mm)').inputValue());
+    const height = Number(await page.getByLabel('Height (mm)').inputValue());
     expect(width).toBeGreaterThan(100);
+    expect(height).toBeCloseTo(width / 2, 0);
     await touchDragBy(page, resizeHandle(page, 'se'), 15, 20);
-    expect(Number(await page.getByLabel('Width (mm)').inputValue())).toBeGreaterThan(width);
-    expect(Number(await page.getByLabel('Height (mm)').inputValue())).toBeGreaterThan(50);
+    const nextW = Number(await page.getByLabel('Width (mm)').inputValue());
+    const nextH = Number(await page.getByLabel('Height (mm)').inputValue());
+    expect(nextW).toBeGreaterThan(width);
+    expect(nextH).toBeCloseTo(nextW / 2, 0);
   });
 });

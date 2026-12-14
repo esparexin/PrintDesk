@@ -1,4 +1,5 @@
 import {
+  getRotatedRectMetrics,
   MIN_PHOTO_FRAME_MM,
   type LayoutPlacement,
   type SheetCanvasSpec,
@@ -33,8 +34,28 @@ export function clampPlacementToSheet(
   };
 }
 
+function findClosestAxisSnap(
+  anchors: readonly number[],
+  targets: readonly number[],
+  thresholdMm: number,
+): { delta: number; guidePos: number } | null {
+  let bestDelta = Infinity;
+  let bestGuide = 0;
+  for (const anchor of anchors) {
+    for (const target of targets) {
+      const delta = target - anchor;
+      if (Math.abs(delta) <= thresholdMm && Math.abs(delta) < Math.abs(bestDelta)) {
+        bestDelta = delta;
+        bestGuide = target;
+      }
+    }
+  }
+  return Number.isFinite(bestDelta) ? { delta: bestDelta, guidePos: bestGuide } : null;
+}
+
 /**
- * Snaps a dragged placement toward sheet edges/centers and same-page sibling edges.
+ * Snaps a dragged placement's rotated edges and center toward sheet margins, sheet center,
+ * and same-page sibling edges/centers, emitting accurate non-printable guide line positions.
  */
 export function snapPlacementToGuides(
   candidate: LayoutPlacement,
@@ -56,35 +77,49 @@ export function snapPlacementToGuides(
     return { placement: finalize(candidate), guides: [] };
   }
 
-  const xTargets = [canvas.marginMm, canvas.widthMm / 2 - candidate.widthMm / 2];
-  const yTargets = [canvas.marginMm, canvas.heightMm / 2 - candidate.heightMm / 2];
+  const xTargets = [canvas.marginMm, canvas.widthMm / 2, canvas.widthMm - canvas.marginMm];
+  const yTargets = [canvas.marginMm, canvas.heightMm / 2, canvas.heightMm - canvas.marginMm];
   for (const other of samePageItems) {
     if (other.id === candidate.id) continue;
-    xTargets.push(other.xMm, other.xMm + other.widthMm + canvas.spacingMm);
-    yTargets.push(other.yMm, other.yMm + other.heightMm + canvas.spacingMm);
+    const m = getRotatedRectMetrics(other, other.transform.rotationDeg);
+    xTargets.push(
+      m.aabb.minX,
+      m.cx,
+      m.aabb.maxX,
+      m.aabb.maxX + canvas.spacingMm,
+      m.aabb.minX - canvas.spacingMm,
+    );
+    yTargets.push(
+      m.aabb.minY,
+      m.cy,
+      m.aabb.maxY,
+      m.aabb.maxY + canvas.spacingMm,
+      m.aabb.minY - canvas.spacingMm,
+    );
   }
 
-  let bestX = candidate.xMm;
-  let bestY = candidate.yMm;
+  const cand = getRotatedRectMetrics(candidate, candidate.transform.rotationDeg);
+  const snapX = findClosestAxisSnap(
+    [cand.aabb.minX, cand.cx, cand.aabb.maxX],
+    xTargets,
+    thresholdMm,
+  );
+  const snapY = findClosestAxisSnap(
+    [cand.aabb.minY, cand.cy, cand.aabb.maxY],
+    yTargets,
+    thresholdMm,
+  );
+
   const guides: SnapGuideLine[] = [];
-
-  for (const tx of xTargets) {
-    if (Math.abs(candidate.xMm - tx) <= thresholdMm) {
-      bestX = tx;
-      guides.push({ axis: 'x', positionMm: tx });
-      break;
-    }
-  }
-  for (const ty of yTargets) {
-    if (Math.abs(candidate.yMm - ty) <= thresholdMm) {
-      bestY = ty;
-      guides.push({ axis: 'y', positionMm: ty });
-      break;
-    }
-  }
+  if (snapX) guides.push({ axis: 'x', positionMm: Number(snapX.guidePos.toFixed(2)) });
+  if (snapY) guides.push({ axis: 'y', positionMm: Number(snapY.guidePos.toFixed(2)) });
 
   return {
-    placement: finalize({ ...candidate, xMm: bestX, yMm: bestY }),
+    placement: finalize({
+      ...candidate,
+      xMm: candidate.xMm + (snapX?.delta ?? 0),
+      yMm: candidate.yMm + (snapY?.delta ?? 0),
+    }),
     guides,
   };
 }
@@ -101,50 +136,43 @@ export function reorderPlacementLayer(
   return ordered.map((item, idx) => ({ ...item, zIndex: idx }));
 }
 
-function rotatePoint(
-  xMm: number,
-  yMm: number,
-  cxMm: number,
-  cyMm: number,
-  rad: number,
-): { x: number; y: number } {
-  if (!rad) return { x: xMm, y: yMm };
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const dx = xMm - cxMm;
-  const dy = yMm - cyMm;
-  return { x: cxMm + dx * cos - dy * sin, y: cyMm + dx * sin + dy * cos };
-}
-
+/**
+ * Generates corner cutting-guide ticks offset cleanly outside true rotated image corners
+ * so marks never touch photo ink or overlap adjacent photos.
+ */
 export function generateCuttingGuideSegments(
   items: readonly LayoutPlacement[],
   pageIndex: number,
-  markLenMm = 3,
+  markLenMm = 2,
+  gapMm = 0.75,
 ): CuttingGuideSegment[] {
   const segments: CuttingGuideSegment[] = [];
   for (const item of items) {
     if (item.pageIndex !== pageIndex) continue;
-    const l = item.xMm;
-    const r = item.xMm + item.widthMm;
-    const t = item.yMm;
-    const b = item.yMm + item.heightMm;
-    const cx = (l + r) / 2;
-    const cy = (t + b) / 2;
-    const rad =
-      (item.imageFit ?? 'fit') === 'fit' ? (item.transform.rotationDeg * Math.PI) / 180 : 0;
-    const pushSeg = (x1: number, y1: number, x2: number, y2: number) => {
-      const p1 = rotatePoint(x1, y1, cx, cy, rad);
-      const p2 = rotatePoint(x2, y2, cx, cy, rad);
-      segments.push({ x1Mm: p1.x, y1Mm: p1.y, x2Mm: p2.x, y2Mm: p2.y });
-    };
-    pushSeg(l - markLenMm, t, l, t);
-    pushSeg(l, t - markLenMm, l, t);
-    pushSeg(r, t, r + markLenMm, t);
-    pushSeg(r, t - markLenMm, r, t);
-    pushSeg(l - markLenMm, b, l, b);
-    pushSeg(l, b, l, b + markLenMm);
-    pushSeg(r, b, r + markLenMm, b);
-    pushSeg(r, b, r, b + markLenMm);
+    const { corners } = getRotatedRectMetrics(item, item.transform.rotationDeg);
+    const [tl, tr, br, bl] = corners;
+    const pairs: Array<[typeof tl, typeof tl, typeof tl]> = [
+      [tl, tr, bl],
+      [tr, tl, br],
+      [br, bl, tr],
+      [bl, br, tl],
+    ];
+    for (const [corner, adjA, adjB] of pairs) {
+      for (const neighbor of [adjA, adjB]) {
+        const dx = corner.x - neighbor.x;
+        const dy = corner.y - neighbor.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-6) continue;
+        const ux = dx / len;
+        const uy = dy / len;
+        segments.push({
+          x1Mm: corner.x + ux * gapMm,
+          y1Mm: corner.y + uy * gapMm,
+          x2Mm: corner.x + ux * (gapMm + markLenMm),
+          y2Mm: corner.y + uy * (gapMm + markLenMm),
+        });
+      }
+    }
   }
   return segments;
 }

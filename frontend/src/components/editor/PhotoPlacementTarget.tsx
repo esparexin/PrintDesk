@@ -61,7 +61,7 @@ export function PhotoPlacementTarget({
       style={{
         ...getPlacementBoxStyle(item, editor.doc.canvasSpec),
         transform:
-          (item.imageFit ?? 'fit') === 'fit' && item.transform.rotationDeg
+          item.imageFit !== 'fill' && item.transform.rotationDeg
             ? `rotate(${item.transform.rotationDeg}deg)`
             : undefined,
       }}

@@ -3,19 +3,12 @@ import {
   DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
   isAssetReadyForAccess,
-  resolveSavedPlacementFit,
-  STANDARD_PHOTO_PRESETS,
   type LayoutPlacement,
   type OperatorOrderFileDto,
   type SavedLayoutDetailDto,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
-import {
-  clampImageTransform,
-  computePassportFaceAlignment,
-  computeImageFitSize,
-  type NormalizedFaceDetection,
-} from '@printdesk/editor-core';
+import { computeImageFitSize, normalizeLegacyPlacement } from '@printdesk/editor-core';
 import { clampPlacementToSheet, DEFAULT_SHEET_CANVAS_SPEC } from '@printdesk/print-engine';
 import { createOrderSavedLayout, updateOrderSavedLayout } from '../api/savedLayouts';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
@@ -108,7 +101,6 @@ export function buildPlacementFromFile(
       widthMm: fit.width,
       heightMm: fit.height,
       zIndex,
-      imageFit: 'fit',
       resizeAspectLocked: true,
       transform: {
         ...DEFAULT_IMAGE_TRANSFORM,
@@ -134,10 +126,12 @@ export function createInitialEditorSnapshot(
   if (initialLayout) {
     return {
       canvasSpec: initialLayout.canvas,
-      items: initialLayout.items.slice(0, EDITOR_RESOURCE_LIMITS.maxItemsPerLayout).map((item) => ({
-        ...item,
-        imageFit: resolveSavedPlacementFit(item),
-      })),
+      items: initialLayout.items.slice(0, EDITOR_RESOURCE_LIMITS.maxItemsPerLayout).map((item) => {
+        const asset = pool.get(item.assetId);
+        return asset
+          ? normalizeLegacyPlacement(item, asset.naturalWidth, asset.naturalHeight)
+          : item;
+      }),
     };
   }
   const perPage = 4;
@@ -196,50 +190,4 @@ export async function executeLayoutSaveOrPrint(input: {
     ? 'Could not save layout or start native print.'
     : 'Saved layout, but native print could not start.';
   return { saved, notice: errMsg, errorNotice: true };
-}
-
-/** Computes passport-aligned crop/rotation/preset updates cleanly for one placement. */
-export function resolvePassportAlignedPlacement(input: {
-  faces: readonly NormalizedFaceDetection[];
-  imageWidth: number;
-  imageHeight: number;
-  active: LayoutPlacement;
-  canvasSpec: SheetCanvasSpec;
-}): {
-  advisory: string | null;
-  apply: (item: LayoutPlacement) => LayoutPlacement;
-} | null {
-  const useDefaultPassport = input.active.transform.crop.presetId === 'freeform';
-  const preset = STANDARD_PHOTO_PRESETS.find((p) => p.id === 'passport_35x45');
-  const targetW = useDefaultPassport && preset?.widthMm ? preset.widthMm : input.active.widthMm;
-  const targetH = useDefaultPassport && preset?.heightMm ? preset.heightMm : input.active.heightMm;
-  const suggestion = computePassportFaceAlignment({
-    faces: input.faces,
-    imageWidth: input.imageWidth,
-    imageHeight: input.imageHeight,
-    targetWidthMm: targetW,
-    targetHeightMm: targetH,
-    presetId: useDefaultPassport ? 'passport_35x45' : input.active.transform.crop.presetId,
-  });
-  if (!suggestion) return null;
-  return {
-    advisory: suggestion.advisory,
-    apply: (item) =>
-      clampPlacementToSheet(
-        {
-          ...item,
-          widthMm: useDefaultPassport ? targetW : item.widthMm,
-          heightMm: useDefaultPassport ? targetH : item.heightMm,
-          imageFit: 'fill',
-          transform: clampImageTransform({
-            ...item.transform,
-            crop: suggestion.crop,
-            rotationDeg: suggestion.rotationDeg,
-            panX: 0,
-            panY: 0,
-          }),
-        },
-        input.canvasSpec,
-      ),
-  };
 }

@@ -78,5 +78,15 @@ describe('physical photo frames', () => {
       false,
     );
     expect(unlocked).toEqual({ xMm: 10, yMm: 10, widthMm: 280, heightMm: 190 });
+
+    const targetRatioResized = sizePhotoFrame(
+      { xMm: 10, yMm: 10, widthMm: 100, heightMm: 200 },
+      'heightMm',
+      50,
+      sheet,
+      true,
+      2,
+    );
+    expect(targetRatioResized).toEqual({ widthMm: 100, heightMm: 50 });
   });
 });

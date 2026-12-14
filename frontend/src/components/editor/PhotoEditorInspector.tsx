@@ -77,7 +77,16 @@ export function PhotoEditorInspector({
             onStartCrop={editor.startCrop}
             onFinishCrop={editor.finishCrop}
             onResetCrop={editor.resetCropDraft}
-            onResizePhysical={(axis, mm) => editor.resizeFrameAxis(activeItem, axis, mm)}
+            onResizePhysical={(axis, mm) =>
+              editor.resizeFrameAxis(
+                activeItem,
+                axis,
+                mm,
+                imgRatio *
+                  (activeItem.transform.crop.width /
+                    Math.max(0.02, activeItem.transform.crop.height)),
+              )
+            }
             onUpdateFrame={(patch) => editor.updateFrameAppearance(activeItem.id, patch)}
             presetAction={
               !cropping && (

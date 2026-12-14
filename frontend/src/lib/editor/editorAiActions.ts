@@ -1,14 +1,77 @@
 import {
   DEFAULT_BACKGROUND_SPEC,
+  isPassportPhotoPreset,
+  STANDARD_PHOTO_PRESETS,
   type BackgroundReplacementSpec,
   type LayoutPlacement,
   type MaskBrushStroke,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
-import { summarizeSegmentationMaskQuality } from '@printdesk/editor-core';
+import {
+  clampImageTransform,
+  computePassportFaceAlignment,
+  summarizeSegmentationMaskQuality,
+  type NormalizedFaceDetection,
+} from '@printdesk/editor-core';
+import { clampPlacementToSheet } from '@printdesk/print-engine';
 import type { AiTaskOptions } from './aiTaskState';
-import { resolvePassportAlignedPlacement } from './editorDocHelpers';
 import type { EditorImageResourcePool, LoadedEditorSourceAsset } from './imageResourcePool';
+
+/** Computes passport-aligned crop/rotation/preset updates cleanly for one placement. */
+export function resolvePassportAlignedPlacement(input: {
+  faces: readonly NormalizedFaceDetection[];
+  imageWidth: number;
+  imageHeight: number;
+  active: LayoutPlacement;
+  canvasSpec: SheetCanvasSpec;
+  faceIndex?: number;
+}): {
+  advisory: string | null;
+  facesCount: number;
+  apply: (item: LayoutPlacement) => LayoutPlacement;
+} | null {
+  const currentPresetId = input.active.transform.crop.presetId;
+  const presetId = isPassportPhotoPreset(currentPresetId) ? currentPresetId : 'passport_35x45';
+  const preset = STANDARD_PHOTO_PRESETS.find((p) => p.id === presetId);
+  const targetW = preset?.widthMm ?? input.active.widthMm;
+  const targetH = preset?.heightMm ?? input.active.heightMm;
+  const suggestion = computePassportFaceAlignment({
+    faces: input.faces,
+    imageWidth: input.imageWidth,
+    imageHeight: input.imageHeight,
+    targetWidthMm: targetW,
+    targetHeightMm: targetH,
+    presetId,
+    ...(input.faceIndex !== undefined ? { faceIndex: input.faceIndex } : {}),
+  });
+  if (!suggestion) return null;
+  const baseQuarterTurn = Math.round(input.active.transform.rotationDeg / 90) * 90;
+  const rawRot = baseQuarterTurn + suggestion.rotationDeg;
+  const rotationDeg = rawRot > 180 ? rawRot - 360 : rawRot < -180 ? rawRot + 360 : rawRot;
+  return {
+    advisory: suggestion.advisory,
+    facesCount: suggestion.facesCount,
+    apply: (item) =>
+      clampPlacementToSheet(
+        {
+          ...item,
+          widthMm: targetW,
+          heightMm: targetH,
+          imageFit: undefined,
+          resizeAspectLocked: true,
+          transform: clampImageTransform({
+            ...item.transform,
+            crop: suggestion.crop,
+            rotationDeg,
+            zoom: 1,
+            panX: 0,
+            panY: 0,
+          }),
+        },
+        input.canvasSpec,
+      ),
+  };
+}
 
 export function mergePlacementBackground(
   item: LayoutPlacement,

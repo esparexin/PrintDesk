@@ -84,14 +84,9 @@ test('manual crop changes source content while preserving the physical frame', a
 
   await page.getByRole('button', { name: 'Showing Original' }).click();
   await page.getByLabel('Photo preset').selectOption('passport_35x45');
-  await page.getByRole('button', { name: 'Crop photo' }).click();
-  await expect(page.getByLabel('Lock crop aspect ratio')).toBeChecked();
-  await page.getByRole('button', { name: 'Apply crop' }).click();
   expect(await saveAndClose(page, getSaved)).toMatchObject({
-    widthMm: 35,
-    heightMm: 45,
-    imageFit: 'fill',
-    transform: { crop: { presetId: 'passport_35x45', aspectLocked: true } },
+    resizeAspectLocked: true,
+    transform: { crop: { presetId: 'passport_35x45', aspectLocked: false } },
   });
 });
 
@@ -100,7 +95,7 @@ test('supports touch crop dragging on a mobile viewport', async ({ browser }) =>
     await setupEditor(page);
     await page.getByRole('button', { name: 'Crop photo' }).click();
     const handle = cropHandle(page, 'se');
-    await handle.scrollIntoViewIfNeeded();
+    await handle.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
     const before = (await handle.boundingBox())!;
     await touchDragBy(page, handle, -36, -36);
     const after = (await handle.boundingBox())!;

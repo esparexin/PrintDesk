@@ -47,7 +47,9 @@ export function PhotoFrameHandles({
   };
   const handles = Object.entries(PHOTO_RESIZE_HANDLES) as Entries;
   const overlayHandles = cropping ? [...handles, ['center', [0, 0]] as const] : handles;
-  const rotateFrame = !cropping && (item.imageFit ?? 'fit') === 'fit';
+  const rotateFrame = !cropping && item.imageFit !== 'fill';
+  const croppedAspect =
+    imageAspect * (item.transform.crop.width / Math.max(0.02, item.transform.crop.height));
   const edit = (
     handle: CropHandle,
     dx: number,
@@ -64,7 +66,8 @@ export function PhotoFrameHandles({
         dx,
         dy,
         rotateFrame ? item.transform.rotationDeg : 0,
-        Boolean(item.resizeAspectLocked),
+        true,
+        croppedAspect,
       );
       editor.resizePlacement(item.id, frame, gesture);
     }
@@ -133,7 +136,7 @@ export function PhotoFrameHandles({
                 (dx, dy) => edit(handle, dx, dy),
               );
             }}
-            className={`pointer-events-auto flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-7 sm:w-7 ${HANDLE_CURSORS[handle]}`}
+            className={`pointer-events-auto touch-none flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-7 sm:w-7 ${HANDLE_CURSORS[handle]}`}
           >
             <span className="h-3 w-3 rounded-full border-2 border-[var(--color-accent)] bg-white shadow-sm" />
           </Button>

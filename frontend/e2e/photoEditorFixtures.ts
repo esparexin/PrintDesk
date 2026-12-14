@@ -21,7 +21,7 @@ export async function dragBy(page: Page, locator: Locator, dx: number, dy: numbe
 }
 
 export async function touchDragBy(page: Page, locator: Locator, dx: number, dy: number) {
-  await locator.scrollIntoViewIfNeeded();
+  await locator.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
   const box = (await locator.boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
   const x = Math.round(box.x + box.width / 2);
