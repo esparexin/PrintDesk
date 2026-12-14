@@ -51,6 +51,19 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
     expect(contextPrevented).toBe(true);
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toHaveCount(0);
+
+    await page.getByRole('checkbox', { name: 'Select passport-photo.jpg' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Select iphone.heic' }).uncheck();
+    await page.evaluate(() => {
+      (window as unknown as { __printCalls: string[] }).__printCalls.length = 0;
+    });
+    await page.getByRole('button', { name: 'Print Selected (1)' }).click();
+    await expectPrintInvoked(page);
+    const pdfCalls = await page.evaluate(
+      () => (window as unknown as { __printCalls: string[] }).__printCalls,
+    );
+    expect(pdfCalls[0]).toMatch(/^(iframe|open):blob:/);
+    await expect(page.getByText(/Browser could not open the native print dialog/i)).toHaveCount(0);
   });
 
   test('renders simplified inspector groups and finishes Save & Print even if save API fails', async ({

@@ -127,28 +127,25 @@ export async function printImageBatchViaIframe(
   }
 }
 
-/** Waits briefly for a PDF iframe to finish loading before triggering native print. */
-export async function waitForPdfIframeReady(
-  iframe: HTMLIFrameElement | null,
-  timeoutMs = 2500,
-): Promise<boolean> {
-  if (!iframe) return false;
-  try {
-    if (iframe.contentDocument?.readyState !== 'loading') return true;
-  } catch {
-    return true;
-  }
-  return new Promise<boolean>((resolve) => {
+/** Waits for a freshly attached PDF iframe to fire its load event before invoking native print. */
+function waitForPdfIframeLoad(iframe: HTMLIFrameElement, timeoutMs = 2000): Promise<void> {
+  return new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
       globalThis.clearTimeout(timer);
-      iframe.removeEventListener?.('load', finish);
-      resolve(true);
+      iframe.removeEventListener('load', onLoad);
+      iframe.removeEventListener('error', finish);
+      resolve();
+    };
+    const onLoad = () => {
+      // Allow the browser PDF viewer a short frame after load before invoking win.print().
+      globalThis.setTimeout(finish, 80);
     };
     const timer = globalThis.setTimeout(finish, timeoutMs);
-    iframe.addEventListener?.('load', finish, { once: true });
+    iframe.addEventListener('load', onLoad, { once: true });
+    iframe.addEventListener('error', finish, { once: true });
   });
 }
 
@@ -156,10 +153,18 @@ export async function waitForPdfIframeReady(
 export function openPdfInNewTabForPrint(objectUrl: string): PrintLaunchOutcome {
   if (typeof window === 'undefined' || typeof window.open !== 'function') return 'unsupported';
   try {
-    const win = window.open(objectUrl, '_blank', 'noopener');
+    const win = window.open(objectUrl, '_blank');
     if (!win) return 'failed';
     win.focus?.();
-    if (typeof win.print === 'function') win.print();
+    const triggerPrint = () => {
+      try {
+        if (typeof win.print === 'function') win.print();
+      } catch {
+        // Ignore browser print errors on detached PDF tabs.
+      }
+    };
+    win.addEventListener?.('load', () => globalThis.setTimeout(triggerPrint, 100), { once: true });
+    globalThis.setTimeout(triggerPrint, 350);
     return 'opened_tab';
   } catch {
     return 'failed';
@@ -170,7 +175,12 @@ export function openPdfInNewTabForPrint(objectUrl: string): PrintLaunchOutcome {
 export function printPdfIframeElement(iframe: HTMLIFrameElement | null): PrintLaunchOutcome {
   if (!iframe) return 'unsupported';
   try {
-    const doc = iframe.contentDocument;
+    let doc: Document | null = null;
+    try {
+      doc = iframe.contentDocument;
+    } catch {
+      doc = null;
+    }
     if (doc?.contentType === 'text/html' && doc.body && doc.body.children.length === 0) {
       return 'unsupported';
     }
@@ -190,16 +200,17 @@ export async function printPdfViaIframe(objectUrl: string): Promise<PrintLaunchO
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.cssText =
-    'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
-  iframe.src = objectUrl;
+    'position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;z-index:-1;';
   document.body.appendChild(iframe);
+  const loadedPromise = waitForPdfIframeLoad(iframe);
+  iframe.src = objectUrl;
 
   const cleanup = () => {
     if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
   };
 
   try {
-    await waitForPdfIframeReady(iframe);
+    await loadedPromise;
     const outcome = printPdfIframeElement(iframe);
     if (outcome === 'invoked') {
       iframe.contentWindow?.addEventListener('afterprint', cleanup, { once: true });
