@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OperatorOrderDetailDto } from '@printdesk/contracts';
 import {
   buildCustomerImagePrintHtml,
-  openPdfInNewTabForPrint,
   printImageBatchViaIframe,
   printPdfIframeElement,
+  printPdfViaIframe,
 } from '../lib/print/nativePrintRunner';
 import {
   classifySelectedPrintFiles,
@@ -185,8 +185,8 @@ describe('phase 08 direct native PDF and image printing behavior', () => {
     ).toBe('invoked');
     const openSpy = vi.fn(() => ({ focus: vi.fn(), print: vi.fn() }));
     vi.stubGlobal('window', { open: openSpy });
-    expect(openPdfInNewTabForPrint('blob:pdf/fallback')).toBe('opened_tab');
-    expect(openSpy).toHaveBeenCalledWith('blob:pdf/fallback', '_blank');
+    expect(await printPdfViaIframe('blob:pdf/no-tab-fallback')).toBe('unsupported');
+    expect(openSpy).not.toHaveBeenCalled();
     expect(await printImageBatchViaIframe(imgs)).toBe('unsupported');
     expect(await printLoadedEntriesInOrder(entries)).toBe('unsupported');
 

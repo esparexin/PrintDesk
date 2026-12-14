@@ -1,6 +1,6 @@
 import {
-  isAssetReadyForAccess,
   isDirectBrowserPreviewSupported,
+  isOrderFileEditable,
   isOrderFileEligibleForPrint,
   isOrderFileNativePrintable,
   type OperatorOrderFileDto,
@@ -31,11 +31,7 @@ export interface DirectPrintResult {
 }
 
 export function isEditableOrderImage(file: OperatorOrderFileDto): boolean {
-  return (
-    isAssetReadyForAccess(file.scanStatus) &&
-    file.mimeType !== 'application/pdf' &&
-    isDirectBrowserPreviewSupported(file.mimeType)
-  );
+  return isOrderFileEditable(file, false);
 }
 
 export function classifySelectedPrintFiles(files: readonly OperatorOrderFileDto[]): {
@@ -131,7 +127,7 @@ export async function printLoadedEntriesInOrder(
     if (imageBatch.length === 0) return;
     const outcome = await printImageBatchViaIframe(imageBatch);
     imageBatch = [];
-    if (outcome === 'invoked' || outcome === 'opened_tab' || lastOutcome === 'unsupported') {
+    if (outcome === 'invoked' || lastOutcome === 'unsupported') {
       lastOutcome = outcome;
     }
   };
@@ -140,7 +136,7 @@ export async function printLoadedEntriesInOrder(
     if (entry.file.mimeType === 'application/pdf') {
       await flushImages();
       const outcome = await printPdfViaIframe(entry.objectUrl);
-      if (outcome === 'invoked' || outcome === 'opened_tab' || lastOutcome === 'unsupported') {
+      if (outcome === 'invoked' || lastOutcome === 'unsupported') {
         lastOutcome = outcome;
       }
     } else {
@@ -200,7 +196,7 @@ export async function executeDirectOrderPrint(input: {
   }
 
   const outcome = await printLoadedEntriesInOrder(loaded);
-  const launched = outcome === 'invoked' || outcome === 'opened_tab';
+  const launched = outcome === 'invoked';
   if (launched && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     const cleanup = () => revokeLoadedPrintUrls(loaded);
     window.addEventListener('afterprint', cleanup, { once: true });
@@ -212,7 +208,10 @@ export async function executeDirectOrderPrint(input: {
   if (!launched) {
     return {
       launched: false,
-      errorMessage: 'Browser could not open the native print dialog for the selected files.',
+      errorMessage:
+        outcome === 'unsupported'
+          ? 'Direct native printing is not supported in this browser for the selected files.'
+          : 'Browser could not open the native print dialog for the selected files.',
     };
   }
   const skipped = loaded.find((e) => e.status !== 'ready' && e.error);
@@ -239,9 +238,13 @@ export async function printSingleLoadedEntry(
     };
   }
   const outcome = await printLoadedEntriesInOrder([entry]);
-  const launched = outcome === 'invoked' || outcome === 'opened_tab';
+  const launched = outcome === 'invoked';
   return {
     launched,
-    errorMessage: launched ? null : 'Browser could not open the native print dialog for this file.',
+    errorMessage: launched
+      ? null
+      : outcome === 'unsupported'
+        ? 'Direct native printing is not supported in this browser for this file.'
+        : 'Browser could not open the native print dialog for this file.',
   };
 }

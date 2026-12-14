@@ -8,6 +8,7 @@ import {
   extractSupportedFileExtension,
   isAssetReadyForAccess,
   isExtensionMatchingMimeType,
+  isOrderFileEditable,
   type AssetScanStatus,
   type FileExpiryHours,
   type InitUploadSessionInput,
@@ -77,15 +78,12 @@ export function canPreviewFileThumbnail(mimeType: SupportedUploadMimeType): bool
   return PREVIEWABLE_IMAGE_MIMES.has(mimeType);
 }
 
-/** Returns ready (VALIDATED or CLEAN) customer image files matching optional selectedFileIds. */
+/** Returns ready (VALIDATED or CLEAN) browser-editable customer image files matching optional selectedFileIds. */
 export function selectEditableOrderImages<
-  T extends { id: string; scanStatus: AssetScanStatus; mimeType: string },
->(files: readonly T[], selectedIds?: readonly string[]): T[] {
+  T extends { id: string; scanStatus: AssetScanStatus; mimeType: SupportedUploadMimeType },
+>(files: readonly T[], selectedIds?: readonly string[], orderExpired = false): T[] {
   return files.filter(
-    (f) =>
-      isAssetReadyForAccess(f.scanStatus) &&
-      f.mimeType !== 'application/pdf' &&
-      (!selectedIds || selectedIds.includes(f.id)),
+    (f) => isOrderFileEditable(f, orderExpired) && (!selectedIds || selectedIds.includes(f.id)),
   );
 }
 

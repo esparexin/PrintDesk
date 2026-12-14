@@ -72,7 +72,7 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
     const pdfCalls = await page.evaluate(
       () => (window as unknown as { __printCalls: string[] }).__printCalls,
     );
-    expect(pdfCalls[0]).toMatch(/^(iframe|open):blob:/);
+    expect(pdfCalls[0]).toMatch(/^iframe:blob:/);
     await expect(page.getByText(/Browser could not open the native print dialog/i)).toHaveCount(0);
   });
 
