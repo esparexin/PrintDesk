@@ -55,6 +55,8 @@ const MENU_EDITOR = {
   activeItem: PLACEMENT,
   selectedItems: [PLACEMENT],
   clipboardCount: 1,
+  canUndo: true,
+  canRedo: false,
   cropDraft: null,
   startCrop: noop,
   finishCrop: noop,
@@ -62,6 +64,8 @@ const MENU_EDITOR = {
   copySelected: noop,
   pasteClipboard: noop,
   reorderActive: noop,
+  undo: noop,
+  redo: noop,
   deleteSelected: noop,
 } as unknown as ReturnType<typeof usePhotoEditorState>;
 
@@ -105,6 +109,8 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     });
     expect(single.some((i) => i.id === 'front' || i.id === 'back')).toBe(false);
     expect(single.find((i) => i.id === 'remove')?.disabled).toBe(true);
+    expect(single.find((i) => i.id === 'undo')?.disabled).toBe(false);
+    expect(single.find((i) => i.id === 'redo')?.disabled).toBe(true);
 
     const multi = buildSelectedPhotoMenuItems({
       editor: MENU_EDITOR,

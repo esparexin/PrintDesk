@@ -15,13 +15,15 @@ const NON_TEXT_INPUT_TYPES = new Set([
   'submit',
 ]);
 
-function isEditableElement(target: EventTarget | null): boolean {
+function isInputGuard(target: EventTarget | null, allInputs = false): boolean {
   const el = target instanceof HTMLElement ? target : document.activeElement;
   if (!(el instanceof HTMLElement)) return false;
-  if (el.isContentEditable) return true;
-  if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
-  if (el.tagName !== 'INPUT') return false;
-  return !NON_TEXT_INPUT_TYPES.has((el as HTMLInputElement).type);
+  if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+  if (allInputs) {
+    const role = el.getAttribute('role');
+    return el.tagName === 'INPUT' || role === 'slider' || role === 'tab' || role === 'menuitem';
+  }
+  return el.tagName === 'INPUT' && !NON_TEXT_INPUT_TYPES.has((el as HTMLInputElement).type);
 }
 
 /** Registers editor undo/redo/clipboard/delete/crop shortcuts while preserving native text editing. */
@@ -50,7 +52,7 @@ export function useEditorKeyboardShortcuts({
       ) {
         return;
       }
-      if (isEditableElement(event.target) || isEditableElement(document.activeElement)) return;
+      if (isInputGuard(event.target) || isInputGuard(document.activeElement)) return;
 
       if (ed.cropDraft) {
         if (event.key === 'Escape') {
@@ -109,6 +111,25 @@ export function useEditorKeyboardShortcuts({
           ed.deleteSelected();
         } else {
           notify?.('info', 'At least one photo must stay on the sheet.');
+        }
+        return;
+      }
+      if (!mod && !event.altKey && !isInputGuard(event.target, true) && ed.selectedItems.length) {
+        const step = event.shiftKey ? 5 : 2;
+        const deltas: Record<string, [number, number]> = {
+          ArrowRight: [step, 0],
+          ArrowLeft: [-step, 0],
+          ArrowDown: [0, step],
+          ArrowUp: [0, -step],
+        };
+        const delta = deltas[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        const [dx, dy] = delta;
+        if (ed.selectedItems.length === 1 && ed.activeItem) {
+          ed.moveItem(ed.activeItem.id, ed.activeItem.xMm + dx, ed.activeItem.yMm + dy);
+        } else {
+          ed.updateSelected((item) => ({ ...item, xMm: item.xMm + dx, yMm: item.yMm + dy }));
         }
       }
     };

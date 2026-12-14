@@ -20,8 +20,8 @@ interface PhotoFrameSizingProps {
 }
 
 const fitLabels: Record<ImageFitMode, string> = {
-  fit: 'Fit · Show the whole photo',
-  fill: 'Fill · Cover the frame',
+  fit: 'Fit',
+  fill: 'Fill',
 };
 
 export function PhotoFrameSizing({
@@ -32,8 +32,7 @@ export function PhotoFrameSizing({
   onUpdateFrame,
 }: PhotoFrameSizingProps) {
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-1 font-medium text-[var(--color-text-secondary)]">Print frame</legend>
+    <div className="flex min-w-0 flex-col gap-2">
       <PhysicalDimensionInputs
         widthMm={item.widthMm}
         heightMm={item.heightMm}
@@ -59,6 +58,6 @@ export function PhotoFrameSizing({
           if (imageFit) onUpdateFrame({ imageFit });
         }}
       />
-    </fieldset>
+    </div>
   );
 }

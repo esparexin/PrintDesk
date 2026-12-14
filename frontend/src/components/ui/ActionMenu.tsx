@@ -97,7 +97,7 @@ export function ActionMenu({
           aria-label={label}
           onKeyDown={(e) => handleMenuArrowNavigation(e, menuRef.current)}
           style={anchorPoint ? clampMenuAnchor(anchorPoint) : undefined}
-          className={`${posClass} w-56 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-md)]`}
+          className={`${posClass} max-h-[75dvh] w-56 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-md)]`}
         >
           {items.map((item) => (
             <button

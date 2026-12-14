@@ -174,7 +174,7 @@ export function startCanvasMaskBrushDraw(input: {
   );
 }
 
-/** Starts a sheet placement move without interacting with source coordinates. */
+/** Starts a sheet placement move (and touch long-press context menu) without mutating source geometry. */
 export function dispatchCanvasItemPointerDown(
   ev: React.PointerEvent<HTMLElement>,
   surface: HTMLDivElement | null,
@@ -186,19 +186,48 @@ export function dispatchCanvasItemPointerDown(
     clearGuides: () => void;
     setGestureActive: (active: boolean) => void;
   },
+  onLongPress?: (x: number, y: number) => void,
 ): void {
   if (!surface || !ev.isPrimary || ev.button !== 0) return;
   ev.stopPropagation();
   editor.selectPlacement(item.id, ev.shiftKey || ev.metaKey || ev.ctrlKey);
   editor.setGestureActive(true);
-  startSheetFrameDrag({
-    ev,
-    surface,
-    canvasSpec: editor.doc.canvasSpec,
-    onDrag: (dx, dy) => editor.moveItem(item.id, item.xMm + dx, item.yMm + dy, true),
-    onFinish: () => {
-      editor.clearGuides();
-      editor.setGestureActive(false);
+  const startX = ev.clientX;
+  const startY = ev.clientY;
+  let longPressed = false;
+  const timer =
+    ev.pointerType === 'touch' && onLongPress
+      ? window.setTimeout(() => {
+          longPressed = true;
+          editor.clearGuides();
+          editor.setGestureActive(false);
+          onLongPress(startX, startY);
+        }, 480)
+      : 0;
+  const cancelTimer = () => {
+    if (timer) window.clearTimeout(timer);
+  };
+  const rect = surface.getBoundingClientRect();
+  attachPointerDragListeners(
+    ev.currentTarget,
+    ev.pointerId,
+    (me) => {
+      if (longPressed) return;
+      if (timer && Math.hypot(me.clientX - startX, me.clientY - startY) > 6) cancelTimer();
+      editor.moveItem(
+        item.id,
+        item.xMm + ((me.clientX - startX) / rect.width) * editor.doc.canvasSpec.widthMm,
+        item.yMm + ((me.clientY - startY) / rect.height) * editor.doc.canvasSpec.heightMm,
+        true,
+      );
     },
-  });
+    () => {
+      cancelTimer();
+      if (!longPressed) {
+        editor.clearGuides();
+        editor.setGestureActive(false);
+      }
+    },
+    true,
+  );
 }
