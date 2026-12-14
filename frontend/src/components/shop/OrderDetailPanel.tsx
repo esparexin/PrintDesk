@@ -1,12 +1,12 @@
 'use client';
 
-import {
-  type DownloadAuthorizationActor,
-  type OperatorOrderDetailDto,
-  type OrderStatus,
-  type SavedLayoutDetailDto,
+import type {
+  DownloadAuthorizationActor,
+  OperatorOrderDetailDto,
+  OrderStatus,
+  SavedLayoutDetailDto,
 } from '@printdesk/contracts';
-import { getContextualStatusActions, isOrderExpired } from '../../lib/operatorOrderState';
+import { isOrderExpired } from '../../lib/operatorOrderState';
 import * as fmt from '../../lib/orderFormatting';
 import { isEditableOrderImage } from '../../lib/print/printWorkspaceState';
 import { Button } from '../ui/Button';
@@ -17,6 +17,7 @@ import { StatusBanner } from '../ui/StatusBanner';
 import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { OrderDetailFileList } from './OrderDetailFileList';
 import { OrderDetailMetaSummary } from './OrderDetailMetaSummary';
+import { OrderDetailStatusActions } from './OrderDetailStatusActions';
 import { SavedLayoutsSection } from './SavedLayoutsSection';
 
 export interface OrderDetailPanelProps {
@@ -24,6 +25,8 @@ export interface OrderDetailPanelProps {
   selectedFileIds: readonly string[];
   loading: boolean;
   mutatingStatus: boolean;
+  printing?: boolean | undefined;
+  printError?: string | null | undefined;
   error: string | null;
   nowMs: number;
   downloadActor?: DownloadAuthorizationActor | undefined;
@@ -40,17 +43,17 @@ export interface OrderDetailPanelProps {
 
 /** Operator request inspection panel: instructions, expiry, files, print/edit triggers, and layouts. */
 export function OrderDetailPanel(props: OrderDetailPanelProps) {
-  const { order, selectedFileIds, loading, mutatingStatus, error, nowMs } = props;
-  if (loading) return <LoadingState message="Loading request details…" />;
-  if (error) {
+  const { order, selectedFileIds, nowMs, onBackToQueue } = props;
+  if (props.loading) return <LoadingState message="Loading request details…" />;
+  if (props.error) {
     return (
       <Panel className="flex flex-col gap-3">
-        <StatusBanner tone="error" message={error} />
+        <StatusBanner tone="error" message={props.error} />
         <div className="flex gap-2">
           <Button variant="secondary" onClick={props.onRetryDetail}>
             Try again
           </Button>
-          <Button variant="secondary" onClick={props.onBackToQueue} className="lg:hidden">
+          <Button variant="secondary" onClick={onBackToQueue} className="lg:hidden">
             Back
           </Button>
         </div>
@@ -67,7 +70,6 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
   }
 
   const expired = isOrderExpired(order.expiresAt, nowMs);
-  const actions = getContextualStatusActions(order.status);
   const canPrint = Boolean(props.onOpenPrint && !expired && selectedFileIds.length > 0);
   const cleanImages = order.files.filter(isEditableOrderImage);
   const editableCount = cleanImages.filter((f) => selectedFileIds.includes(f.id)).length;
@@ -79,7 +81,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
         order={order}
         expired={expired}
         nowMs={nowMs}
-        onBackToQueue={props.onBackToQueue}
+        onBackToQueue={onBackToQueue}
       />
       <OrderDetailFileList
         order={order}
@@ -103,33 +105,25 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
           onEditLayout={(detail) => props.onOpenEditor?.(detail)}
         />
       )}
-      {actions.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3 py-2">
-          <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-            Update pickup status
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {actions.map((act) => (
-              <Button
-                key={act.toStatus}
-                variant={!canPrint && act.isPrimary ? 'primary' : 'secondary'}
-                size="sm"
-                disabled={mutatingStatus}
-                onClick={() => props.onStatusTransition(act.toStatus)}
-              >
-                {mutatingStatus ? 'Updating…' : act.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
+      <OrderDetailStatusActions
+        status={order.status}
+        hasPrimaryPrintCta={canPrint}
+        mutatingStatus={props.mutatingStatus}
+        onStatusTransition={props.onStatusTransition}
+      />
+      {props.printError && <StatusBanner tone="error" message={props.printError} />}
       {(canPrint || canEdit) && (
         <StickyActionFooter
           summary={`${order.orderNumber} · ${fmt.ORDER_STATUS_INFO[order.status].label}`}
         >
           {canPrint && (
-            <Button variant="primary" onClick={props.onOpenPrint} className="w-full sm:w-auto">
-              Print Selected ({selectedFileIds.length})
+            <Button
+              variant="primary"
+              disabled={props.printing}
+              onClick={props.onOpenPrint}
+              className="w-full sm:w-auto"
+            >
+              {props.printing ? 'Preparing print…' : `Print Selected (${selectedFileIds.length})`}
             </Button>
           )}
           {canEdit && (

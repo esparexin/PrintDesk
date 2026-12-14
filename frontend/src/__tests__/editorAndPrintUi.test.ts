@@ -13,15 +13,12 @@ import { PhotoEditorHeader } from '../components/editor/PhotoEditorHeader';
 import { PhotoEditorInspector } from '../components/editor/PhotoEditorInspector';
 import { PhotoEditorSourceRail } from '../components/editor/PhotoEditorSourceRail';
 import { PhotoEditorWorkspace } from '../components/editor/PhotoEditorWorkspace';
-import { PrintPreviewStage } from '../components/shop/PrintPreviewStage';
-import { PrintWorkspacePanel } from '../components/shop/PrintWorkspacePanel';
 import { RangeField } from '../components/ui/RangeField';
 import type { useEditorAiTools } from '../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../hooks/usePhotoEditorState';
 import { AdjustmentWorkerPool } from '../lib/editor/adjustmentWorkerClient';
 import { getSheetSurfaceStyle } from '../lib/editor/editorStateActions';
 import { EditorImageResourcePool } from '../lib/editor/imageResourcePool';
-import type { LoadedPrintFileEntry } from '../lib/print/printWorkspaceState';
 
 const noop = () => undefined;
 const r = <P extends object>(c: ComponentType<P>, props: P) =>
@@ -204,47 +201,13 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
     });
     expect(wsHtml).toContain('Save &amp; Print');
     expect(wsHtml).toContain('Save &amp; Close');
-  });
 
-  it('renders print workspace instructions, multi-file PDF tab action, and manual confirmation cleanly', () => {
-    const entries: LoadedPrintFileEntry[] = [
-      {
-        file: ORDER_FIXTURE.files[1]!,
-        status: 'ready',
-        objectUrl: 'blob:pr4/doc-pdf',
-        error: null,
-      },
-      {
-        file: ORDER_FIXTURE.files[0]!,
-        status: 'ready',
-        objectUrl: 'blob:pr4/img-jpg',
-        error: null,
-      },
-    ];
-    const previewHtml = r(PrintPreviewStage, {
-      entries,
-      activeIndex: 0,
-      activeEntry: entries[0]!,
-      pdfIframeRef: { current: null },
-      onSelectIndex: noop,
-      onRetryLoad: noop,
-      onDecodeFailed: noop,
+    const railWithoutInstructions = r(PhotoEditorSourceRail, {
+      files: [ORDER_FIXTURE.files[0]!],
+      printInstructions: '   ',
+      expired: false,
+      onAddFile: noop,
     });
-    expect(previewHtml).toContain('1. application-form.pdf');
-    expect(previewHtml).toContain('File 1 of 2');
-    expect(previewHtml).toContain('Open PDF in tab');
-
-    const panelHtml = r(PrintWorkspacePanel, {
-      shopId: ORDER_FIXTURE.shopId,
-      order: ORDER_FIXTURE,
-      selectedFileIds: ['f_p1', 'f_p2'],
-      nowMs: Date.parse('2026-12-13T10:00:00.000Z'),
-      mutatingStatus: false,
-      onClose: noop,
-      onStatusTransition: noop,
-    });
-    expect(panelHtml).toContain('Print Preview');
-    expect(panelHtml).toContain('Passport 8 copies glossy paper');
-    expect(panelHtml).toContain('Start Preparing');
+    expect(railWithoutInstructions).not.toContain('No special');
   });
 });

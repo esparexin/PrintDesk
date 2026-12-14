@@ -5,6 +5,7 @@ import {
   expectNoOverflowAndCleanA11y,
   mockAppApiRoutes,
 } from './fixtures';
+import { expectPrintInvoked, installPrintSpy } from './printSpy';
 
 const captureShot = async (page: import('@playwright/test').Page, name: string) => {
   if (process.env.CAPTURE_PR5_SHOTS === '1') {
@@ -44,6 +45,7 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
   test('verifies storefront, order tracking, login, and mobile 16px/44px compliance', async ({
     page,
   }) => {
+    await installPrintSpy(page);
     await mockAppApiRoutes(page);
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/s/demo-shop');
@@ -69,6 +71,7 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
   test('verifies authenticated dashboard across all viewports and shop management dialogs', async ({
     page,
   }) => {
+    await installPrintSpy(page);
     await mockAppApiRoutes(page);
 
     for (const width of VIEWPORT_WIDTHS) {
@@ -97,6 +100,7 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
   test('verifies lazy photo editor and print workspace flows across desktop and mobile', async ({
     page,
   }) => {
+    await installPrintSpy(page);
     await mockAppApiRoutes(page);
     await page.setViewportSize({ width: 1280, height: 820 });
     await page.goto('/dashboard');
@@ -116,15 +120,12 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
     await expect(page.getByRole('button', { name: 'Print Selected (2)' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Print Selected (2)' }).click();
-    await expect(page.getByRole('heading', { name: 'Print Preview' })).toBeVisible();
-    const pdfTab = page.getByRole('tab', { name: /brochure\.pdf/ });
-    await expect(pdfTab).toBeVisible();
-    await pdfTab.click();
-    await expect(page.getByRole('link', { name: 'Open PDF in tab' })).toBeVisible();
-    await expectNoOverflowAndCleanA11y(page, 'print-workspace 1280px');
-    await captureShot(page, 'pr5-print-desktop-1280.png');
+    await expectPrintInvoked(page);
+    await expect(page.getByRole('button', { name: 'Retry Print' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start Preparing' })).toBeVisible();
+    await expectNoOverflowAndCleanA11y(page, 'direct-print 1280px');
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await expectNoOverflowAndCleanA11y(page, 'print-workspace 375px');
+    await expectNoOverflowAndCleanA11y(page, 'direct-print 375px');
   });
 });

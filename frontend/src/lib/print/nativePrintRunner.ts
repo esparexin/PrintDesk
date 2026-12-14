@@ -183,3 +183,33 @@ export function printPdfIframeElement(iframe: HTMLIFrameElement | null): PrintLa
     return 'failed';
   }
 }
+
+/** Triggers native browser print on a temporary off-screen PDF iframe, falling back to a new tab. */
+export async function printPdfViaIframe(objectUrl: string): Promise<PrintLaunchOutcome> {
+  if (typeof document === 'undefined') return 'unsupported';
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.cssText =
+    'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
+  iframe.src = objectUrl;
+  document.body.appendChild(iframe);
+
+  const cleanup = () => {
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+  };
+
+  try {
+    await waitForPdfIframeReady(iframe);
+    const outcome = printPdfIframeElement(iframe);
+    if (outcome === 'invoked') {
+      iframe.contentWindow?.addEventListener('afterprint', cleanup, { once: true });
+      globalThis.setTimeout(cleanup, 60_000);
+      return 'invoked';
+    }
+    cleanup();
+    return openPdfInNewTabForPrint(objectUrl);
+  } catch {
+    cleanup();
+    return openPdfInNewTabForPrint(objectUrl);
+  }
+}
