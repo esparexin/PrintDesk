@@ -44,12 +44,11 @@ test('keeps non-editor routes free of AI/worker assets and gates 20-placement ex
   await installPrintSpy(page);
   const { getSaved } = await setupEditor(page, 96, 48);
 
-  // Apply manual crop + Fit/Fill + matte so preview, reopened layout, and 300 DPI print share state.
+  // Apply manual crop so preview, reopened layout, and 300 DPI print share state.
   await page.getByRole('button', { name: 'Crop photo' }).click();
   const westCrop = page.getByRole('button', { name: 'Crop handle w', exact: true });
   await dragBy(page, westCrop, 24, 0);
   await page.getByRole('button', { name: 'Apply crop' }).click();
-  await page.getByLabel('Image fit').selectOption('fill');
 
   // Duplicate to 20 placements across the sheet and measure preview render completion + export decode count.
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';

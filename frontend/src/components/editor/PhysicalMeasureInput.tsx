@@ -1,21 +1,18 @@
 'use client';
 
 import { useId, useState } from 'react';
-import type { PHOTO_FRAME_MM_SCHEMA, PhysicalDimensionUnit } from '@printdesk/contracts';
-import { fromMillimeters, toMillimeters } from '@printdesk/print-engine';
+import type { PHOTO_FRAME_MM_SCHEMA } from '@printdesk/contracts';
 import { FormField } from '../ui/FormField';
 
 export function PhysicalMeasureInput({
   label,
   mm,
-  unit,
   schema,
   disabled,
   onChange,
 }: {
   label: string;
   mm: number;
-  unit: PhysicalDimensionUnit;
   schema: typeof PHOTO_FRAME_MM_SCHEMA;
   disabled: boolean;
   onChange: (mm: number) => void;
@@ -23,29 +20,29 @@ export function PhysicalMeasureInput({
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const min = fromMillimeters(schema.minValue!, unit);
-  const max = fromMillimeters(schema.maxValue!, unit);
+  const min = schema.minValue!;
+  const max = schema.maxValue!;
   return (
     <FormField
       id={id}
-      label={`${label} (${unit})`}
-      error={invalid ? `Enter ${min}–${max} ${unit}.` : null}
+      label={`${label} (mm)`}
+      error={invalid ? `Enter ${min}–${max} mm.` : null}
       type="number"
       min={min}
       max={max}
       step="any"
       disabled={disabled}
-      value={draft ?? String(fromMillimeters(mm, unit))}
+      value={draft ?? String(Number(mm.toFixed(2)))}
       onChange={(e) => {
         setInvalid(false);
         setDraft(e.target.value);
       }}
       onBlur={(e) => {
         if (draft === null) return;
-        const parsed = schema.safeParse(toMillimeters(e.target.valueAsNumber, unit));
+        const parsed = schema.safeParse(e.target.valueAsNumber);
         setDraft(null);
         setInvalid(!parsed.success);
-        if (parsed.success) onChange(parsed.data);
+        if (parsed.success) onChange(Number(parsed.data.toFixed(2)));
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {

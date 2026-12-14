@@ -1,25 +1,23 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import {
   DEFAULT_IMAGE_TRANSFORM,
-  STANDARD_PHOTO_PRESETS,
+  PHOTO_FRAME_MM_SCHEMA,
   type ImageTransform,
   type LayoutPlacement,
   type NormalizedCropRect,
-  type PhysicalDimensionUnit,
 } from '@printdesk/contracts';
+import type { NormalizedFaceDetection, PresetFitStrategy } from '@printdesk/editor-core';
 import { perspectiveFromTiltPercent } from '../../lib/editor/editorStateActions';
 import { Button } from '../ui/Button';
 import { DisclosureSection } from '../ui/DisclosureSection';
 import { RangeField } from '../ui/RangeField';
-import { SelectField } from '../ui/SelectField';
 import { PhotoCropDraftControls } from './PhotoCropDraftControls';
-import { PhotoFrameSizing } from './PhotoFrameSizing';
+import { PhotoPresetSizeControls } from './PhotoPresetSizeControls';
+import { PhysicalDimensionInputs } from './PhysicalDimensionInputs';
 
 export interface PhotoEditorCropPanelProps {
   item: LayoutPlacement;
-  unit: PhysicalDimensionUnit;
   imgRatio: number;
   disabled: boolean;
   onUpdateTransform: (patch: Partial<ImageTransform>) => void;
@@ -28,6 +26,7 @@ export interface PhotoEditorCropPanelProps {
     widthMm: number | null,
     heightMm: number | null,
     imgRatio: number,
+    strategy?: PresetFitStrategy,
   ) => void;
   onToggleAspectLock: (locked: boolean, imgRatio: number) => void;
   cropDraft?: NormalizedCropRect | undefined;
@@ -35,11 +34,13 @@ export interface PhotoEditorCropPanelProps {
   onFinishCrop: (apply: boolean) => void;
   onResetCrop: () => void;
   onResizePhysical: (axis: 'widthMm' | 'heightMm', mm: number) => void;
-  onUpdateFrame: (patch: Pick<LayoutPlacement, 'imageFit' | 'resizeAspectLocked'>) => void;
-  presetAction?: ReactNode;
+  pendingPassportFaces?: readonly NormalizedFaceDetection[] | null | undefined;
+  onAlignPassport: () => void;
+  onSelectPassportFace: (index: number) => void;
+  onCancelPassportFace: () => void;
 }
 
-/** Contextual crop tool, presets, physical frame sizing, common transforms, and advanced geometry. */
+/** Contextual preset sizes, inline cropping trigger, millimeter sizing, and transforms. */
 export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
   const { item, imgRatio, disabled, onUpdateTransform, onApplyPreset, onToggleAspectLock } = props;
   const { crop, perspective } = item.transform;
@@ -58,26 +59,28 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
 
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <div className="flex flex-col gap-1.5">
-        <SelectField
-          id="editor-photo-preset"
-          label="Photo preset"
-          value={crop.presetId}
-          disabled={disabled}
-          onChange={(e) => {
-            const found = STANDARD_PHOTO_PRESETS.find((p) => p.id === e.target.value);
-            if (found) onApplyPreset(found.id, found.widthMm, found.heightMm, imgRatio);
-          }}
-          options={STANDARD_PHOTO_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
-        />
-        {props.presetAction}
-      </div>
+      <PhotoPresetSizeControls
+        item={item}
+        imgRatio={imgRatio}
+        disabled={disabled}
+        onApplyPreset={onApplyPreset}
+        pendingFaces={props.pendingPassportFaces}
+        onAlignPassport={props.onAlignPassport}
+        onSelectFace={props.onSelectPassportFace}
+        onCancelFace={props.onCancelPassportFace}
+      />
 
       <Button variant="secondary" size="sm" disabled={disabled} onClick={props.onStartCrop}>
         Crop photo
       </Button>
 
-      <PhotoFrameSizing {...props} />
+      <PhysicalDimensionInputs
+        widthMm={item.widthMm}
+        heightMm={item.heightMm}
+        schema={PHOTO_FRAME_MM_SCHEMA}
+        disabled={disabled}
+        onChange={props.onResizePhysical}
+      />
 
       <RangeField
         label="Rotate"
@@ -87,16 +90,6 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         max={180}
         disabled={disabled}
         onChange={(rotationDeg) => onUpdateTransform({ rotationDeg })}
-      />
-      <RangeField
-        label="Image zoom"
-        value={item.transform.zoom}
-        displayValue={`${item.transform.zoom.toFixed(1)}×`}
-        min={1}
-        max={4}
-        step={0.1}
-        disabled={disabled}
-        onChange={(zoom) => onUpdateTransform({ zoom })}
       />
 
       <DisclosureSection title="Advanced geometry" variant="nested" defaultOpen={false}>

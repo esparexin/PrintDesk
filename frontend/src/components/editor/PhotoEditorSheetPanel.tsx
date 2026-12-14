@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  PHYSICAL_DIMENSION_UNITS,
-  STANDARD_SHEET_PRESETS,
-  type PhysicalDimensionUnit,
-  type SheetCanvasSpec,
-} from '@printdesk/contracts';
+import { STANDARD_SHEET_PRESETS, type SheetCanvasSpec } from '@printdesk/contracts';
 import { CheckboxField } from '../ui/CheckboxField';
 import { SelectField } from '../ui/SelectField';
 
@@ -15,7 +10,7 @@ export interface PhotoEditorSheetPanelProps {
   onUpdateCanvas: (patch: Partial<SheetCanvasSpec>) => void;
 }
 
-/** Physical paper size selector and sheet display options (units, cutting guides, snap). */
+/** Minimal physical paper size selector and opt-in cutting guides toggle. */
 export function PhotoEditorSheetPanel({
   canvasSpec,
   disabled,
@@ -35,31 +30,13 @@ export function PhotoEditorSheetPanel({
         options={STANDARD_SHEET_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
       />
 
-      <SelectField
-        id="editor-dim-unit"
-        label="Units"
-        value={canvasSpec.unit}
+      <CheckboxField
+        label="Cutting guides"
+        checked={canvasSpec.showCuttingGuides}
         disabled={disabled}
-        onChange={(e) => onUpdateCanvas({ unit: e.target.value as PhysicalDimensionUnit })}
-        options={PHYSICAL_DIMENSION_UNITS.map((u) => ({ value: u, label: u }))}
+        onChange={(showCuttingGuides) => onUpdateCanvas({ showCuttingGuides })}
+        className="text-xs"
       />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <CheckboxField
-          label="Cutting guides"
-          checked={canvasSpec.showCuttingGuides}
-          disabled={disabled}
-          onChange={(showCuttingGuides) => onUpdateCanvas({ showCuttingGuides })}
-          className="text-xs"
-        />
-        <CheckboxField
-          label="Snap"
-          checked={canvasSpec.snapEnabled}
-          disabled={disabled}
-          onChange={(snapEnabled) => onUpdateCanvas({ snapEnabled })}
-          className="text-xs"
-        />
-      </div>
     </div>
   );
 }

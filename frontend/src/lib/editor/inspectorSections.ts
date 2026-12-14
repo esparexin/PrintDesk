@@ -57,6 +57,6 @@ export function formatCropSummary(
   cropping: boolean,
   activeItem: { widthMm: number; heightMm: number } | null,
 ): string {
-  if (cropping) return 'Cropping source';
+  if (cropping) return 'Cropping photo';
   return activeItem ? `${activeItem.widthMm}×${activeItem.heightMm} mm` : 'None';
 }

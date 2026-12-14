@@ -118,13 +118,6 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       mm: number,
       aspectRatio?: number,
     ) => applyForSelected((p) => actions.resizeFrameAxisInDoc(p, item, axis, mm, aspectRatio)),
-    updateFrameAppearance: (
-      id: string,
-      patch: Pick<LayoutPlacement, 'imageFit' | 'resizeAspectLocked'>,
-    ) =>
-      applyForSelected((p) =>
-        actions.mapSelectedItemsInDoc(p, [id], (item) => ({ ...item, ...patch })),
-      ),
     moveItem: (id: string, xMm: number, yMm: number, asGesture = false, bypassSnap = false) =>
       commitDoc((p) => actions.moveItemInDoc(p, id, xMm, yMm, bypassSnap), asGesture),
     reorderActive: (dir: 'front' | 'back') =>

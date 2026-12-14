@@ -19,6 +19,8 @@ test('cold WASM can take longer than the inference deadline, and backdrop change
     await route.continue();
   });
   await setupEditor(page);
+  await expect(page.getByRole('button', { name: 'Passport Face Align' })).toHaveCount(0);
+  await page.getByLabel('Photo Preset Sizes').selectOption('passport_35x45');
   await expect(page.getByRole('button', { name: 'Passport Face Align' })).toBeVisible();
   expect(assetPaths).toHaveLength(0);
 
@@ -76,8 +78,7 @@ test('cancels a cold request and retries a failed model through the same backdro
   await page.getByRole('button', { name: 'Refine edges' }).click();
   await expect(page.getByRole('button', { name: 'Sky Blue', exact: true })).toBeVisible();
 
+  await page.getByLabel('Photo Preset Sizes').selectOption('passport_35x45');
   await page.getByRole('button', { name: 'Passport Face Align', exact: true }).click();
-  await expect(
-    page.getByText('No face detected. Adjust the nine-point crop handles manually.'),
-  ).toBeVisible();
+  await expect(page.getByText('No face detected. Adjust the crop handles manually.')).toBeVisible();
 });

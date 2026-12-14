@@ -19,14 +19,6 @@ export function PhotoCropDraftControls({
 }) {
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <div className="grid grid-cols-2 gap-1.5">
-        <Button variant="secondary" size="sm" disabled={disabled} onClick={() => onFinish(true)}>
-          Resize
-        </Button>
-        <Button variant="primary" size="sm" aria-pressed="true" disabled={disabled}>
-          Crop source
-        </Button>
-      </div>
       <CheckboxField
         label="Lock crop aspect ratio"
         checked={crop.aspectLocked}
