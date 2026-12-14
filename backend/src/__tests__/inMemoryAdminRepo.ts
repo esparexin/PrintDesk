@@ -15,6 +15,7 @@ export function createInMemoryAdminRepo(
     const { shops, memberships } = getShopState();
     const rows: AdminShopAggregate[] = [];
     for (const shop of shops.values()) {
+      if (shop.deletedAt) continue;
       let ownerUserId: string | null = null;
       let staffCount = 0;
       for (const m of memberships.values()) {
@@ -52,15 +53,18 @@ export function createInMemoryAdminRepo(
         if (m.role === 'OWNER') {
           const shop = shops.get(m.shopId);
           const prev = firstByOwner.get(m.userId);
-          if (shop && (!prev || shop.createdAt < prev)) firstByOwner.set(m.userId, shop.createdAt);
+          if (shop && !shop.deletedAt && (!prev || shop.createdAt < prev)) {
+            firstByOwner.set(m.userId, shop.createdAt);
+          }
         }
       }
-      const activeShops = [...shops.values()].filter((s) => s.isActive && !s.archivedAt).length;
+      const liveShops = [...shops.values()].filter((s) => !s.deletedAt);
+      const activeShops = liveShops.filter((s) => s.isActive && !s.archivedAt).length;
       const owners = [...firstByOwner.entries()].map(([ownerUserId, firstShopCreatedAt]) => ({
         ownerUserId,
         firstShopCreatedAt,
       }));
-      return { totalShops: shops.size, activeShops, totalStaff, owners };
+      return { totalShops: liveShops.length, activeShops, totalStaff, owners };
     },
 
     listShops: async (query) =>

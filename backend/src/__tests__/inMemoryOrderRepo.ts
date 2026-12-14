@@ -46,22 +46,20 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
     orders.find((item) => item.order.shopId === shopId && item.order.id === orderId);
 
   const ordersRepo: MongoOrderPersistence['orders'] = {
-    async allocateOrderNumber(shopId) {
+    allocateOrderNumber: async (shopId) => {
       const next = (counters.get(shopId) ?? 0) + 1;
       counters.set(shopId, next);
       return formatShopOrderNumber(next);
     },
 
     async createOrderWithFiles(input) {
-      if (
+      const dup =
         input.uploadSessionId &&
         orders.some(
           (e) =>
             e.order.shopId === input.shopId && e.order.uploadSessionId === input.uploadSessionId,
-        )
-      ) {
-        throw createConflictError('Duplicate order submission');
-      }
+        );
+      if (dup) throw createConflictError('Duplicate order submission');
       const orderId = nextId();
       const order: StoredOrderRecord = {
         ...input,
@@ -113,21 +111,16 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
       };
     },
 
-    async findOrderByUploadSessionId(shopId, uploadSessionId) {
-      const entry = orders.find(
-        (e) => e.order.shopId === shopId && e.order.uploadSessionId === uploadSessionId,
-      );
-      return entry ? { order: { ...entry.order }, files: entry.files } : null;
+    findOrderByUploadSessionId: async (shopId, usid) => {
+      const e = orders.find((x) => x.order.shopId === shopId && x.order.uploadSessionId === usid);
+      return e ? { order: { ...e.order }, files: e.files } : null;
     },
-
-    async findOrderByIdScoped(shopId, orderId) {
-      const entry = findScoped(shopId, orderId);
-      return entry ? { order: { ...entry.order }, files: entry.files } : null;
+    findOrderByIdScoped: async (shopId, orderId) => {
+      const e = findScoped(shopId, orderId);
+      return e ? { order: { ...e.order }, files: e.files } : null;
     },
-
-    async findOrderFileScoped(shopId, orderId, fileId) {
-      return findScoped(shopId, orderId)?.files.find((f) => f.id === fileId) ?? null;
-    },
+    findOrderFileScoped: async (shopId, orderId, fileId) =>
+      findScoped(shopId, orderId)?.files.find((f) => f.id === fileId) ?? null,
 
     async listOrdersByShop(shopId, query) {
       const needle = query.q?.trim().toLowerCase() ?? '';
@@ -204,14 +197,20 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
         if (entry.order.shopId !== input.shopId) continue;
         const match = entry.files.find((f) => f.id === input.fileId);
         if (!match) continue;
-        Object.assign(match, {
-          ...input,
-          updatedAt: new Date(),
-        });
+        Object.assign(match, { ...input, updatedAt: new Date() });
         return { ...match };
       }
       return null;
     },
+    countUnexpiredActiveOrdersByShop: async (shopId, now) =>
+      orders.filter(
+        (e) =>
+          e.order.shopId === shopId && e.order.expiresAt > now && e.order.status !== 'COLLECTED',
+      ).length,
+    listOrdersNeedingCleanupByShop: async (shopId) =>
+      orders
+        .filter((e) => e.order.shopId === shopId && e.order.storageCleanupStatus !== 'VERIFIED')
+        .map((e) => ({ id: e.order.id })),
   };
 
   const cleanup: MongoOrderPersistence['cleanup'] = {

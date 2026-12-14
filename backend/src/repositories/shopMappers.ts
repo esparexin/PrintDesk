@@ -1,7 +1,17 @@
 import type { ShopAddressDto, ShopProfileDto } from '@printdesk/contracts';
 import { normalizeOptionalFields } from '@printdesk/server-core';
-import type { ShopDocument } from '../models/index.js';
-import type { ShopRecord } from './interfaces.js';
+import type { MembershipDocument, ShopDocument } from '../models/index.js';
+import type { MembershipRecord, ShopRecord } from './interfaces.js';
+
+export function mapMembershipDocument(doc: MembershipDocument): MembershipRecord {
+  return {
+    id: doc._id.toString(),
+    shopId: doc.shopId.toString(),
+    userId: doc.userId.toString(),
+    role: doc.role,
+    isActive: doc.isActive,
+  };
+}
 
 const PROFILE_OPTIONAL_KEYS = [
   'businessOwnerName',
@@ -48,6 +58,7 @@ export function mapShopDocument(doc: ShopDocument): ShopRecord {
     slug: doc.slug,
     isActive: doc.isActive,
     archivedAt: doc.archivedAt ?? null,
+    ...(doc.deletedAt ? { deletedAt: doc.deletedAt } : {}),
     ...(profile ? { profile } : {}),
     ...(doc.logo?.assetKey && doc.logo?.assetId
       ? {

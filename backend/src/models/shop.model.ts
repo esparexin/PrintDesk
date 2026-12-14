@@ -24,6 +24,7 @@ export interface ShopDocument {
   slug: string;
   isActive: boolean;
   archivedAt: Date | null;
+  deletedAt?: Date | null;
   businessOwnerName?: string;
   contactPhone?: string;
   businessEmail?: string;
@@ -62,6 +63,7 @@ const shopSchema = new Schema<ShopDocument>(
     slug: { type: String, required: true, trim: true, lowercase: true },
     isActive: { type: Boolean, required: true, default: true },
     archivedAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
     businessOwnerName: { type: String, trim: true },
     contactPhone: { type: String, trim: true },
     businessEmail: { type: String, trim: true, lowercase: true },
@@ -73,5 +75,6 @@ const shopSchema = new Schema<ShopDocument>(
 );
 
 shopSchema.index({ slug: 1 }, { unique: true });
+shopSchema.index({ deletedAt: 1 });
 
 export const ShopModel = getOrCreateModel<ShopDocument>('Shop', shopSchema);

@@ -4,6 +4,7 @@ import {
   ShopActivityQuerySchema,
   ShopSlugSchema,
   UpdateShopSchema,
+  type DeleteShopResponse,
   type InitShopLogoUploadResponse,
   type MembershipSummaryDto,
   type PublicShopDto,
@@ -16,6 +17,7 @@ import {
   createConflictError,
   createNotFoundError,
   parseWithSchema,
+  type MongoOrderPersistence,
   type OrderStorageAdapter,
   type S3AssetStreamResult,
 } from '@printdesk/server-core';
@@ -30,6 +32,7 @@ import {
   requireShopMembershipRole,
   resolveNewShopSlug,
 } from './shopAuthz.js';
+import { executeDeleteShop } from './shopDelete.js';
 import { buildShopDetailDto, toPublicShopDto } from './shopDtoMappers.js';
 import { executeAddShopMember, executeRemoveShopMember } from './shopMembership.js';
 import {
@@ -45,7 +48,9 @@ export interface ShopServiceDeps {
   shopRepos: ShopRepositories;
   activityRepos?: ShopActivityRepositories;
   subscriptionRepos?: SubscriptionGateRepo;
+  orderPersistence?: Pick<MongoOrderPersistence, 'orders' | 'cleanup'>;
   storage?: OrderStorageAdapter | null;
+  onAfterDeleteShop?: (shopId: string, now: Date) => Promise<void>;
   authRepos: Pick<
     AuthRepositories,
     'findOrCreateUserByEmail' | 'findUserByEmail' | 'updateSessionActiveShop' | 'recordAudit'
@@ -58,6 +63,7 @@ export interface ShopService {
   listMyShops(actorUserId: string): Promise<MembershipSummaryDto[]>;
   getShopDetail(shopId: string, actorUserId: string): Promise<ShopDetailDto>;
   updateShop(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
+  deleteShop(shopId: string, actorUserId: string, rawInput: unknown): Promise<DeleteShopResponse>;
   updateShopProfile(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
   initShopLogoUpload(
     shopId: string,
@@ -165,6 +171,19 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       await executeUpdateShopProfile(deps.shopRepos, audit, shopId, actorUserId, rawInput);
       return buildShopDetail(shopId, 'OWNER');
     },
+
+    deleteShop: (shopId, actorUserId, rawInput) =>
+      executeDeleteShop({
+        shopRepos: deps.shopRepos,
+        orderPersistence: deps.orderPersistence,
+        storage: deps.storage,
+        audit,
+        onAfterDelete: deps.onAfterDeleteShop,
+        shopId,
+        actorUserId,
+        rawInput,
+        now: now(),
+      }),
 
     initShopLogoUpload: (shopId, actorUserId, rawInput) =>
       executeInitShopLogoUpload(deps.shopRepos, deps.storage, shopId, actorUserId, rawInput, now()),

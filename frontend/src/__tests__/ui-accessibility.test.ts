@@ -150,8 +150,9 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
     const ownerSettings = renderToStaticMarkup(
       createElement(ShopSettingsPanel, { shop: SAMPLE_SHOP, busy: false, onSave: vi.fn() }),
     );
-    expect(ownerSettings).toContain('Save changes');
+    expect(ownerSettings).toContain('Save operational settings');
     expect(ownerSettings).toContain('sunrise-print');
+    expect(ownerSettings).toContain('Danger zone');
 
     const operatorSettings = renderToStaticMarkup(
       createElement(ShopSettingsPanel, {
@@ -160,7 +161,8 @@ describe('phase 04B accessible UI primitives and role-gated views', () => {
         onSave: vi.fn(),
       }),
     );
-    expect(operatorSettings).not.toContain('Save changes');
+    expect(operatorSettings).not.toContain('Save operational settings');
+    expect(operatorSettings).not.toContain('Danger zone');
     expect(operatorSettings).toContain('Operator view only');
 
     const memberHtml = renderToStaticMarkup(

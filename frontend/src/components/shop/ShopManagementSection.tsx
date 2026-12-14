@@ -91,10 +91,11 @@ export function ShopManagementSection({
 
   return (
     <ShopSettingsPanel
-      key={`${detail.id}:${detail.name}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
+      key={`${detail.id}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
       shop={detail}
       busy={busy}
       onSave={workspace.saveShopSettings}
+      onDeleteShop={workspace.deleteActiveShop}
     />
   );
 }

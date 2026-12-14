@@ -6,6 +6,8 @@ import {
   type AddShopMemberInput,
   type CommitShopLogoInput,
   type CreateShopInput,
+  type DeleteShopInput,
+  type DeleteShopResponse,
   type InitShopLogoUploadInput,
   type InitShopLogoUploadResponse,
   type PublicShopDto,
@@ -37,6 +39,13 @@ export function getShopDetail(
 export function updateShop(shopId: string, input: UpdateShopInput): Promise<ShopDetailDto> {
   return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.update, { shopId }), {
     method: 'PATCH',
+    body: input,
+  });
+}
+
+export function deleteShop(shopId: string, input: DeleteShopInput): Promise<DeleteShopResponse> {
+  return apiRequest<DeleteShopResponse>(interpolateRoutePath(SHOP_ROUTES.delete, { shopId }), {
+    method: 'DELETE',
     body: input,
   });
 }

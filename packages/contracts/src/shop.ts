@@ -31,6 +31,7 @@ export const SHOP_ROUTES = {
   listMine: '/api/v1/shops/me',
   detail: '/api/v1/shops/:shopId',
   update: '/api/v1/shops/:shopId',
+  delete: '/api/v1/shops/:shopId',
   profile: '/api/v1/shops/:shopId/profile',
   logoUploadInit: '/api/v1/shops/:shopId/logo/init',
   logoCommit: '/api/v1/shops/:shopId/logo',
@@ -76,6 +77,17 @@ export const UpdateShopSchema = z
     { message: 'At least one shop field must be updated' },
   );
 export type UpdateShopInput = z.infer<typeof UpdateShopSchema>;
+
+export const DeleteShopSchema = z.object({
+  confirmText: z.string().trim().min(1, 'Type the shop slug or name to confirm deletion').max(120),
+});
+export type DeleteShopInput = z.infer<typeof DeleteShopSchema>;
+
+export const DeleteShopResponseSchema = z.object({
+  deleted: z.literal(true),
+  shopId: z.string().min(1),
+});
+export type DeleteShopResponse = z.infer<typeof DeleteShopResponseSchema>;
 
 export const AddShopMemberSchema = z.object({
   email: EmailSchema,

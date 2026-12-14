@@ -51,6 +51,17 @@ export function ShopWorkspaceView({
     return ok;
   };
 
+  const saveSettingsAndRefresh: typeof workspace.saveShopSettings = async (input) => {
+    await workspace.saveShopSettings(input);
+    onRefreshSession?.();
+  };
+
+  const deleteAndRefresh: typeof workspace.deleteActiveShop = async (confirmText) => {
+    const ok = await workspace.deleteActiveShop(confirmText);
+    if (ok) onRefreshSession?.();
+    return ok;
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <WorkspaceTopNav
@@ -80,7 +91,9 @@ export function ShopWorkspaceView({
         workspace={{
           ...workspace,
           registerShop: registerAndRefresh,
+          saveShopSettings: saveSettingsAndRefresh,
           saveShopProfile: saveProfileAndRefresh,
+          deleteActiveShop: deleteAndRefresh,
         }}
         activity={activity}
         onSelectMenu={nav.selectMenu}

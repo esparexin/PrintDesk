@@ -12,7 +12,9 @@ export function createInMemoryInvitationRepo(
   store: InMemoryAuthStore,
   shopRepos: ShopRepositories,
   getNowMs: () => number = () => Date.now(),
-): StaffInvitationRepositories {
+): StaffInvitationRepositories & {
+  revokeAllForShop: (shopId: string, now: Date) => Promise<void>;
+} {
   const invitations = new Map<string, StaffInvitationRecord>();
 
   async function hydrate(rec: StaffInvitationRecord): Promise<StaffInvitationRecord> {
@@ -122,6 +124,15 @@ export function createInMemoryInvitationRepo(
     async deletePendingById(invitationId) {
       const inv = invitations.get(invitationId);
       if (inv && inv.status === 'PENDING') invitations.delete(invitationId);
+    },
+
+    async revokeAllForShop(shopId, now) {
+      for (const inv of invitations.values()) {
+        if (inv.shopId === shopId && inv.status === 'PENDING') {
+          inv.status = 'REVOKED';
+          inv.revokedAt = now;
+        }
+      }
     },
   };
 }

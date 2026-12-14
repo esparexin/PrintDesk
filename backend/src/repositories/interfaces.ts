@@ -64,6 +64,7 @@ export interface ShopRecord {
   slug: string;
   isActive: boolean;
   archivedAt: Date | null;
+  deletedAt?: Date | undefined;
   profile?: ShopProfileDto | undefined;
   logo?: ShopLogoRecord | undefined;
   createdAt: Date;
@@ -165,6 +166,7 @@ export interface ShopRepositories {
     patch: { setFields: Record<string, unknown>; unsetFields: string[] },
   ): Promise<ShopRecord | null>;
   updateShopLogoById(shopId: string, logo: ShopLogoRecord | null): Promise<ShopRecord | null>;
+  softDeleteShopAtomic(shopId: string, now: Date): Promise<boolean>;
   listMembershipsForUser(userId: string): Promise<MembershipSummaryDto[]>;
   findMembership(shopId: string, userId: string): Promise<MembershipRecord | null>;
   listMembersByShopId(shopId: string): Promise<ShopMemberDto[]>;

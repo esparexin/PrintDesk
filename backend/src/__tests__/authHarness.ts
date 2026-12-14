@@ -5,7 +5,7 @@ import {
   type AuthSessionResponse,
   type UserRole,
 } from '@printdesk/contracts';
-import type { OrderStorageAdapter } from '@printdesk/server-core';
+import type { MongoOrderPersistence, OrderStorageAdapter } from '@printdesk/server-core';
 import { createApp } from '../app.js';
 import {
   createAccountService,
@@ -68,6 +68,7 @@ export function createTestHarness(
   cookieOverrides?: Partial<CookieOverrides> & {
     superAdminEmails?: string[];
     storage?: OrderStorageAdapter | null;
+    orderPersistence?: Pick<MongoOrderPersistence, 'orders' | 'cleanup'>;
   },
 ) {
   const store = createInMemoryAuthStore();
@@ -121,9 +122,8 @@ export function createTestHarness(
   );
 
   const config = harnessAuthConfig(normalizedCookies);
-  const sendOtpEmail = async ({ email, code }: { email: string; code: string }) => {
-    sentOtps.push({ email, code });
-  };
+  const sendOtpEmail = async ({ email, code }: { email: string; code: string }) =>
+    void sentOtps.push({ email, code });
   const now = () => new Date(nowMs);
 
   const authService = createHarnessAuthService({
@@ -148,6 +148,10 @@ export function createTestHarness(
     shopRepos,
     activityRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
+    ...(cookieOverrides?.orderPersistence
+      ? { orderPersistence: cookieOverrides.orderPersistence }
+      : {}),
+    onAfterDeleteShop: invitationRepos.revokeAllForShop,
     storage: cookieOverrides?.storage ?? null,
     authRepos: store.authRepos,
     now,

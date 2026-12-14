@@ -22,6 +22,7 @@ describe('Operator navigation, role capabilities, and queue filter contracts', (
       canViewShopQr: true,
       canManageShopProfile: true,
       canManageShopSettings: true,
+      canDeleteShop: true,
       canManageStaff: true,
       canViewShopActivity: true,
       canManageBilling: true,
@@ -31,6 +32,7 @@ describe('Operator navigation, role capabilities, and queue filter contracts', (
       canViewShopQr: true,
       canManageShopProfile: false,
       canManageShopSettings: false,
+      canDeleteShop: false,
       canManageStaff: false,
       canViewShopActivity: false,
       canManageBilling: false,
@@ -40,12 +42,15 @@ describe('Operator navigation, role capabilities, and queue filter contracts', (
       canViewShopQr: false,
       canManageShopProfile: false,
       canManageShopSettings: false,
+      canDeleteShop: false,
       canManageStaff: false,
       canViewShopActivity: false,
       canManageBilling: false,
     });
     expect(canRolePerform('OPERATOR', 'canManageBilling')).toBe(false);
+    expect(canRolePerform('OPERATOR', 'canDeleteShop')).toBe(false);
     expect(canRolePerform('OWNER', 'canManageStaff')).toBe(true);
+    expect(canRolePerform('OWNER', 'canDeleteShop')).toBe(true);
   });
 
   it('computes authorized horizontal primary and account-menu items by role, shop presence, and ownership', () => {

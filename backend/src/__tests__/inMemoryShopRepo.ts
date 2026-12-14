@@ -71,19 +71,19 @@ export function createInMemoryShopRepo(
 
     findShopById: async (shopId) => {
       const shop = shops.get(shopId);
-      return shop ? { ...shop } : null;
+      return shop && !shop.deletedAt ? { ...shop } : null;
     },
 
     async findShopBySlug(slug) {
       for (const shop of shops.values()) {
-        if (shop.slug === slug) return shop;
+        if (shop.slug === slug && !shop.deletedAt) return shop;
       }
       return null;
     },
 
     async updateShopById(shopId, patch) {
       const shop = shops.get(shopId);
-      if (!shop) return null;
+      if (!shop || shop.deletedAt) return null;
       if (patch.name !== undefined) shop.name = patch.name;
       if (patch.isActive !== undefined) shop.isActive = patch.isActive;
       if (patch.archivedAt !== undefined) shop.archivedAt = patch.archivedAt;
@@ -119,10 +119,25 @@ export function createInMemoryShopRepo(
 
     async updateShopLogoById(shopId, logo) {
       const shop = shops.get(shopId);
-      if (!shop) return null;
+      if (!shop || shop.deletedAt) return null;
       if (logo) shop.logo = logo;
       else delete shop.logo;
       return { ...shop };
+    },
+
+    async softDeleteShopAtomic(shopId, now) {
+      const shop = shops.get(shopId);
+      if (!shop || shop.deletedAt) return false;
+      shop.deletedAt = now;
+      shop.isActive = false;
+      delete shop.logo;
+      for (const m of memberships.values()) {
+        if (m.shopId === shopId) m.isActive = false;
+      }
+      for (const sess of store.sessions.values()) {
+        if (sess.activeShopId === shopId) sess.activeShopId = null;
+      }
+      return true;
     },
 
     async listMembershipsForUser(userId) {
@@ -130,7 +145,7 @@ export function createInMemoryShopRepo(
       for (const m of memberships.values()) {
         if (m.userId === userId && m.isActive) {
           const shop = shops.get(m.shopId);
-          if (shop) {
+          if (shop && !shop.deletedAt) {
             result.push({
               shopId: shop.id,
               shopName: shop.name,

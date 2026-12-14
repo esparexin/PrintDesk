@@ -175,6 +175,7 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
         saveShopProfile: async () => true,
         uploadShopLogo: async () => true,
         removeShopLogo: async () => true,
+        deleteActiveShop: async () => true,
         sendInvitation: async () => true,
         revokeInvitation: async () => true,
         updateMemberRole: async () => true,
@@ -199,6 +200,11 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
       createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'shop-settings' }),
     );
     expect(settingsHtml).toContain('Shop settings');
+    expect(settingsHtml).toContain('Storefront link active');
+    expect(settingsHtml).toContain('Danger zone');
+    expect(settingsHtml).toContain('Archive shop');
+    expect(settingsHtml).toContain('Delete shop');
+    expect(settingsHtml).not.toContain('Shop display name');
     expect(settingsHtml).not.toContain('Activity history');
 
     const activityHtml = renderToStaticMarkup(
@@ -231,11 +237,7 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
       slug: 'sunrise',
       isActive: true,
       acceptingOrders: true,
-      logo: {
-        assetId: 'a1',
-        mimeType: 'image/png',
-        updatedAt: '2026-12-10T00:00:00.000Z',
-      },
+      logo: { assetId: 'a1', mimeType: 'image/png', updatedAt: '2026-12-10T00:00:00.000Z' },
       contactPhone: '+91 9876543210',
       address: { city: 'Guntur', state: 'AP', pinCode: '522001' },
     };

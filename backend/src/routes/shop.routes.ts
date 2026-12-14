@@ -29,6 +29,7 @@ export function createShopRouter(
   const requireMember = createRequireShopMembershipMiddleware();
   const requireProfileCap = createRequireShopCapabilityMiddleware('canManageShopProfile');
   const requireSettingsCap = createRequireShopCapabilityMiddleware('canManageShopSettings');
+  const requireDeleteCap = createRequireShopCapabilityMiddleware('canDeleteShop');
   const requireStaffCap = createRequireShopCapabilityMiddleware('canManageStaff');
   const requireActivityCap = createRequireShopCapabilityMiddleware('canViewShopActivity');
 
@@ -40,7 +41,6 @@ export function createShopRouter(
 
   router.get(SHOP_ROUTES.publicBySlug, controller.getPublicShop);
   router.get(SHOP_ROUTES.publicLogoBySlug, profileController.getPublicLogo);
-  router.get(SHOP_ROUTES.publicLogoBySlug, profileController.getPublicLogo);
 
   router.post(SHOP_ROUTES.create, requireAuth, requireCsrf, controller.createShop);
   router.get(SHOP_ROUTES.listMine, requireAuth, controller.listMyShops);
@@ -51,6 +51,13 @@ export function createShopRouter(
     requireCsrf,
     requireSettingsCap,
     controller.updateShop,
+  );
+  router.delete(
+    SHOP_ROUTES.delete,
+    requireAuth,
+    requireCsrf,
+    requireDeleteCap,
+    controller.deleteShop,
   );
   router.patch(
     SHOP_ROUTES.profile,

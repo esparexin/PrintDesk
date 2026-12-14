@@ -143,7 +143,10 @@ async function buildShopAggregates(shops: ShopDocument[]): Promise<AdminShopAggr
 export function createMongoAdminRepository(): AdminRepository {
   async function findShopWithOwner(shopId: string): Promise<AdminShopAggregate | null> {
     const shop = Types.ObjectId.isValid(shopId)
-      ? await ShopModel.findById(shopId).lean<ShopDocument | null>()
+      ? await ShopModel.findOne({
+          _id: new Types.ObjectId(shopId),
+          deletedAt: null,
+        }).lean<ShopDocument | null>()
       : null;
     return shop ? ((await buildShopAggregates([shop]))[0] ?? null) : null;
   }
@@ -151,14 +154,13 @@ export function createMongoAdminRepository(): AdminRepository {
   return {
     async getPlatformCounts() {
       const [totalShops, activeShops, totalStaff, ownerMemberships] = await Promise.all([
-        ShopModel.countDocuments(),
-        ShopModel.countDocuments({ isActive: true, archivedAt: null }),
+        ShopModel.countDocuments({ deletedAt: null }),
+        ShopModel.countDocuments({ isActive: true, archivedAt: null, deletedAt: null }),
         MembershipModel.countDocuments({ isActive: true, role: 'OPERATOR' }),
         MembershipModel.find({ isActive: true, role: 'OWNER' })
           .select('shopId userId')
           .lean<Array<Pick<MembershipDocument, 'shopId' | 'userId'>>>(),
       ]);
-
       const shopIds = [...new Set(ownerMemberships.map((m) => m.shopId.toString()))];
       const shops =
         shopIds.length > 0
@@ -174,20 +176,16 @@ export function createMongoAdminRepository(): AdminRepository {
         if (shopCreatedAt && (!prev || shopCreatedAt < prev))
           firstByOwner.set(m.userId.toString(), shopCreatedAt);
       }
-      return {
-        totalShops,
-        activeShops,
-        totalStaff,
-        owners: [...firstByOwner.entries()].map(([ownerUserId, firstShopCreatedAt]) => ({
-          ownerUserId,
-          firstShopCreatedAt,
-        })),
-      };
+      const owners = [...firstByOwner.entries()].map(([ownerUserId, firstShopCreatedAt]) => ({
+        ownerUserId,
+        firstShopCreatedAt,
+      }));
+      return { totalShops, activeShops, totalStaff, owners };
     },
 
     async listShops(query) {
       const rows = await buildShopAggregates(
-        await ShopModel.find().sort({ createdAt: -1 }).lean<ShopDocument[]>(),
+        await ShopModel.find({ deletedAt: null }).sort({ createdAt: -1 }).lean<ShopDocument[]>(),
       );
       return filterAndPaginate(rows, query, (r) => [
         r.shopName,
