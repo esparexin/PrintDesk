@@ -73,12 +73,8 @@ export function PhotoEditorWorkspace({
         layoutName={vm.layoutName}
         hasUnsavedChanges={vm.hasUnsavedChanges}
         locked={locked || cropping}
-        canUndo={vm.editor.canUndo}
-        canRedo={vm.editor.canRedo}
         beforeMode={vm.editor.beforeMode}
         onNameChange={vm.setLayoutName}
-        onUndo={vm.editor.undo}
-        onRedo={vm.editor.redo}
         onToggleBefore={vm.editor.toggleBeforeMode}
         onClose={onClose}
       />
@@ -111,7 +107,6 @@ export function PhotoEditorWorkspace({
             editor={vm.editor}
             ai={ai}
             activeAsset={activeAsset}
-            orderFiles={order.files}
             locked={locked}
           />
         </div>

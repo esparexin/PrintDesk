@@ -142,11 +142,12 @@ export function getPlacementBoxStyle(rect: ec.SheetRectMm, canvasSpec: SheetCanv
   };
 }
 
-export function getSheetSurfaceStyle(canvasSpec: SheetCanvasSpec) {
+export function getSheetSurfaceStyle(canvasSpec: SheetCanvasSpec, canvasZoom = 1) {
   const ratio = (canvasSpec.widthMm / Math.max(1, canvasSpec.heightMm)).toFixed(4);
+  const baseWidth = `min(100%, 600px, calc(66dvh * ${ratio}))`;
   return {
     aspectRatio: `${canvasSpec.widthMm} / ${canvasSpec.heightMm}`,
-    width: `min(100%, 600px, calc(66dvh * ${ratio}))`,
+    width: canvasZoom === 1 ? baseWidth : `calc(${baseWidth} * ${canvasZoom})`,
   };
 }
 
@@ -181,10 +182,9 @@ export function updateCanvasSpecInDoc(
   doc: EditorDocumentSnapshot,
   patch: Partial<SheetCanvasSpec>,
 ): EditorDocumentSnapshot {
-  const nextSpec = { ...doc.canvasSpec, ...patch };
   return {
-    canvasSpec: nextSpec,
-    items: doc.items.map((i) => pe.clampPlacementToSheet(i, nextSpec)),
+    ...doc,
+    canvasSpec: { ...doc.canvasSpec, ...patch },
   };
 }
 
@@ -223,8 +223,8 @@ export function resolveStageView(
         : `${canvasSpec.widthMm}×${canvasSpec.heightMm} mm sheet`;
   const subtitle = sourcePreview
     ? null
-    : activeItem
-      ? `Selected ${activeItem.widthMm}×${activeItem.heightMm} mm`
-      : `${pageItemCount} on page ${activePageIndex + 1}`;
+    : canvasSpec.pageCount > 1
+      ? `${pageItemCount} on page ${activePageIndex + 1}`
+      : null;
   return { imageAspect, sourcePreview, header: { title, subtitle } };
 }

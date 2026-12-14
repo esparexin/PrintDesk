@@ -51,14 +51,14 @@ test('keeps non-editor routes free of AI/worker assets and gates 20-placement ex
   await page.getByRole('button', { name: 'Apply crop' }).click();
   await page.getByLabel('Image fit').selectOption('fill');
 
-  // Arrange 20 copies across 2 pages and measure preview render completion + export decode count.
-  await page.getByRole('button', { name: /Paper & Print Layout/ }).click();
-  const copies = page.getByLabel('Copies', { exact: true });
-  await copies.fill('20');
+  // Duplicate to 20 placements across the sheet and measure preview render completion + export decode count.
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.locator(canvasSurface).locator('button[aria-pressed]').first().focus();
   const arrangeStart = performance.now();
-  await page.getByRole('button', { name: 'Auto Arrange', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Page 2', exact: true })).toBeVisible();
-  await expect(page.locator(canvasSurface).locator('button[aria-pressed]')).toHaveCount(12);
+  for (let i = 0; i < 19; i += 1) {
+    await page.keyboard.press(`${mod}+d`);
+  }
+  await expect(page.locator(canvasSurface).locator('button[aria-pressed]')).toHaveCount(20);
   const arrangeMs = Math.round(performance.now() - arrangeStart);
 
   await page.evaluate(() => {
@@ -76,27 +76,24 @@ test('keeps non-editor routes free of AI/worker assets and gates 20-placement ex
 
   const printFrame = page.frameLocator('iframe[aria-hidden="true"]');
   const page1Img = printFrame.getByRole('img', { name: 'sheet-page-1.png' });
-  const page2Img = printFrame.getByRole('img', { name: 'sheet-page-2.png' });
   await expect(page1Img).toHaveCount(1);
-  await expect(page2Img).toHaveCount(1);
   const readDims = async (imgLocator: typeof page1Img) =>
     imgLocator.evaluate(async (img: HTMLImageElement) => {
       await img.decode();
       return [img.naturalWidth, img.naturalHeight];
     });
   expect(await readDims(page1Img)).toEqual([2480, 3508]);
-  expect(await readDims(page2Img)).toEqual([2480, 3508]);
 
   // Verify saved layout persists, reopens cleanly across repeated open/close cycles, and renders.
   await saveAndClose(page, getSaved);
   for (let cycle = 0; cycle < 3; cycle += 1) {
     await page.getByRole('button', { name: 'Open', exact: true }).click();
     await expect(page.locator(canvasSurface)).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Page 2', exact: true })).toBeVisible();
+    await expect(page.locator(canvasSurface).locator('button[aria-pressed]')).toHaveCount(20);
     await page.getByRole('button', { name: 'Back to order' }).click();
     await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
   }
   console.log(
-    `20-placement editor gate: arrange+preview=${arrangeMs} ms, 2-page 300 DPI export=${exportMs} ms, export decodes=${decodeCalls}`,
+    `20-placement editor gate: arrange+preview=${arrangeMs} ms, 300 DPI export=${exportMs} ms, export decodes=${decodeCalls}`,
   );
 });

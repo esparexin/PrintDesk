@@ -121,7 +121,7 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     saveInspectorSections({ ...DEFAULT_INSPECTOR_SECTIONS, paper: true });
   });
 
-  it('orders the 4 inspector sections with visible paper summary and photo actions', () => {
+  it('orders the 4 inspector sections with visible paper summary and without removed clutter', () => {
     const html = renderToStaticMarkup(
       createElement(PhotoEditorInspector, {
         editor: { ...MENU_EDITOR, selectedIds: [PLACEMENT.id], activePageIndex: 0 } as never,
@@ -135,7 +135,7 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
         locked: false,
       }),
     );
-    const paper = html.indexOf('Paper &amp; Print Layout');
+    const paper = html.indexOf('Paper Size');
     const crop = html.indexOf('Crop &amp; Resize Photo');
     const adjust = html.indexOf('Photo Enhancement');
     const backdrop = html.indexOf('Background Removal &amp; Color');
@@ -144,7 +144,8 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(crop).toBeLessThan(adjust);
     expect(adjust).toBeLessThan(backdrop);
     expect(html).toContain('A4 · 210×297 mm · 2 pg');
-    expect(html).toContain('Photo actions');
-    expect(html).toContain('Keep at least one photo on the sheet.');
+    expect(html).not.toContain('Paper &amp; Print Layout');
+    expect(html).not.toContain('Photo actions');
+    expect(html).not.toContain('Keep at least one photo on the sheet.');
   });
 });

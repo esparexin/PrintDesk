@@ -18,6 +18,7 @@ describe('Phase 09.1 shared layout and editor geometry contracts', () => {
     expect(EDITOR_RESOURCE_LIMITS.maxUndoHistory).toBe(25);
     expect(EDITOR_RESOURCE_LIMITS.maxWorkingImagePixels).toBe(16_000_000);
     expect(STANDARD_PHOTO_PRESETS.some((p) => p.id === 'passport_35x45')).toBe(true);
+    expect(STANDARD_SHEET_PRESETS.some((p) => p.id === 'sheet_a3')).toBe(true);
     expect(STANDARD_SHEET_PRESETS.some((p) => p.id === 'sheet_a4')).toBe(true);
     expect(LAYOUT_ROUTES.updateLayoutStatus).toContain(':layoutId/status');
 

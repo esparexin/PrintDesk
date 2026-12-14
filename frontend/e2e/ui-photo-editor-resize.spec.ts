@@ -2,12 +2,15 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   canvasSurface,
   dragBy,
+  photoPlacement,
   setupEditor,
   touchDragBy,
   saveAndClose,
   withTouchEditor,
 } from './photoEditorFixtures';
 import { installPrintSpy } from './printSpy';
+
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 function resizeHandle(page: Page, handle: string) {
   return page.getByRole('button', { name: `Resize handle ${handle}`, exact: true });
@@ -93,16 +96,19 @@ test('proportional resizing grows the actual photo, and explicit Fit and Fill su
   const sheet = (await canvas.boundingBox())!;
   await dragBy(page, se, (30 * sheet.width) / 210, (15 * sheet.height) / 297);
   await expect.poll(async () => (await box())[2]).toBeGreaterThan(145);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await photoPlacement(page).focus();
+  await page.keyboard.press(`${mod}+z`);
   await expect.poll(box).toEqual([5, 5, 120, 60]);
   for (let i = 0; i < 8; i++) await se.press('Shift+ArrowRight');
-  await expect(page.getByText('Selected 160×80 mm')).toBeVisible();
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('160');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('80');
   await expect.poll(box).toEqual([5, 5, 160, 80]);
 
   await page.getByLabel('Lock resize aspect ratio').uncheck();
   await enterDimension(page, 'Width (mm)', '100');
   await enterDimension(page, 'Height (mm)', '200');
-  await expect(page.getByText('Selected 100×200 mm')).toBeVisible();
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('100');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('200');
   const fit = page.getByLabel('Image fit', { exact: true });
   await expect(fit).toHaveValue('fit');
   await expect.poll(box).toEqual([5, 80, 100, 50]);
@@ -112,9 +118,10 @@ test('proportional resizing grows the actual photo, and explicit Fit and Fill su
   await fit.selectOption('fill');
   await expect.poll(box).toEqual([5, 5, 100, 200]);
   expect(await readRenderedPhoto(canvas)).toMatchObject({ colors: 4, edgeMarker: false });
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await photoPlacement(page).focus();
+  await page.keyboard.press(`${mod}+z`);
   await expect.poll(box).toEqual([5, 80, 100, 50]);
-  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await page.keyboard.press(`${mod}+Shift+z`);
   await expect.poll(box).toEqual([5, 5, 100, 200]);
 
   expect(await saveAndClose(page, getSaved)).toMatchObject({
@@ -125,7 +132,8 @@ test('proportional resizing grows the actual photo, and explicit Fit and Fill su
     transform: { zoom: 1, crop: { x: 0, y: 0, width: 1, height: 1, aspectLocked: false } },
   });
   await page.getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(page.getByText('Selected 100×200 mm')).toBeVisible();
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('100');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('200');
   await expect(fit).toHaveValue('fill');
   await expect.poll(box).toEqual([5, 5, 100, 200]);
 

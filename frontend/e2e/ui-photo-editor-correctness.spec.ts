@@ -1,44 +1,45 @@
 import { expect, test } from '@playwright/test';
 import { canvasSurface, dragBy, saveAndClose, setupEditor } from './photoEditorFixtures';
 
-test('arrangement preserves unselected photos and page selection, and rejects out-of-range sheet values', async ({
+test('changing paper size and canvas zoom preserves selected image dimensions and position', async ({
   page,
 }) => {
   const { getSaved } = await setupEditor(page, 96, 48);
   const canvas = page.locator(canvasSurface);
   const photos = canvas.locator('button[aria-pressed]');
-  await page.getByRole('button', { name: /Paper & Print Layout/ }).click();
-  await page.getByRole('button', { name: 'Layout options' }).click();
-  const gap = page.getByLabel('Gap (mm)');
-  await gap.fill('99');
-  await gap.press('Enter');
-  await expect(gap).toHaveValue('3');
-  await expect(gap).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
 
-  const sheetWidth = page.getByLabel('Width (mm)').first();
-  await sheetWidth.fill('1001');
-  await sheetWidth.press('Enter');
-  await expect(sheetWidth).toHaveValue('210');
-  await page.getByRole('button', { name: 'Photo actions' }).click();
+  await page.getByRole('button', { name: /Paper Size/ }).click();
+  const paperSizes = page.getByLabel('Paper Sizes');
+  await expect(paperSizes).toBeVisible();
+  await paperSizes.selectOption('sheet_a5');
+  await expect(page.getByText('148×210 mm sheet')).toBeVisible();
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+
+  await paperSizes.selectOption('sheet_a3');
+  await expect(page.getByText('297×420 mm sheet')).toBeVisible();
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+
+  const beforeZoom = (await canvas.boundingBox())!;
+  await page.getByRole('button', { name: 'Zoom in canvas' }).click();
+  await expect(page.getByRole('button', { name: /reset canvas zoom/i })).toHaveText('125%');
+  const zoomed = (await canvas.boundingBox())!;
+  expect(zoomed.width).toBeGreaterThan(beforeZoom.width + 20);
+  await page.getByRole('button', { name: /reset canvas zoom/i }).click();
+  await expect(page.getByRole('button', { name: /reset canvas zoom/i })).toHaveText('100%');
+
+  await photos.first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: /Duplicate/ }).click();
-  const copies = page.getByLabel('Copies', { exact: true });
-  await copies.fill('1');
-  await page.getByRole('button', { name: 'Auto Arrange', exact: true }).click();
   await expect(photos).toHaveCount(2);
-  await copies.fill('20');
-  await page.getByRole('button', { name: 'Auto Arrange', exact: true }).click();
-  await page.getByRole('tab', { name: 'Page 2', exact: true }).click();
-  await expect(canvas.locator('button[aria-pressed="true"]')).toHaveCount(1);
-  await expect(canvas.getByRole('button', { name: 'Resize handle nw' })).toBeVisible();
-  const originalPage2Count = await photos.count();
-  await page.getByRole('button', { name: 'Fill Page', exact: true }).click();
-  expect(await photos.count()).toBeGreaterThanOrEqual(originalPage2Count);
 
   await saveAndClose(page, getSaved);
   const saved = getSaved()!;
-  expect(saved.canvas.pageCount).toBe(2);
-  expect(saved.canvas.spacingMm).toBe(3);
-  expect(saved.items.filter((item) => item.pageIndex === 0)).toHaveLength(12);
+  expect(saved.canvas.presetId).toBe('sheet_a3');
+  expect(saved.canvas.widthMm).toBe(297);
+  expect(saved.canvas.heightMm).toBe(420);
   expect(saved.items.every((item) => item.widthMm === 88 && item.heightMm === 44)).toBe(true);
 });
 

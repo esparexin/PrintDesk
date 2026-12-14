@@ -19,6 +19,7 @@ import { RangeField } from '../components/ui/RangeField';
 import type { useEditorAiTools } from '../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../hooks/usePhotoEditorState';
 import { AdjustmentWorkerPool } from '../lib/editor/adjustmentWorkerClient';
+import { getSheetSurfaceStyle } from '../lib/editor/editorStateActions';
 import { EditorImageResourcePool } from '../lib/editor/imageResourcePool';
 import type { LoadedPrintFileEntry } from '../lib/print/printWorkspaceState';
 
@@ -128,19 +129,15 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
       layoutName: 'Visa Sheet A4',
       hasUnsavedChanges: true,
       locked: false,
-      canUndo: true,
-      canRedo: false,
       beforeMode: true,
       onNameChange: noop,
-      onUndo: noop,
-      onRedo: noop,
       onToggleBefore: noop,
       onClose: noop,
     });
-    expect(headerHtml).toContain('Unsaved edits');
-    expect(headerHtml).toContain('Showing Original');
-    expect(headerHtml).toContain('Discard unsaved edits?');
-    expect(headerHtml).toContain('Back to order');
+    const has = (h: string, ...xs: string[]) => xs.forEach((x) => expect(h).toContain(x));
+    has(headerHtml, 'Unsaved edits', 'Showing Original', 'Discard unsaved edits?', 'Back to order');
+    expect(headerHtml).not.toContain('>Undo<');
+    expect(headerHtml).not.toContain('>Redo<');
 
     const railHtml = r(PhotoEditorSourceRail, {
       files: [ORDER_FIXTURE.files[0]!],
@@ -148,9 +145,7 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
       expired: false,
       onAddFile: noop,
     });
-    expect(railHtml).toContain('studio-portrait.jpg');
-    expect(railHtml).toContain('Passport 8 copies glossy paper');
-    expect(railHtml).toContain('+ Add');
+    has(railHtml, 'studio-portrait.jpg', 'Passport 8 copies glossy paper', '+ Add');
 
     const pool = new EditorImageResourcePool();
     const workers = new AdjustmentWorkerPool();
@@ -162,11 +157,19 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
       assetVersion: 1,
       disabled: false,
     });
-    expect(stageHtml).toContain('data-canvas-surface="true"');
-    expect(stageHtml).toContain('210×297 mm sheet');
-    expect(stageHtml).toContain('Selected 35×45 mm');
-    expect(stageHtml).toContain('Resize handle nw');
-    expect(stageHtml).toContain('Page 2');
+    has(
+      stageHtml,
+      'data-canvas-surface="true"',
+      '210×297 mm sheet',
+      'Zoom out canvas',
+      '100%',
+      'Zoom in canvas',
+      'Resize handle nw',
+      'Page 2',
+    );
+    expect(stageHtml).not.toContain('Selected 35×45 mm');
+    expect(getSheetSurfaceStyle(CANVAS_SPEC, 1.5)).toMatchObject({ aspectRatio: '210 / 297' });
+    expect(getSheetSurfaceStyle(CANVAS_SPEC, 1.5).width).toContain('* 1.5)');
     pool.disposeAll();
     workers.terminateAll();
 
