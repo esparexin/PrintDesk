@@ -13,23 +13,19 @@ import {
   type ShopMemberDto,
   type UserRole,
 } from '@printdesk/contracts';
-import {
-  createConflictError,
-  createNotFoundError,
-  parseWithSchema,
-  type OwnerSubscriptionRepository,
-} from '@printdesk/server-core';
+import { createConflictError, createNotFoundError, parseWithSchema } from '@printdesk/server-core';
 import type {
   AuthRepositories,
   ShopActivityRepositories,
   ShopRepositories,
 } from '../repositories/interfaces.js';
 import { requireOwnedShop, requireShopMembershipRole, resolveNewShopSlug } from './shopAuthz.js';
+import { resolveShopSubscriptionSummary, type SubscriptionGateRepo } from './subscriptionGate.js';
 
 export interface ShopServiceDeps {
   shopRepos: ShopRepositories;
   activityRepos?: ShopActivityRepositories;
-  subscriptionRepos?: Pick<OwnerSubscriptionRepository, 'ensureTrialForOwner'>;
+  subscriptionRepos?: SubscriptionGateRepo;
   authRepos: Pick<
     AuthRepositories,
     'findOrCreateUserByEmail' | 'findUserByEmail' | 'updateSessionActiveShop' | 'recordAudit'
@@ -71,6 +67,7 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       throw createNotFoundError('Shop not found');
     }
     const members = await deps.shopRepos.listMembersByShopId(shopId);
+    const subscription = await resolveShopSubscriptionSummary(deps, shop, now());
     return {
       id: shop.id,
       name: shop.name,
@@ -79,6 +76,7 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       archivedAt: shop.archivedAt ? shop.archivedAt.toISOString() : null,
       myRole,
       members,
+      ...(subscription ? { subscription } : {}),
       createdAt: shop.createdAt.toISOString(),
     };
   }
@@ -230,10 +228,13 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       if (!shop) {
         throw createNotFoundError('Shop not found');
       }
+      const subscription = await resolveShopSubscriptionSummary(deps, shop, now());
+      const acceptingOrders = shop.isActive && (!subscription || subscription.acceptingOrders);
       return {
         name: shop.name,
         slug: shop.slug,
         isActive: shop.isActive,
+        ...(acceptingOrders ? {} : { acceptingOrders: false }),
       };
     },
   };

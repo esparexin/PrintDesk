@@ -3,6 +3,8 @@ import {
   type CreateOrderResponse,
   type InitUploadSessionResponse,
   type PublicOrderTrackingDto,
+  type PublicShopDto,
+  type ShopDetailDto,
 } from '@printdesk/contracts';
 import { describe, expect, it } from 'vitest';
 import { patchOwnerSubscription, postOperatorInvite } from './adminTestHelper.js';
@@ -51,6 +53,34 @@ describe('Phase 10.4B configurable staff quotas and expired subscription order g
 
     h.advanceMs(31 * 86_400_000);
     const reauthedOwner = await signInTestUser(h.app, h.sentOtps, 'owner@printshop.test');
+    const detailAfterExpiry = await invokeApp(
+      h.app,
+      'GET',
+      SHOP_ROUTES.detail.replace(':shopId', shop.id),
+      { headers: { cookie: reauthedOwner.cookie } },
+    );
+    expect(detailAfterExpiry.status).toBe(200);
+    expect(detailAfterExpiry.json<ShopDetailDto>().subscription).toMatchObject({
+      status: 'EXPIRED',
+      acceptingOrders: false,
+      maxStaffPerOwner: 2,
+    });
+
+    const publicExpired = await invokeApp(
+      h.app,
+      'GET',
+      SHOP_ROUTES.publicBySlug.replace(':shopSlug', 'staff-quota-shop'),
+    );
+    expect(publicExpired.status).toBe(200);
+    const expiredPublicBody = publicExpired.json<PublicShopDto>();
+    expect(expiredPublicBody).toEqual({
+      name: 'Staff Quota Shop',
+      slug: 'staff-quota-shop',
+      isActive: true,
+      acceptingOrders: false,
+    });
+    expect(expiredPublicBody).not.toHaveProperty('trialEndsAt');
+
     const expiredInvite = await postOperatorInvite(
       h.app,
       reauthedOwner,

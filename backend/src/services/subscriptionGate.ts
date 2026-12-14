@@ -3,6 +3,7 @@ import {
   isOwnerSubscriptionAcceptingOrders,
   resolveEffectiveOwnerSubscriptionStatus,
   type OwnerSubscriptionStatus,
+  type ShopSubscriptionSummaryDto,
 } from '@printdesk/contracts';
 import {
   createConflictError,
@@ -147,6 +148,27 @@ export async function assertOwnerCanAddStaff(
       `Staff limit reached (${effective.subscription.maxStaffPerOwner} max staff for current subscription)`,
     );
   }
+}
+
+export async function resolveShopSubscriptionSummary(
+  deps: SubscriptionGateOrderDeps,
+  shop: { id: string; createdAt?: Date },
+  now: Date,
+): Promise<ShopSubscriptionSummaryDto | null> {
+  const effective = await resolveGateStatus(deps, shop, now);
+  if (!effective) return null;
+  const { subscription, effectiveStatus } = effective;
+  return {
+    planName: subscription.planName,
+    status: effectiveStatus,
+    billingCycle: subscription.billingCycle,
+    maxStaffPerOwner: subscription.maxStaffPerOwner,
+    trialEndsAt: subscription.trialEndsAt.toISOString(),
+    currentPeriodEnd: subscription.currentPeriodEnd
+      ? subscription.currentPeriodEnd.toISOString()
+      : null,
+    acceptingOrders: effectiveStatus !== 'EXPIRED',
+  };
 }
 
 /**
