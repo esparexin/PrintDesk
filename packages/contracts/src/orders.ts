@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createPaginatedResponseSchema, PaginationQuerySchema } from './api.js';
+import { createPaginatedResponseSchema } from './api.js';
 import {
   AssetScanStatusSchema,
   DEFAULT_FILE_EXPIRY_HOURS,
@@ -201,12 +201,6 @@ export const OperatorOrderDetailDtoSchema = OperatorOrderSummaryDtoSchema.extend
   files: z.array(OperatorOrderFileDtoSchema),
 });
 export type OperatorOrderDetailDto = z.infer<typeof OperatorOrderDetailDtoSchema>;
-
-export const OperatorOrderListQuerySchema = PaginationQuerySchema.extend({
-  q: z.string().trim().max(100).optional(),
-  status: OrderStatusSchema.optional(),
-});
-export type OperatorOrderListQuery = z.infer<typeof OperatorOrderListQuerySchema>;
 
 export const OperatorOrderListResponseSchema = createPaginatedResponseSchema(
   OperatorOrderSummaryDtoSchema,
