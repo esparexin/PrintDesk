@@ -1,8 +1,9 @@
-import type {
-  ImageAdjustments,
-  ImageTransform,
-  LayoutPlacement,
-  SheetCanvasSpec,
+import {
+  MIN_PHOTO_FRAME_MM,
+  type ImageAdjustments,
+  type ImageTransform,
+  type LayoutPlacement,
+  type SheetCanvasSpec,
 } from '@printdesk/contracts';
 import * as ec from '@printdesk/editor-core';
 import * as pe from '@printdesk/print-engine';
@@ -58,11 +59,13 @@ export function resizeItemInDoc(
   id: string,
   size: ec.SheetRectMm,
 ): EditorDocumentSnapshot {
+  const clampRange = (v: number, min: number, max: number) =>
+    Number(Math.min(max, Math.max(min, v)).toFixed(2));
   return mapSelectedItemsInDoc(doc, [id], (current) => {
-    const { xMm, yMm, widthMm, heightMm } = pe.clampPlacementToSheet(
-      { ...current, ...size },
-      doc.canvasSpec,
-    );
+    const xMm = clampRange(size.xMm, -500, 1500);
+    const yMm = clampRange(size.yMm, -500, 1500);
+    const widthMm = clampRange(size.widthMm, MIN_PHOTO_FRAME_MM, 1000);
+    const heightMm = clampRange(size.heightMm, MIN_PHOTO_FRAME_MM, 1000);
     return current.widthMm === widthMm &&
       current.heightMm === heightMm &&
       current.xMm === xMm &&
@@ -81,7 +84,13 @@ export function moveItemInDoc(
   const target = doc.items.find((i) => i.id === id);
   if (!target) return { doc, guides: [] };
   const samePage = doc.items.filter((i) => i.pageIndex === target.pageIndex);
-  const snapped = pe.snapPlacementToGuides({ ...target, xMm, yMm }, samePage, doc.canvasSpec);
+  const snapped = pe.snapPlacementToGuides(
+    { ...target, xMm, yMm },
+    samePage,
+    doc.canvasSpec,
+    2,
+    false,
+  );
   return {
     doc: { ...doc, items: doc.items.map((i) => (i.id === id ? snapped.placement : i)) },
     guides: snapped.guides,

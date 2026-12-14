@@ -117,16 +117,23 @@ export async function renderSheetPageCanvas(input: {
           (sourceView || !hasToneChanges(item.adjustments)) &&
           isPerspectiveIdentity(active.perspective);
 
+        const cx = destX + destW / 2;
+        const cy = destY + destH / 2;
+        const rotateFrame = !sourceView && (item.imageFit ?? 'fit') === 'fit';
+        const rotRad = rotateFrame && active.rotationDeg ? (active.rotationDeg * Math.PI) / 180 : 0;
+
         if (canDirectDraw) {
           ctx.save();
+          ctx.translate(cx, cy);
+          if (rotRad) ctx.rotate(rotRad);
           ctx.beginPath();
-          ctx.rect(destX, destY, destW, destH);
+          ctx.rect(-destW / 2, -destH / 2, destW, destH);
           ctx.clip();
           if (showBackdrop && item.background?.mode === 'solid') {
             ctx.fillStyle = item.background.fillColor;
-            ctx.fillRect(destX, destY, destW, destH);
+            ctx.fillRect(-destW / 2, -destH / 2, destW, destH);
           }
-          ctx.translate(destX, destY);
+          ctx.translate(-destW / 2, -destH / 2);
           drawFittedImage(
             ctx,
             src,
@@ -162,7 +169,11 @@ export async function renderSheetPageCanvas(input: {
             releaseCanvas(rendered);
             return;
           }
-          ctx.drawImage(rendered, destX, destY, destW, destH);
+          ctx.save();
+          ctx.translate(cx, cy);
+          if (rotRad) ctx.rotate(rotRad);
+          ctx.drawImage(rendered, -destW / 2, -destH / 2, destW, destH);
+          ctx.restore();
           releaseCanvas(rendered);
         }
       } finally {

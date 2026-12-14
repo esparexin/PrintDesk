@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { dragPhotoFrame, sizePhotoFrame, type PhotoResizeHandle } from '../index.js';
+import {
+  dragPhotoFrame,
+  dragTransformedPhotoFrame,
+  sizePhotoFrame,
+  type PhotoResizeHandle,
+} from '../index.js';
 
 const sheet = { widthMm: 210, heightMm: 297 };
 const frame = { xMm: 20, yMm: 30, widthMm: 88, heightMm: 44 };
@@ -51,5 +56,27 @@ describe('physical photo frames', () => {
     const shrink = dragPhotoFrame(frame, 'se', -500, -500, sheet, true);
     expect(shrink.widthMm).toBe(10);
     expect(shrink.heightMm).toBe(5);
+  });
+
+  it('resizes rotated frames along local axes without paper-size clamping', () => {
+    const rotated90 = dragTransformedPhotoFrame(
+      { xMm: 40, yMm: 40, widthMm: 80, heightMm: 40 },
+      'e',
+      0,
+      20,
+      90,
+      true,
+    );
+    expect(rotated90).toEqual({ xMm: 30, yMm: 45, widthMm: 100, heightMm: 50 });
+
+    const unlocked = dragTransformedPhotoFrame(
+      { xMm: 10, yMm: 10, widthMm: 260, heightMm: 180 },
+      'se',
+      20,
+      10,
+      0,
+      false,
+    );
+    expect(unlocked).toEqual({ xMm: 10, yMm: 10, widthMm: 280, heightMm: 190 });
   });
 });

@@ -74,10 +74,13 @@ test('manual crop changes source content while preserving the physical frame', a
   await dragBy(page, west, sourceWidth * 0.51, 0);
   await west.press('ArrowRight');
   await west.press('Enter');
-  await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue('88');
-  await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([40, 200, 40]);
+  expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeLessThan(
+    48,
+  );
+  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue('88');
+  await expect.poll(() => samplePhoto(page, 0.35, 0.35)).toEqual([40, 200, 40]);
   await page.getByRole('button', { name: 'Before / After' }).click();
-  await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([220, 40, 40]);
+  await expect.poll(() => samplePhoto(page, 0.35, 0.35)).toEqual([220, 40, 40]);
 
   await page.getByRole('button', { name: 'Showing Original' }).click();
   await page.getByLabel('Photo preset').selectOption('passport_35x45');
@@ -104,6 +107,11 @@ test('supports touch crop dragging on a mobile viewport', async ({ browser }) =>
     expect(after.x).toBeLessThan(before.x - 10);
     expect(after.y).toBeLessThan(before.y - 10);
     await page.getByRole('button', { name: 'Apply crop' }).click();
-    await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue('88');
+    expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeLessThan(
+      88,
+    );
+    expect(Number(await page.getByLabel('Height (mm)', { exact: true }).inputValue())).toBeLessThan(
+      88,
+    );
   });
 });

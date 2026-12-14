@@ -41,9 +41,19 @@ export function snapPlacementToGuides(
   samePageItems: readonly LayoutPlacement[],
   canvas: SheetCanvasSpec,
   thresholdMm = 2,
+  clampToSheet = true,
 ): { placement: LayoutPlacement; guides: SnapGuideLine[] } {
+  const finalize = (item: LayoutPlacement) =>
+    clampToSheet
+      ? clampPlacementToSheet(item, canvas)
+      : {
+          ...item,
+          xMm: Number(Math.min(1500, Math.max(-500, item.xMm)).toFixed(2)),
+          yMm: Number(Math.min(1500, Math.max(-500, item.yMm)).toFixed(2)),
+        };
+
   if (!canvas.snapEnabled) {
-    return { placement: clampPlacementToSheet(candidate, canvas), guides: [] };
+    return { placement: finalize(candidate), guides: [] };
   }
 
   const xTargets = [canvas.marginMm, canvas.widthMm / 2 - candidate.widthMm / 2];
@@ -74,7 +84,7 @@ export function snapPlacementToGuides(
   }
 
   return {
-    placement: clampPlacementToSheet({ ...candidate, xMm: bestX, yMm: bestY }, canvas),
+    placement: finalize({ ...candidate, xMm: bestX, yMm: bestY }),
     guides,
   };
 }
@@ -91,6 +101,21 @@ export function reorderPlacementLayer(
   return ordered.map((item, idx) => ({ ...item, zIndex: idx }));
 }
 
+function rotatePoint(
+  xMm: number,
+  yMm: number,
+  cxMm: number,
+  cyMm: number,
+  rad: number,
+): { x: number; y: number } {
+  if (!rad) return { x: xMm, y: yMm };
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dx = xMm - cxMm;
+  const dy = yMm - cyMm;
+  return { x: cxMm + dx * cos - dy * sin, y: cyMm + dx * sin + dy * cos };
+}
+
 export function generateCuttingGuideSegments(
   items: readonly LayoutPlacement[],
   pageIndex: number,
@@ -103,16 +128,23 @@ export function generateCuttingGuideSegments(
     const r = item.xMm + item.widthMm;
     const t = item.yMm;
     const b = item.yMm + item.heightMm;
-    segments.push(
-      { x1Mm: l - markLenMm, y1Mm: t, x2Mm: l, y2Mm: t },
-      { x1Mm: l, y1Mm: t - markLenMm, x2Mm: l, y2Mm: t },
-      { x1Mm: r, y1Mm: t, x2Mm: r + markLenMm, y2Mm: t },
-      { x1Mm: r, y1Mm: t - markLenMm, x2Mm: r, y2Mm: t },
-      { x1Mm: l - markLenMm, y1Mm: b, x2Mm: l, y2Mm: b },
-      { x1Mm: l, y1Mm: b, x2Mm: l, y2Mm: b + markLenMm },
-      { x1Mm: r, y1Mm: b, x2Mm: r + markLenMm, y2Mm: b },
-      { x1Mm: r, y1Mm: b, x2Mm: r, y2Mm: b + markLenMm },
-    );
+    const cx = (l + r) / 2;
+    const cy = (t + b) / 2;
+    const rad =
+      (item.imageFit ?? 'fit') === 'fit' ? (item.transform.rotationDeg * Math.PI) / 180 : 0;
+    const pushSeg = (x1: number, y1: number, x2: number, y2: number) => {
+      const p1 = rotatePoint(x1, y1, cx, cy, rad);
+      const p2 = rotatePoint(x2, y2, cx, cy, rad);
+      segments.push({ x1Mm: p1.x, y1Mm: p1.y, x2Mm: p2.x, y2Mm: p2.y });
+    };
+    pushSeg(l - markLenMm, t, l, t);
+    pushSeg(l, t - markLenMm, l, t);
+    pushSeg(r, t, r + markLenMm, t);
+    pushSeg(r, t - markLenMm, r, t);
+    pushSeg(l - markLenMm, b, l, b);
+    pushSeg(l, b, l, b + markLenMm);
+    pushSeg(r, b, r + markLenMm, b);
+    pushSeg(r, b, r, b + markLenMm);
   }
   return segments;
 }

@@ -46,7 +46,13 @@ export function PhotoPlacementTarget({
           editor.moveItem(item.id, item.xMm + dx, item.yMm + dy),
         )
       }
-      style={getPlacementBoxStyle(item, editor.doc.canvasSpec)}
+      style={{
+        ...getPlacementBoxStyle(item, editor.doc.canvasSpec),
+        transform:
+          (item.imageFit ?? 'fit') === 'fit' && item.transform.rotationDeg
+            ? `rotate(${item.transform.rotationDeg}deg)`
+            : undefined,
+      }}
       className={`cursor-move ${selected ? 'ring-2 ring-[var(--color-accent)]' : 'hover:ring-1 hover:ring-[var(--color-border-strong)]'}`}
     />
   );
