@@ -84,14 +84,30 @@ export function buildSelectedPhotoMenuItems({
     );
   }
 
-  items.push({
-    id: 'remove',
-    label: 'Remove',
-    shortcut: 'Del',
-    tone: 'danger',
-    disabled: locked || !canDelete,
-    onSelect: editor.deleteSelected,
-  });
+  items.push(
+    {
+      id: 'undo',
+      label: 'Undo',
+      shortcut: 'Ctrl/Cmd+Z',
+      disabled: locked || !editor.canUndo,
+      onSelect: editor.undo,
+    },
+    {
+      id: 'redo',
+      label: 'Redo',
+      shortcut: 'Ctrl/Cmd+Shift+Z',
+      disabled: locked || !editor.canRedo,
+      onSelect: editor.redo,
+    },
+    {
+      id: 'remove',
+      label: 'Remove',
+      shortcut: 'Del',
+      tone: 'danger',
+      disabled: locked || !canDelete,
+      onSelect: editor.deleteSelected,
+    },
+  );
 
   return items;
 }

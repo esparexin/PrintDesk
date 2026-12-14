@@ -31,7 +31,9 @@ export function PhotoPlacementTarget({
       aria-label={`${name} ${item.widthMm}×${item.heightMm}mm`}
       aria-pressed={selected}
       title={`${name} · ${item.widthMm}×${item.heightMm} mm (Page ${item.pageIndex + 1})`}
-      onPointerDown={(ev) => dispatchCanvasItemPointerDown(ev, surfaceRef.current, item, editor)}
+      onPointerDown={(ev) =>
+        dispatchCanvasItemPointerDown(ev, surfaceRef.current, item, editor, onContextMenu)
+      }
       onContextMenu={(ev) => {
         if (disabled || !onContextMenu) return;
         ev.preventDefault();
@@ -41,11 +43,21 @@ export function PhotoPlacementTarget({
       onClick={(ev) => {
         if (ev.detail === 0) editor.selectPlacement(item.id, ev.shiftKey);
       }}
-      onKeyDown={(ev) =>
+      onKeyDown={(ev) => {
+        if (
+          !disabled &&
+          onContextMenu &&
+          (ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10'))
+        ) {
+          ev.preventDefault();
+          const rect = ev.currentTarget.getBoundingClientRect();
+          onContextMenu(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return;
+        }
         handleArrowKey(ev, ev.shiftKey ? 5 : 2, (dx, dy) =>
           editor.moveItem(item.id, item.xMm + dx, item.yMm + dy),
-        )
-      }
+        );
+      }}
       style={{
         ...getPlacementBoxStyle(item, editor.doc.canvasSpec),
         transform:

@@ -62,7 +62,6 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         <SelectField
           id="editor-photo-preset"
           label="Photo preset"
-          hint="Presets set frame size, Fill, and matching crop."
           value={crop.presetId}
           disabled={disabled}
           onChange={(e) => {

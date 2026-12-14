@@ -85,11 +85,25 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   await photoPlacement(page).last().click({ button: 'right' });
   const ctxMenu = page.getByRole('menu', { name: 'Photo context menu' });
   await expect(ctxMenu.getByRole('menuitem', { name: 'Bring to front' })).toBeVisible();
+  await expect(ctxMenu.getByRole('menuitem', { name: /^Undo/ })).toBeEnabled();
   await ctxMenu.getByRole('menuitem', { name: /Remove/ }).click();
   await expect(photos).toHaveCount(1);
   await page.keyboard.press('Delete');
   await expect(page.getByText('At least one photo must stay on the sheet.')).toBeVisible();
   await expect(photos).toHaveCount(1);
+
+  // Global arrow keys move selected photo without interfering with range sliders.
+  const beforeMove = (await photoPlacement(page).boundingBox())!;
+  await page.getByRole('button', { name: 'Zoom in canvas' }).focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  expect((await photoPlacement(page).boundingBox())!.x).toBeGreaterThan(beforeMove.x + 5);
+  const rotate = page.getByRole('slider', { name: 'Rotate', exact: true });
+  await rotate.focus();
+  const afterNudge = (await photoPlacement(page).boundingBox())!;
+  await page.keyboard.press('ArrowRight');
+  const afterRotate = (await photoPlacement(page).boundingBox())!;
+  expect(afterRotate.x + afterRotate.width / 2).toBeCloseTo(afterNudge.x + afterNudge.width / 2, 1);
+  await expect(rotate).toHaveValue('1');
 
   // Selecting Resize exits Crop source directly.
   await page.getByRole('button', { name: 'Crop photo' }).click();
