@@ -7,6 +7,7 @@ export * from './logger.js';
 export * from './mongo.js';
 export * from './msg91.js';
 export * from './persistence/index.js';
+export * from './razorpay.js';
 export * from './s3.js';
 export * from './s3Keys.js';
 export * from './s3Types.js';

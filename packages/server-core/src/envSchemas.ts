@@ -160,3 +160,21 @@ export function parseEmailAllowlist(raw: string): string[] {
 export const AdminEnvSchema = z.object({
   SUPER_ADMIN_EMAILS: z.string().default('').transform(parseEmailAllowlist),
 });
+
+export const RazorpayEnvSchema = z
+  .object({
+    RAZORPAY_KEY_ID: z.string().optional(),
+    RAZORPAY_KEY_SECRET: z.string().optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  })
+  .superRefine((val, ctx) => {
+    const hasKeyId = Boolean(val.RAZORPAY_KEY_ID);
+    const hasSecret = Boolean(val.RAZORPAY_KEY_SECRET);
+    if (hasKeyId !== hasSecret) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [hasKeyId ? 'RAZORPAY_KEY_SECRET' : 'RAZORPAY_KEY_ID'],
+        message: 'RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must both be provided or both omitted',
+      });
+    }
+  });
