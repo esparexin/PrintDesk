@@ -197,10 +197,7 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canViewShopActivity');
       const query = parseWithSchema(ShopActivityQuerySchema, rawQuery);
       if (!deps.activityRepos) return { items: [], nextCursor: null };
-      return deps.activityRepos.listShopActivity(shopId, {
-        limit: query.limit,
-        ...(query.cursor ? { cursor: query.cursor } : {}),
-      });
+      return deps.activityRepos.listShopActivity(shopId, query);
     },
 
     async getPublicShopBySlug(rawSlug) {

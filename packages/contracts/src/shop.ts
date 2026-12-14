@@ -154,34 +154,6 @@ export const AcceptInvitationResponseSchema = z.object({
 });
 export type AcceptInvitationResponse = z.infer<typeof AcceptInvitationResponseSchema>;
 
-export const ShopActivityQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(25),
-  cursor: z.string().trim().min(1).max(160).optional(),
-});
-export type ShopActivityQuery = z.infer<typeof ShopActivityQuerySchema>;
-
-export const ShopActivitySourceSchema = z.enum(['AUDIT', 'ORDER']);
-export type ShopActivitySource = z.infer<typeof ShopActivitySourceSchema>;
-
-export const ShopActivityItemDtoSchema = z.object({
-  id: z.string().min(1),
-  source: ShopActivitySourceSchema,
-  action: z.string().min(1),
-  summary: z.string().min(1),
-  actorEmail: z.string().nullable(),
-  targetType: z.string().min(1),
-  targetId: z.string().nullable(),
-  orderNumber: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-});
-export type ShopActivityItemDto = z.infer<typeof ShopActivityItemDtoSchema>;
-
-export const ShopActivityResponseSchema = z.object({
-  items: z.array(ShopActivityItemDtoSchema),
-  nextCursor: z.string().nullable(),
-});
-export type ShopActivityResponse = z.infer<typeof ShopActivityResponseSchema>;
-
 export const PublicShopDtoSchema = z.object({
   name: z.string().min(1),
   slug: ShopSlugSchema,

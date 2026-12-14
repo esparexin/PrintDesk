@@ -12,6 +12,7 @@ export * from './orders.js';
 export * from './photoPresets.js';
 export * from './printing.js';
 export * from './shop.js';
+export * from './shopActivity.js';
 export * from './shopProfile.js';
 export * from './siteLegal.js';
 export * from './status.js';

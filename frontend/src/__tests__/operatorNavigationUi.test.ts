@@ -9,6 +9,7 @@ import { ShopWorkspaceView } from '../components/shop/ShopWorkspaceView';
 import { AppShell } from '../components/ui/AppShell';
 import { ProfileMenu } from '../components/ui/ProfileMenu';
 import { WorkspaceTopNav } from '../components/ui/WorkspaceTopNav';
+import { DEFAULT_ACTIVITY_FILTERS } from '../lib/shopActivityState';
 
 const noop = () => undefined;
 
@@ -182,10 +183,13 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
       activity: {
         items: [],
         nextCursor: null,
+        filters: DEFAULT_ACTIVITY_FILTERS,
         loading: false,
         loadingMore: false,
         error: null,
         refresh: noop,
+        applyFilters: noop,
+        resetFilters: noop,
         loadMore: async () => undefined,
       },
       onSelectMenu: noop,
@@ -201,6 +205,9 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
       createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'activity' }),
     );
     expect(activityHtml).toContain('Activity history');
+    expect(activityHtml).toContain('Apply filters');
+    expect(activityHtml).toContain('All categories');
+    expect(activityHtml).toContain('Request ref');
     expect(activityHtml).not.toContain('Shop settings');
 
     const opAccountHtml = renderToStaticMarkup(

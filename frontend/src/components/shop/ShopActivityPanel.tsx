@@ -1,34 +1,48 @@
 'use client';
 
 import type { ShopActivityItemDto } from '@printdesk/contracts';
+import { formatDisplayTimestamp } from '../../lib/formatting';
+import {
+  DEFAULT_ACTIVITY_FILTERS,
+  getActivityMetaLine,
+  hasActiveActivityFilters,
+  type ShopActivityFilters,
+} from '../../lib/shopActivityState';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
+import { ShopActivityFilterBar } from './ShopActivityFilterBar';
 
 export interface ShopActivityPanelProps {
   items: ShopActivityItemDto[];
   nextCursor: string | null;
+  filters?: ShopActivityFilters;
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
   onRefresh: () => void;
   onLoadMore: () => void;
+  onApplyFilters?: (next: ShopActivityFilters) => void;
+  onResetFilters?: () => void;
 }
 
-/**
- * Displays owner-only chronological shop audit and order activity timeline.
- */
+/** Owner-only searchable, filterable, paginated timeline across shop and order activity. */
 export function ShopActivityPanel({
   items,
   nextCursor,
+  filters = DEFAULT_ACTIVITY_FILTERS,
   loading,
   loadingMore,
   error,
   onRefresh,
   onLoadMore,
+  onApplyFilters,
+  onResetFilters,
 }: ShopActivityPanelProps) {
+  const filtered = hasActiveActivityFilters(filters);
+
   return (
     <Panel className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -37,7 +51,7 @@ export function ShopActivityPanel({
             Activity history
           </h2>
           <p className="text-xs text-[var(--color-text-secondary)]">
-            Owner-visible audit trail across shop settings, team access, and order updates.
+            Owner-visible audit trail across print requests, downloads, staff access, and settings.
           </p>
         </div>
         <Button variant="secondary" disabled={loading} onClick={onRefresh}>
@@ -45,12 +59,25 @@ export function ShopActivityPanel({
         </Button>
       </div>
 
+      <ShopActivityFilterBar
+        key={JSON.stringify(filters)}
+        filters={filters}
+        loading={loading}
+        onApply={onApplyFilters}
+        onReset={onResetFilters}
+      />
+
       {error && <StatusBanner tone="error" message={error} />}
 
       {loading ? (
         <LoadingState message="Loading activity history..." />
       ) : items.length === 0 ? (
-        <EmptyState bordered={false} description="No recorded activity yet." />
+        <EmptyState
+          bordered={false}
+          description={
+            filtered ? 'No activity matches the selected filters.' : 'No recorded activity yet.'
+          }
+        />
       ) : (
         <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
           {items.map((item) => (
@@ -61,15 +88,14 @@ export function ShopActivityPanel({
               <div>
                 <p className="font-medium text-[var(--color-text-primary)]">{item.summary}</p>
                 <p className="text-xs text-[var(--color-text-secondary)]">
-                  {item.source === 'ORDER' ? 'Order event' : 'Shop audit'} ·{' '}
-                  {item.actorEmail ?? 'System / Customer'}
+                  {getActivityMetaLine(item)}
                 </p>
               </div>
               <time
                 dateTime={item.createdAt}
                 className="text-xs text-[var(--color-text-secondary)]"
               >
-                {new Date(item.createdAt).toLocaleString()}
+                {formatDisplayTimestamp(item.createdAt)}
               </time>
             </li>
           ))}

@@ -2,6 +2,7 @@ import {
   SHOP_ROUTES,
   type AcceptInvitationResponse,
   type AcceptStaffInvitationInput,
+  type ActivityFilterCategory,
   type AddShopMemberInput,
   type CommitShopLogoInput,
   type CreateShopInput,
@@ -164,11 +165,27 @@ export function declineStaffInvitation(invitationId: string): Promise<StaffInvit
 
 export function listShopActivity(
   shopId: string,
-  options?: { limit?: number; cursor?: string; signal?: AbortSignal },
+  options?: {
+    limit?: number;
+    cursor?: string;
+    q?: string;
+    category?: ActivityFilterCategory;
+    performedBy?: string;
+    orderNumber?: string;
+    from?: string;
+    to?: string;
+    signal?: AbortSignal;
+  },
 ): Promise<ShopActivityResponse> {
   const params = new URLSearchParams();
   if (options?.limit !== undefined) params.set('limit', String(options.limit));
   if (options?.cursor) params.set('cursor', options.cursor);
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.category && options.category !== 'ALL') params.set('category', options.category);
+  if (options?.performedBy?.trim()) params.set('performedBy', options.performedBy.trim());
+  if (options?.orderNumber?.trim()) params.set('orderNumber', options.orderNumber.trim());
+  if (options?.from) params.set('from', options.from);
+  if (options?.to) params.set('to', options.to);
   const qs = params.toString();
   const base = interpolateRoutePath(SHOP_ROUTES.activity, { shopId });
   return apiRequest<ShopActivityResponse>(qs ? `${base}?${qs}` : base, {

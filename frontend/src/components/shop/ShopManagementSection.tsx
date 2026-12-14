@@ -74,12 +74,16 @@ export function ShopManagementSection({
   if (activeMenu === 'activity') {
     return (
       <ShopActivityPanel
+        key={detail.id}
         items={activity.items}
         nextCursor={activity.nextCursor}
+        filters={activity.filters}
         loading={activity.loading}
         loadingMore={activity.loadingMore}
         error={activity.error}
         onRefresh={activity.refresh}
+        onApplyFilters={activity.applyFilters}
+        onResetFilters={activity.resetFilters}
         onLoadMore={() => void activity.loadMore()}
       />
     );

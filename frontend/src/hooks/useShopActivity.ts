@@ -4,14 +4,16 @@ import { useCallback, useState } from 'react';
 import type { ShopActivityItemDto } from '@printdesk/contracts';
 import { listShopActivity } from '../lib/api/shops';
 import { resolveAuthOrUiError } from '../lib/sessionStore';
+import { DEFAULT_ACTIVITY_FILTERS, type ShopActivityFilters } from '../lib/shopActivityState';
 import { useAbortableLoad } from './useAsyncMutation';
 
 /**
- * Loads and paginates owner-visible shop audit and order activity timelines.
+ * Loads, filters, and paginates owner-visible shop audit and order activity timelines.
  */
 export function useShopActivity(shopId: string | null, enabled: boolean) {
   const [items, setItems] = useState<ShopActivityItemDto[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ShopActivityFilters>(DEFAULT_ACTIVITY_FILTERS);
   const [loading, setLoading] = useState(enabled && Boolean(shopId));
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,14 +22,14 @@ export function useShopActivity(shopId: string | null, enabled: boolean) {
   const load = useCallback(
     async (signal: AbortSignal) => {
       if (!shopId) return;
-      const res = await listShopActivity(shopId, { limit: 20, signal });
+      const res = await listShopActivity(shopId, { ...filters, limit: 20, signal });
       if (!signal.aborted && reloadSeq >= 0) {
         setItems(res.items);
         setNextCursor(res.nextCursor);
         setError(null);
       }
     },
-    [shopId, reloadSeq],
+    [shopId, filters, reloadSeq],
   );
 
   const done = useCallback(() => setLoading(false), []);
@@ -46,12 +48,23 @@ export function useShopActivity(shopId: string | null, enabled: boolean) {
     setReloadSeq((n) => n + 1);
   }, [enabled, shopId]);
 
+  const applyFilters = useCallback(
+    (next: ShopActivityFilters) => {
+      setFilters(next);
+      if (enabled && shopId) setLoading(true);
+      setReloadSeq((n) => n + 1);
+    },
+    [enabled, shopId],
+  );
+
+  const resetFilters = useCallback(() => applyFilters(DEFAULT_ACTIVITY_FILTERS), [applyFilters]);
+
   const loadMore = useCallback(async () => {
     if (!enabled || !shopId || !nextCursor || loadingMore) return;
     setLoadingMore(true);
     setError(null);
     try {
-      const res = await listShopActivity(shopId, { limit: 20, cursor: nextCursor });
+      const res = await listShopActivity(shopId, { ...filters, limit: 20, cursor: nextCursor });
       setItems((prev) => [...prev, ...res.items]);
       setNextCursor(res.nextCursor);
     } catch (err) {
@@ -60,7 +73,18 @@ export function useShopActivity(shopId: string | null, enabled: boolean) {
     } finally {
       setLoadingMore(false);
     }
-  }, [enabled, shopId, nextCursor, loadingMore]);
+  }, [enabled, shopId, filters, nextCursor, loadingMore]);
 
-  return { items, nextCursor, loading, loadingMore, error, refresh, loadMore };
+  return {
+    items,
+    nextCursor,
+    filters,
+    loading,
+    loadingMore,
+    error,
+    refresh,
+    applyFilters,
+    resetFilters,
+    loadMore,
+  };
 }

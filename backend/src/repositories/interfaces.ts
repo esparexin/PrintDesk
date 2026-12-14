@@ -1,6 +1,7 @@
 import type {
   MembershipSummaryDto,
   ShopActivityItemDto,
+  ShopActivityQuery,
   ShopLogoMimeType,
   ShopMemberDto,
   ShopProfileDto,
@@ -205,6 +206,6 @@ export interface StaffInvitationRepositories {
 export interface ShopActivityRepositories {
   listShopActivity(
     shopId: string,
-    options: { limit: number; cursor?: string },
+    query: ShopActivityQuery,
   ): Promise<{ items: ShopActivityItemDto[]; nextCursor: string | null }>;
 }

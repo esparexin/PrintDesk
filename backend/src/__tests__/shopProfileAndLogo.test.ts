@@ -4,9 +4,10 @@ import { SHOP_ROUTES, type PublicShopDto, type ShopDetailDto } from '@printdesk/
 import type { OrderStorageAdapter } from '@printdesk/server-core';
 import type { ShopDocument } from '../models/index.js';
 import { mapShopDocument } from '../repositories/shopMappers.js';
-import { createTestHarness, inviteAndAcceptMember, signInTestUser } from './authHarness.js';
+import { createTestHarness, signInTestUser } from './authHarness.js';
 import { MAGIC_HEADERS } from './fileFixtures.js';
 import { invokeApp } from './httpHelper.js';
+import { createShopWithOperator } from './shopTestHelper.js';
 
 const forShop = (tpl: string, shopId: string) => tpl.replace(':shopId', shopId);
 
@@ -74,29 +75,6 @@ function createMockLogoStorage() {
   } as unknown as OrderStorageAdapter;
 
   return { adapter, objects, deletedKeys };
-}
-
-async function createShopWithOperator(
-  h: ReturnType<typeof createTestHarness>,
-  prefix: string,
-  slug: string,
-) {
-  const owner = await signInTestUser(h.app, h.sentOtps, `${prefix}-owner@printdesk.test`);
-  const op = await signInTestUser(h.app, h.sentOtps, `${prefix}-op@printdesk.test`);
-  const res = await invokeApp(h.app, 'POST', SHOP_ROUTES.create, {
-    headers: { cookie: owner.cookie, 'x-csrf-token': owner.csrfToken },
-    body: { name: 'Studio Alpha', slug },
-  });
-  const shopId = res.json<{ id: string }>().id;
-  await inviteAndAcceptMember({
-    app: h.app,
-    sentInvites: h.sentInvites,
-    owner,
-    invitee: { ...op, email: `${prefix}-op@printdesk.test` },
-    shopId,
-    role: 'OPERATOR',
-  });
-  return { owner, op, shopId };
 }
 
 describe('Phase 03 Shop Profile, address normalization, and branding logo lifecycle', () => {
