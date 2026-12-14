@@ -9,6 +9,7 @@ import {
 } from '@printdesk/contracts';
 import { PhotoEditorAdjustPanel } from '../components/editor/PhotoEditorAdjustPanel';
 import { PhotoEditorInspector } from '../components/editor/PhotoEditorInspector';
+import { PhotoEditorSheetPanel } from '../components/editor/PhotoEditorSheetPanel';
 import type { useEditorAiTools } from '../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../hooks/usePhotoEditorState';
 import {
@@ -135,19 +136,27 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
   });
 
   it('orders the 4 inspector sections with visible paper summary and without removed clutter', () => {
-    const html = renderToStaticMarkup(
-      createElement(PhotoEditorInspector, {
-        editor: { ...MENU_EDITOR, selectedIds: [PLACEMENT.id], activePageIndex: 0 } as never,
-        ai: {
-          aiBusy: false,
-          brushMode: 'off',
-          brushRadiusNorm: 0.04,
-          setBrushMode: noop,
-        } as unknown as ReturnType<typeof useEditorAiTools>,
-        activeAsset: undefined,
-        locked: false,
-      }),
-    );
+    const renderInspector = (overrides: Record<string, unknown> = {}) =>
+      renderToStaticMarkup(
+        createElement(PhotoEditorInspector, {
+          editor: {
+            ...MENU_EDITOR,
+            selectedIds: [PLACEMENT.id],
+            activePageIndex: 0,
+            ...overrides,
+          } as never,
+          ai: {
+            aiBusy: false,
+            brushMode: 'off',
+            brushRadiusNorm: 0.04,
+            setBrushMode: noop,
+          } as unknown as ReturnType<typeof useEditorAiTools>,
+          activeAsset: undefined,
+          locked: false,
+        }),
+      );
+
+    const html = renderInspector();
     const paper = html.indexOf('Paper Size');
     const crop = html.indexOf('Crop &amp; Resize Photo');
     const adjust = html.indexOf('Photo Enhancement');
@@ -160,5 +169,49 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(html).not.toContain('Paper &amp; Print Layout');
     expect(html).not.toContain('Photo actions');
     expect(html).not.toContain('Keep at least one photo on the sheet.');
+    expect(html).not.toContain('Units');
+    expect(html).not.toContain('>Snap<');
+    expect(html).not.toContain('Lock resize aspect ratio');
+    expect(html).not.toContain('Image fit');
+    expect(html).not.toContain('Image zoom');
+    expect(html).not.toContain('Passport Face Align');
+    expect(html).toContain('Photo Preset Sizes');
+
+    const sheetHtml = renderToStaticMarkup(
+      createElement(PhotoEditorSheetPanel, {
+        canvasSpec: CANVAS_SPEC,
+        disabled: false,
+        onUpdateCanvas: noop,
+      }),
+    );
+    expect(sheetHtml).toContain('Paper Sizes');
+    expect(sheetHtml).toContain('Cutting guides');
+    expect(sheetHtml).not.toContain('Units');
+    expect(sheetHtml).not.toContain('Snap');
+
+    const passportPlacement: LayoutPlacement = {
+      ...PLACEMENT,
+      transform: {
+        ...DEFAULT_IMAGE_TRANSFORM,
+        crop: { ...DEFAULT_IMAGE_TRANSFORM.crop, presetId: 'passport_35x45' },
+      },
+    };
+    const passportHtml = renderInspector({
+      doc: { canvasSpec: CANVAS_SPEC, items: [passportPlacement] },
+      activeItem: passportPlacement,
+      selectedIds: [passportPlacement.id],
+      selectedItems: [passportPlacement],
+    });
+    expect(passportHtml).toContain('Passport Face Align');
+    expect(passportHtml).toContain('Keep full photo');
+    expect(passportHtml).toContain('Crop to 35×45');
+
+    const croppingHtml = renderInspector({
+      cropDraft: { itemId: PLACEMENT.id, crop: DEFAULT_IMAGE_TRANSFORM.crop },
+    });
+    expect(croppingHtml).toContain('Apply crop');
+    expect(croppingHtml).toContain('Cancel crop');
+    expect(croppingHtml).toContain('Reset crop');
+    expect(croppingHtml).not.toContain('Crop source');
   });
 });

@@ -84,7 +84,9 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
 
     await page.getByRole('button', { name: /Paper Size/ }).click();
     await expect(page.getByLabel('Paper Sizes')).toBeVisible();
-    await expect(page.getByLabel('Units')).toBeVisible();
+    await expect(page.getByLabel('Cutting guides')).not.toBeChecked();
+    await expect(page.getByLabel('Units')).toHaveCount(0);
+    await expect(page.getByLabel('Snap')).toHaveCount(0);
 
     await page
       .locator('[data-canvas-surface="true"] button[aria-pressed]')

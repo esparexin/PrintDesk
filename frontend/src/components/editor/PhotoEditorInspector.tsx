@@ -5,7 +5,6 @@ import { useInspectorSections } from '../../hooks/useInspectorSections';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { LoadedEditorSourceAsset } from '../../lib/editor/imageResourcePool';
 import { formatCropSummary, formatPaperSummary } from '../../lib/editor/inspectorSections';
-import { Button } from '../ui/Button';
 import { DisclosureSection } from '../ui/DisclosureSection';
 import { EmptyState } from '../ui/EmptyState';
 import { PhotoEditorAdjustPanel } from './PhotoEditorAdjustPanel';
@@ -67,7 +66,6 @@ export function PhotoEditorInspector({
         ) : (
           <PhotoEditorCropPanel
             item={activeItem}
-            unit={doc.canvasSpec.unit}
             imgRatio={imgRatio}
             disabled={locked || ai.aiBusy}
             onUpdateTransform={editor.updateSelectedTransform}
@@ -87,19 +85,10 @@ export function PhotoEditorInspector({
                     Math.max(0.02, activeItem.transform.crop.height)),
               )
             }
-            onUpdateFrame={(patch) => editor.updateFrameAppearance(activeItem.id, patch)}
-            presetAction={
-              !cropping && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={locked || ai.aiBusy}
-                  onClick={() => void ai.runPassportFaceAlign()}
-                >
-                  Passport Face Align
-                </Button>
-              )
-            }
+            pendingPassportFaces={ai.pendingPassportFaces}
+            onAlignPassport={() => void ai.runPassportFaceAlign()}
+            onSelectPassportFace={ai.selectPassportFace}
+            onCancelPassportFace={ai.cancelPassportFaceSelection}
           />
         )}
       </DisclosureSection>

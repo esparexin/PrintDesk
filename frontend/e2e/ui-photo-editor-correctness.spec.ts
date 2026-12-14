@@ -43,13 +43,9 @@ test('changing paper size and canvas zoom preserves selected image dimensions an
   expect(saved.items.every((item) => item.widthMm === 88 && item.heightMm === 44)).toBe(true);
 });
 
-test('brush strokes map to the visible source after rotating, zooming and filling the print frame', async ({
-  page,
-}) => {
+test('brush strokes map to the visible source after rotating the photo', async ({ page }) => {
   const { getSaved } = await setupEditor(page, 96, 48);
   await page.getByRole('slider', { name: 'Rotate', exact: true }).press('ArrowRight');
-  await page.getByRole('slider', { name: 'Image zoom', exact: true }).press('End');
-  await page.getByLabel('Image fit').selectOption('fill');
   await page.getByRole('button', { name: /Background Removal & Color/ }).click();
   await page.getByRole('button', { name: 'Remove Background', exact: true }).click();
   await page.getByRole('button', { name: 'Refine edges' }).click();
@@ -65,7 +61,6 @@ test('brush strokes map to the visible source after rotating, zooming and fillin
   expect(points[0]?.y).toBeCloseTo(0.5, 2);
   expect(points.at(-1)!.x).toBeGreaterThan(0.5);
   expect(points.at(-1)!.y).toBeGreaterThan(0.5);
-  expect(photo?.transform.zoom).toBe(4);
 });
 
 test('selection boundary rotates tightly with a 90-degree rotated image without empty margins', async ({

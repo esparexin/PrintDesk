@@ -81,24 +81,25 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
       background: { ...DEFAULT_BACKGROUND_SPEC, mode: 'solid', fillColor: '#dbeafe' },
     };
 
+    const singleFace = {
+      x: 0.3,
+      y: 0.2,
+      width: 0.3,
+      height: 0.35,
+      score: 0.9,
+      leftEye: { x: 0.52, y: 0.36 },
+      rightEye: { x: 0.4, y: 0.33 },
+    };
     const aligned = resolvePassportAlignedPlacement({
-      faces: [
-        {
-          x: 0.3,
-          y: 0.2,
-          width: 0.3,
-          height: 0.35,
-          score: 0.9,
-          leftEye: { x: 0.52, y: 0.36 },
-          rightEye: { x: 0.4, y: 0.33 },
-        },
-      ],
+      faces: [singleFace],
       imageWidth: 1200,
       imageHeight: 1500,
       active: baseItem,
       canvasSpec: DEFAULT_SHEET_CANVAS,
     });
-    const nextItem = aligned!.apply(baseItem);
+    expect(aligned.status).toBe('aligned');
+    if (aligned.status !== 'aligned') throw new Error('expected aligned resolution');
+    const nextItem = aligned.apply(baseItem);
     expect(nextItem).toMatchObject({
       imageFit: undefined,
       resizeAspectLocked: true,

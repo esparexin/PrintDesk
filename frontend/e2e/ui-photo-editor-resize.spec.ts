@@ -87,7 +87,6 @@ test('proportional resizing grows the actual photo, and explicit Fit and Fill su
   const box = async () => (await readRenderedPhoto(canvas)).rectMm;
   await expect.poll(box).toEqual([5, 5, 88, 44]);
 
-  await expect(page.getByLabel('Lock resize aspect ratio')).toBeChecked();
   await enterDimension(page, 'Width (mm)', '120');
   await expect(page.getByLabel('Height (mm)')).toHaveValue('60');
   await expect.poll(box).toEqual([5, 5, 120, 60]);

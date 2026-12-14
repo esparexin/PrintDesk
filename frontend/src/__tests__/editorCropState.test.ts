@@ -14,6 +14,7 @@ import {
   updateCanvasSpecInDoc,
 } from '../lib/editor/editorStateActions';
 import { getRotatedHandleCursor, mapVisualCropHandle } from '../lib/editor/canvasRotationDrag';
+import { resolvePassportAlignedPlacement } from '../lib/editor/editorAiActions';
 import { createCropDraftControls } from '../lib/editor/editorCropDraft';
 import {
   createEditorHookState,
@@ -177,5 +178,26 @@ describe('editor crop and physical frame state', () => {
     });
     expect(next.canvasSpec).toMatchObject({ presetId: 'sheet_a5', widthMm: 148, heightMm: 210 });
     expect(next.items[0]).toBe(doc.items[0]);
+  });
+
+  it('never silently selects a face when multiple faces are detected and preserves manual orientation', () => {
+    const doc = makeDoc({
+      transform: { ...DEFAULT_IMAGE_TRANSFORM, rotationDeg: 90, flipX: true },
+    });
+    const baseArgs = {
+      faces: [
+        { x: 0.1, y: 0.2, width: 0.2, height: 0.25, score: 0.9 },
+        { x: 0.6, y: 0.2, width: 0.2, height: 0.25, score: 0.92 },
+      ],
+      imageWidth: 1200,
+      imageHeight: 1500,
+      active: doc.items[0]!,
+      canvasSpec: doc.canvasSpec,
+    };
+    expect(resolvePassportAlignedPlacement(baseArgs).status).toBe('multiple');
+    const chosen = resolvePassportAlignedPlacement({ ...baseArgs, faceIndex: 1 });
+    expect(chosen.status).toBe('aligned');
+    if (chosen.status !== 'aligned') throw new Error('expected aligned face');
+    expect(chosen.apply(doc.items[0]!).transform).toMatchObject({ flipX: true, rotationDeg: 90 });
   });
 });

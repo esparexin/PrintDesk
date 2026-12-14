@@ -77,6 +77,28 @@ function computeEyeStraightenDeg(face: NormalizedFaceDetection, imageRatio: numb
   return clamp(Math.round(angleDeg), -15, 15);
 }
 
+export function filterSortedValidFaces(
+  faces: readonly NormalizedFaceDetection[],
+  orderBy: 'area' | 'x' = 'area',
+): NormalizedFaceDetection[] {
+  return [...faces]
+    .filter(
+      (f) =>
+        f &&
+        Number.isFinite(f.x) &&
+        Number.isFinite(f.y) &&
+        Number.isFinite(f.width) &&
+        Number.isFinite(f.height) &&
+        f.width > 0 &&
+        f.height > 0,
+    )
+    .sort((a, b) =>
+      orderBy === 'x'
+        ? a.x - b.x || b.width * b.height - a.width * a.height
+        : b.width * b.height - a.width * a.height,
+    );
+}
+
 /**
  * Computes an ICAO/US/Stamp passport crop suggestion and gentle head-leveling angle around the chosen face.
  * Uses centralized biometric standards from @printdesk/contracts and surfaces multi-face counts explicitly.
@@ -101,19 +123,10 @@ export function computePassportFaceAlignment(input: {
     throw new Error('presetId is required for passport alignment.');
   }
 
-  const validFaces = input.faces.filter(
-    (f) =>
-      f &&
-      Number.isFinite(f.x) &&
-      Number.isFinite(f.y) &&
-      Number.isFinite(f.width) &&
-      Number.isFinite(f.height) &&
-      f.width > 0 &&
-      f.height > 0,
-  );
-  if (validFaces.length === 0) return null;
+  const sortedFaces = filterSortedValidFaces(input.faces);
+  if (sortedFaces.length === 0) return null;
 
-  const sortedFaces = [...validFaces].sort((a, b) => b.width * b.height - a.width * a.height);
+  const validFaces = sortedFaces;
   const selectedFaceIndex =
     input.faceIndex !== undefined && input.faceIndex >= 0 && input.faceIndex < sortedFaces.length
       ? input.faceIndex

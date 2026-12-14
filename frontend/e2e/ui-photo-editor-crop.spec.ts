@@ -112,7 +112,13 @@ test('inline crop, rotation handle, 90° rotation, zoom-during-crop, and non-des
   await expect.poll(() => samplePhoto(page, 0.35, 0.35)).toEqual([220, 40, 40]);
 
   await page.getByRole('button', { name: 'Showing Original' }).click();
-  await page.getByLabel('Photo preset').selectOption('passport_35x45');
+  await page.getByLabel('Photo Preset Sizes').selectOption('passport_35x45');
+  await expect(page.getByRole('button', { name: 'Keep full photo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Crop to 35×45' }).click();
+  await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue('35');
+  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue('45');
+  await page.locator(canvasSurface).locator('button[aria-pressed]').first().focus();
+  await page.keyboard.press(`${mod}+z`);
   expect(await saveAndClose(page, getSaved)).toMatchObject({
     resizeAspectLocked: true,
     transform: { crop: { presetId: 'passport_35x45', aspectLocked: false } },
