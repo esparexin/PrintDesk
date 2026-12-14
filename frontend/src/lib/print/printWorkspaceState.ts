@@ -2,6 +2,7 @@ import {
   isAssetReadyForAccess,
   isDirectBrowserPreviewSupported,
   isOrderFileEligibleForPrint,
+  isOrderFileNativePrintable,
   type OperatorOrderFileDto,
 } from '@printdesk/contracts';
 import { fetchShopOrderFileBlob } from '../api/operatorOrders';
@@ -216,4 +217,31 @@ export async function executeDirectOrderPrint(input: {
   }
   const skipped = loaded.find((e) => e.status !== 'ready' && e.error);
   return { launched: true, errorMessage: skipped?.error ?? null };
+}
+
+/** Prints a single loaded file directly through the centralized native print pipeline. */
+export async function printSingleLoadedEntry(
+  entry: LoadedPrintFileEntry,
+  orderExpired: boolean,
+): Promise<DirectPrintResult> {
+  if (!isOrderFileNativePrintable(entry.file, orderExpired)) {
+    return {
+      launched: false,
+      errorMessage: orderExpired
+        ? 'Order expired. Temporary files were cleared and printing is disabled.'
+        : (entry.error ?? 'Selected file cannot be printed directly in this browser.'),
+    };
+  }
+  if (entry.status !== 'ready' || !entry.objectUrl) {
+    return {
+      launched: false,
+      errorMessage: entry.error ?? 'File is not ready for printing yet.',
+    };
+  }
+  const outcome = await printLoadedEntriesInOrder([entry]);
+  const launched = outcome === 'invoked' || outcome === 'opened_tab';
+  return {
+    launched,
+    errorMessage: launched ? null : 'Browser could not open the native print dialog for this file.',
+  };
 }

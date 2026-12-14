@@ -13,6 +13,7 @@ import {
   filterPrintableOrderFiles,
   loadSinglePrintableEntry,
   printLoadedEntriesInOrder,
+  printSingleLoadedEntry,
   revokeLoadedPrintUrls,
   type LoadedPrintFileEntry,
 } from '../lib/print/printWorkspaceState';
@@ -210,5 +211,21 @@ describe('phase 08 direct native PDF and image printing behavior', () => {
     });
     expect(heicOnly.launched).toBe(false);
     expect(heicOnly.errorMessage).toContain('HEIC preview/printing');
+
+    const singleExpired = await printSingleLoadedEntry(entries[0]!, true);
+    expect(singleExpired.launched).toBe(false);
+    expect(singleExpired.errorMessage).toContain('Order expired');
+
+    const heicEntry: LoadedPrintFileEntry = {
+      file: SAMPLE_ORDER.files[3]!,
+      status: 'ready',
+      objectUrl: 'blob:img/heic',
+      error: null,
+    };
+    const singleUnsupported = await printSingleLoadedEntry(heicEntry, false);
+    expect(singleUnsupported.launched).toBe(false);
+    expect(singleUnsupported.errorMessage).toContain(
+      'Selected file cannot be printed directly in this browser.',
+    );
   });
 });

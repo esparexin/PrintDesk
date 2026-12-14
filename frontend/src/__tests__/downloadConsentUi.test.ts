@@ -198,8 +198,32 @@ describe('Customer download consent & operator Download visibility UI', () => {
       }),
     );
     expect(expiredPreviewHtml).toContain('Order expired');
+    expect(expiredPreviewHtml).not.toContain('>Print<');
     expect(expiredPreviewHtml).not.toContain('Original quality');
     expect(expiredPreviewHtml).not.toContain('Open PDF in tab');
+
+    const activePreviewHtml = renderToStaticMarkup(
+      createElement(ProtectedDocumentPreviewDialog, {
+        shopId: 'shop_1',
+        orderId: 'ord_dl_1',
+        file: BASE_ORDER.files[0]!,
+        expired: false,
+        onClose: () => undefined,
+      }),
+    );
+    expect(activePreviewHtml).toContain('>Print<');
+    expect(activePreviewHtml).toContain('>Close<');
+
+    const heicPreviewHtml = renderToStaticMarkup(
+      createElement(ProtectedDocumentPreviewDialog, {
+        shopId: 'shop_1',
+        orderId: 'ord_dl_1',
+        file: { ...BASE_ORDER.files[0]!, extension: 'heic', mimeType: 'image/heic' },
+        expired: false,
+        onClose: () => undefined,
+      }),
+    );
+    expect(heicPreviewHtml).not.toContain('>Print<');
 
     // Live SSE revocation updates detail and hides Download immediately
     const revokedDetail = applySseEventToDetail(BASE_ORDER, {
