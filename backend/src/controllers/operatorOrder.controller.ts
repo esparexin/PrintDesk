@@ -15,6 +15,7 @@ import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
 import { getAuthenticatedState } from '../middleware/auth.js';
 import {
   applyPrivateNoStoreHeaders,
+  assertNotDirectDocumentNavigation,
   asyncHandler,
   readRouteParam,
   sendValidatedJson,
@@ -118,12 +119,15 @@ export function createOperatorOrderController(
 
     streamOrderFile: asyncHandler(async (req: Request, res: Response) => {
       applyPrivateNoStoreHeaders(res);
+      assertNotDirectDocumentNavigation(req);
+      const { user } = getAuthenticatedState(res);
       const rawRange = typeof req.headers.range === 'string' ? req.headers.range : undefined;
       const { file, stream } = await operatorService.openShopOrderFileStream(
         readRouteParam(req, 'shopId'),
         readRouteParam(req, 'orderId'),
         readRouteParam(req, 'fileId'),
         rawRange,
+        user.id,
       );
       pipeOrderAssetStream(res, file, stream, 'inline');
     }),

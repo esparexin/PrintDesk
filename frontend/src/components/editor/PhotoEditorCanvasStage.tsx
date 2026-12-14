@@ -105,7 +105,11 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
           style={st.getSheetSurfaceStyle(canvasSpec, canvasZoom)}
           className="relative mx-auto touch-none select-none bg-[var(--color-surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--color-border-strong)]"
         >
-          <canvas ref={canvasRef} className="block h-full w-full" />
+          <canvas
+            ref={canvasRef}
+            onContextMenu={(e) => e.preventDefault()}
+            className="block h-full w-full"
+          />
           <PhotoStageOverlays
             editor={editor}
             orderFiles={orderFiles}

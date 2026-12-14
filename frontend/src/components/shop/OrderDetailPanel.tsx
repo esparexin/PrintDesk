@@ -3,6 +3,7 @@
 import type {
   DownloadAuthorizationActor,
   OperatorOrderDetailDto,
+  OperatorOrderFileDto,
   OrderStatus,
   SavedLayoutDetailDto,
 } from '@printdesk/contracts';
@@ -36,6 +37,7 @@ export interface OrderDetailPanelProps {
   onRetryDetail: () => void;
   onToggleFile: (fileId: string) => void;
   onToggleAllFiles: () => void;
+  onOpenFile?: ((file: OperatorOrderFileDto) => void) | undefined;
   onStatusTransition: (status: OrderStatus) => void;
   onOpenPrint?: (() => void) | undefined;
   onOpenEditor?: ((layout?: SavedLayoutDetailDto) => void) | undefined;
@@ -92,6 +94,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
         downloadActor={props.downloadActor}
         getFileStreamUrl={props.getFileStreamUrl}
         getFileDownloadUrl={props.getFileDownloadUrl}
+        onOpenFile={props.onOpenFile}
         onToggleFile={props.onToggleFile}
         onToggleAllFiles={props.onToggleAllFiles}
       />

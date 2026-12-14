@@ -1,4 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { createForbiddenError } from '@printdesk/server-core';
 
 /**
  * Wraps an async Express handler so rejected promises consistently forward to error middleware.
@@ -31,6 +32,15 @@ export function applyPrivateNoStoreHeaders(res: Response): void {
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+}
+
+/** Blocks direct top-level browser tab navigation to internal streaming endpoints. */
+export function assertNotDirectDocumentNavigation(req: Request): void {
+  const mode = req.header('sec-fetch-mode')?.toLowerCase();
+  const dest = req.header('sec-fetch-dest')?.toLowerCase();
+  if (mode === 'navigate' || dest === 'document') {
+    throw createForbiddenError('Direct document URL access is disabled');
+  }
 }
 
 /**

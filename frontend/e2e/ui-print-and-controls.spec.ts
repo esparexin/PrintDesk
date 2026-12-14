@@ -38,6 +38,20 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
     await expect(page.getByRole('button', { name: 'Start Preparing' })).toBeVisible();
     await expect(page.getByText(/HEIC preview\/printing is not natively supported/i)).toBeVisible();
 
+    await expect(page.locator('a[href*="/stream"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Open passport-photo.jpg' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const previewImg = dialog.locator('img');
+    await expect(previewImg).toHaveAttribute('draggable', 'false');
+    const contextPrevented = await previewImg.evaluate((el) => {
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      return !el.dispatchEvent(ev);
+    });
+    expect(contextPrevented).toBe(true);
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+
     await page.getByRole('checkbox', { name: 'Select passport-photo.jpg' }).uncheck();
     await page.getByRole('checkbox', { name: 'Select iphone.heic' }).uncheck();
     await page.evaluate(() => {
