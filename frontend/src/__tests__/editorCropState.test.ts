@@ -50,7 +50,7 @@ describe('editor crop and physical frame state', () => {
     expect(updated.transform.crop.targetAspectRatio).toBeCloseTo(35 / 45, 4);
   });
 
-  it('applies a draft as one undo step and cancels without touching the print frame', () => {
+  it('applies freeform crop proportionally in one undo step and cancels cleanly', () => {
     const doc = makeDoc();
     let state = createEditorHookState(doc);
     const controls = createCropDraftControls(
@@ -72,10 +72,11 @@ describe('editor crop and physical frame state', () => {
     controls.finishCrop(true);
     expect(state.history.past).toHaveLength(1);
     expect(state.history.present.items[0]).toMatchObject({
-      xMm: 20,
-      widthMm: 80,
-      heightMm: 60,
-      transform: { crop: { x: 0.25, width: 0.5 } },
+      xMm: 40,
+      yMm: 35,
+      widthMm: 40,
+      heightMm: 30,
+      transform: { crop: { x: 0.25, width: 0.5, height: 0.5 } },
     });
     expect(stepEditorHookHistory(state, undoHistorySnapshot).history.present).toBe(doc);
   });

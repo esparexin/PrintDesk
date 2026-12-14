@@ -4,7 +4,19 @@ import type {
   MaskBrushStroke,
   SheetCanvasSpec,
 } from '@printdesk/contracts';
-import type { SheetRectMm } from '@printdesk/editor-core';
+import type { CropHandle, SheetRectMm } from '@printdesk/editor-core';
+
+export const HANDLE_CURSORS: Record<CropHandle, string> = {
+  nw: 'cursor-nwse-resize',
+  se: 'cursor-nwse-resize',
+  ne: 'cursor-nesw-resize',
+  sw: 'cursor-nesw-resize',
+  n: 'cursor-ns-resize',
+  s: 'cursor-ns-resize',
+  e: 'cursor-ew-resize',
+  w: 'cursor-ew-resize',
+  center: 'cursor-grab active:cursor-grabbing',
+};
 
 function capturePointerSafely(el: Element | null, pointerId: number): void {
   try {
@@ -115,16 +127,14 @@ export function startCanvasCropDrag(input: {
   const rect = input.surface.getBoundingClientRect();
   const fullPxW = Math.max(10, (input.fullRect.widthMm / input.canvasSpec.widthMm) * rect.width);
   const fullPxH = Math.max(10, (input.fullRect.heightMm / input.canvasSpec.heightMm) * rect.height);
-  let lastX = input.ev.clientX;
-  let lastY = input.ev.clientY;
+  const startX = input.ev.clientX;
+  const startY = input.ev.clientY;
   attachPointerDragListeners(
     input.ev.currentTarget as Element | null,
     input.ev.pointerId,
     (me) => {
-      const dx = (me.clientX - lastX) / fullPxW;
-      const dy = (me.clientY - lastY) / fullPxH;
-      lastX = me.clientX;
-      lastY = me.clientY;
+      const dx = (me.clientX - startX) / fullPxW;
+      const dy = (me.clientY - startY) / fullPxH;
       input.onDragCrop(dx, dy);
     },
     input.onEndCrop,

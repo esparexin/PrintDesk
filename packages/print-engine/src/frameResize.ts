@@ -100,3 +100,56 @@ export function dragPhotoFrame(
     yMm: y < 0 ? bottom - size.heightMm : y > 0 ? frame.yMm : centerY - size.heightMm / 2,
   };
 }
+
+/**
+ * Resizes a rotated placement frame along its own local axes without clamping dimensions to paper size.
+ */
+export function dragTransformedPhotoFrame(
+  frame: Frame,
+  handle: PhotoResizeHandle,
+  dxMm: number,
+  dyMm: number,
+  rotationDeg: number,
+  locked: boolean,
+): Frame {
+  const [sx, sy] = PHOTO_RESIZE_HANDLES[handle];
+  const rad = (rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const localDx = dxMm * cos + dyMm * sin;
+  const localDy = -dxMm * sin + dyMm * cos;
+  const dw = sx * localDx;
+  const dh = sy * localDy;
+
+  let widthMm: number;
+  let heightMm: number;
+  if (locked) {
+    const ratio = frame.widthMm / Math.max(MIN_PHOTO_FRAME_MM, frame.heightMm);
+    const scaleW = (frame.widthMm + dw) / frame.widthMm;
+    const scaleH = (frame.heightMm + dh) / frame.heightMm;
+    const rawScale =
+      sy !== 0 && (sx === 0 || Math.abs(dh) > Math.abs(dw) / ratio) ? scaleH : scaleW;
+    const minScale = Math.max(
+      MIN_PHOTO_FRAME_MM / frame.widthMm,
+      MIN_PHOTO_FRAME_MM / frame.heightMm,
+    );
+    const maxScale = Math.min(1000 / frame.widthMm, 1000 / frame.heightMm);
+    const scale = Math.min(maxScale, Math.max(minScale, rawScale));
+    widthMm = frame.widthMm * scale;
+    heightMm = frame.heightMm * scale;
+  } else {
+    widthMm = Math.min(1000, Math.max(MIN_PHOTO_FRAME_MM, frame.widthMm + dw));
+    heightMm = Math.min(1000, Math.max(MIN_PHOTO_FRAME_MM, frame.heightMm + dh));
+  }
+
+  const localShiftX = (sx * (widthMm - frame.widthMm)) / 2;
+  const localShiftY = (sy * (heightMm - frame.heightMm)) / 2;
+  const cx = frame.xMm + frame.widthMm / 2 + (localShiftX * cos - localShiftY * sin);
+  const cy = frame.yMm + frame.heightMm / 2 + (localShiftX * sin + localShiftY * cos);
+  return {
+    xMm: Number(Math.min(1500, Math.max(-500, cx - widthMm / 2)).toFixed(2)),
+    yMm: Number(Math.min(1500, Math.max(-500, cy - heightMm / 2)).toFixed(2)),
+    widthMm: Number(widthMm.toFixed(2)),
+    heightMm: Number(heightMm.toFixed(2)),
+  };
+}

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_IMAGE_TRANSFORM } from '@printdesk/contracts';
 import {
+  applyCropToPlacementRect,
   applyNinePointCropDrag,
+  computePlacementImageGeometry,
   createEditorHistory,
   NINE_POINT_HANDLES,
   pushHistorySnapshot,
@@ -63,5 +65,30 @@ describe('editor-core nine-point crop geometry and gesture history', () => {
     history = replacePresentSnapshot(history, { count: 3 });
     expect(history.past).toEqual([{ count: 0 }]);
     expect(undoHistorySnapshot(history).present).toEqual({ count: 0 });
+  });
+
+  it('updates freeform placement bounds on crop without shrinking rotated geometry', () => {
+    const updated = applyCropToPlacementRect(
+      { xMm: 20, yMm: 20, widthMm: 80, heightMm: 60 },
+      DEFAULT_IMAGE_TRANSFORM.crop,
+      { ...DEFAULT_IMAGE_TRANSFORM.crop, x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+    );
+    expect(updated).toEqual({ xMm: 40, yMm: 35, widthMm: 40, heightMm: 30 });
+
+    const rotated = applyCropToPlacementRect(
+      { xMm: 20, yMm: 20, widthMm: 80, heightMm: 40 },
+      DEFAULT_IMAGE_TRANSFORM.crop,
+      { ...DEFAULT_IMAGE_TRANSFORM.crop, x: 0.5, y: 0, width: 0.5, height: 1 },
+      { rotationDeg: 90 },
+    );
+    expect(rotated).toEqual({ xMm: 40, yMm: 40, widthMm: 40, heightMm: 40 });
+
+    const geom = computePlacementImageGeometry(
+      { width: 200, height: 100 },
+      { width: 80, height: 40 },
+      'fit',
+      { ...DEFAULT_IMAGE_TRANSFORM, rotationDeg: 90 },
+    );
+    expect(geom).toMatchObject({ width: 80, height: 40, rotationDeg: 90 });
   });
 });

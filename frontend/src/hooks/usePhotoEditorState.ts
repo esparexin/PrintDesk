@@ -109,7 +109,13 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p) =>
         actions.resizeItemInDoc(p, item.id, {
           ...item,
-          ...pe.sizePhotoFrame(item, axis, mm, p.canvasSpec, Boolean(item.resizeAspectLocked)),
+          ...pe.sizePhotoFrame(
+            item,
+            axis,
+            mm,
+            { widthMm: 1000, heightMm: 1000 },
+            Boolean(item.resizeAspectLocked),
+          ),
         }),
       ),
     updateFrameAppearance: (

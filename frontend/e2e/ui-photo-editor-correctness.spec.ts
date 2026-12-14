@@ -67,3 +67,29 @@ test('brush strokes map to the visible source after rotating, zooming and fillin
   expect(points.at(-1)!.y).toBeGreaterThan(0.5);
   expect(photo?.transform.zoom).toBe(4);
 });
+
+test('selection boundary rotates tightly with a 90-degree rotated image without empty margins', async ({
+  page,
+}) => {
+  await setupEditor(page, 96, 48);
+  const placement = page.locator(canvasSurface).locator('button[aria-pressed]').first();
+  const initialBox = (await placement.boundingBox())!;
+  expect(initialBox.width).toBeGreaterThan(initialBox.height * 1.8);
+
+  const rotate = page.getByRole('slider', { name: 'Rotate', exact: true });
+  await rotate.fill('90');
+  await rotate.dispatchEvent('change');
+
+  await expect
+    .poll(async () => {
+      const rotatedBox = (await placement.boundingBox())!;
+      return rotatedBox.height / Math.max(1, rotatedBox.width);
+    })
+    .toBeGreaterThan(1.8);
+
+  const seHandle = page.getByRole('button', { name: 'Resize handle se', exact: true });
+  const handleBox = (await seHandle.boundingBox())!;
+  const rotatedBox = (await placement.boundingBox())!;
+  expect(handleBox.x + handleBox.width / 2).toBeCloseTo(rotatedBox.x, 0);
+  expect(handleBox.y + handleBox.height / 2).toBeCloseTo(rotatedBox.y + rotatedBox.height, 0);
+});

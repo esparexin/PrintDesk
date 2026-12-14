@@ -25,7 +25,9 @@ export async function acquireExportBitmap(
 ): Promise<ImageBitmap> {
   const cached = cache.get(asset.file.assetId);
   if (cached) return cached;
-  const bounded = computeWorkingImageDimensions(asset.naturalWidth, asset.naturalHeight);
+  const bounded = computeWorkingImageDimensions(asset.naturalWidth, asset.naturalHeight, {
+    maxEdgePx: 4000,
+  });
   const needsResize = bounded.width < asset.naturalWidth || bounded.height < asset.naturalHeight;
   const bitmap = needsResize
     ? await createImageBitmap(asset.blob, {
@@ -53,16 +55,19 @@ export function drawFittedImage(
   imageFit: LayoutPlacement['imageFit'],
 ): void {
   const { crop } = active;
+  const mode = sourceView ? 'fit' : (imageFit ?? 'fit');
   const fit = computePlacementImageGeometry(
     { width: naturalWidth, height: naturalHeight },
     { width: frame.widthMm, height: frame.heightMm },
-    sourceView ? 'fit' : (imageFit ?? 'fit'),
+    mode,
     active,
   );
   ctx.save();
   ctx.scale(outW / frame.widthMm, outH / frame.heightMm);
   ctx.translate(fit.centerX, fit.centerY);
-  ctx.rotate((active.rotationDeg * Math.PI) / 180);
+  if (mode === 'fill' && active.rotationDeg) {
+    ctx.rotate((active.rotationDeg * Math.PI) / 180);
+  }
   ctx.scale(active.flipX ? -1 : 1, active.flipY ? -1 : 1);
   ctx.drawImage(
     source,

@@ -3,31 +3,20 @@
 import type { LayoutPlacement } from '@printdesk/contracts';
 import type { CropHandle, SheetRectMm } from '@printdesk/editor-core';
 import {
-  dragPhotoFrame,
+  dragTransformedPhotoFrame,
   PHOTO_RESIZE_HANDLES,
   type PhotoResizeHandle,
 } from '@printdesk/print-engine';
 import type { PointerEvent } from 'react';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import {
+  HANDLE_CURSORS,
   handleArrowKey,
   startCanvasCropDrag,
   startSheetFrameDrag,
 } from '../../lib/editor/canvasPointerDrag';
 import { getPlacementBoxStyle } from '../../lib/editor/editorStateActions';
 import { Button } from '../ui/Button';
-
-const cursors: Record<CropHandle, string> = {
-  nw: 'cursor-nwse-resize',
-  se: 'cursor-nwse-resize',
-  ne: 'cursor-nesw-resize',
-  sw: 'cursor-nesw-resize',
-  n: 'cursor-ns-resize',
-  s: 'cursor-ns-resize',
-  e: 'cursor-ew-resize',
-  w: 'cursor-ew-resize',
-  center: 'cursor-grab active:cursor-grabbing',
-};
 
 interface PhotoFrameHandlesProps {
   item: LayoutPlacement;
@@ -58,16 +47,23 @@ export function PhotoFrameHandles({
   };
   const handles = Object.entries(PHOTO_RESIZE_HANDLES) as Entries;
   const overlayHandles = cropping ? [...handles, ['center', [0, 0]] as const] : handles;
-  const edit = (handle: CropHandle, dx: number, dy: number, gesture = false) => {
+  const rotateFrame = !cropping && (item.imageFit ?? 'fit') === 'fit';
+  const edit = (
+    handle: CropHandle,
+    dx: number,
+    dy: number,
+    gesture = false,
+    baseCrop?: typeof crop,
+  ) => {
     if (cropping) {
-      editor.dragCropDraft(handle, dx, dy, imageAspect);
+      editor.dragCropDraft(handle, dx, dy, imageAspect, baseCrop);
     } else if (handle !== 'center') {
-      const frame = dragPhotoFrame(
+      const frame = dragTransformedPhotoFrame(
         item,
         handle,
         dx,
         dy,
-        canvasSpec,
+        rotateFrame ? item.transform.rotationDeg : 0,
         Boolean(item.resizeAspectLocked),
       );
       editor.resizePlacement(item.id, frame, gesture);
@@ -77,9 +73,10 @@ export function PhotoFrameHandles({
     const surface = surfaceRef.current;
     if (!surface || !ev.isPrimary || ev.button !== 0) return;
     ev.stopPropagation();
+    const startCrop = crop;
     if (!cropping) editor.setGestureActive(true);
     const onFinish = () => editor.setGestureActive(false);
-    const onDrag = (dx: number, dy: number) => edit(handle, dx, dy, true);
+    const onDrag = (dx: number, dy: number) => edit(handle, dx, dy, true, startCrop);
     if (cropping) {
       startCanvasCropDrag({
         ev,
@@ -93,8 +90,15 @@ export function PhotoFrameHandles({
       startSheetFrameDrag({ ev, surface, canvasSpec, onDrag, onFinish });
     }
   };
+  const wrapperStyle = {
+    ...getPlacementBoxStyle(rect, canvasSpec),
+    transform:
+      rotateFrame && item.transform.rotationDeg
+        ? `rotate(${item.transform.rotationDeg}deg)`
+        : undefined,
+  };
   return (
-    <div className="pointer-events-none absolute" style={getPlacementBoxStyle(rect, canvasSpec)}>
+    <div className="pointer-events-none absolute" style={wrapperStyle}>
       {cropping && (
         <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="absolute shadow-[0_0_0_100vmax_rgba(0,0,0,0.55)]" style={cropStyle} />
@@ -129,7 +133,7 @@ export function PhotoFrameHandles({
                 (dx, dy) => edit(handle, dx, dy),
               );
             }}
-            className={`pointer-events-auto flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-7 sm:w-7 ${cursors[handle]}`}
+            className={`pointer-events-auto flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-7 sm:w-7 ${HANDLE_CURSORS[handle]}`}
           >
             <span className="h-3 w-3 rounded-full border-2 border-[var(--color-accent)] bg-white shadow-sm" />
           </Button>
