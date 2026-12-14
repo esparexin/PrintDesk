@@ -1,0 +1,106 @@
+import {
+  canInviteOrPromoteRole,
+  type AddShopMemberInput,
+  type ShopDetailDto,
+  type ShopMemberDto,
+  type ShopSubscriptionSummaryDto,
+  type StaffInvitationDto,
+  type UserRole,
+} from '@printdesk/contracts';
+import { formatAdminTimestamp, getSubscriptionTone } from '../../lib/adminFormatting';
+import type { AdminActionItem } from '../admin/AdminTableCard';
+import { Panel } from '../ui/Panel';
+import { StatusBadge } from '../ui/StatusBadge';
+import { StatusBanner } from '../ui/StatusBanner';
+
+export function buildMemberActionItems(input: {
+  member: ShopMemberDto;
+  disabled: boolean;
+  onUpdateRole?: ((data: AddShopMemberInput) => Promise<boolean>) | undefined;
+  onRemove: () => void;
+}): AdminActionItem[] {
+  const nextRole: UserRole = input.member.role === 'OWNER' ? 'OPERATOR' : 'OWNER';
+  return [
+    ...(input.onUpdateRole && canInviteOrPromoteRole(nextRole)
+      ? [
+          {
+            label: `Make ${nextRole}`,
+            variant: 'secondary' as const,
+            disabled: input.disabled,
+            onClick: () => void input.onUpdateRole?.({ email: input.member.email, role: nextRole }),
+          },
+        ]
+      : []),
+    {
+      label: 'Remove',
+      variant: 'danger',
+      disabled: input.disabled,
+      onClick: input.onRemove,
+    },
+  ];
+}
+
+export function getShopStaffQuota(
+  members: readonly ShopMemberDto[],
+  invitations: readonly StaffInvitationDto[],
+  subscription?: ShopSubscriptionSummaryDto,
+) {
+  const activeOperators = members.filter((m) => m.role === 'OPERATOR').length;
+  const pendingInvites = invitations.filter((i) => i.status === 'PENDING').length;
+  const quotaReached = Boolean(
+    subscription &&
+    (!subscription.acceptingOrders ||
+      activeOperators + pendingInvites >= subscription.maxStaffPerOwner),
+  );
+  return { activeOperators, quotaReached };
+}
+
+export interface ShopSubscriptionBannerProps {
+  detail: ShopDetailDto;
+  compactWarningOnly?: boolean;
+}
+
+/**
+ * Displays owner subscription plan, trial/period end, and operator seat usage inside /dashboard.
+ */
+export function ShopSubscriptionBanner({
+  detail,
+  compactWarningOnly = false,
+}: ShopSubscriptionBannerProps) {
+  const sub = detail.subscription;
+  if (!sub) return null;
+
+  if (sub.status === 'EXPIRED') {
+    return (
+      <StatusBanner
+        tone="warning"
+        message="Subscription expired. New customer upload orders and team invitations are paused until renewal. Existing active orders can still be completed and printed."
+      />
+    );
+  }
+
+  if (compactWarningOnly) return null;
+
+  const activeOperators = detail.members.filter((m) => m.role === 'OPERATOR').length;
+  const endIso = sub.status === 'TRIAL' ? sub.trialEndsAt : sub.currentPeriodEnd;
+  const endLabel = sub.status === 'TRIAL' ? 'Trial ends' : 'Renews';
+
+  return (
+    <Panel>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <StatusBadge tone={getSubscriptionTone(sub.status)}>{sub.status}</StatusBadge>
+          <span className="text-sm font-medium text-[var(--color-text-primary)]">
+            {sub.planName}
+          </span>
+          <span className="text-xs text-[var(--color-text-secondary)]">
+            {endLabel}: {formatAdminTimestamp(endIso)}
+          </span>
+        </div>
+        <span className="text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">
+          Operator seats: {activeOperators} / {sub.maxStaffPerOwner}
+        </span>
+      </div>
+    </Panel>
+  );
+}

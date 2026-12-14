@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  BillingCycleSchema,
+  PlanLimitSchema,
+  SubscriptionStatusSchema,
+} from './adminSubscriptions.js';
 import { EmailSchema, MembershipSummaryDtoSchema, UserRoleSchema, type UserRole } from './auth.js';
 
 export const V1_SHOP_POLICY = {
@@ -87,6 +92,17 @@ export const ShopMemberDtoSchema = z.object({
 });
 export type ShopMemberDto = z.infer<typeof ShopMemberDtoSchema>;
 
+export const ShopSubscriptionSummaryDtoSchema = z.object({
+  planName: z.string().min(1),
+  status: SubscriptionStatusSchema,
+  billingCycle: BillingCycleSchema,
+  maxStaffPerOwner: PlanLimitSchema,
+  trialEndsAt: z.iso.datetime(),
+  currentPeriodEnd: z.iso.datetime().nullable(),
+  acceptingOrders: z.boolean(),
+});
+export type ShopSubscriptionSummaryDto = z.infer<typeof ShopSubscriptionSummaryDtoSchema>;
+
 export const ShopDetailDtoSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -95,6 +111,7 @@ export const ShopDetailDtoSchema = z.object({
   archivedAt: z.iso.datetime().nullable(),
   myRole: UserRoleSchema,
   members: z.array(ShopMemberDtoSchema),
+  subscription: ShopSubscriptionSummaryDtoSchema.optional(),
   createdAt: z.iso.datetime(),
 });
 export type ShopDetailDto = z.infer<typeof ShopDetailDtoSchema>;
@@ -156,6 +173,7 @@ export const PublicShopDtoSchema = z.object({
   name: z.string().min(1),
   slug: ShopSlugSchema,
   isActive: z.boolean(),
+  acceptingOrders: z.boolean().optional(),
 });
 export type PublicShopDto = z.infer<typeof PublicShopDtoSchema>;
 

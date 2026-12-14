@@ -1,24 +1,26 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  canInviteOrPromoteRole,
-  type AddShopMemberInput,
-  type ShopMemberDto,
-  type StaffInvitationDto,
-  type UserRole,
+import type {
+  AddShopMemberInput,
+  ShopMemberDto,
+  ShopSubscriptionSummaryDto,
+  StaffInvitationDto,
+  UserRole,
 } from '@printdesk/contracts';
-import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { Panel } from '../ui/Panel';
+import { AdminRowActions } from '../admin/AdminTableCard';
 import { MemberInviteForm } from './MemberInviteForm';
 import { PendingInvitationsList } from './PendingInvitationsList';
+import { buildMemberActionItems, getShopStaffQuota } from './ShopSubscriptionBanner';
 
 export interface MemberManagerProps {
   members: ShopMemberDto[];
   invitations: StaffInvitationDto[];
   myRole: UserRole;
+  subscription?: ShopSubscriptionSummaryDto | undefined;
   archived?: boolean;
   busy: boolean;
   onSendInvite: (input: AddShopMemberInput) => Promise<boolean>;
@@ -34,6 +36,7 @@ export function MemberManager({
   members,
   invitations,
   myRole,
+  subscription,
   archived = false,
   busy,
   onSendInvite,
@@ -43,6 +46,7 @@ export function MemberManager({
 }: MemberManagerProps) {
   const [pendingRemoval, setPendingRemoval] = useState<ShopMemberDto | null>(null);
   const isOwner = myRole === 'OWNER';
+  const { activeOperators, quotaReached } = getShopStaffQuota(members, invitations, subscription);
 
   async function handleConfirmRemoval() {
     if (!pendingRemoval) return;
@@ -55,13 +59,13 @@ export function MemberManager({
       key: 'email',
       header: 'Email',
       cellClassName: 'text-[var(--color-text-primary)]',
-      renderCell: (member) => member.email,
+      renderCell: (m) => m.email,
     },
     {
       key: 'role',
       header: 'Role',
       cellClassName: 'text-[var(--color-text-secondary)]',
-      renderCell: (member) => member.role,
+      renderCell: (m) => m.role,
     },
     ...(isOwner
       ? [
@@ -69,31 +73,16 @@ export function MemberManager({
             key: 'actions',
             header: 'Actions',
             align: 'right' as const,
-            renderCell: (member: ShopMemberDto) => {
-              const nextRole: UserRole = member.role === 'OWNER' ? 'OPERATOR' : 'OWNER';
-              return (
-                <div className="flex flex-wrap justify-end gap-2">
-                  {onUpdateRole && canInviteOrPromoteRole(nextRole) && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy || archived}
-                      onClick={() => void onUpdateRole({ email: member.email, role: nextRole })}
-                    >
-                      Make {nextRole}
-                    </Button>
-                  )}
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    disabled={busy || archived}
-                    onClick={() => setPendingRemoval(member)}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              );
-            },
+            renderCell: (member: ShopMemberDto) => (
+              <AdminRowActions
+                items={buildMemberActionItems({
+                  member,
+                  disabled: busy || archived,
+                  onUpdateRole,
+                  onRemove: () => setPendingRemoval(member),
+                })}
+              />
+            ),
           },
         ]
       : []),
@@ -101,7 +90,14 @@ export function MemberManager({
 
   return (
     <Panel>
-      <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Team access</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Team access</h2>
+        {subscription && (
+          <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">
+            {activeOperators} / {subscription.maxStaffPerOwner} staff seats
+          </span>
+        )}
+      </div>
 
       <div className="mt-4">
         <DataTable
@@ -115,7 +111,11 @@ export function MemberManager({
 
       {isOwner && (
         <>
-          <MemberInviteForm busy={busy} disabled={archived} onAddMember={onSendInvite} />
+          <MemberInviteForm
+            busy={busy}
+            disabled={archived || quotaReached}
+            onAddMember={onSendInvite}
+          />
           <PendingInvitationsList invitations={invitations} busy={busy} onRevoke={onRevokeInvite} />
         </>
       )}

@@ -15,6 +15,7 @@ import { ShopActivityPanel } from './ShopActivityPanel';
 import { ShopOnboardingForm } from './ShopOnboardingForm';
 import { ShopQrCard } from './ShopQrCard';
 import { ShopSettingsPanel } from './ShopSettingsPanel';
+import { ShopSubscriptionBanner } from './ShopSubscriptionBanner';
 import { ShopSwitcher } from './ShopSwitcher';
 
 export interface ShopWorkspaceViewProps {
@@ -71,7 +72,10 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
           />
 
           {activeTab === 'orders' && session.activeShopId ? (
-            <OperatorOrdersWorkspace key={session.activeShopId} shopId={session.activeShopId} />
+            <>
+              {detail && <ShopSubscriptionBanner detail={detail} compactWarningOnly />}
+              <OperatorOrdersWorkspace key={session.activeShopId} shopId={session.activeShopId} />
+            </>
           ) : (
             <div className="flex flex-col gap-4">
               {canCreateOwnedShop && (
@@ -99,6 +103,7 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
               {workspace.loadingDetail && <LoadingState message="Loading shop details..." />}
               {detail && (
                 <>
+                  <ShopSubscriptionBanner detail={detail} />
                   <ShopQrCard shop={detail} />
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <ShopSettingsPanel
@@ -111,6 +116,7 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
                       members={detail.members}
                       invitations={workspace.invitations}
                       myRole={detail.myRole}
+                      subscription={detail.subscription}
                       archived={detail.archivedAt !== null}
                       busy={workspace.busy}
                       onSendInvite={workspace.sendInvitation}
