@@ -4,6 +4,7 @@ import type { UserRole } from './auth.js';
 export const OPERATOR_CAPABILITIES = [
   'canOperateOrders',
   'canViewShopQr',
+  'canManageShopProfile',
   'canManageShopSettings',
   'canManageStaff',
   'canViewShopActivity',
@@ -16,6 +17,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
   OWNER: {
     canOperateOrders: true,
     canViewShopQr: true,
+    canManageShopProfile: true,
     canManageShopSettings: true,
     canManageStaff: true,
     canViewShopActivity: true,
@@ -24,6 +26,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
   OPERATOR: {
     canOperateOrders: true,
     canViewShopQr: true,
+    canManageShopProfile: false,
     canManageShopSettings: false,
     canManageStaff: false,
     canViewShopActivity: false,
@@ -34,6 +37,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
 const NO_CAPABILITIES: RoleCapabilities = {
   canOperateOrders: false,
   canViewShopQr: false,
+  canManageShopProfile: false,
   canManageShopSettings: false,
   canManageStaff: false,
   canViewShopActivity: false,
@@ -42,8 +46,8 @@ const NO_CAPABILITIES: RoleCapabilities = {
 
 /** Returns the authoritative capability flags for a shop membership role (fail-closed if absent). */
 export function getRoleCapabilities(role: UserRole | null | undefined): RoleCapabilities {
-  if (!role) return NO_CAPABILITIES;
-  return Object.hasOwn(ROLE_CAPABILITIES, role) ? ROLE_CAPABILITIES[role] : NO_CAPABILITIES;
+  if (!role || !Object.hasOwn(ROLE_CAPABILITIES, role)) return NO_CAPABILITIES;
+  return ROLE_CAPABILITIES[role];
 }
 
 /** Evaluates whether a membership role grants a specific operator capability. */
@@ -57,7 +61,9 @@ export function canRolePerform(
 export const OPERATOR_MENU_KEYS = [
   'print-requests',
   'shop-qr',
+  'shop-profile',
   'staff',
+  'activity',
   'shop-settings',
   'billing',
   'account',
@@ -69,13 +75,13 @@ export type OperatorMenuKey = z.infer<typeof OperatorMenuKeySchema>;
 export const DEFAULT_OPERATOR_MENU_KEY: OperatorMenuKey = 'print-requests';
 export const OPERATOR_MENU_QUERY_PARAM = 'section' as const;
 
-export const OPERATOR_MENU_GROUPS = ['operations', 'management', 'account'] as const;
-export type OperatorMenuGroup = (typeof OPERATOR_MENU_GROUPS)[number];
+export const OPERATOR_MENU_PLACEMENTS = ['primary', 'account-menu'] as const;
+export type OperatorMenuPlacement = (typeof OPERATOR_MENU_PLACEMENTS)[number];
 
 export interface OperatorMenuDefinition {
   readonly key: OperatorMenuKey;
   readonly label: string;
-  readonly group: OperatorMenuGroup;
+  readonly placement: OperatorMenuPlacement;
   readonly requiresShopMembership: boolean;
   readonly requiresOwnedShop?: boolean;
   readonly requiredCapability?: OperatorCapability;
@@ -85,35 +91,49 @@ export const OPERATOR_MENU_DEFINITIONS: readonly OperatorMenuDefinition[] = [
   {
     key: 'print-requests',
     label: 'Print Requests',
-    group: 'operations',
+    placement: 'primary',
     requiresShopMembership: true,
     requiredCapability: 'canOperateOrders',
   },
   {
     key: 'shop-qr',
     label: 'Shop QR Code',
-    group: 'operations',
+    placement: 'primary',
     requiresShopMembership: true,
     requiredCapability: 'canViewShopQr',
   },
   {
+    key: 'shop-profile',
+    label: 'Shop Profile',
+    placement: 'primary',
+    requiresShopMembership: true,
+    requiredCapability: 'canManageShopProfile',
+  },
+  {
     key: 'staff',
     label: 'Staff',
-    group: 'management',
+    placement: 'primary',
     requiresShopMembership: true,
     requiredCapability: 'canManageStaff',
   },
   {
+    key: 'activity',
+    label: 'Activity History',
+    placement: 'primary',
+    requiresShopMembership: true,
+    requiredCapability: 'canViewShopActivity',
+  },
+  {
     key: 'shop-settings',
-    label: 'Shop Settings',
-    group: 'management',
+    label: 'Settings',
+    placement: 'primary',
     requiresShopMembership: true,
     requiredCapability: 'canManageShopSettings',
   },
   {
     key: 'billing',
     label: 'Billing & Plan',
-    group: 'management',
+    placement: 'primary',
     requiresShopMembership: false,
     requiresOwnedShop: true,
     requiredCapability: 'canManageBilling',
@@ -121,13 +141,13 @@ export const OPERATOR_MENU_DEFINITIONS: readonly OperatorMenuDefinition[] = [
   {
     key: 'account',
     label: 'Account & Security',
-    group: 'account',
+    placement: 'account-menu',
     requiresShopMembership: false,
   },
   {
     key: 'help',
     label: 'Help & Support',
-    group: 'account',
+    placement: 'account-menu',
     requiresShopMembership: false,
   },
 ] as const;
@@ -138,7 +158,7 @@ export interface OperatorNavigationContext {
   hasOwnedShop: boolean;
 }
 
-/** Returns authorized sidebar menu items for the operator's active shop role and ownership state. */
+/** Returns all authorized navigation targets across top bar and account menu. */
 export function getVisibleOperatorMenus(
   ctx: OperatorNavigationContext,
 ): readonly OperatorMenuDefinition[] {
@@ -159,6 +179,20 @@ export function getVisibleOperatorMenus(
     }
     return true;
   });
+}
+
+/** Returns ordered horizontal primary navigation items for the operator's active shop role. */
+export function getVisiblePrimaryMenus(
+  ctx: OperatorNavigationContext,
+): readonly OperatorMenuDefinition[] {
+  return getVisibleOperatorMenus(ctx).filter((item) => item.placement === 'primary');
+}
+
+/** Returns account dropdown navigation items authorized for the current user. */
+export function getVisibleAccountMenus(
+  ctx: OperatorNavigationContext,
+): readonly OperatorMenuDefinition[] {
+  return getVisibleOperatorMenus(ctx).filter((item) => item.placement === 'account-menu');
 }
 
 /** Resolves a requested navigation key against authorized menus with deterministic fallback. */

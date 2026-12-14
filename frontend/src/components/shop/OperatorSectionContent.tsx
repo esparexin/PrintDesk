@@ -12,6 +12,7 @@ import { MemberManager } from './MemberManager';
 import { OperatorOrdersWorkspace } from './OperatorOrdersWorkspace';
 import { ShopActivityPanel } from './ShopActivityPanel';
 import { ShopOnboardingForm } from './ShopOnboardingForm';
+import { ShopProfileSection } from './ShopProfileSection';
 import { ShopQrCard } from './ShopQrCard';
 import { ShopRegisterPrompt } from './ShopRegisterPrompt';
 import { ShopSettingsPanel } from './ShopSettingsPanel';
@@ -91,7 +92,7 @@ export function OperatorSectionContent({
     const pausedMsg = detail.archivedAt
       ? 'This shop is archived. Customer uploads on this QR link are paused until restored.'
       : !detail.isActive
-        ? 'This storefront link is currently paused. Enable it in Shop Settings for uploads.'
+        ? 'This storefront link is currently paused. Enable it in Settings for uploads.'
         : null;
     return (
       <div className="flex flex-col gap-4">
@@ -100,6 +101,8 @@ export function OperatorSectionContent({
       </div>
     );
   }
+
+  if (activeMenu === 'shop-profile') return <ShopProfileSection shop={detail} />;
 
   if (activeMenu === 'staff') {
     return (
@@ -121,25 +124,26 @@ export function OperatorSectionContent({
     );
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <ShopSettingsPanel
-        key={`${detail.id}:${detail.name}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
-        shop={detail}
-        busy={busy}
-        onSave={workspace.saveShopSettings}
+  if (activeMenu === 'activity') {
+    return (
+      <ShopActivityPanel
+        items={activity.items}
+        nextCursor={activity.nextCursor}
+        loading={activity.loading}
+        loadingMore={activity.loadingMore}
+        error={activity.error}
+        onRefresh={activity.refresh}
+        onLoadMore={() => void activity.loadMore()}
       />
-      {detail.myRole === 'OWNER' && (
-        <ShopActivityPanel
-          items={activity.items}
-          nextCursor={activity.nextCursor}
-          loading={activity.loading}
-          loadingMore={activity.loadingMore}
-          error={activity.error}
-          onRefresh={activity.refresh}
-          onLoadMore={() => void activity.loadMore()}
-        />
-      )}
-    </div>
+    );
+  }
+
+  return (
+    <ShopSettingsPanel
+      key={`${detail.id}:${detail.name}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
+      shop={detail}
+      busy={busy}
+      onSave={workspace.saveShopSettings}
+    />
   );
 }

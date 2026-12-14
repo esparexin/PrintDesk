@@ -8,12 +8,12 @@ import { StatusBadge } from '../ui/StatusBadge';
 export interface ShopSwitcherProps {
   memberships: MembershipSummaryDto[];
   activeShopId: string | null;
-  detail: ShopDetailDto | null;
+  detail?: ShopDetailDto | null | undefined;
   onSelectShop: (shopId: string) => void;
 }
 
 /**
- * Compact sidebar header displaying active shop identity, role badge, storefront path, and shop selector.
+ * Compact header shop control displaying active shop identity or selector for multi-shop users.
  */
 export function ShopSwitcher({
   memberships,
@@ -22,14 +22,15 @@ export function ShopSwitcher({
   onSelectShop,
 }: ShopSwitcherProps) {
   const selectId = useId();
+  if (memberships.length === 0) return null;
+
   const activeMembership = memberships.find((m) => m.shopId === activeShopId) ?? memberships[0];
   const displayName = detail?.name ?? activeMembership?.shopName ?? 'Print shop';
-  const displaySlug = detail?.slug ?? activeMembership?.shopSlug ?? '';
   const displayRole = detail?.myRole ?? activeMembership?.role ?? '';
 
-  return (
-    <div className="flex flex-col gap-1.5">
-      {memberships.length > 1 ? (
+  if (memberships.length > 1) {
+    return (
+      <div className="min-w-0 max-w-[140px] sm:max-w-[230px]">
         <SelectField
           id={selectId}
           label="Active shop workspace"
@@ -40,20 +41,21 @@ export function ShopSwitcher({
             value: m.shopId,
             label: `${m.shopName} (${m.role})`,
           }))}
-          className="cursor-pointer font-semibold"
+          className="cursor-pointer truncate font-medium"
         />
-      ) : (
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-            {displayName}
-          </p>
-          {displayRole && <StatusBadge tone="neutral">{displayRole}</StatusBadge>}
-        </div>
-      )}
-      {displaySlug && (
-        <p className="truncate font-mono text-xs text-[var(--color-text-secondary)]">
-          /s/{displaySlug}
-        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 max-w-[140px] items-center gap-1.5 sm:max-w-[250px]">
+      <span className="truncate text-xs font-semibold text-[var(--color-text-primary)] sm:text-sm">
+        {displayName}
+      </span>
+      {displayRole && (
+        <span className="hidden sm:inline-flex">
+          <StatusBadge tone="neutral">{displayRole}</StatusBadge>
+        </span>
       )}
     </div>
   );

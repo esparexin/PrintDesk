@@ -43,7 +43,7 @@ describe('account settings API, session store, and UI states', () => {
         onLogout: () => undefined,
       }),
     );
-    expect(shellHtml).toContain('Account &amp; security');
+    expect(shellHtml).toContain('Account &amp; Security');
 
     const panelHtml = renderToStaticMarkup(
       createElement(AccountSettingsPanel, {
