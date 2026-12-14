@@ -93,6 +93,7 @@ export interface OperatorOrderService {
     fileId: string,
     rangeHeader?: string,
     actorUserId?: string,
+    fallbackRole?: UserRole,
   ): Promise<OperatorOrderFileStreamResult>;
   openShopOrderFileDownload(input: {
     shopId: string;
@@ -186,6 +187,7 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
       fileId,
       rangeHeader,
       actorUserId,
+      fallbackRole,
     ): Promise<OperatorOrderFileStreamResult> {
       return executeAuthorizedOrderFileStream({
         shopId,
@@ -193,6 +195,7 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
         fileId,
         rangeHeader,
         actorUserId,
+        fallbackRole,
         orders: deps.orders,
         storage: deps.storage,
         authRepos: deps.authRepos,

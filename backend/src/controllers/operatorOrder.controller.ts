@@ -120,14 +120,17 @@ export function createOperatorOrderController(
     streamOrderFile: asyncHandler(async (req: Request, res: Response) => {
       applyPrivateNoStoreHeaders(res);
       assertNotDirectDocumentNavigation(req);
-      const { user } = getAuthenticatedState(res);
+      const shopId = readRouteParam(req, 'shopId');
+      const { user, context } = getAuthenticatedState(res);
+      const fallbackRole = context.memberships.find((m) => m.shopId === shopId)?.role;
       const rawRange = typeof req.headers.range === 'string' ? req.headers.range : undefined;
       const { file, stream } = await operatorService.openShopOrderFileStream(
-        readRouteParam(req, 'shopId'),
+        shopId,
         readRouteParam(req, 'orderId'),
         readRouteParam(req, 'fileId'),
         rawRange,
         user.id,
+        fallbackRole,
       );
       pipeOrderAssetStream(res, file, stream, 'inline');
     }),

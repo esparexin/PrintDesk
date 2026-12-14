@@ -1,4 +1,5 @@
 import {
+  canRolePerform,
   isAssetReadyForAccess,
   isOrderFileDownloadAuthorized,
   sanitizeDownloadFilename,
@@ -85,11 +86,7 @@ export async function executeAuthorizedOrderFileDownload(
     throw error;
   };
 
-  if (
-    !isActiveUser ||
-    !hasActiveMembership ||
-    (resolvedRole !== 'OWNER' && resolvedRole !== 'OPERATOR')
-  ) {
+  if (!isActiveUser || !hasActiveMembership || !canRolePerform(resolvedRole, 'canOperateOrders')) {
     return deny(createForbiddenError('Active shop membership is required for file download'));
   }
 
@@ -143,22 +140,29 @@ export async function executeAuthorizedOrderFileStream(input: {
   fileId: string;
   rangeHeader?: string | undefined;
   actorUserId?: string | undefined;
+  fallbackRole?: UserRole | undefined;
   orders: MongoOrderPersistence['orders'];
   storage: OrderStorageAdapter | null;
   authRepos?: Pick<AuthRepositories, 'findUserById'> | undefined;
   shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
   now: Date;
 }): Promise<{ file: OrderFileRecord; stream: S3AssetStreamResult }> {
-  if (input.actorUserId && input.authRepos && input.shopRepos) {
-    const actor = await resolveActiveShopMembership({
-      shopId: input.shopId,
-      actorUserId: input.actorUserId,
-      authRepos: input.authRepos,
-      shopRepos: input.shopRepos,
-    });
-    if (!actor.isActiveUser || !actor.hasActiveMembership) {
-      throw createForbiddenError('Active shop membership is required for file access');
-    }
+  if (!input.actorUserId) {
+    throw createForbiddenError('Active shop membership is required for file access');
+  }
+  const actor = await resolveActiveShopMembership({
+    shopId: input.shopId,
+    actorUserId: input.actorUserId,
+    fallbackRole: input.fallbackRole,
+    authRepos: input.authRepos,
+    shopRepos: input.shopRepos,
+  });
+  if (
+    !actor.isActiveUser ||
+    !actor.hasActiveMembership ||
+    !canRolePerform(actor.role, 'canOperateOrders')
+  ) {
+    throw createForbiddenError('Active shop membership is required for file access');
   }
   const foundOrder = await input.orders.findOrderByIdScoped(input.shopId, input.orderId);
   if (!foundOrder) {

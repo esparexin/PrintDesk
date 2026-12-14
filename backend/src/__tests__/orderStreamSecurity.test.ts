@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ORDER_ROUTES } from '@printdesk/contracts';
+import { ORDER_ROUTES, type UserRole } from '@printdesk/contracts';
 import { buildOrderAssetKey } from '@printdesk/server-core';
+import { executeAuthorizedOrderFileStream } from '../services/orderDownload.js';
 import { signInTestUser } from './authHarness.js';
 import { fillRouteParams, invokeApp } from './httpHelper.js';
 import { createDashboardHarness } from './operatorOrderHarness.js';
@@ -83,5 +84,34 @@ describe('Order file stream direct-URL, membership, and cleanup security guards'
     storedOrder.order.storageCleanupStatus = 'NONE';
     await h.shopRepos.updateShopById(shop.id, { isActive: false });
     await expectStreamStatus({ cookie: owner.cookie }, 403);
+
+    await h.shopRepos.updateShopById(shop.id, { isActive: true });
+    ownerUser.isActive = false;
+    await expectStreamStatus({ cookie: owner.cookie }, 401);
+
+    // Direct service guard fails closed when actorUserId is missing or role lacks canOperateOrders
+    await expect(
+      executeAuthorizedOrderFileStream({
+        shopId: shop.id,
+        orderId: seeded.order.id,
+        fileId: file.id,
+        orders: h.orderStore.persistence.orders,
+        storage: null,
+        now: new Date(),
+      }),
+    ).rejects.toThrow(/Active shop membership is required/i);
+
+    await expect(
+      executeAuthorizedOrderFileStream({
+        shopId: shop.id,
+        orderId: seeded.order.id,
+        fileId: file.id,
+        actorUserId: ownerUser.id,
+        fallbackRole: 'VIEWER' as unknown as UserRole,
+        orders: h.orderStore.persistence.orders,
+        storage: null,
+        now: new Date(),
+      }),
+    ).rejects.toThrow(/Active shop membership is required/i);
   });
 });
