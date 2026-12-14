@@ -1,5 +1,6 @@
 import {
   SITE_LEGAL_ROUTES,
+  UpdateSiteLegalSettingsSchema,
   type AdminSiteLegalDto,
   type PublicSiteLegalDto,
 } from '@printdesk/contracts';
@@ -53,6 +54,15 @@ function setupSiteLegalHarness() {
   return { app, store, sentOtps };
 }
 
+function buildSiteLegalPayload(overrides: Record<string, unknown> = {}) {
+  const keys = Object.keys(UpdateSiteLegalSettingsSchema.shape).filter((k) => k !== 'published');
+  return {
+    published: false,
+    ...Object.fromEntries(keys.map((k) => [k, null])),
+    ...overrides,
+  };
+}
+
 describe('Phase 10.6B admin-editable site & legal settings API', () => {
   it('enforces Super Admin RBAC/CSRF, hides unpublished drafts publicly, and publishes verified settings', async () => {
     const { app, store, sentOtps } = setupSiteLegalHarness();
@@ -75,19 +85,11 @@ describe('Phase 10.6B admin-editable site & legal settings API', () => {
 
     const draftSave = await invokeApp(app, 'PUT', SITE_LEGAL_ROUTES.admin, {
       headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrfToken },
-      body: {
-        published: false,
+      body: buildSiteLegalPayload({
         supportEmail: 'draft-only@printdesk.test',
-        supportPhone: null,
-        supportHours: null,
-        businessAddress: null,
         entityName: 'Palnadu.dev',
-        jurisdiction: null,
-        gstNote: null,
-        refundPolicy: null,
         privacyPolicyBody: 'Unpublished privacy draft',
-        termsBody: null,
-      },
+      }),
     });
     expect(draftSave.status).toBe(200);
     expect(draftSave.json<AdminSiteLegalDto>().published).toBe(false);
@@ -101,37 +103,33 @@ describe('Phase 10.6B admin-editable site & legal settings API', () => {
 
     const invalidPublish = await invokeApp(app, 'PUT', SITE_LEGAL_ROUTES.admin, {
       headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrfToken },
-      body: {
-        published: true,
-        supportEmail: null,
-        supportPhone: null,
-        supportHours: null,
-        businessAddress: null,
-        entityName: 'Palnadu.dev',
-        jurisdiction: null,
-        gstNote: null,
-        refundPolicy: null,
-        privacyPolicyBody: null,
-        termsBody: null,
-      },
+      body: buildSiteLegalPayload({ published: true, entityName: 'Palnadu.dev' }),
     });
     expect(invalidPublish.status).toBe(400);
 
     const validPublish = await invokeApp(app, 'PUT', SITE_LEGAL_ROUTES.admin, {
       headers: { cookie: admin.cookie, 'x-csrf-token': admin.csrfToken },
-      body: {
+      body: buildSiteLegalPayload({
         published: true,
+        policyVersion: '2026.12.1',
         supportEmail: 'support@palnadu.example',
         supportPhone: '+91 9000000000',
         supportHours: 'Mon-Sat 10am-6pm IST',
         businessAddress: 'Andhra Pradesh, India',
         entityName: 'Palnadu.dev',
         jurisdiction: 'Andhra Pradesh, India',
+        grievanceOfficerName: 'Kalyan',
+        grievanceOfficerDesignation: 'Grievance Officer',
+        grievanceOfficerEmail: 'grievance@palnadu.example',
+        grievanceOfficerPhone: '+91 9000000002',
         gstNote: 'All subscription prices shown in INR.',
         refundPolicy: 'No prorated refunds mid-cycle; renewals extend active periods.',
         privacyPolicyBody: 'Customer uploads auto-expire cleanly from AWS S3.',
         termsBody: 'Operators and customers agree to follow local laws.',
-      },
+        customerFileProtectionBody: 'Unauthorized copying or screenshotting is prohibited.',
+        shopOperatorAgreementBody: 'Shop teams must keep customer files confidential.',
+        teluguSummaryBody: 'కస్టమర్ ఫైళ్లు గోప్యంగా ఉంటాయి.',
+      }),
     });
     expect(validPublish.status).toBe(200);
 
@@ -140,6 +138,8 @@ describe('Phase 10.6B admin-editable site & legal settings API', () => {
     const live = publicAfter.json<PublicSiteLegalDto>();
     expect(live.published).toBe(true);
     expect(live.supportEmail).toBe('support@palnadu.example');
+    expect(live.grievanceOfficerEmail).toBe('grievance@palnadu.example');
+    expect(live.teluguSummaryBody).toContain('కస్టమర్');
     expect(live.privacyPolicyBody).toContain('AWS S3');
     expect(store.audits.some((a) => a.action === 'ADMIN_SITE_LEGAL_PUBLISHED')).toBe(true);
   });

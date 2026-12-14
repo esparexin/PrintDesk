@@ -25,31 +25,47 @@ export interface SiteLegalService {
 
 const EMPTY_FIELDS: SiteLegalSettingsFields = {
   published: false,
+  policyVersion: null,
   supportEmail: null,
   supportPhone: null,
   supportHours: null,
   businessAddress: null,
   entityName: null,
   jurisdiction: null,
+  grievanceOfficerName: null,
+  grievanceOfficerDesignation: null,
+  grievanceOfficerEmail: null,
+  grievanceOfficerPhone: null,
   gstNote: null,
   refundPolicy: null,
   privacyPolicyBody: null,
   termsBody: null,
+  customerFileProtectionBody: null,
+  shopOperatorAgreementBody: null,
+  teluguSummaryBody: null,
 };
 
 function pickSiteLegalFields(record: SiteLegalSettingsRecord): SiteLegalSettingsFields {
   return {
     published: record.published,
+    policyVersion: record.policyVersion,
     supportEmail: record.supportEmail,
     supportPhone: record.supportPhone,
     supportHours: record.supportHours,
     businessAddress: record.businessAddress,
     entityName: record.entityName,
     jurisdiction: record.jurisdiction,
+    grievanceOfficerName: record.grievanceOfficerName,
+    grievanceOfficerDesignation: record.grievanceOfficerDesignation,
+    grievanceOfficerEmail: record.grievanceOfficerEmail,
+    grievanceOfficerPhone: record.grievanceOfficerPhone,
     gstNote: record.gstNote,
     refundPolicy: record.refundPolicy,
     privacyPolicyBody: record.privacyPolicyBody,
     termsBody: record.termsBody,
+    customerFileProtectionBody: record.customerFileProtectionBody,
+    shopOperatorAgreementBody: record.shopOperatorAgreementBody,
+    teluguSummaryBody: record.teluguSummaryBody,
   };
 }
 

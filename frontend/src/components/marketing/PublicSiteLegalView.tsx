@@ -1,35 +1,21 @@
 'use client';
 
+import Link from 'next/link';
 import { usePublicSiteLegal } from '../../hooks/useSiteLegal';
-import { formatDisplayTimestamp } from '../../lib/formatting';
-import { buildPublicContactRows } from '../../lib/site/siteLegalFields';
+import { PUBLIC_ROUTE_REGISTRY } from '../../lib/seo/routes';
+import { buildGrievanceOfficerRows, buildPublicContactRows } from '../../lib/site/siteLegalFields';
 import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
+import { LegalCentreView } from './LegalCentreView';
+import { LegalContactGrid, LegalMetaHeader, LegalParagraphList } from './LegalContentBlocks';
 
 export interface PublicSiteLegalViewProps {
-  kind: 'contact' | 'privacy' | 'terms';
+  kind: 'contact' | 'privacy' | 'terms' | 'legal';
 }
 
-function renderParagraphs(body: string | null) {
-  if (!body) return null;
-  const paragraphs = body
-    .split(/\n{2,}/)
-    .map((chunk) => chunk.trim())
-    .filter(Boolean);
-  return (
-    <div className="flex flex-col gap-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-      {paragraphs.map((p, idx) => (
-        <p key={idx} className="whitespace-pre-line">
-          {p}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-/** Renders administrator-published Contact, Privacy Policy, or Terms & Conditions without fabricated defaults. */
+/** Renders administrator-published Contact, Privacy Policy, Terms, or consolidated Legal Centre without fabricated defaults. */
 export function PublicSiteLegalView({ kind }: PublicSiteLegalViewProps) {
   const { settings, loading, error } = usePublicSiteLegal();
 
@@ -42,7 +28,9 @@ export function PublicSiteLegalView({ kind }: PublicSiteLegalViewProps) {
         ? 'Support contact details'
         : kind === 'privacy'
           ? 'Privacy Policy'
-          : 'Terms & Conditions';
+          : kind === 'legal'
+            ? 'Legal Centre'
+            : 'Terms & Conditions';
     return (
       <EmptyState
         title={`${label} not published yet`}
@@ -51,31 +39,22 @@ export function PublicSiteLegalView({ kind }: PublicSiteLegalViewProps) {
     );
   }
 
+  if (kind === 'legal') return <LegalCentreView settings={settings} />;
+
   if (kind === 'contact') {
-    const rows = buildPublicContactRows(settings);
+    const rows = [...buildPublicContactRows(settings), ...buildGrievanceOfficerRows(settings)];
     return (
-      <Panel>
-        <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-          {rows.map((row) => (
-            <div key={row.label} className="flex flex-col gap-1">
-              <dt className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-secondary)]">
-                {row.label}
-              </dt>
-              <dd className="font-medium text-[var(--color-text-primary)]">
-                {row.href ? (
-                  <a
-                    href={row.href}
-                    className="text-[var(--color-accent)] underline underline-offset-2"
-                  >
-                    {row.value}
-                  </a>
-                ) : (
-                  row.value
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      <Panel className="flex flex-col gap-4">
+        <LegalContactGrid rows={rows} />
+        <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs text-[var(--color-text-secondary)]">
+          Full policies, SLAs, and Telugu summary:{' '}
+          <Link
+            href={PUBLIC_ROUTE_REGISTRY.legal.path}
+            className="font-medium text-[var(--color-accent)] underline underline-offset-2"
+          >
+            Open Legal Centre
+          </Link>
+        </p>
       </Panel>
     );
   }
@@ -84,20 +63,25 @@ export function PublicSiteLegalView({ kind }: PublicSiteLegalViewProps) {
   return (
     <Panel>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-3 text-xs text-[var(--color-text-secondary)]">
-          <span>
-            {settings.entityName}
-            {settings.jurisdiction ? ` · ${settings.jurisdiction}` : ''}
-          </span>
-          {settings.updatedAt && <span>Updated {formatDisplayTimestamp(settings.updatedAt)}</span>}
-        </div>
+        <LegalMetaHeader settings={settings} />
         {kind === 'terms' && (settings.gstNote || settings.refundPolicy) && (
           <div className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3 text-xs text-[var(--color-text-secondary)]">
             {settings.gstNote && <p>{settings.gstNote}</p>}
             {settings.refundPolicy && <p>{settings.refundPolicy}</p>}
           </div>
         )}
-        {renderParagraphs(body)}
+        <LegalParagraphList body={body} />
+        <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs text-[var(--color-text-secondary)]">
+          See customer file protection rules, shop confidentiality terms, Grievance Officer SLAs,
+          and Telugu summary in the{' '}
+          <Link
+            href={PUBLIC_ROUTE_REGISTRY.legal.path}
+            className="font-medium text-[var(--color-accent)] underline underline-offset-2"
+          >
+            Legal Centre
+          </Link>
+          .
+        </p>
       </div>
     </Panel>
   );
