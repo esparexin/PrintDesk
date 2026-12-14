@@ -8,7 +8,7 @@ import {
   type SubmitOfflinePaymentInput,
   type SubscriptionPlanDto,
 } from '@printdesk/contracts';
-import { formatInrFromMinor } from '../../lib/adminFormatting';
+import { formatInrFromMinor } from '../../lib/formatting';
 import { BILLING_CYCLE_OPTIONS, OFFLINE_PAYMENT_MODE_OPTIONS } from '../../lib/billingFormatting';
 import { Button } from '../ui/Button';
 import { DisclosureSection } from '../ui/DisclosureSection';

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import type { BillingInvoiceDto } from '@printdesk/contracts';
-import { formatAdminTimestamp, formatInrFromMinor } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting';
 import {
   formatBillingCycleLabel,
   formatInvoiceValidityWindow,
@@ -45,8 +45,8 @@ export function BillingInvoiceDialog({ invoice, onClose }: BillingInvoiceDialogP
         ['Plan & Cycle', `${invoice.planName} · ${formatBillingCycleLabel(invoice.billingCycle)}`],
         ['Amount', formatInrFromMinor(invoice.amountMinor)],
         ['Payment Method', invoice.method === 'RAZORPAY' ? 'Razorpay Online' : 'Manual Offline'],
-        ['Issued', formatAdminTimestamp(invoice.issuedAt)],
-        ['Paid At', formatAdminTimestamp(invoice.paidAt)],
+        ['Issued', formatDisplayTimestamp(invoice.issuedAt)],
+        ['Paid At', formatDisplayTimestamp(invoice.paidAt)],
         ['Subscription Period', formatInvoiceValidityWindow(invoice)],
       ]
     : [];

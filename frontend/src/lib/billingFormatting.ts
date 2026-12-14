@@ -9,7 +9,7 @@ import {
   type PaymentStatus,
 } from '@printdesk/contracts';
 import type { BadgeTone } from '../components/ui/StatusBadge';
-import { formatAdminTimestamp } from './adminFormatting';
+import { formatDisplayTimestamp } from './formatting';
 
 export const OFFLINE_MODE_LABELS: Record<OfflinePaymentMode, string> = {
   UPI: 'UPI Transfer',
@@ -60,5 +60,5 @@ export function formatInvoiceValidityWindow(invoice: BillingInvoiceDto): string 
   if (!invoice.periodStart || !invoice.periodEnd) {
     return invoice.status === 'VOID' ? 'Voided' : 'Pending payment verification';
   }
-  return `${formatAdminTimestamp(invoice.periodStart)} to ${formatAdminTimestamp(invoice.periodEnd)}`;
+  return `${formatDisplayTimestamp(invoice.periodStart)} to ${formatDisplayTimestamp(invoice.periodEnd)}`;
 }

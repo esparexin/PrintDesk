@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import type { AdminShopRowDto, PaginationMeta } from '@printdesk/contracts';
-import { formatAdminTimestamp, getSubscriptionTone } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp, getSubscriptionTone } from '../../lib/formatting';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import type { DataTableColumn } from '../ui/DataTable';
+import { RowActions } from '../ui/RowActions';
 import { StatusBadge } from '../ui/StatusBadge';
-import { AdminRowActions, AdminTableCard } from './AdminTableCard';
+import { AdminTableCard } from './AdminTableCard';
 
 export interface AdminShopsPanelProps {
   shops: readonly AdminShopRowDto[];
@@ -79,7 +80,7 @@ export function AdminShopsPanel({
             </span>
           </div>
           <span className="text-xs text-[var(--color-text-secondary)]">
-            Ends: {formatAdminTimestamp(row.currentPeriodEnd ?? row.trialEndsAt)}
+            Ends: {formatDisplayTimestamp(row.currentPeriodEnd ?? row.trialEndsAt)}
           </span>
         </div>
       ),
@@ -89,7 +90,7 @@ export function AdminShopsPanel({
       header: 'Actions',
       align: 'right',
       renderCell: (row) => (
-        <AdminRowActions
+        <RowActions
           items={[
             {
               label: row.isActive ? 'Disable shop' : 'Enable shop',

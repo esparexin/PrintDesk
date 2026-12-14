@@ -8,6 +8,7 @@ import { DataTable } from '../components/ui/DataTable';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PaginationBar } from '../components/ui/PaginationBar';
 import { RangeField } from '../components/ui/RangeField';
+import { RowActions } from '../components/ui/RowActions';
 import { SearchInput } from '../components/ui/SearchInput';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { TabList } from '../components/ui/TabList';
@@ -129,5 +130,17 @@ describe('PR 2 centralized UI primitives', () => {
     );
     expect(filterHtml).toContain('aria-label="Clear search"');
     expect(filterHtml).toContain('Filter print requests by status');
+
+    const rowActionsHtml = renderToStaticMarkup(
+      createElement(RowActions, {
+        items: [
+          { label: 'Approve', variant: 'primary', onClick: noop },
+          { label: 'Remove', variant: 'danger', disabled: true, onClick: noop },
+        ],
+      }),
+    );
+    expect(rowActionsHtml).toContain('Approve');
+    expect(rowActionsHtml).toContain('Remove');
+    expect(rowActionsHtml).toContain('disabled=""');
   });
 });

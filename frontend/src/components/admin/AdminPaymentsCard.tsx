@@ -1,11 +1,12 @@
 'use client';
 
 import type { BillingPaymentDto, PaginationMeta } from '@printdesk/contracts';
-import { formatInrFromMinor } from '../../lib/adminFormatting';
+import { formatInrFromMinor } from '../../lib/formatting';
 import { formatPaymentMethodRef, getPaymentStatusTone } from '../../lib/billingFormatting';
 import type { DataTableColumn } from '../ui/DataTable';
+import { RowActions } from '../ui/RowActions';
 import { StatusBadge } from '../ui/StatusBadge';
-import { AdminRowActions, AdminTableCard } from './AdminTableCard';
+import { AdminTableCard } from './AdminTableCard';
 
 export interface AdminPaymentsCardProps {
   payments: BillingPaymentDto[];
@@ -50,7 +51,7 @@ export function AdminPaymentsCard({
       renderCell: (r) => {
         const pending = r.method === 'OFFLINE' && r.status === 'PENDING_VERIFICATION';
         return (
-          <AdminRowActions
+          <RowActions
             items={[
               ...(pending
                 ? [

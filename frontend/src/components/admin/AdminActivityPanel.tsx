@@ -1,5 +1,5 @@
 import type { AdminActivityItemDto, PaginationMeta } from '@printdesk/contracts';
-import { formatAdminTimestamp } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp } from '../../lib/formatting';
 import type { DataTableColumn } from '../ui/DataTable';
 import { AdminTableCard } from './AdminTableCard';
 
@@ -17,7 +17,7 @@ const COLUMNS: readonly DataTableColumn<AdminActivityItemDto>[] = [
     header: 'Timestamp',
     renderCell: (row) => (
       <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">
-        {formatAdminTimestamp(row.createdAt)}
+        {formatDisplayTimestamp(row.createdAt)}
       </span>
     ),
   },

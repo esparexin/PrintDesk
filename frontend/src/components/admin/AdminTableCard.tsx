@@ -1,37 +1,10 @@
 import type { ReactNode } from 'react';
 import type { PaginationMeta } from '@printdesk/contracts';
-import { Button } from '../ui/Button';
 import { DataTable, type DataTableProps } from '../ui/DataTable';
 import { EmptyState } from '../ui/EmptyState';
 import { PaginationBar } from '../ui/PaginationBar';
 import { Panel } from '../ui/Panel';
 import { SearchInput } from '../ui/SearchInput';
-
-export interface AdminActionItem {
-  label: string;
-  variant: 'primary' | 'secondary' | 'danger';
-  disabled?: boolean;
-  onClick: () => void;
-}
-
-/** Shared compact action button row for Super Admin table cells. */
-export function AdminRowActions({ items }: { items: readonly AdminActionItem[] }) {
-  return (
-    <div className="flex flex-wrap justify-end gap-2">
-      {items.map((item) => (
-        <Button
-          key={item.label}
-          variant={item.variant}
-          size="sm"
-          disabled={item.disabled}
-          onClick={item.onClick}
-        >
-          {item.label}
-        </Button>
-      ))}
-    </div>
-  );
-}
 
 export interface AdminTableCardProps<T> extends Pick<
   DataTableProps<T>,

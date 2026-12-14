@@ -8,11 +8,10 @@ import type {
 } from '@printdesk/contracts';
 import {
   buildSubscriptionSelectFields,
-  formatAdminTimestamp,
-  formatInrFromMinor,
   validateOwnerSubscriptionInput,
   type SubscriptionFormState,
 } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
 import { Panel } from '../ui/Panel';
@@ -79,7 +78,7 @@ export function AdminSubscriptionEditor({
             <p className="text-xs text-[var(--color-text-secondary)]">
               Current: {subscription.planName} · {formatInrFromMinor(subscription.lockedPriceMinor)}{' '}
               · Ends{' '}
-              {formatAdminTimestamp(subscription.currentPeriodEnd ?? subscription.trialEndsAt)}
+              {formatDisplayTimestamp(subscription.currentPeriodEnd ?? subscription.trialEndsAt)}
             </p>
           </div>
           <Button variant="secondary" size="sm" disabled={busy} onClick={onClose}>

@@ -7,8 +7,8 @@ import {
   type StaffInvitationDto,
   type UserRole,
 } from '@printdesk/contracts';
-import { formatAdminTimestamp, getSubscriptionTone } from '../../lib/adminFormatting';
-import type { AdminActionItem } from '../admin/AdminTableCard';
+import { formatDisplayTimestamp, getSubscriptionTone } from '../../lib/formatting';
+import type { RowActionItem } from '../ui/RowActions';
 import { Panel } from '../ui/Panel';
 import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
@@ -18,7 +18,7 @@ export function buildMemberActionItems(input: {
   disabled: boolean;
   onUpdateRole?: ((data: AddShopMemberInput) => Promise<boolean>) | undefined;
   onRemove: () => void;
-}): AdminActionItem[] {
+}): RowActionItem[] {
   const nextRole: UserRole = input.member.role === 'OWNER' ? 'OPERATOR' : 'OWNER';
   return [
     ...(input.onUpdateRole && canInviteOrPromoteRole(nextRole)
@@ -94,7 +94,7 @@ export function ShopSubscriptionBanner({
             {sub.planName}
           </span>
           <span className="text-xs text-[var(--color-text-secondary)]">
-            {endLabel}: {formatAdminTimestamp(endIso)}
+            {endLabel}: {formatDisplayTimestamp(endIso)}
           </span>
         </div>
         <span className="text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">

@@ -2,7 +2,7 @@
 
 import type { BillingPaymentDto } from '@printdesk/contracts';
 import { useOwnerBilling } from '../../hooks/useOwnerBilling';
-import { formatAdminTimestamp, formatInrFromMinor } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting';
 import { formatPaymentMethodRef, getPaymentStatusTone } from '../../lib/billingFormatting';
 import { Button } from '../ui/Button';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
@@ -28,7 +28,7 @@ export function ShopBillingPanel({ enabled, onSubscriptionUpdated }: ShopBilling
       key: 'date',
       header: 'Date',
       renderCell: (row) => (
-        <span className="whitespace-nowrap">{formatAdminTimestamp(row.submittedAt)}</span>
+        <span className="whitespace-nowrap">{formatDisplayTimestamp(row.submittedAt)}</span>
       ),
     },
     {

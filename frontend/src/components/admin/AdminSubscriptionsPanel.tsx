@@ -8,10 +8,10 @@ import type {
   SubscriptionPlanDto,
 } from '@printdesk/contracts';
 import {
-  formatAdminTimestamp,
+  formatDisplayTimestamp,
   formatInrFromMinor,
   getSubscriptionTone,
-} from '../../lib/adminFormatting';
+} from '../../lib/formatting';
 import { Button } from '../ui/Button';
 import type { DataTableColumn } from '../ui/DataTable';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -88,7 +88,7 @@ export function AdminSubscriptionsPanel({
       header: 'Current Ends',
       renderCell: (row) => (
         <span className="text-xs text-[var(--color-text-secondary)]">
-          {formatAdminTimestamp(row.currentPeriodEnd ?? row.trialEndsAt)}
+          {formatDisplayTimestamp(row.currentPeriodEnd ?? row.trialEndsAt)}
         </span>
       ),
     },

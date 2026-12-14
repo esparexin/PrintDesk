@@ -1,7 +1,7 @@
 'use client';
 
 import { usePublicSiteLegal } from '../../hooks/useSiteLegal';
-import { formatAdminTimestamp } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp } from '../../lib/formatting';
 import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
@@ -97,7 +97,7 @@ export function PublicSiteLegalView({ kind }: PublicSiteLegalViewProps) {
             {settings.entityName}
             {settings.jurisdiction ? ` · ${settings.jurisdiction}` : ''}
           </span>
-          {settings.updatedAt && <span>Updated {formatAdminTimestamp(settings.updatedAt)}</span>}
+          {settings.updatedAt && <span>Updated {formatDisplayTimestamp(settings.updatedAt)}</span>}
         </div>
         {kind === 'terms' && (settings.gstNote || settings.refundPolicy) && (
           <div className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3 text-xs text-[var(--color-text-secondary)]">

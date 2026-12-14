@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import type { AdminSiteLegalDto, UpdateSiteLegalSettingsInput } from '@printdesk/contracts';
 import { useAdminSiteLegal } from '../../hooks/useSiteLegal';
-import { formatAdminTimestamp } from '../../lib/adminFormatting';
+import { formatDisplayTimestamp } from '../../lib/formatting';
 import {
   EMPTY_SITE_LEGAL_FORM,
   mergeSiteLegalStarterDraft,
@@ -120,7 +120,7 @@ export function AdminSiteLegalPanel() {
               </StatusBadge>
               {settings.updatedAt && (
                 <span className="text-xs text-[var(--color-text-secondary)]">
-                  Updated {formatAdminTimestamp(settings.updatedAt)}
+                  Updated {formatDisplayTimestamp(settings.updatedAt)}
                 </span>
               )}
             </div>
