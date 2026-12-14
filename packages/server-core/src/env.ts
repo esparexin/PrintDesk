@@ -8,6 +8,7 @@ import {
   BackendEnvSchema,
   configError,
   Msg91EnvSchema,
+  RazorpayEnvSchema,
   S3EnvSchema,
   WorkerEnvSchema,
 } from './envSchemas.js';
@@ -189,3 +190,23 @@ export function parseAdminEnv(raw: NodeJS.ProcessEnv = process.env) {
   };
 }
 export type AdminEnv = ReturnType<typeof parseAdminEnv>;
+
+export function parseRazorpayEnv(raw: NodeJS.ProcessEnv = process.env) {
+  const n = normalizeOptionalFields(raw, [
+    'RAZORPAY_KEY_ID',
+    'RAZORPAY_KEY_SECRET',
+    'RAZORPAY_WEBHOOK_SECRET',
+  ]);
+  const p = parseSchema(RazorpayEnvSchema, n, 'razorpay');
+  const keyId = p.RAZORPAY_KEY_ID ?? null;
+  const keySecret = p.RAZORPAY_KEY_SECRET ?? null;
+  const webhookSecret = p.RAZORPAY_WEBHOOK_SECRET ?? null;
+  return {
+    configured: Boolean(keyId && keySecret),
+    webhookConfigured: Boolean(webhookSecret),
+    keyId,
+    keySecret,
+    webhookSecret,
+  };
+}
+export type RazorpayEnv = ReturnType<typeof parseRazorpayEnv>;
