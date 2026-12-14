@@ -2,6 +2,7 @@ import {
   AddShopMemberSchema,
   canInviteOrPromoteRole,
   canRegisterOwnedShop,
+  canRolePerform,
   CreateShopSchema,
   ShopActivityQuerySchema,
   ShopSlugSchema,
@@ -19,7 +20,12 @@ import type {
   ShopActivityRepositories,
   ShopRepositories,
 } from '../repositories/interfaces.js';
-import { requireOwnedShop, requireShopMembershipRole, resolveNewShopSlug } from './shopAuthz.js';
+import {
+  requireOwnedShop,
+  requireShopCapability,
+  requireShopMembershipRole,
+  resolveNewShopSlug,
+} from './shopAuthz.js';
 import { resolveShopSubscriptionSummary, type SubscriptionGateRepo } from './subscriptionGate.js';
 
 export interface ShopServiceDeps {
@@ -66,8 +72,14 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
     if (!shop) {
       throw createNotFoundError('Shop not found');
     }
-    const members = await deps.shopRepos.listMembersByShopId(shopId);
-    const subscription = await resolveShopSubscriptionSummary(deps, shop, now());
+    const members = canRolePerform(myRole, 'canManageStaff')
+      ? await deps.shopRepos.listMembersByShopId(shopId)
+      : [];
+    const sub = await resolveShopSubscriptionSummary(deps, shop, now());
+    const visibleSub =
+      sub && (canRolePerform(myRole, 'canManageBilling') || sub.status === 'EXPIRED')
+        ? sub
+        : undefined;
     return {
       id: shop.id,
       name: shop.name,
@@ -76,7 +88,7 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       archivedAt: shop.archivedAt ? shop.archivedAt.toISOString() : null,
       myRole,
       members,
-      ...(subscription ? { subscription } : {}),
+      ...(visibleSub ? { subscription: visibleSub } : {}),
       createdAt: shop.createdAt.toISOString(),
     };
   }
@@ -193,7 +205,7 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
     },
 
     async removeMember(shopId, actorUserId, memberId) {
-      await requireShopMembershipRole(deps.shopRepos, shopId, actorUserId, 'OWNER');
+      await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canManageStaff');
       const target = await deps.shopRepos.findMembershipById(shopId, memberId);
       if (!target || !target.isActive) throw createNotFoundError('Membership not found');
       if (target.role === 'OWNER' && (await deps.shopRepos.countActiveOwners(shopId)) <= 1) {
@@ -208,11 +220,9 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
     },
 
     async listActivity(shopId, actorUserId, rawQuery) {
-      await requireShopMembershipRole(deps.shopRepos, shopId, actorUserId, 'OWNER');
+      await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canViewShopActivity');
       const query = parseWithSchema(ShopActivityQuerySchema, rawQuery);
-      if (!deps.activityRepos) {
-        return { items: [], nextCursor: null };
-      }
+      if (!deps.activityRepos) return { items: [], nextCursor: null };
       return deps.activityRepos.listShopActivity(shopId, {
         limit: query.limit,
         ...(query.cursor ? { cursor: query.cursor } : {}),
@@ -221,13 +231,9 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
 
     async getPublicShopBySlug(rawSlug) {
       const parsed = ShopSlugSchema.safeParse(rawSlug);
-      if (!parsed.success) {
-        throw createNotFoundError('Shop not found');
-      }
+      if (!parsed.success) throw createNotFoundError('Shop not found');
       const shop = await deps.shopRepos.findShopBySlug(parsed.data);
-      if (!shop) {
-        throw createNotFoundError('Shop not found');
-      }
+      if (!shop) throw createNotFoundError('Shop not found');
       const subscription = await resolveShopSubscriptionSummary(deps, shop, now());
       const acceptingOrders = shop.isActive && (!subscription || subscription.acceptingOrders);
       return {

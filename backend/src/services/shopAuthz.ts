@@ -1,4 +1,10 @@
-import type { InvitationStatus, StaffInvitationDto, UserRole } from '@printdesk/contracts';
+import {
+  canRolePerform,
+  type InvitationStatus,
+  type OperatorCapability,
+  type StaffInvitationDto,
+  type UserRole,
+} from '@printdesk/contracts';
 import {
   createForbiddenError,
   createNotFoundError,
@@ -31,6 +37,22 @@ export async function requireShopMembershipRole(
 }
 
 /**
+ * Verifies active shop membership and centralized operator capability for the caller.
+ */
+export async function requireShopCapability(
+  shopRepos: Pick<ShopRepositories, 'findMembership'>,
+  shopId: string,
+  actorUserId: string,
+  capability: OperatorCapability,
+): Promise<UserRole> {
+  const role = await requireShopMembershipRole(shopRepos, shopId, actorUserId);
+  if (!canRolePerform(role, capability)) {
+    throw createForbiddenError('Owner permission required');
+  }
+  return role;
+}
+
+/**
  * Verifies owner membership and loads the authoritative shop record.
  */
 export async function requireOwnedShop(
@@ -38,7 +60,7 @@ export async function requireOwnedShop(
   shopId: string,
   actorUserId: string,
 ): Promise<ShopRecord> {
-  await requireShopMembershipRole(shopRepos, shopId, actorUserId, 'OWNER');
+  await requireShopCapability(shopRepos, shopId, actorUserId, 'canManageShopSettings');
   const shop = await shopRepos.findShopById(shopId);
   if (!shop) {
     throw createNotFoundError('Shop not found');

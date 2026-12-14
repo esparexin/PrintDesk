@@ -125,6 +125,8 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
         limit: parsed.limit,
         ...(parsed.q ? { q: parsed.q } : {}),
         ...(parsed.status ? { status: parsed.status } : {}),
+        ...(parsed.expired ? { expired: parsed.expired } : {}),
+        now: getNow(),
       });
       return {
         items: result.items.map((item) => toOperatorOrderSummaryDto(item, item.filesCount)),

@@ -1,4 +1,5 @@
 import {
+  canRolePerform,
   CreateRazorpayOrderSchema,
   SubmitOfflinePaymentSchema,
   VerifyRazorpayPaymentSchema,
@@ -80,7 +81,7 @@ export function createBillingService(deps: BillingServiceDeps): BillingService {
         deps.paymentRepos.listByOwner(actorUserId),
         deps.invoiceRepos.listByOwner(actorUserId),
       ]);
-      const owned = memberships.find((m) => m.role === 'OWNER');
+      const owned = memberships.find((m) => canRolePerform(m.role, 'canManageBilling'));
       if (memberships.length > 0 && !owned) {
         throw createForbiddenError('Only shop owners can access subscription billing');
       }

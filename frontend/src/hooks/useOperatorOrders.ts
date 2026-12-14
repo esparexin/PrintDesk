@@ -59,13 +59,12 @@ export function useOperatorOrders(shopId: string) {
       r.abort = ctrl;
       setQueue((p) => ({ ...p, loadingList: true, listError: null }));
       const outcome = await qState.fetchOperatorQueueResult(targetShop, qFilter, ctrl.signal);
-      if (
+      const invalid =
         ctrl.signal.aborted ||
         r.seq !== seq ||
         r.shopId !== targetShop ||
-        outcome.kind === 'aborted'
-      )
-        return;
+        outcome.kind === 'aborted';
+      if (invalid) return;
       if (outcome.kind === 'error') {
         setQueue((p) => qState.resolveQueueErrorSlice(p, outcome.message));
         return;
@@ -139,10 +138,8 @@ export function useOperatorOrders(shopId: string) {
     refreshAll,
     setSearchInput,
     submitSearch: () => applyFilter({ q: refs.current.search.trim(), page: 1 }),
-    clearSearch: () => {
-      setSearchInput('');
-      applyFilter({ q: '', page: 1 });
-    },
+    clearSearch: () => (setSearchInput(''), applyFilter({ q: '', page: 1 })),
+    resetFilters: () => (setSearchInput(''), applyFilter(opState.INITIAL_OPERATOR_FILTER)),
     setStatusFilter: (status: opState.OrderStatusFilterValue) => applyFilter({ status, page: 1 }),
     goToPage: (page: number) => applyFilter({ page }),
   };

@@ -58,6 +58,7 @@ orderSchema.index({ uploadSessionId: 1 }, { unique: true, sparse: true });
 orderSchema.index({ shopId: 1, createdAt: -1 });
 orderSchema.index({ shopId: 1, updatedAt: -1 });
 orderSchema.index({ shopId: 1, status: 1, createdAt: -1 });
+orderSchema.index({ shopId: 1, expiresAt: 1, createdAt: -1 });
 orderSchema.index({ storageCleanupStatus: 1, expiresAt: 1 });
 
 export const OrderModel = registerSharedModel<OrderDocument>('Order', orderSchema);

@@ -105,7 +105,7 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
                 onSelectOrder={handleSelectOrder}
                 onPageChange={vm.goToPage}
                 onRetry={vm.refreshAll}
-                onResetFilters={() => (vm.clearSearch(), vm.setStatusFilter('ALL'))}
+                onResetFilters={vm.resetFilters}
               />
             </div>
             <div

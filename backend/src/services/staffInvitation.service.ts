@@ -20,7 +20,12 @@ import type {
   ShopRepositories,
   StaffInvitationRepositories,
 } from '../repositories/interfaces.js';
-import { hashInviteToken, requireOwnedShop, toInvitationDto } from './shopAuthz.js';
+import {
+  hashInviteToken,
+  requireOwnedShop,
+  requireShopCapability,
+  toInvitationDto,
+} from './shopAuthz.js';
 import { assertOwnerCanAddStaff, type SubscriptionGateRepo } from './subscriptionGate.js';
 
 export type SendInvitationEmailFn = (input: {
@@ -79,6 +84,11 @@ export function createStaffInvitationService(
 
   async function listPendingDtos(email: string, currentTime: Date) {
     const rows = await deps.invitationRepos.listPendingByEmail(email, currentTime);
+    return { items: rows.map((r) => toInvitationDto(r, currentTime)) };
+  }
+
+  async function listShopInviteDtos(shopId: string, currentTime: Date) {
+    const rows = await deps.invitationRepos.listByShop(shopId);
     return { items: rows.map((r) => toInvitationDto(r, currentTime)) };
   }
 
@@ -167,17 +177,12 @@ export function createStaffInvitationService(
     },
 
     async listShopInvitations(shopId, actorUserId) {
-      await requireOwnedShop(deps.shopRepos, shopId, actorUserId);
-      const currentTime = now();
-      return {
-        items: (await deps.invitationRepos.listByShop(shopId)).map((r) =>
-          toInvitationDto(r, currentTime),
-        ),
-      };
+      await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canManageStaff');
+      return listShopInviteDtos(shopId, now());
     },
 
     async revokeInvitation(shopId, actorUserId, invitationId) {
-      await requireOwnedShop(deps.shopRepos, shopId, actorUserId);
+      await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canManageStaff');
       const target = await deps.invitationRepos.findById(invitationId);
       if (!target || target.shopId !== shopId) throw createNotFoundError('Invitation not found');
       const currentTime = now();
@@ -185,11 +190,7 @@ export function createStaffInvitationService(
         throw createConflictError('Invitation is no longer pending');
       }
       await auditInvite(shopId, actorUserId, 'SHOP_INVITATION_REVOKED', invitationId);
-      return {
-        items: (await deps.invitationRepos.listByShop(shopId)).map((r) =>
-          toInvitationDto(r, currentTime),
-        ),
-      };
+      return listShopInviteDtos(shopId, currentTime);
     },
 
     async listMyInvitations(userId) {

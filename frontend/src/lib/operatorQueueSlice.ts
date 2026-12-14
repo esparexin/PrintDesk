@@ -57,7 +57,13 @@ export function resolveOrderStatusOutcome(
   filter: OperatorQueueFilterState,
   updated: OperatorOrderSummaryDto,
 ): { items: OperatorOrderSummaryDto[]; total: number } {
-  return reconcileQueueOrderUpdate(queue.orders, queue.pagination.total, filter, updated);
+  return reconcileQueueOrderUpdate(
+    queue.orders,
+    queue.pagination.total,
+    filter,
+    updated,
+    queue.nowMs,
+  );
 }
 
 export function resolveSseQueueOutcome(
@@ -65,7 +71,13 @@ export function resolveSseQueueOutcome(
   filter: OperatorQueueFilterState,
   event: OperatorOrderSseEvent,
 ): { items: OperatorOrderSummaryDto[]; total: number; banner: OperatorBanner | null } {
-  const next = applySseEventToQueue(queue.orders, queue.pagination.total, filter, event);
+  const next = applySseEventToQueue(
+    queue.orders,
+    queue.pagination.total,
+    filter,
+    event,
+    queue.nowMs,
+  );
   const banner: OperatorBanner | null =
     next.newOrderReceived && event.type === 'order.created'
       ? { tone: 'info', message: `New print request received: ${event.order.orderNumber}` }
