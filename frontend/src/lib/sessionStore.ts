@@ -29,6 +29,7 @@ const LOGGED_OUT_SESSION: AuthSessionResponse = {
   activeShopId: null,
   memberships: [],
   csrfToken: null,
+  isSuperAdmin: false,
 };
 
 function createInitialSnapshot(): AuthSessionSnapshot {

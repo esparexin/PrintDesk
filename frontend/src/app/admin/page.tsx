@@ -1,0 +1,79 @@
+'use client';
+
+import { AdminConsoleView } from '../../components/admin/AdminConsoleView';
+import { AppShell } from '../../components/ui/AppShell';
+import { Button, LinkButton } from '../../components/ui/Button';
+import { ErrorStatePanel } from '../../components/ui/ErrorStatePanel';
+import { LoadingState } from '../../components/ui/LoadingState';
+import { Panel } from '../../components/ui/Panel';
+import { StatusBanner } from '../../components/ui/StatusBanner';
+import { useAuthSession } from '../../hooks/useAuthSession';
+import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
+
+export default function AdminConsolePage() {
+  const auth = useAuthSession();
+
+  if (auth.loading) {
+    return (
+      <AppShell>
+        <LoadingState message="Checking Super Admin session..." />
+      </AppShell>
+    );
+  }
+
+  if (auth.backendUnavailable && !auth.session) {
+    return (
+      <AppShell>
+        <div className="mx-auto max-w-md">
+          <ErrorStatePanel
+            title="Admin service unavailable"
+            message={auth.error ?? 'Service is temporarily unavailable. Please try again shortly.'}
+            onRetry={() => void auth.refreshSession()}
+          />
+        </div>
+      </AppShell>
+    );
+  }
+
+  const user = auth.session?.authenticated ? auth.session.user : null;
+  if (!user || !auth.session?.isSuperAdmin) {
+    return (
+      <AppShell
+        userEmail={user?.email ?? null}
+        {...(user ? { onLogout: () => void auth.logout() } : {})}
+      >
+        <Panel className="mx-auto flex max-w-md flex-col gap-4">
+          <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
+            {user ? 'Super Admin access required' : 'Super Admin sign in required'}
+          </h1>
+          <StatusBanner
+            tone={user ? 'error' : 'info'}
+            message={
+              user
+                ? `Account ${user.email} does not have Super Admin access.`
+                : 'Authenticate with an authorized Super Admin email to open the platform console.'
+            }
+          />
+          <div className="flex flex-wrap gap-2">
+            {user ? (
+              <>
+                <LinkButton href={AUTH_NAV_ROUTES.dashboard} variant="secondary">
+                  Operator Dashboard
+                </LinkButton>
+                <Button variant="primary" onClick={() => void auth.logout()}>
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <LinkButton href={AUTH_NAV_ROUTES.adminLogin} variant="primary">
+                Go to Super Admin sign in
+              </LinkButton>
+            )}
+          </div>
+        </Panel>
+      </AppShell>
+    );
+  }
+
+  return <AdminConsoleView session={auth.session} onLogout={auth.logout} />;
+}

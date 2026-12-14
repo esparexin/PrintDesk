@@ -17,6 +17,7 @@ export const SITE_CONFIG = {
 } as const;
 
 export const NON_INDEXABLE_ROUTE_PREFIXES = [
+  '/admin',
   '/login',
   '/register',
   '/dashboard',
