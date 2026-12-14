@@ -21,13 +21,12 @@ export function createS3Client(env: S3Env, injected?: S3Client): S3Client {
   });
 }
 
-export async function inspectOrderAssetHead(
+export async function headS3Object(
   client: S3Client,
   bucketName: string,
-  rootPrefix: string,
   key: string,
+  failureContext = 'S3 head object check failed',
 ): Promise<HeadOrderAssetResult> {
-  assertOrderStorageKey(rootPrefix, key, true);
   try {
     const res = await client.send(new HeadObjectCommand({ Bucket: bucketName, Key: key }));
     return {
@@ -40,8 +39,18 @@ export async function inspectOrderAssetHead(
     if (matchesProviderError(error, 404, 'NotFound', 'NoSuchKey')) {
       return { exists: false, size: null, eTag: null, versionId: null };
     }
-    throw mapS3ProviderFailure('S3 head object check failed', error);
+    throw mapS3ProviderFailure(failureContext, error);
   }
+}
+
+export async function inspectOrderAssetHead(
+  client: S3Client,
+  bucketName: string,
+  rootPrefix: string,
+  key: string,
+): Promise<HeadOrderAssetResult> {
+  assertOrderStorageKey(rootPrefix, key, true);
+  return headS3Object(client, bucketName, key);
 }
 
 const MAX_RANGE_VALIDATION_BYTES = 8192;

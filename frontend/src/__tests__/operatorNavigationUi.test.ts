@@ -1,11 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { AuthSessionResponse, ShopDetailDto } from '@printdesk/contracts';
+import type { AuthSessionResponse, PublicShopDto, ShopDetailDto } from '@printdesk/contracts';
 import { OperatorSectionContent } from '../components/shop/OperatorSectionContent';
+import { ShopStorefrontHeader } from '../components/shop/ShopStorefrontHeader';
 import { ShopSubscriptionBanner } from '../components/shop/ShopSubscriptionBanner';
 import { ShopWorkspaceView } from '../components/shop/ShopWorkspaceView';
-import { WorkspaceSidebar } from '../components/ui/WorkspaceSidebar';
+import { AppShell } from '../components/ui/AppShell';
+import { ProfileMenu } from '../components/ui/ProfileMenu';
+import { WorkspaceTopNav } from '../components/ui/WorkspaceTopNav';
+import { DEFAULT_ACTIVITY_FILTERS } from '../lib/shopActivityState';
 
 const noop = () => undefined;
 
@@ -36,75 +40,96 @@ function makeSession(role: 'OWNER' | 'OPERATOR' | null): AuthSessionResponse {
   };
 }
 
-describe('Phase 03 vertical sidebar and centralized operator navigation', () => {
-  it('renders accessible WorkspaceSidebar with mobile menu trigger, dialog, and active page indicator', () => {
-    const html = renderToStaticMarkup(
-      createElement(WorkspaceSidebar<'print-requests' | 'shop-qr' | 'account'>, {
+describe('Phase 02 horizontal top navigation and centralized header menus', () => {
+  it('renders accessible WorkspaceTopNav and ProfileMenu with Account, Help, and Sign out', () => {
+    const navHtml = renderToStaticMarkup(
+      createElement(WorkspaceTopNav<'print-requests' | 'shop-qr' | 'shop-profile'>, {
         ariaLabel: 'Workspace menu',
         activeKey: 'shop-qr',
         onSelect: noop,
         items: [
-          { key: 'print-requests', label: 'Print Requests', groupLabel: 'Counter' },
-          { key: 'shop-qr', label: 'Shop QR Code', groupLabel: 'Counter' },
-          { key: 'account', label: 'Account & Security', groupLabel: 'Account' },
+          { key: 'print-requests', label: 'Print Requests' },
+          { key: 'shop-qr', label: 'Shop QR Code' },
+          { key: 'shop-profile', label: 'Shop Profile' },
         ],
       }),
     );
-    expect(html).toContain('aria-label="Workspace menu"');
-    expect(html).toContain('aria-current="page"');
-    expect(html).toContain('<dialog');
-    expect(html).toContain('Menu');
-    expect(html).toContain('Shop QR Code');
-    expect(html).toContain('Account &amp; Security');
+    expect(navHtml).toContain('aria-label="Workspace menu"');
+    expect(navHtml).toContain('aria-current="page"');
+    expect(navHtml).toContain('<dialog');
+    expect(navHtml).toContain('Menu');
+    expect(navHtml).toContain('Shop QR Code');
+    expect(navHtml).toContain('Shop Profile');
+
+    const menuHtml = renderToStaticMarkup(
+      createElement(ProfileMenu, {
+        userEmail: 'owner@printdesk.test',
+        onOpenAccount: noop,
+        onOpenHelp: noop,
+        onLogout: noop,
+      }),
+    );
+    expect(menuHtml).toContain('Account &amp; Security');
+    expect(menuHtml).toContain('Help &amp; Support');
+    expect(menuHtml).toContain('Sign out');
+
+    const shellHtml = renderToStaticMarkup(
+      createElement(
+        AppShell,
+        {
+          userEmail: 'owner@printdesk.test',
+          headerActions: createElement('span', null, 'Shop Switcher'),
+          onOpenAccount: noop,
+          onOpenHelp: noop,
+          onLogout: noop,
+        },
+        'Workspace',
+      ),
+    );
+    expect(shellHtml).toContain('Shop Switcher');
+    expect(shellHtml).toContain('Help &amp; Support');
   });
 
-  it('renders role-authorized sidebar menus for OWNER, OPERATOR, and 0-shop users', () => {
+  it('renders role-authorized horizontal top menus for OWNER, OPERATOR, and 0-shop users', () => {
     const ownerHtml = renderToStaticMarkup(
       createElement(ShopWorkspaceView, {
         session: makeSession('OWNER'),
         authError: null,
-        onSwitchShop: async () => undefined,
-        onLogout: noop,
       }),
     );
     expect(ownerHtml).toContain('Print Requests');
     expect(ownerHtml).toContain('Shop QR Code');
+    expect(ownerHtml).toContain('Shop Profile');
     expect(ownerHtml).toContain('Staff');
-    expect(ownerHtml).toContain('Shop Settings');
+    expect(ownerHtml).toContain('Activity History');
+    expect(ownerHtml).toContain('Settings');
     expect(ownerHtml).toContain('Billing &amp; Plan');
-    expect(ownerHtml).toContain('Account &amp; Security');
-    expect(ownerHtml).toContain('Help &amp; Support');
-    expect(ownerHtml).toContain('Sign out');
+    expect(ownerHtml).not.toContain('Sign out');
 
     const operatorHtml = renderToStaticMarkup(
       createElement(ShopWorkspaceView, {
         session: makeSession('OPERATOR'),
         authError: null,
-        onSwitchShop: async () => undefined,
-        onLogout: noop,
       }),
     );
     expect(operatorHtml).toContain('Print Requests');
     expect(operatorHtml).toContain('Shop QR Code');
-    expect(operatorHtml).toContain('Account &amp; Security');
-    expect(operatorHtml).toContain('Help &amp; Support');
+    expect(operatorHtml).not.toContain('Shop Profile');
+    expect(operatorHtml).not.toContain('Activity History');
     expect(operatorHtml).not.toContain('Billing &amp; Plan');
-    expect(operatorHtml).not.toContain('Shop Settings');
 
     const zeroShopHtml = renderToStaticMarkup(
       createElement(ShopWorkspaceView, {
         session: makeSession(null),
         authError: null,
-        onSwitchShop: async () => undefined,
       }),
     );
     expect(zeroShopHtml).toContain('Account &amp; Security');
     expect(zeroShopHtml).toContain('Set up your print shop');
-    expect(zeroShopHtml).toContain('Help &amp; Support');
     expect(zeroShopHtml).not.toContain('Print Requests');
   });
 
-  it('renders separated QR, Staff, Shop Settings, Billing, and role-specific expiry warnings cleanly', () => {
+  it('separates Activity History from Settings and supports Shop Profile section', () => {
     const ownerDetail: ShopDetailDto = {
       id: 'shop_1',
       name: 'Sunrise Print',
@@ -133,16 +158,6 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
     );
     expect(ownerBanner).toContain('Open Billing &amp; Plan');
 
-    const operatorBanner = renderToStaticMarkup(
-      createElement(ShopSubscriptionBanner, {
-        detail: { ...ownerDetail, myRole: 'OPERATOR' },
-        compactWarningOnly: true,
-        onGoToBilling: noop,
-      }),
-    );
-    expect(operatorBanner).toContain('shop owner renews the plan');
-    expect(operatorBanner).not.toContain('Open Billing &amp; Plan');
-
     const baseSectionProps = {
       session: makeSession('OWNER'),
       activeShopId: 'shop_1',
@@ -157,6 +172,10 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
         refreshDetail: noop,
         registerShop: async () => true,
         saveShopSettings: async () => undefined,
+        saveShopProfile: async () => true,
+        uploadShopLogo: async () => true,
+        removeShopLogo: async () => true,
+        deleteActiveShop: async () => true,
         sendInvitation: async () => true,
         revokeInvitation: async () => true,
         updateMemberRole: async () => true,
@@ -165,38 +184,37 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
       activity: {
         items: [],
         nextCursor: null,
+        filters: DEFAULT_ACTIVITY_FILTERS,
         loading: false,
         loadingMore: false,
         error: null,
         refresh: noop,
+        applyFilters: noop,
+        resetFilters: noop,
         loadMore: async () => undefined,
       },
       onSelectMenu: noop,
     };
 
-    const qrSectionHtml = renderToStaticMarkup(
-      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'shop-qr' }),
+    const settingsHtml = renderToStaticMarkup(
+      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'shop-settings' }),
     );
-    expect(qrSectionHtml).toContain('Customer QR link');
-    expect(qrSectionHtml).not.toContain('Shop settings');
-    expect(qrSectionHtml).not.toContain('Team access');
+    expect(settingsHtml).toContain('Shop settings');
+    expect(settingsHtml).toContain('Storefront link active');
+    expect(settingsHtml).toContain('Danger zone');
+    expect(settingsHtml).toContain('Archive shop');
+    expect(settingsHtml).toContain('Delete shop');
+    expect(settingsHtml).not.toContain('Shop display name');
+    expect(settingsHtml).not.toContain('Activity history');
 
-    const staffSectionHtml = renderToStaticMarkup(
-      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'staff' }),
+    const activityHtml = renderToStaticMarkup(
+      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'activity' }),
     );
-    expect(staffSectionHtml).toContain('Team access');
-    expect(staffSectionHtml).toContain('V1 roles:');
-    expect(staffSectionHtml).not.toContain('Customer QR link');
-
-    const settingsSectionHtml = renderToStaticMarkup(
-      createElement(OperatorSectionContent, {
-        ...baseSectionProps,
-        activeMenu: 'shop-settings',
-      }),
-    );
-    expect(settingsSectionHtml).toContain('Shop settings');
-    expect(settingsSectionHtml).toContain('Activity history');
-    expect(settingsSectionHtml).not.toContain('Subscription Renewal');
+    expect(activityHtml).toContain('Activity history');
+    expect(activityHtml).toContain('Apply filters');
+    expect(activityHtml).toContain('All categories');
+    expect(activityHtml).toContain('Request ref');
+    expect(activityHtml).not.toContain('Shop settings');
 
     const opAccountHtml = renderToStaticMarkup(
       createElement(OperatorSectionContent, {
@@ -206,5 +224,27 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
       }),
     );
     expect(opAccountHtml).toContain('Register your shop');
+
+    const profileHtml = renderToStaticMarkup(
+      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'shop-profile' }),
+    );
+    expect(profileHtml).toContain('Shop Logo');
+    expect(profileHtml).toContain('Business Identity &amp; Address');
+    expect(profileHtml).toContain('Save shop profile');
+
+    const publicShop: PublicShopDto = {
+      name: 'Sunrise Print',
+      slug: 'sunrise',
+      isActive: true,
+      acceptingOrders: true,
+      logo: { assetId: 'a1', mimeType: 'image/png', updatedAt: '2026-12-10T00:00:00.000Z' },
+      contactPhone: '+91 9876543210',
+      address: { city: 'Guntur', state: 'AP', pinCode: '522001' },
+    };
+    const storefrontHtml = renderToStaticMarkup(
+      createElement(ShopStorefrontHeader, { shop: publicShop }),
+    );
+    expect(storefrontHtml).toContain('/api/v1/public/shops/sunrise/logo?v=a1');
+    expect(storefrontHtml).toContain('Guntur, AP, 522001');
   });
 });

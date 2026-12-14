@@ -159,7 +159,6 @@ describe('Phase 10.3 staff invitations, shop lifecycle, and activity history UI 
           csrfToken: 'csrf_1',
         },
         authError: null,
-        onSwitchShop: async () => undefined,
       }),
     );
     expect(ownerWorkspaceHtml).not.toContain('Register another shop');

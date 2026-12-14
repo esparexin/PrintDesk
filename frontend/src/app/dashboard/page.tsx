@@ -1,5 +1,6 @@
 'use client';
 
+import { ShopSwitcher } from '../../components/shop/ShopSwitcher';
 import { ShopWorkspaceView } from '../../components/shop/ShopWorkspaceView';
 import { AppShell } from '../../components/ui/AppShell';
 import { Button, LinkButton } from '../../components/ui/Button';
@@ -60,19 +61,28 @@ export default function DashboardPage() {
     );
   }
 
+  const activeShopId = auth.session.activeShopId ?? navigation.activeMembership?.shopId ?? null;
+
   return (
     <AppShell
       contentWidth="wide"
       userEmail={auth.session.user.email}
+      headerActions={
+        <ShopSwitcher
+          memberships={auth.session.memberships}
+          activeShopId={activeShopId}
+          onSelectShop={(id) => void auth.switchShop(id)}
+        />
+      }
       onOpenAccount={() => navigation.selectMenu('account')}
+      onOpenHelp={() => navigation.selectMenu('help')}
       onLogout={() => void auth.logout()}
     >
       <ShopWorkspaceView
         session={auth.session}
         authError={auth.error}
-        onSwitchShop={auth.switchShop}
         navigation={navigation}
-        onLogout={() => void auth.logout()}
+        onRefreshSession={() => void auth.refreshSession()}
       />
     </AppShell>
   );

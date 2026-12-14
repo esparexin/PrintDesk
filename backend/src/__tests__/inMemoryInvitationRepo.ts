@@ -12,7 +12,9 @@ export function createInMemoryInvitationRepo(
   store: InMemoryAuthStore,
   shopRepos: ShopRepositories,
   getNowMs: () => number = () => Date.now(),
-): StaffInvitationRepositories {
+): StaffInvitationRepositories & {
+  revokeAllForShop: (shopId: string, now: Date) => Promise<void>;
+} {
   const invitations = new Map<string, StaffInvitationRecord>();
 
   async function hydrate(rec: StaffInvitationRecord): Promise<StaffInvitationRecord> {
@@ -123,6 +125,15 @@ export function createInMemoryInvitationRepo(
       const inv = invitations.get(invitationId);
       if (inv && inv.status === 'PENDING') invitations.delete(invitationId);
     },
+
+    async revokeAllForShop(shopId, now) {
+      for (const inv of invitations.values()) {
+        if (inv.shopId === shopId && inv.status === 'PENDING') {
+          inv.status = 'REVOKED';
+          inv.revokedAt = now;
+        }
+      }
+    },
   };
 }
 
@@ -131,7 +142,7 @@ export function createInMemoryActivityRepo(
   orderStore?: InMemoryOrderStore,
 ): ShopActivityRepositories {
   return {
-    async listShopActivity(shopId, options) {
+    async listShopActivity(shopId, query) {
       const audits = authStore.audits
         .filter((a) => a.shopId === shopId)
         .map((a) => ({
@@ -140,6 +151,7 @@ export function createInMemoryActivityRepo(
           actorEmail: a.actorUserId ? (authStore.users.get(a.actorUserId)?.email ?? null) : null,
           targetType: a.targetType,
           targetId: a.targetId,
+          orderNumber: a.orderId ? (orderStore?.orders.get(a.orderId)?.orderNumber ?? null) : null,
           createdAt: a.createdAt,
         }));
 
@@ -156,12 +168,7 @@ export function createInMemoryActivityRepo(
           createdAt: e.createdAt,
         }));
 
-      return buildShopActivityPage({
-        audits,
-        orderEvents,
-        limit: options.limit,
-        ...(options.cursor ? { cursor: options.cursor } : {}),
-      });
+      return buildShopActivityPage({ audits, orderEvents, query });
     },
   };
 }

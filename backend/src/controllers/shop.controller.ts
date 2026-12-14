@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
   AcceptInvitationResponseSchema,
+  DeleteShopResponseSchema,
   MembershipSummaryDtoSchema,
   PublicShopDtoSchema,
   ShopActivityResponseSchema,
@@ -61,6 +62,13 @@ export function createShopController(
       applyPrivateNoStoreHeaders(res);
       const shop = await shopService.updateShop(readRouteParam(req, 'shopId'), user.id, req.body);
       sendValidatedJson(res, 200, ShopDetailDtoSchema, shop);
+    }),
+
+    deleteShop: asyncHandler(async (req: Request, res: Response) => {
+      const { user } = getAuthenticatedState(res);
+      applyPrivateNoStoreHeaders(res);
+      const result = await shopService.deleteShop(readRouteParam(req, 'shopId'), user.id, req.body);
+      sendValidatedJson(res, 200, DeleteShopResponseSchema, result);
     }),
 
     addMember: asyncHandler(async (req: Request, res: Response) => {

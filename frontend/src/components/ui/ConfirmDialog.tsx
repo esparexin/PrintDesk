@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 
 export interface ConfirmDialogProps {
@@ -11,6 +11,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   confirmTone?: 'danger' | 'primary';
   busy?: boolean;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -26,6 +28,8 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   confirmTone = 'danger',
   busy = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -78,13 +82,14 @@ export function ConfirmDialog({
       <p id={descriptionId} className="mt-2 text-sm text-[var(--color-text-secondary)]">
         {description}
       </p>
+      {children && <div className="mt-4">{children}</div>}
       <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end sm:gap-3">
         <Button variant="secondary" disabled={busy} onClick={onClose} className="w-full sm:w-auto">
           {cancelLabel}
         </Button>
         <Button
           variant={confirmTone}
-          disabled={busy}
+          disabled={busy || confirmDisabled}
           onClick={onConfirm}
           className="w-full sm:w-auto"
         >

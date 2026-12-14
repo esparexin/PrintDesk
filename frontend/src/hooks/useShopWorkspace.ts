@@ -1,8 +1,24 @@
 'use client';
 
-import { useCallback } from 'react';
-import type { AddShopMemberInput, CreateShopInput, UpdateShopInput } from '@printdesk/contracts';
-import { addShopMember, createShop, removeShopMember, updateShop } from '../lib/api/shops';
+import { useCallback, useMemo } from 'react';
+import type {
+  AddShopMemberInput,
+  CreateShopInput,
+  ShopDetailDto,
+  ShopLogoMimeType,
+  UpdateShopInput,
+  UpdateShopProfileInput,
+} from '@printdesk/contracts';
+import {
+  addShopMember,
+  createShop,
+  deleteShop,
+  deleteShopLogo,
+  removeShopMember,
+  updateShop,
+  updateShopProfile,
+  uploadShopLogoAsset,
+} from '../lib/api/shops';
 import { useAsyncMutation } from './useAsyncMutation';
 import { useShopDetail } from './useShopDetail';
 import { useShopInvitations } from './useShopInvitations';
@@ -23,57 +39,73 @@ export function useShopWorkspace(activeShopId: string | null, loadInvitations = 
     onNotice: setNotice,
   });
 
-  const registerShop = useCallback(
-    (input: CreateShopInput) =>
-      runMutation(async () => {
-        const created = await createShop(input);
-        commitDetail(created, `Registered shop "${created.name}".`);
-      }, 'Unable to create shop.'),
-    [commitDetail, runMutation],
+  const runWithShopId = useCallback(
+    async (task: (shopId: string) => Promise<void>, fallbackError: string): Promise<boolean> => {
+      if (!activeShopId) return false;
+      return runMutation(() => task(activeShopId), fallbackError);
+    },
+    [activeShopId, runMutation],
   );
 
-  const saveShopSettings = useCallback(
-    async (input: UpdateShopInput) => {
-      if (!activeShopId) return;
-      const msg =
-        input.archived !== undefined
-          ? input.archived
+  const runDetail = useCallback(
+    (task: (id: string) => Promise<ShopDetailDto>, msg: string, err: string) =>
+      runWithShopId(async (id) => commitDetail(await task(id), msg), err),
+    [commitDetail, runWithShopId],
+  );
+
+  const actions = useMemo(
+    () => ({
+      registerShop: (input: CreateShopInput) =>
+        runMutation(async () => {
+          const created = await createShop(input);
+          commitDetail(created, `Registered shop "${created.name}".`);
+        }, 'Unable to create shop.'),
+      saveShopSettings: async (input: UpdateShopInput) => {
+        const msg =
+          input.archived === true
             ? 'Shop archived.'
-            : 'Shop restored.'
-          : 'Shop settings updated.';
-      await runMutation(
-        async () => commitDetail(await updateShop(activeShopId, input), msg),
-        'Unable to update shop settings.',
-      );
-    },
-    [activeShopId, commitDetail, runMutation],
-  );
-
-  const updateMemberRole = useCallback(
-    (input: AddShopMemberInput) =>
-      activeShopId
-        ? runMutation(
-            async () =>
-              commitMembers(
-                await addShopMember(activeShopId, input),
-                `Updated role for ${input.email} to ${input.role}.`,
-              ),
-            'Unable to update member role.',
-          )
-        : Promise.resolve(false),
-    [activeShopId, commitMembers, runMutation],
-  );
-
-  const removeMember = useCallback(
-    async (memberId: string) => {
-      if (!activeShopId) return;
-      await runMutation(
-        async () =>
-          commitMembers(await removeShopMember(activeShopId, memberId), 'Member access removed.'),
-        'Unable to remove member.',
-      );
-    },
-    [activeShopId, commitMembers, runMutation],
+            : input.archived === false
+              ? 'Shop restored.'
+              : 'Shop settings updated.';
+        await runDetail((id) => updateShop(id, input), msg, 'Unable to update shop settings.');
+      },
+      saveShopProfile: (input: UpdateShopProfileInput) =>
+        runDetail(
+          (id) => updateShopProfile(id, input),
+          'Shop profile saved.',
+          'Unable to update shop profile.',
+        ),
+      uploadShopLogo: (file: File, mimeType: ShopLogoMimeType) =>
+        runDetail(
+          (id) => uploadShopLogoAsset(id, file, mimeType),
+          'Shop logo updated.',
+          'Unable to upload shop logo.',
+        ),
+      removeShopLogo: () =>
+        runDetail(deleteShopLogo, 'Shop logo removed.', 'Unable to remove shop logo.'),
+      deleteActiveShop: (confirmText: string) =>
+        runWithShopId(async (id) => {
+          await deleteShop(id, { confirmText });
+          setNotice('Shop deleted.');
+        }, 'Unable to delete shop.'),
+      updateMemberRole: (input: AddShopMemberInput) =>
+        runWithShopId(
+          async (id) =>
+            commitMembers(
+              await addShopMember(id, input),
+              `Updated role for ${input.email} to ${input.role}.`,
+            ),
+          'Unable to update member role.',
+        ),
+      removeMember: async (memberId: string) => {
+        await runWithShopId(
+          async (id) =>
+            commitMembers(await removeShopMember(id, memberId), 'Member access removed.'),
+          'Unable to remove member.',
+        );
+      },
+    }),
+    [commitDetail, commitMembers, runDetail, runMutation, runWithShopId, setNotice],
   );
 
   return {
@@ -84,11 +116,8 @@ export function useShopWorkspace(activeShopId: string | null, loadInvitations = 
     notice,
     refreshDetail,
     invitations: inviteState.invitations,
-    registerShop,
-    saveShopSettings,
+    ...actions,
     sendInvitation: inviteState.sendInvitation,
     revokeInvitation: inviteState.revokeInvitation,
-    updateMemberRole,
-    removeMember,
   };
 }

@@ -1,120 +1,92 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { UpdateShopSchema, type ShopDetailDto, type UpdateShopInput } from '@printdesk/contracts';
-import { validateWithSchema } from '../../lib/validation';
 import { Button } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { FormField } from '../ui/FormField';
 import { Panel } from '../ui/Panel';
 import { StatusBadge } from '../ui/StatusBadge';
+import { StatusBanner } from '../ui/StatusBanner';
+import { ShopDangerZone } from './ShopDangerZone';
 
 export interface ShopSettingsPanelProps {
   shop: ShopDetailDto;
   busy: boolean;
   onSave: (input: UpdateShopInput) => Promise<void>;
+  onDeleteShop?: ((confirmText: string) => Promise<boolean>) | undefined;
 }
 
 /**
- * Displays shop identity details and owner-only settings and archive/restore lifecycle controls.
+ * Owner-only operational shop controls and separated Danger Zone (Archive, Restore, Delete).
  */
-export function ShopSettingsPanel({ shop, busy, onSave }: ShopSettingsPanelProps) {
-  const [name, setName] = useState(shop.name);
+export function ShopSettingsPanel({ shop, busy, onSave, onDeleteShop }: ShopSettingsPanelProps) {
   const [isActive, setIsActive] = useState(shop.isActive);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const isOwner = shop.myRole === 'OWNER';
+  const [formError, setFormError] = useState<string | null>(null);
+
   const isArchived = shop.archivedAt !== null;
+  const isOwner = shop.myRole === 'OWNER';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const validated = validateWithSchema(UpdateShopSchema, { name, isActive });
-    if (!validated.success) {
-      setNameError(validated.fieldErrors['name'] ?? validated.message);
-      nameRef.current?.focus();
+    const parsed = UpdateShopSchema.safeParse({ isActive });
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? 'Invalid shop settings');
       return;
     }
-    setNameError(null);
-    await onSave(validated.data);
+    setFormError(null);
+    await onSave(parsed.data);
   }
 
   return (
-    <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Shop settings</h2>
-        <StatusBadge tone={isArchived ? 'warning' : 'neutral'}>
-          {isArchived ? 'Archived' : isOwner ? 'Owner controls' : 'Operator view only'}
-        </StatusBadge>
-      </div>
-
-      <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 flex flex-col gap-4" noValidate>
-        <FormField
-          ref={nameRef}
-          id="shop-settings-name"
-          label="Display name"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setNameError(null);
-          }}
-          error={nameError}
-          disabled={!isOwner || busy || isArchived}
-          required
-        />
-
-        <p className="text-xs text-[var(--color-text-secondary)]">
-          Permanent slug:{' '}
-          <code className="font-mono text-[var(--color-text-primary)]">{shop.slug}</code> (kept
-          unchanged when display name updates)
-        </p>
-
-        <CheckboxField
-          id="shop-storefront-active"
-          label="Storefront link active"
-          checked={isActive}
-          disabled={!isOwner || busy || isArchived}
-          onChange={setIsActive}
-        />
-
-        {isOwner ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <Button type="submit" disabled={busy || isArchived}>
-              {busy ? 'Saving...' : 'Save changes'}
-            </Button>
-            {isArchived ? (
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void onSave({ archived: false })}
-              >
-                Restore shop
-              </Button>
-            ) : (
-              <Button variant="danger" disabled={busy} onClick={() => setConfirmArchiveOpen(true)}>
-                Archive shop
-              </Button>
-            )}
+    <div className="flex flex-col gap-4">
+      <Panel className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
+              Shop settings
+            </h2>
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              Operational storefront availability for /s/{shop.slug}. Business details live under
+              Shop Profile.
+            </p>
           </div>
-        ) : (
-          <p className="text-xs text-[var(--color-text-secondary)]">
-            Shop settings and team membership are managed by shop owners.
-          </p>
-        )}
-      </form>
+          {isArchived && <StatusBadge tone="warning">Archived</StatusBadge>}
+        </div>
 
-      <ConfirmDialog
-        open={confirmArchiveOpen}
-        title="Archive this print shop?"
-        description="Customers will not be able to submit new uploads while archived, and settings stay locked until restored. Existing orders and logs remain preserved."
-        confirmLabel="Archive shop"
-        busy={busy}
-        onClose={() => setConfirmArchiveOpen(false)}
-        onConfirm={() => {
-          void onSave({ archived: true }).then(() => setConfirmArchiveOpen(false));
-        }}
-      />
-    </Panel>
+        {formError && <StatusBanner tone="error" message={formError} />}
+        {!isOwner && (
+          <StatusBanner
+            tone="info"
+            message="Operator view only. Owner access is required to change operational settings or lifecycle state."
+          />
+        )}
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
+          <CheckboxField
+            id="shop-active-toggle"
+            label="Storefront link active (customers can upload files via QR link)"
+            checked={isActive}
+            disabled={!isOwner || isArchived || busy}
+            onChange={setIsActive}
+          />
+          {isOwner && (
+            <div>
+              <Button type="submit" disabled={busy || isArchived}>
+                {busy ? 'Saving...' : 'Save operational settings'}
+              </Button>
+            </div>
+          )}
+        </form>
+      </Panel>
+
+      {isOwner && (
+        <ShopDangerZone
+          shop={shop}
+          busy={busy}
+          onArchiveToggle={onSave}
+          onDeleteShop={onDeleteShop ?? (async () => false)}
+        />
+      )}
+    </div>
   );
 }

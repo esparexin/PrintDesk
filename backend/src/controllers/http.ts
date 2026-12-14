@@ -1,5 +1,7 @@
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { createForbiddenError } from '@printdesk/server-core';
+import { createForbiddenError, type S3AssetStreamResult } from '@printdesk/server-core';
 
 /**
  * Wraps an async Express handler so rejected promises consistently forward to error middleware.
@@ -53,4 +55,29 @@ export function sendValidatedJson<T>(
   payload: unknown,
 ): void {
   res.status(status).json(schema.parse(payload));
+}
+
+/** Streams a validated branding asset with safe content-sniffing and cache headers. */
+export function sendPublicBrandingStream(
+  res: Response,
+  stream: S3AssetStreamResult,
+  mimeType: string,
+): void {
+  res.status(200);
+  res.setHeader('Content-Type', mimeType || stream.contentType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+  if (stream.contentLength !== null) res.setHeader('Content-Length', String(stream.contentLength));
+  const body = stream.body;
+  const nodeStream =
+    body instanceof Readable
+      ? body
+      : body && typeof (body as { getReader?: unknown }).getReader === 'function'
+        ? Readable.fromWeb(body as NodeWebReadableStream<Uint8Array>)
+        : Readable.from(body as AsyncIterable<Uint8Array>);
+  nodeStream.once('error', () => {
+    if (!res.headersSent) res.status(502).end();
+    else if (!res.writableEnded) res.end();
+  });
+  nodeStream.pipe(res);
 }

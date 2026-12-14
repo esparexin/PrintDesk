@@ -241,4 +241,6 @@ export interface OrderRepository {
     failureReason?: string | null;
     expectedClaimToken?: string;
   }): Promise<OrderFileRecord | null>;
+  countUnexpiredActiveOrdersByShop(shopId: string, now: Date): Promise<number>;
+  listOrdersNeedingCleanupByShop(shopId: string): Promise<Array<{ id: string }>>;
 }

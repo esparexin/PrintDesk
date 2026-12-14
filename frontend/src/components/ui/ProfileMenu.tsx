@@ -5,28 +5,36 @@ import { useEffect, useRef, useState } from 'react';
 export interface ProfileMenuProps {
   userEmail: string;
   onOpenAccount?: (() => void) | undefined;
+  onOpenHelp?: (() => void) | undefined;
   onLogout?: (() => void) | undefined;
 }
 
-/** Compact header account dropdown keeping account access and Sign out accessible cleanly. */
-export function ProfileMenu({ userEmail, onOpenAccount, onLogout }: ProfileMenuProps) {
+/** Header account dropdown keeping Account & Security, Help & Support, and Sign out accessible. */
+export function ProfileMenu({ userEmail, onOpenAccount, onOpenHelp, onLogout }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const firstItem = rootRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
-    firstItem?.focus();
+    const menuItems = () =>
+      Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+    menuItems()[0]?.focus();
     const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      const items = menuItems();
+      const idx = items.indexOf(document.activeElement as HTMLButtonElement);
       if (event.key === 'Escape') {
         setOpen(false);
         triggerRef.current?.focus();
+      } else if (event.key === 'ArrowDown' && items.length > 0) {
+        event.preventDefault();
+        items[(idx + 1) % items.length]?.focus();
+      } else if (event.key === 'ArrowUp' && items.length > 0) {
+        event.preventDefault();
+        items[(idx - 1 + items.length) % items.length]?.focus();
       }
     };
     document.addEventListener('mousedown', onPointerDown);
@@ -38,9 +46,11 @@ export function ProfileMenu({ userEmail, onOpenAccount, onLogout }: ProfileMenuP
   }, [open]);
 
   const shortLabel = userEmail.split('@')[0] || userEmail;
+  const itemClass =
+    'mt-1 flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius-md)] px-2.5 text-left text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)]';
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative shrink-0">
       <button
         ref={triggerRef}
         type="button"
@@ -48,7 +58,7 @@ export function ProfileMenu({ userEmail, onOpenAccount, onLogout }: ProfileMenuP
         aria-expanded={open}
         aria-label={`${shortLabel} — Account menu (${userEmail})`}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex min-h-11 max-w-[170px] cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)] sm:max-w-[230px]"
+        className="inline-flex min-h-11 max-w-[116px] cursor-pointer items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)] sm:max-w-[220px] sm:px-3"
       >
         <span className="truncate">{shortLabel}</span>
         <svg
@@ -70,7 +80,7 @@ export function ProfileMenu({ userEmail, onOpenAccount, onLogout }: ProfileMenuP
       <div
         role="menu"
         hidden={!open}
-        className="absolute right-0 z-30 mt-1.5 w-60 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-md)]"
+        className="absolute right-0 z-30 mt-1.5 w-60 max-w-[calc(100dvw-1.5rem)] rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-md)]"
       >
         <p className="truncate border-b border-[var(--color-border-subtle)] px-2 py-1.5 text-xs text-[var(--color-text-secondary)]">
           {userEmail}
@@ -79,24 +89,28 @@ export function ProfileMenu({ userEmail, onOpenAccount, onLogout }: ProfileMenuP
           <button
             type="button"
             role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onOpenAccount();
-            }}
-            className="mt-1 flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius-md)] px-2.5 text-left text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)]"
+            onClick={() => (setOpen(false), onOpenAccount())}
+            className={itemClass}
           >
-            Account &amp; security
+            Account &amp; Security
+          </button>
+        )}
+        {onOpenHelp && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => (setOpen(false), onOpenHelp())}
+            className={itemClass}
+          >
+            Help &amp; Support
           </button>
         )}
         {onLogout && (
           <button
             type="button"
             role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onLogout();
-            }}
-            className="mt-1 flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius-md)] px-2.5 text-left text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-subtle)]"
+            onClick={() => (setOpen(false), onLogout())}
+            className={itemClass}
           >
             Sign out
           </button>

@@ -34,6 +34,40 @@ export function buildShopBrandingPrefix(prefix: string, shopId: string): string 
   return `${assertSafeS3Prefix(prefix)}/shops/${assertSafeSegment(shopId, 'shopId')}/branding`;
 }
 
+export function buildShopBrandingUploadKey(
+  prefix: string,
+  shopId: string,
+  stagingId: string,
+): string {
+  return `${buildStagingRootPrefix(prefix)}/shops/${assertSafeSegment(shopId, 'shopId')}/branding/${assertSafeSegment(stagingId, 'stagingId')}`;
+}
+
+export function buildShopBrandingAssetKey(prefix: string, shopId: string, assetId: string): string {
+  return `${buildShopBrandingPrefix(prefix, shopId)}/${assertSafeSegment(assetId, 'assetId')}`;
+}
+
+/** Validates that a key targets strictly one shop's branding folder (promoted or staging). */
+export function assertShopBrandingKey(
+  prefix: string,
+  shopId: string,
+  key: string,
+  allowStaging = false,
+): string {
+  const safePrefix = assertSafeS3Prefix(prefix);
+  const safeShop = assertSafeSegment(shopId, 'shopId');
+  const promotedHead = `${buildShopBrandingPrefix(safePrefix, safeShop)}/`;
+  const stagingHead = `${buildStagingRootPrefix(safePrefix)}/shops/${safeShop}/branding/`;
+  if (key.startsWith(promotedHead)) {
+    assertSafeSegment(key.slice(promotedHead.length), 'assetId');
+    return key;
+  }
+  if (allowStaging && key.startsWith(stagingHead)) {
+    assertSafeSegment(key.slice(stagingHead.length), 'stagingId');
+    return key;
+  }
+  throw createForbiddenError('Invalid shop branding storage key');
+}
+
 export function buildOrderRootPrefix(prefix: string, shopId: string, orderId: string): string {
   return `${assertSafeS3Prefix(prefix)}/shops/${assertSafeSegment(shopId, 'shopId')}/orders/${assertSafeSegment(orderId, 'orderId')}`;
 }

@@ -83,6 +83,8 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     shopRepos,
     activityRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
+    orderPersistence,
+    storage,
     authRepos,
   });
   const invitationService = createStaffInvitationService({

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  getVisibleAccountMenus,
   getVisibleOperatorMenus,
+  getVisiblePrimaryMenus,
   OPERATOR_MENU_QUERY_PARAM,
   resolveOperatorMenuKey,
   type AuthSessionResponse,
@@ -27,11 +29,13 @@ function writeSectionToUrl(section: OperatorMenuKey): void {
 export interface OperatorNavigationState {
   activeMenu: OperatorMenuKey;
   visibleMenus: readonly OperatorMenuDefinition[];
+  primaryMenus: readonly OperatorMenuDefinition[];
+  accountMenus: readonly OperatorMenuDefinition[];
   activeMembership: MembershipSummaryDto | null;
   selectMenu: (key: OperatorMenuKey) => void;
 }
 
-/** Coordinates role-authorized operator menus and browser URL section synchronization. */
+/** Coordinates role-authorized horizontal top navigation, account menu, and URL section state. */
 export function useOperatorNavigation(
   session: AuthSessionResponse | null | undefined,
 ): OperatorNavigationState {
@@ -41,20 +45,18 @@ export function useOperatorNavigation(
       memberships.find((item) => item.shopId === session?.activeShopId) ?? memberships[0] ?? null,
     [memberships, session?.activeShopId],
   );
-  const hasOwnedShop = useMemo(
-    () => memberships.some((item) => item.role === 'OWNER'),
-    [memberships],
+  const navCtx = useMemo(
+    () => ({
+      activeShopRole: activeMembership?.role ?? null,
+      hasActiveShop: Boolean(activeMembership),
+      hasOwnedShop: memberships.some((item) => item.role === 'OWNER'),
+    }),
+    [activeMembership, memberships],
   );
 
-  const visibleMenus = useMemo(
-    () =>
-      getVisibleOperatorMenus({
-        activeShopRole: activeMembership?.role ?? null,
-        hasActiveShop: Boolean(activeMembership),
-        hasOwnedShop,
-      }),
-    [activeMembership, hasOwnedShop],
-  );
+  const visibleMenus = useMemo(() => getVisibleOperatorMenus(navCtx), [navCtx]);
+  const primaryMenus = useMemo(() => getVisiblePrimaryMenus(navCtx), [navCtx]);
+  const accountMenus = useMemo(() => getVisibleAccountMenus(navCtx), [navCtx]);
 
   const [requestedKey, setRequestedKey] = useState<string | null>(() => readSectionFromUrl());
 
@@ -81,6 +83,8 @@ export function useOperatorNavigation(
   return {
     activeMenu,
     visibleMenus,
+    primaryMenus,
+    accountMenus,
     activeMembership,
     selectMenu,
   };

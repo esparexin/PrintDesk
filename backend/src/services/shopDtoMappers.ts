@@ -1,0 +1,76 @@
+import {
+  canRolePerform,
+  type PublicShopDto,
+  type ShopDetailDto,
+  type ShopLogoDto,
+  type UserRole,
+} from '@printdesk/contracts';
+import { createNotFoundError } from '@printdesk/server-core';
+import type { ShopLogoRecord, ShopRecord, ShopRepositories } from '../repositories/interfaces.js';
+import { resolveShopSubscriptionSummary, type SubscriptionGateRepo } from './subscriptionGate.js';
+
+function toShopLogoDto(logo?: ShopLogoRecord): ShopLogoDto | undefined {
+  return logo
+    ? {
+        assetId: logo.assetId,
+        mimeType: logo.mimeType,
+        updatedAt: logo.updatedAt.toISOString(),
+      }
+    : undefined;
+}
+
+/** Builds role-redacted ShopDetailDto preserving strict non-nullable optional semantics. */
+export async function buildShopDetailDto(
+  deps: { shopRepos: ShopRepositories; subscriptionRepos?: SubscriptionGateRepo | undefined },
+  shopId: string,
+  myRole: UserRole,
+  currentTime: Date,
+): Promise<ShopDetailDto> {
+  const shop = await deps.shopRepos.findShopById(shopId);
+  if (!shop) throw createNotFoundError('Shop not found');
+  const members = canRolePerform(myRole, 'canManageStaff')
+    ? await deps.shopRepos.listMembersByShopId(shopId)
+    : [];
+  const sub = await resolveShopSubscriptionSummary(
+    {
+      shopRepos: deps.shopRepos,
+      ...(deps.subscriptionRepos ? { subscriptionRepos: deps.subscriptionRepos } : {}),
+    },
+    shop,
+    currentTime,
+  );
+  const visibleSub =
+    sub && (canRolePerform(myRole, 'canManageBilling') || sub.status === 'EXPIRED')
+      ? sub
+      : undefined;
+  const logo = toShopLogoDto(shop.logo);
+  return {
+    id: shop.id,
+    name: shop.name,
+    slug: shop.slug,
+    isActive: shop.isActive,
+    archivedAt: shop.archivedAt ? shop.archivedAt.toISOString() : null,
+    myRole,
+    members,
+    ...(visibleSub ? { subscription: visibleSub } : {}),
+    ...(shop.profile ? { profile: shop.profile } : {}),
+    ...(logo ? { logo } : {}),
+    createdAt: shop.createdAt.toISOString(),
+  };
+}
+
+/** Maps a shop into public-safe storefront metadata (omits owner names and internal fields). */
+export function toPublicShopDto(shop: ShopRecord, acceptingOrders: boolean): PublicShopDto {
+  const logo = toShopLogoDto(shop.logo);
+  return {
+    name: shop.name,
+    slug: shop.slug,
+    isActive: shop.isActive,
+    ...(acceptingOrders ? {} : { acceptingOrders: false }),
+    ...(logo ? { logo } : {}),
+    ...(shop.profile?.contactPhone ? { contactPhone: shop.profile.contactPhone } : {}),
+    ...(shop.profile?.whatsappNumber ? { whatsappNumber: shop.profile.whatsappNumber } : {}),
+    ...(shop.profile?.businessEmail ? { businessEmail: shop.profile.businessEmail } : {}),
+    ...(shop.profile?.address ? { address: shop.profile.address } : {}),
+  };
+}

@@ -217,6 +217,26 @@ export function createMongoOrderRepository(): OrderRepository {
       };
     },
 
+    async countUnexpiredActiveOrdersByShop(shopId, now) {
+      if (!Types.ObjectId.isValid(shopId)) return 0;
+      return OrderModel.countDocuments({
+        shopId: new Types.ObjectId(shopId),
+        expiresAt: { $gt: now },
+        status: { $ne: 'COLLECTED' },
+      });
+    },
+
+    async listOrdersNeedingCleanupByShop(shopId) {
+      if (!Types.ObjectId.isValid(shopId)) return [];
+      const docs = await OrderModel.find({
+        shopId: new Types.ObjectId(shopId),
+        storageCleanupStatus: { $ne: 'VERIFIED' },
+      })
+        .select({ _id: 1 })
+        .lean<Array<Pick<OrderDocument, '_id'>>>();
+      return docs.map((d) => ({ id: d._id.toString() }));
+    },
+
     ...mongoOrderEventAndScanMethods,
   };
 }

@@ -1,7 +1,10 @@
 import type {
   MembershipSummaryDto,
   ShopActivityItemDto,
+  ShopActivityQuery,
+  ShopLogoMimeType,
   ShopMemberDto,
+  ShopProfileDto,
   UserRole,
 } from '@printdesk/contracts';
 
@@ -48,12 +51,22 @@ export interface SessionRecord {
   createdAt: Date;
 }
 
+export interface ShopLogoRecord {
+  assetKey: string;
+  assetId: string;
+  mimeType: ShopLogoMimeType;
+  updatedAt: Date;
+}
+
 export interface ShopRecord {
   id: string;
   name: string;
   slug: string;
   isActive: boolean;
   archivedAt: Date | null;
+  deletedAt?: Date | undefined;
+  profile?: ShopProfileDto | undefined;
+  logo?: ShopLogoRecord | undefined;
   createdAt: Date;
 }
 
@@ -148,6 +161,12 @@ export interface ShopRepositories {
     shopId: string,
     patch: { name?: string; isActive?: boolean; archivedAt?: Date | null },
   ): Promise<ShopRecord | null>;
+  updateShopProfileById(
+    shopId: string,
+    patch: { setFields: Record<string, unknown>; unsetFields: string[] },
+  ): Promise<ShopRecord | null>;
+  updateShopLogoById(shopId: string, logo: ShopLogoRecord | null): Promise<ShopRecord | null>;
+  softDeleteShopAtomic(shopId: string, now: Date): Promise<boolean>;
   listMembershipsForUser(userId: string): Promise<MembershipSummaryDto[]>;
   findMembership(shopId: string, userId: string): Promise<MembershipRecord | null>;
   listMembersByShopId(shopId: string): Promise<ShopMemberDto[]>;
@@ -189,6 +208,6 @@ export interface StaffInvitationRepositories {
 export interface ShopActivityRepositories {
   listShopActivity(
     shopId: string,
-    options: { limit: number; cursor?: string },
+    query: ShopActivityQuery,
   ): Promise<{ items: ShopActivityItemDto[]; nextCursor: string | null }>;
 }

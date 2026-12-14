@@ -8,7 +8,9 @@ import { ProfileMenu } from './ProfileMenu';
 export interface AppShellProps {
   title?: string;
   userEmail?: string | null;
+  headerActions?: ReactNode;
   onOpenAccount?: () => void;
+  onOpenHelp?: () => void;
   onLogout?: () => void;
   footerVariant?: 'customer' | 'workspace';
   contentWidth?: 'standard' | 'wide';
@@ -16,12 +18,14 @@ export interface AppShellProps {
 }
 
 /**
- * Shared Studio workspace shell preserving single-row mobile header, 44px touch targets, and footer attribution.
+ * Shared Studio workspace shell preserving single-row responsive header, 44px touch targets, and footer attribution.
  */
 export function AppShell({
   title = 'PrintDesk',
   userEmail,
+  headerActions,
   onOpenAccount,
+  onOpenHelp,
   onLogout,
   footerVariant = 'workspace',
   contentWidth = 'standard',
@@ -48,13 +52,21 @@ export function AppShell({
               height={BRANDING_METRICS.header.height}
               unoptimized
               priority
-              className="h-7 w-auto sm:h-8"
+              className="h-6 w-auto sm:h-7"
             />
           </Link>
 
-          {userEmail && (
-            <ProfileMenu userEmail={userEmail} onOpenAccount={onOpenAccount} onLogout={onLogout} />
-          )}
+          <div className="flex min-w-0 items-center gap-2">
+            {headerActions}
+            {userEmail && (
+              <ProfileMenu
+                userEmail={userEmail}
+                onOpenAccount={onOpenAccount}
+                onOpenHelp={onOpenHelp}
+                onLogout={onLogout}
+              />
+            )}
+          </div>
         </div>
       </header>
       <main className={`mx-auto w-full ${maxWidthClass} flex-1 ${mainPaddingClass}`}>

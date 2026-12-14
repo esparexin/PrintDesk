@@ -1,5 +1,5 @@
 import { V1_SHOP_POLICY } from '@printdesk/contracts';
-import { createConflictError } from '@printdesk/server-core';
+import { createConflictError, isMongoDuplicateKey } from '@printdesk/server-core';
 import { Types } from 'mongoose';
 import {
   MembershipModel,
@@ -10,34 +10,24 @@ import {
   type ShopDocument,
   type UserDocument,
 } from '../models/index.js';
-import type { MembershipRecord, ShopRecord, ShopRepositories } from './interfaces.js';
-
-function mapShop(doc: ShopDocument): ShopRecord {
-  return {
-    id: doc._id.toString(),
-    name: doc.name,
-    slug: doc.slug,
-    isActive: doc.isActive,
-    archivedAt: doc.archivedAt ?? null,
-    createdAt: doc.createdAt,
-  };
-}
-
-function mapMembership(doc: MembershipDocument): MembershipRecord {
-  return {
-    id: doc._id.toString(),
-    shopId: doc.shopId.toString(),
-    userId: doc.userId.toString(),
-    role: doc.role,
-    isActive: doc.isActive,
-  };
-}
-
-function isDuplicateKeyError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000;
-}
+import type { ShopLogoRecord, ShopRepositories } from './interfaces.js';
+import { executeSoftDeleteShopCascade } from './shopLifecycle.js';
+import { mapMembershipDocument as mapMembership, mapShopDocument } from './shopMappers.js';
 
 export function createMongoShopRepositories(): ShopRepositories {
+  async function applyShopUpdate(shopId: string, update: Record<string, unknown>) {
+    if (!Types.ObjectId.isValid(shopId)) return null;
+    const filter = { _id: new Types.ObjectId(shopId), deletedAt: null };
+    if (Object.keys(update).length === 0) {
+      const existing = await ShopModel.findOne(filter).lean<ShopDocument | null>();
+      return existing ? mapShopDocument(existing) : null;
+    }
+    const doc = await ShopModel.findOneAndUpdate(filter, update, {
+      returnDocument: 'after',
+    }).lean<ShopDocument | null>();
+    return doc ? mapShopDocument(doc) : null;
+  }
+
   return {
     async createShopWithOwner(input) {
       const ownerObjId = new Types.ObjectId(input.ownerUserId);
@@ -78,7 +68,7 @@ export function createMongoShopRepositories(): ShopRepositories {
             isActive: true,
           });
         } catch (err) {
-          if (isDuplicateKeyError(err)) {
+          if (isMongoDuplicateKey(err)) {
             throw createConflictError('A shop with this slug already exists');
           }
           throw err;
@@ -96,7 +86,7 @@ export function createMongoShopRepositories(): ShopRepositories {
           throw err;
         }
 
-        return mapShop(shop);
+        return mapShopDocument(shop);
       } finally {
         await UserModel.updateOne(
           { _id: ownerObjId },
@@ -107,24 +97,37 @@ export function createMongoShopRepositories(): ShopRepositories {
 
     async findShopById(shopId) {
       if (!Types.ObjectId.isValid(shopId)) return null;
-      const doc = await ShopModel.findById(shopId).lean<ShopDocument | null>();
-      return doc ? mapShop(doc) : null;
+      const doc = await ShopModel.findOne({
+        _id: new Types.ObjectId(shopId),
+        deletedAt: null,
+      }).lean<ShopDocument | null>();
+      return doc ? mapShopDocument(doc) : null;
     },
 
     async findShopBySlug(slug) {
-      const doc = await ShopModel.findOne({ slug }).lean<ShopDocument | null>();
-      return doc ? mapShop(doc) : null;
+      const doc = await ShopModel.findOne({ slug, deletedAt: null }).lean<ShopDocument | null>();
+      return doc ? mapShopDocument(doc) : null;
     },
 
     async updateShopById(shopId, patch) {
-      if (!Types.ObjectId.isValid(shopId)) return null;
-      const doc = await ShopModel.findByIdAndUpdate(
-        shopId,
-        { $set: patch },
-        { new: true },
-      ).lean<ShopDocument | null>();
-      return doc ? mapShop(doc) : null;
+      return applyShopUpdate(shopId, { $set: patch });
     },
+
+    async updateShopProfileById(shopId, patch) {
+      const update: Record<string, unknown> = {};
+      if (Object.keys(patch.setFields).length > 0) update['$set'] = patch.setFields;
+      if (patch.unsetFields.length > 0) {
+        update['$unset'] = Object.fromEntries(patch.unsetFields.map((key) => [key, '']));
+      }
+      return applyShopUpdate(shopId, update);
+    },
+
+    async updateShopLogoById(shopId, logo: ShopLogoRecord | null) {
+      const update = logo ? { $set: { logo } } : { $unset: { logo: '' } };
+      return applyShopUpdate(shopId, update);
+    },
+
+    softDeleteShopAtomic: executeSoftDeleteShopCascade,
 
     async listMembershipsForUser(userId) {
       if (!Types.ObjectId.isValid(userId)) return [];
@@ -136,7 +139,10 @@ export function createMongoShopRepositories(): ShopRepositories {
         .lean();
 
       return rows
-        .filter((row): row is typeof row & { shopId: ShopDocument } => row.shopId !== null)
+        .filter(
+          (row): row is typeof row & { shopId: ShopDocument } =>
+            row.shopId !== null && !row.shopId.deletedAt,
+        )
         .map((row) => ({
           shopId: row.shopId._id.toString(),
           shopName: row.shopId.name,

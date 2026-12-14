@@ -5,6 +5,12 @@ import {
   SubscriptionStatusSchema,
 } from './adminSubscriptions.js';
 import { EmailSchema, MembershipSummaryDtoSchema, UserRoleSchema, type UserRole } from './auth.js';
+import {
+  ShopAddressSchema,
+  ShopLogoDtoSchema,
+  ShopPhoneSchema,
+  ShopProfileDtoSchema,
+} from './shopProfile.js';
 
 export const V1_SHOP_POLICY = {
   maxOwnedShopsPerUser: 1,
@@ -25,6 +31,11 @@ export const SHOP_ROUTES = {
   listMine: '/api/v1/shops/me',
   detail: '/api/v1/shops/:shopId',
   update: '/api/v1/shops/:shopId',
+  delete: '/api/v1/shops/:shopId',
+  profile: '/api/v1/shops/:shopId/profile',
+  logoUploadInit: '/api/v1/shops/:shopId/logo/init',
+  logoCommit: '/api/v1/shops/:shopId/logo',
+  logoDelete: '/api/v1/shops/:shopId/logo',
   members: '/api/v1/shops/:shopId/members',
   member: '/api/v1/shops/:shopId/members/:memberId',
   invitations: '/api/v1/shops/:shopId/invitations',
@@ -34,6 +45,7 @@ export const SHOP_ROUTES = {
   declineInvitation: '/api/v1/invitations/:invitationId/decline',
   activity: '/api/v1/shops/:shopId/activity',
   publicBySlug: '/api/v1/public/shops/:shopSlug',
+  publicLogoBySlug: '/api/v1/public/shops/:shopSlug/logo',
 } as const;
 
 export const SHOP_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -65,6 +77,17 @@ export const UpdateShopSchema = z
     { message: 'At least one shop field must be updated' },
   );
 export type UpdateShopInput = z.infer<typeof UpdateShopSchema>;
+
+export const DeleteShopSchema = z.object({
+  confirmText: z.string().trim().min(1, 'Type the shop slug or name to confirm deletion').max(120),
+});
+export type DeleteShopInput = z.infer<typeof DeleteShopSchema>;
+
+export const DeleteShopResponseSchema = z.object({
+  deleted: z.literal(true),
+  shopId: z.string().min(1),
+});
+export type DeleteShopResponse = z.infer<typeof DeleteShopResponseSchema>;
 
 export const AddShopMemberSchema = z.object({
   email: EmailSchema,
@@ -112,6 +135,8 @@ export const ShopDetailDtoSchema = z.object({
   myRole: UserRoleSchema,
   members: z.array(ShopMemberDtoSchema),
   subscription: ShopSubscriptionSummaryDtoSchema.optional(),
+  profile: ShopProfileDtoSchema.optional(),
+  logo: ShopLogoDtoSchema.optional(),
   createdAt: z.iso.datetime(),
 });
 export type ShopDetailDto = z.infer<typeof ShopDetailDtoSchema>;
@@ -141,39 +166,16 @@ export const AcceptInvitationResponseSchema = z.object({
 });
 export type AcceptInvitationResponse = z.infer<typeof AcceptInvitationResponseSchema>;
 
-export const ShopActivityQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(25),
-  cursor: z.string().trim().min(1).max(160).optional(),
-});
-export type ShopActivityQuery = z.infer<typeof ShopActivityQuerySchema>;
-
-export const ShopActivitySourceSchema = z.enum(['AUDIT', 'ORDER']);
-export type ShopActivitySource = z.infer<typeof ShopActivitySourceSchema>;
-
-export const ShopActivityItemDtoSchema = z.object({
-  id: z.string().min(1),
-  source: ShopActivitySourceSchema,
-  action: z.string().min(1),
-  summary: z.string().min(1),
-  actorEmail: z.string().nullable(),
-  targetType: z.string().min(1),
-  targetId: z.string().nullable(),
-  orderNumber: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-});
-export type ShopActivityItemDto = z.infer<typeof ShopActivityItemDtoSchema>;
-
-export const ShopActivityResponseSchema = z.object({
-  items: z.array(ShopActivityItemDtoSchema),
-  nextCursor: z.string().nullable(),
-});
-export type ShopActivityResponse = z.infer<typeof ShopActivityResponseSchema>;
-
 export const PublicShopDtoSchema = z.object({
   name: z.string().min(1),
   slug: ShopSlugSchema,
   isActive: z.boolean(),
   acceptingOrders: z.boolean().optional(),
+  logo: ShopLogoDtoSchema.optional(),
+  contactPhone: ShopPhoneSchema.optional(),
+  whatsappNumber: ShopPhoneSchema.optional(),
+  businessEmail: EmailSchema.optional(),
+  address: ShopAddressSchema.optional(),
 });
 export type PublicShopDto = z.infer<typeof PublicShopDtoSchema>;
 
@@ -182,6 +184,12 @@ export type PublicShopDto = z.infer<typeof PublicShopDtoSchema>;
  */
 export function buildPublicShopPath(shopSlug: string): string {
   return `/s/${shopSlug}`;
+}
+
+/** Builds the canonical public shop logo endpoint path with optional version cache-buster. */
+export function buildPublicShopLogoPath(shopSlug: string, assetId?: string): string {
+  const base = `/api/v1/public/shops/${encodeURIComponent(shopSlug)}/logo`;
+  return assetId ? `${base}?v=${encodeURIComponent(assetId)}` : base;
 }
 
 /**

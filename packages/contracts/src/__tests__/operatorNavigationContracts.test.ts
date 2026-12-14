@@ -4,7 +4,9 @@ import {
   DEFAULT_OPERATOR_MENU_KEY,
   DEFAULT_OPERATOR_ORDER_QUEUE_FILTER,
   getRoleCapabilities,
+  getVisibleAccountMenus,
   getVisibleOperatorMenus,
+  getVisiblePrimaryMenus,
   matchesOperatorOrderQueueFilter,
   OPERATOR_MENU_KEYS,
   OPERATOR_ORDER_QUEUE_FILTERS,
@@ -18,7 +20,9 @@ describe('Operator navigation, role capabilities, and queue filter contracts', (
     expect(getRoleCapabilities('OWNER')).toEqual({
       canOperateOrders: true,
       canViewShopQr: true,
+      canManageShopProfile: true,
       canManageShopSettings: true,
+      canDeleteShop: true,
       canManageStaff: true,
       canViewShopActivity: true,
       canManageBilling: true,
@@ -26,7 +30,9 @@ describe('Operator navigation, role capabilities, and queue filter contracts', (
     expect(getRoleCapabilities('OPERATOR')).toEqual({
       canOperateOrders: true,
       canViewShopQr: true,
+      canManageShopProfile: false,
       canManageShopSettings: false,
+      canDeleteShop: false,
       canManageStaff: false,
       canViewShopActivity: false,
       canManageBilling: false,
@@ -34,16 +40,51 @@ describe('Operator navigation, role capabilities, and queue filter contracts', (
     expect(getRoleCapabilities(null)).toEqual({
       canOperateOrders: false,
       canViewShopQr: false,
+      canManageShopProfile: false,
       canManageShopSettings: false,
+      canDeleteShop: false,
       canManageStaff: false,
       canViewShopActivity: false,
       canManageBilling: false,
     });
     expect(canRolePerform('OPERATOR', 'canManageBilling')).toBe(false);
+    expect(canRolePerform('OPERATOR', 'canDeleteShop')).toBe(false);
     expect(canRolePerform('OWNER', 'canManageStaff')).toBe(true);
+    expect(canRolePerform('OWNER', 'canDeleteShop')).toBe(true);
   });
 
-  it('computes authorized menus by role, shop presence, and ownership', () => {
+  it('computes authorized horizontal primary and account-menu items by role, shop presence, and ownership', () => {
+    const ownerPrimary = getVisiblePrimaryMenus({
+      activeShopRole: 'OWNER',
+      hasActiveShop: true,
+      hasOwnedShop: true,
+    });
+    expect(ownerPrimary.map((m) => m.key)).toEqual([
+      'print-requests',
+      'shop-qr',
+      'shop-profile',
+      'staff',
+      'activity',
+      'shop-settings',
+      'billing',
+    ]);
+    expect(ownerPrimary.map((m) => m.label)).toEqual([
+      'Print Requests',
+      'Shop QR Code',
+      'Shop Profile',
+      'Staff',
+      'Activity History',
+      'Settings',
+      'Billing & Plan',
+    ]);
+    expect(
+      getVisibleAccountMenus({
+        activeShopRole: 'OWNER',
+        hasActiveShop: true,
+        hasOwnedShop: true,
+      }).map((m) => m.key),
+    ).toEqual(['account', 'help']);
+
     const ownerMenus = getVisibleOperatorMenus({
       activeShopRole: 'OWNER',
       hasActiveShop: true,
@@ -82,6 +123,9 @@ describe('Operator navigation, role capabilities, and queue filter contracts', (
       hasOwnedShop: false,
     });
     expect(zeroShopMenus.map((m) => m.key)).toEqual(['account', 'help']);
+    expect(
+      getVisiblePrimaryMenus({ activeShopRole: null, hasActiveShop: false, hasOwnedShop: false }),
+    ).toEqual([]);
 
     const zeroActiveWithOwnedMenus = getVisibleOperatorMenus({
       activeShopRole: null,
