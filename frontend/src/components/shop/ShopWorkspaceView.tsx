@@ -8,13 +8,10 @@ import { useShopWorkspace } from '../../hooks/useShopWorkspace';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
-import { MemberManager } from './MemberManager';
 import { OperatorOrdersWorkspace } from './OperatorOrdersWorkspace';
 import { PendingMyInvitesBanner } from './PendingMyInvitesBanner';
-import { ShopActivityPanel } from './ShopActivityPanel';
+import { ShopManagementTab } from './ShopManagementTab';
 import { ShopOnboardingForm } from './ShopOnboardingForm';
-import { ShopQrCard } from './ShopQrCard';
-import { ShopSettingsPanel } from './ShopSettingsPanel';
 import { ShopSubscriptionBanner } from './ShopSubscriptionBanner';
 import { ShopSwitcher } from './ShopSwitcher';
 
@@ -24,7 +21,7 @@ export interface ShopWorkspaceViewProps {
   onSwitchShop: (shopId: string) => Promise<void>;
 }
 
-/** Coordinates unified shop workspace header, invitations, Print Requests queue, and Shop & Activity management. */
+/** Coordinates unified shop workspace header, invitations, Print Requests queue, and Shop & QR management. */
 export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWorkspaceViewProps) {
   const [showNewShopForm, setShowNewShopForm] = useState(false);
   const [activeTab, setActiveTab] = useState<'orders' | 'shop'>('orders');
@@ -67,10 +64,9 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
             activeShopId={session.activeShopId}
             detail={detail}
             activeTab={activeTab}
-            onSelectShop={(shopId) => void onSwitchShop(shopId)}
+            onSelectShop={(id) => void onSwitchShop(id)}
             onSelectTab={setActiveTab}
           />
-
           {activeTab === 'orders' && session.activeShopId ? (
             <>
               {detail && <ShopSubscriptionBanner detail={detail} compactWarningOnly />}
@@ -102,41 +98,18 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
               )}
               {workspace.loadingDetail && <LoadingState message="Loading shop details..." />}
               {detail && (
-                <>
-                  <ShopSubscriptionBanner detail={detail} />
-                  <ShopQrCard shop={detail} />
-                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    <ShopSettingsPanel
-                      key={`${detail.id}:${detail.name}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
-                      shop={detail}
-                      busy={workspace.busy}
-                      onSave={workspace.saveShopSettings}
-                    />
-                    <MemberManager
-                      members={detail.members}
-                      invitations={workspace.invitations}
-                      myRole={detail.myRole}
-                      subscription={detail.subscription}
-                      archived={detail.archivedAt !== null}
-                      busy={workspace.busy}
-                      onSendInvite={workspace.sendInvitation}
-                      onRevokeInvite={workspace.revokeInvitation}
-                      onUpdateRole={workspace.updateMemberRole}
-                      onRemoveMember={workspace.removeMember}
-                    />
-                  </div>
-                  {detail.myRole === 'OWNER' && (
-                    <ShopActivityPanel
-                      items={activity.items}
-                      nextCursor={activity.nextCursor}
-                      loading={activity.loading}
-                      loadingMore={activity.loadingMore}
-                      error={activity.error}
-                      onRefresh={activity.refresh}
-                      onLoadMore={() => void activity.loadMore()}
-                    />
-                  )}
-                </>
+                <ShopManagementTab
+                  detail={detail}
+                  invitations={workspace.invitations}
+                  busy={workspace.busy}
+                  activity={activity}
+                  onSaveSettings={workspace.saveShopSettings}
+                  onSendInvite={workspace.sendInvitation}
+                  onRevokeInvite={workspace.revokeInvitation}
+                  onUpdateRole={workspace.updateMemberRole}
+                  onRemoveMember={workspace.removeMember}
+                  onRefreshDetail={workspace.refreshDetail}
+                />
               )}
             </div>
           )}

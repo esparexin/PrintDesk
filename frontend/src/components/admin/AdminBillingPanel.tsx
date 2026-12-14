@@ -1,0 +1,109 @@
+'use client';
+
+import { useState } from 'react';
+import { PAYMENT_STATUSES, type BillingPaymentDto, type PaymentStatus } from '@printdesk/contracts';
+import { useAdminBilling } from '../../hooks/useAdminBilling';
+import { formatInrFromMinor } from '../../lib/adminFormatting';
+import { BillingInvoiceDialog } from '../shop/BillingInvoiceDialog';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { LoadingState } from '../ui/LoadingState';
+import { SelectField } from '../ui/SelectField';
+import { StatusBanner } from '../ui/StatusBanner';
+import { TabList } from '../ui/TabList';
+import { AdminInvoicesCard } from './AdminInvoicesCard';
+import { AdminPaymentsCard } from './AdminPaymentsCard';
+import { AdminRejectPaymentDialog } from './AdminRejectPaymentDialog';
+
+/** Super Admin payments queue (manual offline verification) and invoice ledger tab. */
+export function AdminBillingPanel() {
+  const billing = useAdminBilling(true);
+  const [approveTarget, setApproveTarget] = useState<BillingPaymentDto | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<BillingPaymentDto | null>(null);
+  const bannerErr = billing.error ?? billing.loadError;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabList
+          label="Admin billing sections"
+          variant="solid"
+          size="sm"
+          value={billing.subView}
+          onChange={billing.setSubView}
+          items={[
+            { value: 'payments', label: 'Payments & Approvals' },
+            { value: 'invoices', label: 'Invoices & Receipts' },
+          ]}
+        />
+        {billing.subView === 'payments' && (
+          <SelectField
+            id="admin-payment-status-filter"
+            label="Filter by status"
+            labelHidden
+            value={billing.statusFilter}
+            onChange={(e) => billing.setStatusFilter(e.target.value as PaymentStatus | '')}
+            options={[
+              { value: '', label: 'All statuses' },
+              ...PAYMENT_STATUSES.map((s) => ({ value: s, label: s })),
+            ]}
+          />
+        )}
+      </div>
+      {bannerErr && <StatusBanner tone="error" message={bannerErr} />}
+      {billing.notice && !bannerErr && <StatusBanner tone="success" message={billing.notice} />}
+      {billing.loading ? (
+        <LoadingState message="Loading billing records..." />
+      ) : billing.subView === 'payments' ? (
+        <AdminPaymentsCard
+          payments={billing.payments}
+          pagination={billing.paymentsPagination}
+          search={billing.search}
+          busy={billing.busy}
+          onSearchChange={billing.setSearch}
+          onPageChange={billing.setPaymentsPage}
+          onApprove={setApproveTarget}
+          onReject={setRejectTarget}
+          onViewInvoice={(id) => void billing.openInvoice(id)}
+        />
+      ) : (
+        <AdminInvoicesCard
+          invoices={billing.invoices}
+          pagination={billing.invoicesPagination}
+          search={billing.search}
+          busy={billing.busy}
+          onSearchChange={billing.setSearch}
+          onPageChange={billing.setInvoicesPage}
+          onViewInvoice={(id) => void billing.openInvoice(id)}
+        />
+      )}
+      <ConfirmDialog
+        open={approveTarget !== null}
+        title="Approve offline payment?"
+        description={
+          approveTarget
+            ? `Confirm ${formatInrFromMinor(approveTarget.amountMinor)} from ${approveTarget.ownerEmail ?? 'owner'} (Ref: ${approveTarget.referenceNumber ?? '—'}). Activates or renews immediately.`
+            : ''
+        }
+        confirmLabel="Approve & Activate"
+        confirmTone="primary"
+        busy={billing.busy}
+        onConfirm={() => {
+          if (!approveTarget) return;
+          void billing
+            .decidePayment(approveTarget.id, { decision: 'APPROVE' })
+            .then((ok) => ok && setApproveTarget(null));
+        }}
+        onClose={() => setApproveTarget(null)}
+      />
+      <AdminRejectPaymentDialog
+        payment={rejectTarget}
+        busy={billing.busy}
+        onConfirm={(id, reason) =>
+          billing.decidePayment(id, { decision: 'REJECT', rejectionReason: reason })
+        }
+        onClose={() => setRejectTarget(null)}
+      />
+      <BillingInvoiceDialog invoice={billing.selectedInvoice} onClose={billing.closeInvoice} />
+    </div>
+  );
+}

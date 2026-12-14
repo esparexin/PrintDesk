@@ -21,11 +21,15 @@ export interface OwnerSubscriptionListResponse {
   pagination: PaginationMeta;
 }
 
-function buildAdminListPath(base: string, query?: Partial<AdminListQuery>): string {
+export function buildAdminListPath(
+  base: string,
+  query?: Partial<AdminListQuery> & { status?: string | undefined },
+): string {
   const params = new URLSearchParams();
   if (query?.page) params.set('page', String(query.page));
   if (query?.limit) params.set('limit', String(query.limit));
   if (query?.search?.trim()) params.set('search', query.search.trim());
+  if (query?.status) params.set('status', query.status);
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }
