@@ -2,22 +2,22 @@
 
 import { useRef, useState } from 'react';
 import type { SavedLayoutDetailDto } from '@printdesk/contracts';
+import { useDirectOrderPrint } from '../../hooks/useDirectOrderPrint';
 import { useOperatorOrders } from '../../hooks/useOperatorOrders';
+import { isOrderExpired } from '../../lib/operatorOrderState';
 import { selectEditableOrderImages } from '../../lib/orderFormatting';
 import { LazyPhotoEditorWorkspace } from '../editor/LazyPhotoEditor';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderDetailPanel } from './OrderDetailPanel';
 import { OrderQueueFilters } from './OrderQueueFilters';
 import { OrderQueueList } from './OrderQueueList';
-import { PrintWorkspacePanel } from './PrintWorkspacePanel';
 
 const scrollWindowY = (top = 0) =>
   typeof window !== 'undefined' && window.scrollTo({ top, behavior: 'instant' });
 
-/** Primary operational Print Requests workspace combining live SSE queue, printing, and lazy editor. */
+/** Primary operational Print Requests workspace combining live SSE queue, direct print, and lazy editor. */
 export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
   const vm = useOperatorOrders(shopId);
-  const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
   const [editorState, setEditorState] = useState<{
     orderId: string;
     layout: SavedLayoutDetailDto | null;
@@ -25,16 +25,12 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
   const savedScrollYRef = useRef(0);
 
   const activeOrder = vm.selectedOrder;
+  const expired = activeOrder ? isOrderExpired(activeOrder.expiresAt, vm.nowMs) : false;
+  const directPrint = useDirectOrderPrint(shopId, activeOrder, vm.selectedFileIds, expired);
   const isEditing = editorState !== null && activeOrder?.id === editorState.orderId;
-  const isPrinting =
-    !isEditing &&
-    printingOrderId !== null &&
-    activeOrder?.id === printingOrderId &&
-    vm.selectedFileIds.length > 0;
   const showingMobileDetail = Boolean(vm.selectedOrderId);
 
   function handleSelectOrder(orderId: string) {
-    setPrintingOrderId(null);
     setEditorState(null);
     if (typeof window !== 'undefined' && window.innerWidth < 1024 && !showingMobileDetail) {
       savedScrollYRef.current = window.scrollY;
@@ -43,18 +39,16 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
     void vm.selectOrder(orderId);
   }
   function handleBackToQueue() {
-    setPrintingOrderId(null);
     setEditorState(null);
     vm.clearSelection();
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       requestAnimationFrame(() => scrollWindowY(savedScrollYRef.current));
     }
   }
-  const openWorkspace = (mode: 'print' | 'edit', layout?: SavedLayoutDetailDto) => {
+  const openEditor = (layout?: SavedLayoutDetailDto) => {
     if (!activeOrder) return;
     scrollWindowY();
-    if (mode === 'print') setPrintingOrderId(activeOrder.id);
-    else setEditorState({ orderId: activeOrder.id, layout: layout ?? null });
+    setEditorState({ orderId: activeOrder.id, layout: layout ?? null });
   };
   const editFiles = activeOrder
     ? selectEditableOrderImages(activeOrder.files, vm.selectedFileIds)
@@ -76,17 +70,6 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
           nowMs={vm.nowMs}
           onSaved={() => undefined}
           onClose={() => setEditorState(null)}
-        />
-      ) : isPrinting && activeOrder ? (
-        <PrintWorkspacePanel
-          key={`${activeOrder.shopId}:${activeOrder.id}`}
-          shopId={shopId}
-          order={activeOrder}
-          selectedFileIds={vm.selectedFileIds}
-          nowMs={vm.nowMs}
-          mutatingStatus={vm.mutatingStatus}
-          onClose={() => setPrintingOrderId(null)}
-          onStatusTransition={(status) => void vm.updateStatus(status)}
         />
       ) : (
         <>
@@ -138,8 +121,10 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
                 onToggleFile={vm.toggleFileSelection}
                 onToggleAllFiles={vm.toggleAllEligibleFiles}
                 onStatusTransition={(status) => void vm.updateStatus(status)}
-                onOpenPrint={() => openWorkspace('print')}
-                onOpenEditor={(layout) => openWorkspace('edit', layout)}
+                printing={directPrint.printing}
+                printError={directPrint.printError}
+                onOpenPrint={() => void directPrint.triggerPrintSelected()}
+                onOpenEditor={(layout) => openEditor(layout)}
               />
             </div>
           </div>

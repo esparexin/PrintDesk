@@ -24,15 +24,11 @@ export function PhotoEditorSourceRail({
         <h3 className="text-xs font-semibold text-[var(--color-text-primary)]">Order Images</h3>
         <StatusBadge tone="neutral">{files.length}</StatusBadge>
       </div>
-      <p
-        className={`text-xs leading-relaxed ${
-          printInstructions
-            ? 'rounded-r-[var(--radius-sm)] border-l-2 border-l-[var(--color-accent)] bg-[var(--color-surface)] px-2 py-1.5 text-[var(--color-text-primary)]'
-            : 'text-[var(--color-text-secondary)]'
-        }`}
-      >
-        {printInstructions || 'No special customer instructions.'}
-      </p>
+      {printInstructions.trim() && (
+        <p className="rounded-r-[var(--radius-sm)] border-l-2 border-l-[var(--color-accent)] bg-[var(--color-surface)] px-2 py-1.5 text-xs leading-relaxed text-[var(--color-text-primary)]">
+          {printInstructions}
+        </p>
+      )}
       <ul className="flex gap-2 overflow-x-auto pb-0.5 lg:flex-col lg:overflow-x-visible lg:pb-0">
         {files.map((file) => (
           <li

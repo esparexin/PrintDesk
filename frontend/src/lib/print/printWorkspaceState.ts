@@ -9,10 +9,8 @@ import { isRequestAbortedError } from '../apiClient';
 import { toOperatorErrorMessage } from '../operatorOrderState';
 import { resolveAuthOrUiError } from '../sessionStore';
 import {
-  openPdfInNewTabForPrint,
   printImageBatchViaIframe,
-  printPdfIframeElement,
-  waitForPdfIframeReady,
+  printPdfViaIframe,
   type PrintableImageSource,
   type PrintLaunchOutcome,
 } from './nativePrintRunner';
@@ -26,14 +24,10 @@ export interface LoadedPrintFileEntry {
   error: string | null;
 }
 
-export type PrintWorkspacePhase =
-  | 'loading'
-  | 'ready'
-  | 'launching_print'
-  | 'awaiting_confirmation'
-  | 'cancelled'
-  | 'error'
-  | 'expired';
+export interface DirectPrintResult {
+  launched: boolean;
+  errorMessage: string | null;
+}
 
 export function isEditableOrderImage(file: OperatorOrderFileDto): boolean {
   return (
@@ -117,80 +111,107 @@ export async function loadSinglePrintableEntry(
   }
 }
 
-export function derivePrintWorkspacePhase(
+/** Dispatches ready print entries in exact file order, batching consecutive images. */
+export async function printLoadedEntriesInOrder(
   entries: readonly LoadedPrintFileEntry[],
-  orderExpired: boolean,
-  explicitPhase: PrintWorkspacePhase | null,
-): PrintWorkspacePhase {
-  if (orderExpired) return 'expired';
-  if (entries.some((e) => e.status === 'loading')) return 'loading';
-  if (entries.length === 0 || !entries.some((e) => e.status === 'ready')) return 'error';
-  return explicitPhase ?? 'ready';
-}
+): Promise<PrintLaunchOutcome> {
+  const ready = entries.filter(
+    (e): e is LoadedPrintFileEntry & { objectUrl: string } =>
+      e.status === 'ready' && e.objectUrl !== null,
+  );
+  if (ready.length === 0) return 'unsupported';
 
-export function getPrintPrimaryCtaLabel(
-  phase: PrintWorkspacePhase,
-  allImagesOnly: boolean,
-  readyCount: number,
-  activeFilename?: string,
-  activeStatus?: LoadedPrintFileStatus,
-): string {
-  if (phase === 'loading') return 'Loading files…';
-  if (phase === 'expired') return 'Files expired';
-  if (phase === 'launching_print') return 'Opening print dialog…';
-  if (!allImagesOnly && activeStatus === 'unsupported') return 'Preview unsupported';
-  if (!allImagesOnly && activeStatus === 'error') return 'File unavailable';
-  if (phase === 'awaiting_confirmation' || phase === 'error') return 'Retry Print';
-  if (allImagesOnly) return `Print Images (${readyCount})`;
-  return `Print ${activeFilename ?? 'Document'}`;
-}
+  let lastOutcome: PrintLaunchOutcome = 'unsupported';
+  let imageBatch: PrintableImageSource[] = [];
 
-export function resolvePrintOutcomeFeedback(outcome: PrintLaunchOutcome): {
-  phase: PrintWorkspacePhase;
-  message: string;
-} {
-  if (outcome === 'invoked') {
-    return {
-      phase: 'awaiting_confirmation',
-      message:
-        'Native print dialog opened. Confirm actual print output below or retry if cancelled.',
-    };
-  }
-  if (outcome === 'opened_tab') {
-    return {
-      phase: 'awaiting_confirmation',
-      message:
-        'Opened PDF in a new print tab. Press Print if the dialog did not open automatically.',
-    };
-  }
-  return {
-    phase: 'error',
-    message: 'Browser could not open inline print dialog. Use Open PDF in tab or tap Retry Print.',
+  const flushImages = async () => {
+    if (imageBatch.length === 0) return;
+    const outcome = await printImageBatchViaIframe(imageBatch);
+    imageBatch = [];
+    if (outcome === 'invoked' || outcome === 'opened_tab' || lastOutcome === 'unsupported') {
+      lastOutcome = outcome;
+    }
   };
+
+  for (const entry of ready) {
+    if (entry.file.mimeType === 'application/pdf') {
+      await flushImages();
+      const outcome = await printPdfViaIframe(entry.objectUrl);
+      if (outcome === 'invoked' || outcome === 'opened_tab' || lastOutcome === 'unsupported') {
+        lastOutcome = outcome;
+      }
+    } else {
+      imageBatch.push({
+        id: entry.file.id,
+        originalFilename: entry.file.originalFilename,
+        objectUrl: entry.objectUrl,
+      });
+    }
+  }
+  await flushImages();
+  return lastOutcome;
 }
 
-export async function dispatchNativePrintJob(input: {
-  allImagesOnly: boolean;
-  entries: readonly LoadedPrintFileEntry[];
-  activeEntry: LoadedPrintFileEntry | null;
-  pdfIframe: HTMLIFrameElement | null;
-  pdfIframeLoaded?: boolean;
-}): Promise<PrintLaunchOutcome> {
-  if (input.allImagesOnly) {
-    return printImageBatchViaIframe(collectPrintableImages(input.entries));
+/** Fetches authorized blobs and directly opens the native browser print dialog without intermediate preview UI. */
+export async function executeDirectOrderPrint(input: {
+  shopId: string;
+  orderId: string;
+  files: readonly OperatorOrderFileDto[];
+  selectedFileIds: readonly string[];
+  orderExpired: boolean;
+  signal: AbortSignal;
+}): Promise<DirectPrintResult> {
+  if (input.orderExpired) {
+    return {
+      launched: false,
+      errorMessage: 'Order expired. Temporary files were cleared and printing is disabled.',
+    };
   }
-  const active = input.activeEntry;
-  if (!active || active.status !== 'ready' || !active.objectUrl) return 'unsupported';
-  if (active.file.mimeType === 'application/pdf') {
-    if (!input.pdfIframeLoaded) await waitForPdfIframeReady(input.pdfIframe);
-    const inlineOutcome = printPdfIframeElement(input.pdfIframe);
-    return inlineOutcome === 'invoked' ? inlineOutcome : openPdfInNewTabForPrint(active.objectUrl);
+  const targetFiles = filterPrintableOrderFiles(
+    input.files,
+    input.selectedFileIds,
+    input.orderExpired,
+  );
+  if (targetFiles.length === 0) {
+    return { launched: false, errorMessage: 'No printable files selected.' };
   }
-  return printImageBatchViaIframe([
-    {
-      id: active.file.id,
-      originalFilename: active.file.originalFilename,
-      objectUrl: active.objectUrl,
-    },
-  ]);
+
+  const loaded: LoadedPrintFileEntry[] = [];
+  for (const file of targetFiles) {
+    if (input.signal.aborted) {
+      revokeLoadedPrintUrls(loaded);
+      return { launched: false, errorMessage: null };
+    }
+    loaded.push(await loadSinglePrintableEntry(input.shopId, input.orderId, file, input.signal));
+  }
+  if (input.signal.aborted) {
+    revokeLoadedPrintUrls(loaded);
+    return { launched: false, errorMessage: null };
+  }
+
+  const readyCount = loaded.filter((e) => e.status === 'ready').length;
+  if (readyCount === 0) {
+    const firstErr = loaded.find((e) => e.error)?.error ?? 'Unable to print selected files.';
+    revokeLoadedPrintUrls(loaded);
+    return { launched: false, errorMessage: firstErr };
+  }
+
+  const outcome = await printLoadedEntriesInOrder(loaded);
+  const launched = outcome === 'invoked' || outcome === 'opened_tab';
+  if (launched && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    const cleanup = () => revokeLoadedPrintUrls(loaded);
+    window.addEventListener('afterprint', cleanup, { once: true });
+    globalThis.setTimeout(cleanup, 60_000);
+  } else {
+    revokeLoadedPrintUrls(loaded);
+  }
+
+  if (!launched) {
+    return {
+      launched: false,
+      errorMessage: 'Browser could not open the native print dialog for the selected files.',
+    };
+  }
+  const skipped = loaded.find((e) => e.status !== 'ready' && e.error);
+  return { launched: true, errorMessage: skipped?.error ?? null };
 }

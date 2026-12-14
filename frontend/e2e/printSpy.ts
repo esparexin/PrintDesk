@@ -1,4 +1,12 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+
+export async function expectPrintInvoked(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { __printCalls: string[] }).__printCalls.length),
+    )
+    .toBeGreaterThan(0);
+}
 
 export async function installPrintSpy(page: Page) {
   await page.addInitScript(() => {

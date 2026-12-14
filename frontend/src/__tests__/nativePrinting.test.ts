@@ -1,8 +1,5 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OperatorOrderDetailDto } from '@printdesk/contracts';
-import { PrintPreviewStage } from '../components/shop/PrintPreviewStage';
 import {
   buildCustomerImagePrintHtml,
   printImageBatchViaIframe,
@@ -11,13 +8,18 @@ import {
 import {
   classifySelectedPrintFiles,
   collectPrintableImages,
-  derivePrintWorkspacePhase,
+  executeDirectOrderPrint,
   filterPrintableOrderFiles,
-  getPrintPrimaryCtaLabel,
   loadSinglePrintableEntry,
+  printLoadedEntriesInOrder,
   revokeLoadedPrintUrls,
   type LoadedPrintFileEntry,
 } from '../lib/print/printWorkspaceState';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const makeFile = (
   id: string,
@@ -59,7 +61,7 @@ const SAMPLE_ORDER: OperatorOrderDetailDto = {
   ],
 };
 
-describe('phase 08 native PDF and image printing behavior', () => {
+describe('phase 08 direct native PDF and image printing behavior', () => {
   it('gates printable files strictly by clean status, expiry, and format support', () => {
     const active = filterPrintableOrderFiles(SAMPLE_ORDER.files, ['f1', 'f2', 'f3', 'f4'], false);
     expect(active.map((f) => f.id)).toEqual(['f1', 'f2', 'f4']);
@@ -137,7 +139,7 @@ describe('phase 08 native PDF and image printing behavior', () => {
     expect(revokeSpy).toHaveBeenCalledWith('blob:printdesk-mock/1');
   });
 
-  it('builds watermark-free customer print HTML without OS/printer overrides', async () => {
+  it('builds watermark-free customer print HTML and fails closed on expired/unsupported direct prints', async () => {
     const entries: LoadedPrintFileEntry[] = [
       { file: SAMPLE_ORDER.files[0]!, status: 'ready', objectUrl: 'blob:img/1', error: null },
     ];
@@ -171,26 +173,29 @@ describe('phase 08 native PDF and image printing behavior', () => {
         contentWindow: { focus: () => undefined, print: () => undefined },
       } as unknown as HTMLIFrameElement),
     ).toBe('invoked');
-    expect(await printImageBatchViaIframe(imgs)).toBe('unsupported'); // No DOM document in node vitest
+    expect(await printImageBatchViaIframe(imgs)).toBe('unsupported');
+    expect(await printLoadedEntriesInOrder(entries)).toBe('unsupported');
 
-    expect(derivePrintWorkspacePhase(entries, true, 'ready')).toBe('expired');
-    expect(getPrintPrimaryCtaLabel('awaiting_confirmation', true, 1, 'photo.png')).toBe(
-      'Retry Print',
-    );
-    expect(getPrintPrimaryCtaLabel('ready', false, 1, 'doc.pdf')).toBe('Print doc.pdf');
-    expect(
-      renderToStaticMarkup(
-        createElement(PrintPreviewStage, {
-          entries,
-          activeIndex: 0,
-          activeEntry: entries[0]!,
-          pdfIframeRef: { current: null },
-          onSelectIndex: () => undefined,
-          onRetryLoad: () => undefined,
-          onDecodeFailed: () => undefined,
-        }),
-      ),
-    ).toContain('Original quality, zero watermarks');
-    vi.restoreAllMocks();
+    const expiredPrint = await executeDirectOrderPrint({
+      shopId: 'shop_1',
+      orderId: 'ord_1',
+      files: SAMPLE_ORDER.files,
+      selectedFileIds: ['f1'],
+      orderExpired: true,
+      signal: new AbortController().signal,
+    });
+    expect(expiredPrint.launched).toBe(false);
+    expect(expiredPrint.errorMessage).toContain('Order expired');
+
+    const heicOnly = await executeDirectOrderPrint({
+      shopId: 'shop_1',
+      orderId: 'ord_1',
+      files: SAMPLE_ORDER.files,
+      selectedFileIds: ['f4'],
+      orderExpired: false,
+      signal: new AbortController().signal,
+    });
+    expect(heicOnly.launched).toBe(false);
+    expect(heicOnly.errorMessage).toContain('HEIC preview/printing');
   });
 });

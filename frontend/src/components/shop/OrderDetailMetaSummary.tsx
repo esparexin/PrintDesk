@@ -64,22 +64,16 @@ export function OrderDetailMetaSummary({
         </div>
       </dl>
 
-      <div
-        className={`rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3 text-sm ${
-          order.printInstructions ? 'border-l-2 border-l-[var(--color-accent)]' : ''
-        }`}
-      >
-        <p className="text-xs font-medium text-[var(--color-text-secondary)]">Print instructions</p>
-        <p
-          className={`mt-1 whitespace-pre-wrap ${
-            order.printInstructions
-              ? 'text-[var(--color-text-primary)]'
-              : 'text-[var(--color-text-secondary)]'
-          }`}
-        >
-          {order.printInstructions || 'No special print instructions.'}
-        </p>
-      </div>
+      {order.printInstructions.trim() && (
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] border-l-2 border-l-[var(--color-accent)] bg-[var(--color-surface-subtle)] p-3 text-sm">
+          <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+            Print instructions
+          </p>
+          <p className="mt-1 whitespace-pre-wrap text-[var(--color-text-primary)]">
+            {order.printInstructions}
+          </p>
+        </div>
+      )}
     </>
   );
 }

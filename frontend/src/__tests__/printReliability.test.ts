@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_BACKGROUND_SPEC,
@@ -5,15 +7,16 @@ import {
   DEFAULT_IMAGE_TRANSFORM,
   type OperatorOrderDetailDto,
 } from '@printdesk/contracts';
+import { OrderDetailMetaSummary } from '../components/shop/OrderDetailMetaSummary';
+import { OrderDetailPanel } from '../components/shop/OrderDetailPanel';
 import { executeLayoutSaveOrPrint, DEFAULT_SHEET_CANVAS } from '../lib/editor/editorDocHelpers';
 import * as sheetPrintExport from '../lib/editor/sheetPrintExport';
 import type { EditorImageResourcePool } from '../lib/editor/imageResourcePool';
 import type { AdjustmentWorkerPool } from '../lib/editor/adjustmentWorkerClient';
+import * as nativePrintRunner from '../lib/print/nativePrintRunner';
 import {
-  dispatchNativePrintJob,
-  getPrintPrimaryCtaLabel,
   isEditableOrderImage,
-  resolvePrintOutcomeFeedback,
+  printLoadedEntriesInOrder,
   type LoadedPrintFileEntry,
 } from '../lib/print/printWorkspaceState';
 
@@ -47,63 +50,46 @@ describe('PR 2 print reliability, unsupported format gating, and decoupled Save 
     expect(isEditableOrderImage(makeFile('pdf', 'application/pdf', 'pdf'))).toBe(false);
   });
 
-  it('reports tab-specific print labels and awaits loading PDF iframes with new-tab fallback', async () => {
-    expect(getPrintPrimaryCtaLabel('ready', false, 2, 'raw.heic', 'unsupported')).toBe(
-      'Preview unsupported',
-    );
-    expect(getPrintPrimaryCtaLabel('ready', false, 2, 'missing.pdf', 'error')).toBe(
-      'File unavailable',
-    );
-    expect(resolvePrintOutcomeFeedback('opened_tab').phase).toBe('awaiting_confirmation');
-
-    const pdf = makeFile('doc', 'application/pdf', 'pdf');
-    const entry: LoadedPrintFileEntry = {
-      file: pdf,
-      status: 'ready',
-      objectUrl: 'blob:pdf/1',
-      error: null,
-    };
-
-    const printSpy = vi.fn();
-    let onLoadCb: (() => void) | null = null;
-    const mockIframe = {
-      contentDocument: { readyState: 'loading', contentType: 'application/pdf' },
-      contentWindow: { focus: vi.fn(), print: printSpy },
-      addEventListener: (_ev: string, cb: () => void) => {
-        onLoadCb = cb;
-      },
-      removeEventListener: vi.fn(),
-    } as unknown as HTMLIFrameElement;
-
-    const jobPromise = dispatchNativePrintJob({
-      allImagesOnly: false,
-      entries: [entry],
-      activeEntry: entry,
-      pdfIframe: mockIframe,
-      pdfIframeLoaded: false,
+  it('prints mixed images and PDFs in file order via centralized native runners', async () => {
+    const callOrder: string[] = [];
+    vi.spyOn(nativePrintRunner, 'printImageBatchViaIframe').mockImplementation(async (imgs) => {
+      callOrder.push(`imgs:${imgs.map((i) => i.id).join(',')}`);
+      return 'invoked';
     });
-    expect(printSpy).not.toHaveBeenCalled();
-    onLoadCb!();
-    expect(await jobPromise).toBe('invoked');
-    expect(printSpy).toHaveBeenCalledTimes(1);
+    vi.spyOn(nativePrintRunner, 'printPdfViaIframe').mockImplementation(async (url) => {
+      callOrder.push(`pdf:${url}`);
+      return 'opened_tab';
+    });
 
-    // Fallback to new tab when inline PDF frame fails/cannot print
-    const openPrint = vi.fn();
-    vi.stubGlobal('window', { open: vi.fn(() => ({ focus: vi.fn(), print: openPrint })) });
-    const failingIframe = {
-      contentDocument: { readyState: 'complete', contentType: 'text/html', body: { children: [] } },
-      contentWindow: { focus: vi.fn(), print: vi.fn() },
-    } as unknown as HTMLIFrameElement;
-    expect(
-      await dispatchNativePrintJob({
-        allImagesOnly: false,
-        entries: [entry],
-        activeEntry: entry,
-        pdfIframe: failingIframe,
-        pdfIframeLoaded: true,
-      }),
-    ).toBe('opened_tab');
-    expect(openPrint).toHaveBeenCalledTimes(1);
+    const entries: LoadedPrintFileEntry[] = [
+      {
+        file: makeFile('i1', 'image/png', 'png'),
+        status: 'ready',
+        objectUrl: 'blob:i1',
+        error: null,
+      },
+      {
+        file: makeFile('i2', 'image/jpeg', 'jpg'),
+        status: 'ready',
+        objectUrl: 'blob:i2',
+        error: null,
+      },
+      {
+        file: makeFile('p1', 'application/pdf', 'pdf'),
+        status: 'ready',
+        objectUrl: 'blob:p1',
+        error: null,
+      },
+      {
+        file: makeFile('i3', 'image/png', 'png'),
+        status: 'ready',
+        objectUrl: 'blob:i3',
+        error: null,
+      },
+    ];
+    const outcome = await printLoadedEntriesInOrder(entries);
+    expect(outcome).toBe('invoked');
+    expect(callOrder).toEqual(['imgs:i1,i2', 'pdf:blob:p1', 'imgs:i3']);
   });
 
   it('allows Save & Print to finish printing cleanly even if backend layout save fails', async () => {
@@ -139,5 +125,66 @@ describe('PR 2 print reliability, unsupported format gating, and decoupled Save 
     expect(res.saved).toBeNull();
     expect(res.errorNotice).toBe(true);
     expect(res.notice).toContain('Print dialog opened, but layout could not be saved');
+  });
+
+  it('renders instructions only when non-empty and keeps direct print/status controls in OrderDetailPanel', () => {
+    const noop = () => undefined;
+    const nowMs = Date.parse('2026-12-12T12:00:00.000Z');
+    const order: OperatorOrderDetailDto = {
+      id: 'ord_r1',
+      shopId: 'shop_1',
+      orderNumber: 'PD-401',
+      customerName: 'Asha',
+      status: 'RECEIVED',
+      downloadAuthorized: false,
+      downloadConsentUpdatedAt: null,
+      filesCount: 1,
+      storageCleanupStatus: 'NONE',
+      uploadCompletedAt: '2026-12-12T10:00:00.000Z',
+      expiresAt: '2026-12-13T10:00:00.000Z',
+      createdAt: '2026-12-12T10:00:00.000Z',
+      printInstructions: '3 copies, 4x6 landscape',
+      files: [makeFile('img', 'image/png', 'png')],
+    };
+    const withInstr = renderToStaticMarkup(
+      createElement(OrderDetailMetaSummary, { order, expired: false, nowMs, onBackToQueue: noop }),
+    );
+    expect(withInstr).toContain('3 copies, 4x6 landscape');
+
+    const withoutInstr = renderToStaticMarkup(
+      createElement(OrderDetailMetaSummary, {
+        order: { ...order, printInstructions: '   ' },
+        expired: false,
+        nowMs,
+        onBackToQueue: noop,
+      }),
+    );
+    expect(withoutInstr).not.toContain('Print instructions');
+    expect(withoutInstr).not.toContain('No special');
+
+    const panelHtml = renderToStaticMarkup(
+      createElement(OrderDetailPanel, {
+        order,
+        selectedFileIds: ['img'],
+        loading: false,
+        mutatingStatus: false,
+        printing: true,
+        printError: null,
+        error: null,
+        nowMs,
+        getFileStreamUrl: (fid) => `/stream/${fid}`,
+        onBackToQueue: noop,
+        onRetryDetail: noop,
+        onToggleFile: noop,
+        onToggleAllFiles: noop,
+        onStatusTransition: noop,
+        onOpenPrint: noop,
+      }),
+    );
+    expect(panelHtml).toContain('Preparing print…');
+    expect(panelHtml).toContain('Start Preparing');
+    expect(panelHtml).toContain('Mark Ready for Pickup');
+    expect(panelHtml).not.toContain('Retry Print');
+    expect(panelHtml).not.toContain('Print Preview');
   });
 });

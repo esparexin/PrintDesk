@@ -19,12 +19,14 @@ test('keeps non-editor routes free of AI/worker assets and gates 20-placement ex
     }
   });
 
+  await installPrintSpy(page);
   await mockAppApiRoutes(page);
   await page.goto('/');
   await page.goto('/s/demo-shop');
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Print Selected (2)' }).click();
-  await expect(page.getByRole('heading', { name: 'Print Preview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Print Preview' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Print Selected (2)' })).toBeVisible();
   expect(editorRequests).toHaveLength(0);
 
   await page.addInitScript(() => {
@@ -41,7 +43,6 @@ test('keeps non-editor routes free of AI/worker assets and gates 20-placement ex
     }) as typeof createImageBitmap;
   });
 
-  await installPrintSpy(page);
   const { getSaved } = await setupEditor(page, 96, 48);
 
   // Apply manual crop so preview, reopened layout, and 300 DPI print share state.
