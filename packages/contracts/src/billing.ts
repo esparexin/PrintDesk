@@ -43,6 +43,7 @@ export const BILLING_ROUTES = {
   invoiceDetail: '/api/v1/billing/invoices/:invoiceId',
   razorpayWebhook: '/api/v1/webhooks/razorpay',
   adminPayments: '/api/v1/admin/payments',
+  adminConfig: '/api/v1/admin/payments/config',
   adminOfflineDecision: '/api/v1/admin/payments/:paymentId/decision',
   adminInvoices: '/api/v1/admin/invoices',
 } as const;
@@ -168,6 +169,18 @@ export const OwnerBillingOverviewResponseSchema = z.object({
   razorpayEnabled: z.boolean(),
 });
 export type OwnerBillingOverviewResponse = z.infer<typeof OwnerBillingOverviewResponseSchema>;
+
+export const RazorpayModeSchema = z.enum(['live', 'test', 'unconfigured']);
+export type RazorpayMode = z.infer<typeof RazorpayModeSchema>;
+
+export const AdminBillingConfigDtoSchema = z.object({
+  razorpayCheckoutConfigured: z.boolean(),
+  razorpayWebhookConfigured: z.boolean(),
+  razorpayMode: RazorpayModeSchema,
+  webhookPath: z.literal(BILLING_ROUTES.razorpayWebhook),
+  manualOfflineEnabled: z.literal(true),
+});
+export type AdminBillingConfigDto = z.infer<typeof AdminBillingConfigDtoSchema>;
 
 export const BILLING_CYCLE_DAYS: Record<PaidBillingCycle, number> = {
   MONTHLY: 30,

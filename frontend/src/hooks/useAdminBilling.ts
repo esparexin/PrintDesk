@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import {
   AdminOfflinePaymentDecisionSchema,
+  type AdminBillingConfigDto,
   type BillingInvoiceDto,
   type BillingPaymentDto,
   type PaginationMeta,
@@ -10,6 +11,7 @@ import {
 } from '@printdesk/contracts';
 import {
   decideAdminOfflinePayment,
+  getAdminBillingConfig,
   getBillingInvoice,
   listAdminInvoices,
   listAdminPayments,
@@ -17,7 +19,7 @@ import {
 import { validateWithSchema } from '../lib/validation';
 import { useAbortableLoad, useAsyncMutation } from './useAsyncMutation';
 
-export type AdminBillingSubView = 'payments' | 'invoices';
+export type AdminBillingSubView = 'payments' | 'invoices' | 'config';
 
 /** Coordinates Super Admin payment verification queue, invoice ledger, and approval/rejection actions. */
 export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
@@ -29,6 +31,7 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
   const [invoices, setInvoices] = useState<BillingInvoiceDto[]>([]);
   const [invoicesPagination, setInvoicesPagination] = useState<PaginationMeta | null>(null);
   const [invoicesPage, setInvoicesPage] = useState(1);
+  const [config, setConfig] = useState<AdminBillingConfigDto | null>(null);
   const [search, setSearchState] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -63,6 +66,10 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
         );
         setPayments(res.items);
         setPaymentsPagination(res.pagination);
+        return;
+      }
+      if (subView === 'config') {
+        setConfig(await getAdminBillingConfig({ signal }));
         return;
       }
       const res = await listAdminInvoices({ page: invoicesPage, limit: 15, search }, { signal });
@@ -121,6 +128,7 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
     invoicesPagination,
     invoicesPage,
     setInvoicesPage,
+    config,
     search,
     setSearch,
     loading,

@@ -2,6 +2,7 @@ import {
   CreateRazorpayOrderSchema,
   SubmitOfflinePaymentSchema,
   VerifyRazorpayPaymentSchema,
+  type AdminBillingConfigDto,
   type BillingInvoiceDto,
   type BillingInvoiceListResponse,
   type BillingPaymentDto,
@@ -62,13 +63,14 @@ export interface BillingService {
     rawInput: unknown,
   ): Promise<BillingPaymentDto>;
   listAdminInvoices(rawQuery: unknown): Promise<BillingInvoiceListResponse>;
+  getAdminConfig(): AdminBillingConfigDto;
 }
 
 /** Coordinates Razorpay checkout, webhooks, offline payment verification, and billing records. */
 export function createBillingService(deps: BillingServiceDeps): BillingService {
   const now = deps.now ?? (() => new Date());
   const chargeDeps = { ...deps, now };
-  const adminActions = createAdminBillingActions(chargeDeps);
+  const adminActions = createAdminBillingActions({ ...chargeDeps, razorpay: deps.razorpay });
 
   return {
     async getOwnerOverview(actorUserId) {

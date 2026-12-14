@@ -1,5 +1,6 @@
 import {
   BILLING_ROUTES,
+  type AdminBillingConfigDto,
   type AdminBillingListQuery,
   type AdminOfflinePaymentDecisionInput,
   type BillingInvoiceDto,
@@ -87,4 +88,13 @@ export function listAdminInvoices(
     buildAdminListPath(BILLING_ROUTES.adminInvoices, query),
     { signal: options?.signal, dedupe: false },
   );
+}
+
+export function getAdminBillingConfig(options?: {
+  signal?: AbortSignal;
+}): Promise<AdminBillingConfigDto> {
+  return apiRequest<AdminBillingConfigDto>(BILLING_ROUTES.adminConfig, {
+    signal: options?.signal,
+    dedupe: false,
+  });
 }
