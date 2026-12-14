@@ -48,7 +48,6 @@ describe('account settings API, session store, and UI states', () => {
     const panelHtml = renderToStaticMarkup(
       createElement(AccountSettingsPanel, {
         user: { id: 'user_1', email: 'owner@printdesk.test', name: 'Asha' },
-        onBack: () => undefined,
       }),
     );
     expect(panelHtml).toContain('Account &amp; Security');

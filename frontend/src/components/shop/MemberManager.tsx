@@ -111,6 +111,10 @@ export function MemberManager({
 
       {isOwner && (
         <>
+          <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
+            V1 roles: Owners manage shop settings, staff, and billing; Operators handle print
+            requests and counter QR.
+          </p>
           <MemberInviteForm
             busy={busy}
             disabled={archived || quotaReached}

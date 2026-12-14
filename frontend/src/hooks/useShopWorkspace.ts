@@ -10,14 +10,14 @@ import { useShopInvitations } from './useShopInvitations';
 /**
  * Coordinates shop registration, settings/lifecycle updates, invitations, and team management.
  */
-export function useShopWorkspace(activeShopId: string | null) {
+export function useShopWorkspace(activeShopId: string | null, loadInvitations = true) {
   const { busy, error, notice, setError, setNotice, runMutation } = useAsyncMutation();
   const detailState = useShopDetail(activeShopId, setError, setNotice);
   const { shopDetail, loadingDetail, refreshDetail, commitDetail, commitMembers } = detailState;
 
   const inviteState = useShopInvitations({
     shopId: activeShopId,
-    enabled: shopDetail?.id === activeShopId && shopDetail.myRole === 'OWNER',
+    enabled: loadInvitations && shopDetail?.id === activeShopId && shopDetail.myRole === 'OWNER',
     runMutation,
     onError: setError,
     onNotice: setNotice,

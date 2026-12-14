@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { PAYMENT_STATUSES, type BillingPaymentDto, type PaymentStatus } from '@printdesk/contracts';
 import { useAdminBilling } from '../../hooks/useAdminBilling';
 import { formatInrFromMinor } from '../../lib/formatting';
-import { BillingInvoiceDialog } from '../shop/BillingInvoiceDialog';
+import { BillingInvoiceDialog } from '../billing/BillingInvoiceDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LoadingState } from '../ui/LoadingState';
 import { SelectField } from '../ui/SelectField';

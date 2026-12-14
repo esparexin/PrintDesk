@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react';
+
 type BannerTone = 'info' | 'success' | 'warning' | 'error';
 
 export interface StatusBannerProps {
   tone: BannerTone;
   message: string;
+  action?: ReactNode | undefined;
 }
 
 const TONE_CLASSES: Record<BannerTone, string> = {
@@ -16,16 +19,17 @@ const TONE_CLASSES: Record<BannerTone, string> = {
 };
 
 /**
- * Accessible inline notification banner with explicit ARIA live roles and tokenized contrast.
+ * Accessible inline notification banner with explicit ARIA live roles, tokenized contrast, and optional action.
  */
-export function StatusBanner({ tone, message }: StatusBannerProps) {
+export function StatusBanner({ tone, message, action }: StatusBannerProps) {
   const role = tone === 'error' ? 'alert' : 'status';
   return (
     <div
       role={role}
-      className={`rounded-[var(--radius-md)] border px-4 py-3 text-sm ${TONE_CLASSES[tone]}`}
+      className={`flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border px-4 py-3 text-sm ${TONE_CLASSES[tone]}`}
     >
-      {message}
+      <span className="min-w-0 flex-1">{message}</span>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }

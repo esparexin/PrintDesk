@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef } from 'react';
 import type { BillingInvoiceDto } from '@printdesk/contracts';
-import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting';
 import {
   formatBillingCycleLabel,
   formatInvoiceValidityWindow,
   getInvoiceStatusTone,
 } from '../../lib/billingFormatting';
+import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting';
 import { Button } from '../ui/Button';
 import { StatusBadge } from '../ui/StatusBadge';
 

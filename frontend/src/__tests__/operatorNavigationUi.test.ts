@@ -1,7 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { AuthSessionResponse } from '@printdesk/contracts';
+import type { AuthSessionResponse, ShopDetailDto } from '@printdesk/contracts';
+import { OperatorSectionContent } from '../components/shop/OperatorSectionContent';
+import { ShopSubscriptionBanner } from '../components/shop/ShopSubscriptionBanner';
 import { ShopWorkspaceView } from '../components/shop/ShopWorkspaceView';
 import { WorkspaceSidebar } from '../components/ui/WorkspaceSidebar';
 
@@ -99,5 +101,96 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
     expect(zeroShopHtml).toContain('Account &amp; Security');
     expect(zeroShopHtml).toContain('Help &amp; Support');
     expect(zeroShopHtml).not.toContain('Print Requests');
+  });
+
+  it('renders separated QR, Staff, Shop Settings, Billing, and role-specific expiry warnings cleanly', () => {
+    const ownerDetail: ShopDetailDto = {
+      id: 'shop_1',
+      name: 'Sunrise Print',
+      slug: 'sunrise',
+      isActive: true,
+      archivedAt: null,
+      myRole: 'OWNER',
+      members: [],
+      subscription: {
+        planName: 'Starter',
+        status: 'EXPIRED',
+        billingCycle: 'MONTHLY',
+        maxStaffPerOwner: 2,
+        trialEndsAt: '2026-12-10T00:00:00.000Z',
+        currentPeriodEnd: null,
+        acceptingOrders: false,
+      },
+      createdAt: '2026-11-10T00:00:00.000Z',
+    };
+    const ownerBanner = renderToStaticMarkup(
+      createElement(ShopSubscriptionBanner, {
+        detail: ownerDetail,
+        compactWarningOnly: true,
+        onGoToBilling: noop,
+      }),
+    );
+    expect(ownerBanner).toContain('Open Billing &amp; Plan');
+
+    const operatorBanner = renderToStaticMarkup(
+      createElement(ShopSubscriptionBanner, {
+        detail: { ...ownerDetail, myRole: 'OPERATOR' },
+        compactWarningOnly: true,
+        onGoToBilling: noop,
+      }),
+    );
+    expect(operatorBanner).toContain('shop owner renews the plan');
+    expect(operatorBanner).not.toContain('Open Billing &amp; Plan');
+
+    const baseSectionProps = {
+      session: makeSession('OWNER'),
+      activeShopId: 'shop_1',
+      detail: ownerDetail,
+      loadingDetail: false,
+      invitations: [],
+      busy: false,
+      canCreateOwnedShop: false,
+      activity: {
+        items: [],
+        nextCursor: null,
+        loading: false,
+        loadingMore: false,
+        error: null,
+        refresh: noop,
+        loadMore: async () => undefined,
+      },
+      onSelectMenu: noop,
+      onCreateShop: async () => true,
+      onSaveSettings: async () => undefined,
+      onSendInvite: async () => true,
+      onRevokeInvite: async () => true,
+      onUpdateRole: async () => true,
+      onRemoveMember: async () => undefined,
+      onRefreshDetail: noop,
+    };
+
+    const qrSectionHtml = renderToStaticMarkup(
+      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'shop-qr' }),
+    );
+    expect(qrSectionHtml).toContain('Customer QR link');
+    expect(qrSectionHtml).not.toContain('Shop settings');
+    expect(qrSectionHtml).not.toContain('Team access');
+
+    const staffSectionHtml = renderToStaticMarkup(
+      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'staff' }),
+    );
+    expect(staffSectionHtml).toContain('Team access');
+    expect(staffSectionHtml).toContain('V1 roles:');
+    expect(staffSectionHtml).not.toContain('Customer QR link');
+
+    const settingsSectionHtml = renderToStaticMarkup(
+      createElement(OperatorSectionContent, {
+        ...baseSectionProps,
+        activeMenu: 'shop-settings',
+      }),
+    );
+    expect(settingsSectionHtml).toContain('Shop settings');
+    expect(settingsSectionHtml).toContain('Activity history');
+    expect(settingsSectionHtml).not.toContain('Subscription Renewal');
   });
 });
