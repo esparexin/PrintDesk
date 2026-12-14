@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { ORDER_ROUTES } from '@printdesk/contracts';
+import { buildOrderAssetKey } from '@printdesk/server-core';
+import { signInTestUser } from './authHarness.js';
+import { fillRouteParams, invokeApp } from './httpHelper.js';
+import { createDashboardHarness } from './operatorOrderHarness.js';
+
+describe('Order file stream direct-URL, membership, and cleanup security guards', () => {
+  it('blocks direct browser tab navigation, removed-member stream access, and cleaned/deleted files on /stream', async () => {
+    const h = createDashboardHarness();
+    const owner = await signInTestUser(h.app, h.sentOtps, 'stream-owner@printdesk.test');
+    const operator = await signInTestUser(h.app, h.sentOtps, 'stream-op@printdesk.test');
+    const outsider = await signInTestUser(h.app, h.sentOtps, 'stream-other@printdesk.test');
+
+    const ownerUser = Array.from(h.authStore.users.values()).find(
+      (u) => u.email === 'stream-owner@printdesk.test',
+    )!;
+    const opUser = Array.from(h.authStore.users.values()).find(
+      (u) => u.email === 'stream-op@printdesk.test',
+    )!;
+    const shop = await h.shopRepos.createShopWithOwner({
+      name: 'Stream Guard Shop',
+      slug: 'stream-guard-shop',
+      ownerUserId: ownerUser.id,
+    });
+    const opMembership = await h.shopRepos.upsertMembership({
+      shopId: shop.id,
+      userId: opUser.id,
+      role: 'OPERATOR',
+    });
+
+    const seeded = await h.seedOrder({
+      shopId: shop.id,
+      orderNumber: 'PD-2099',
+      customerName: 'Raju',
+      files: [
+        { assetId: 'as_guard', filename: 'photo.jpg', ext: 'jpg', mime: 'image/jpeg', size: 12 },
+      ],
+    });
+    const file = seeded.files[0]!;
+    const key = buildOrderAssetKey(
+      h.rootPrefix,
+      shop.id,
+      seeded.order.id,
+      'originals',
+      file.assetId,
+    );
+    await h.orderStore.persistence.orders.updateFileScanOutcome({
+      fileId: file.id,
+      shopId: shop.id,
+      scanStatus: 'VALIDATED',
+      stage: 'originals',
+      storageKey: key,
+      stagingKey: null,
+    });
+    h.storedBytes.set(key, { bytes: Buffer.from('JPEG-OK'), mime: 'image/jpeg' });
+
+    const streamUrl = fillRouteParams(ORDER_ROUTES.orderFileStream, {
+      shopId: shop.id,
+      orderId: seeded.order.id,
+      fileId: file.id,
+    });
+    const expectStreamStatus = async (headers: Record<string, string>, expected: number) =>
+      expect((await invokeApp(h.app, 'GET', streamUrl, { headers })).status).toBe(expected);
+
+    expect((await invokeApp(h.app, 'GET', streamUrl)).status).toBe(401);
+    await expectStreamStatus({ cookie: outsider.cookie }, 403);
+    await expectStreamStatus({ cookie: owner.cookie, 'sec-fetch-mode': 'navigate' }, 403);
+    await expectStreamStatus({ cookie: owner.cookie, 'sec-fetch-dest': 'document' }, 403);
+    await expectStreamStatus({ cookie: operator.cookie, 'sec-fetch-dest': 'image' }, 200);
+
+    await h.shopRepos.removeMembershipById(shop.id, opMembership.id);
+    await expectStreamStatus({ cookie: operator.cookie }, 403);
+
+    const storedOrder = h.orderStore.orders.find((o) => o.order.id === seeded.order.id)!;
+    storedOrder.files[0]!.storageKey = null;
+    await expectStreamStatus({ cookie: owner.cookie }, 403);
+
+    storedOrder.files[0]!.storageKey = key;
+    storedOrder.order.storageCleanupStatus = 'VERIFIED';
+    await expectStreamStatus({ cookie: owner.cookie }, 403);
+
+    storedOrder.order.storageCleanupStatus = 'NONE';
+    await h.shopRepos.updateShopById(shop.id, { isActive: false });
+    await expectStreamStatus({ cookie: owner.cookie }, 403);
+  });
+});

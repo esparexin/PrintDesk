@@ -14,6 +14,10 @@ import {
   type S3AssetStreamResult,
 } from '@printdesk/server-core';
 import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
+import {
+  assertOrderFileReadyAndUnexpired,
+  resolveActiveShopMembership,
+} from './orderVerification.js';
 
 export interface OpenOrderFileDownloadInput {
   shopId: string;
@@ -52,19 +56,17 @@ export function buildOrderContentDisposition(
 export async function executeAuthorizedOrderFileDownload(
   input: OpenOrderFileDownloadInput,
 ): Promise<OrderFileDownloadStreamResult> {
-  let isActiveUser = true;
-  let hasActiveMembership = Boolean(input.fallbackRole);
-  let resolvedRole: UserRole | null = input.fallbackRole ?? null;
-  if (input.authRepos && input.shopRepos) {
-    const [user, shop, membership] = await Promise.all([
-      input.authRepos.findUserById(input.actorUserId),
-      input.shopRepos.findShopById(input.shopId),
-      input.shopRepos.findMembership(input.shopId, input.actorUserId),
-    ]);
-    isActiveUser = Boolean(user?.isActive);
-    hasActiveMembership = Boolean(shop?.isActive && membership?.isActive);
-    resolvedRole = membership?.isActive ? membership.role : null;
-  }
+  const {
+    isActiveUser,
+    hasActiveMembership,
+    role: resolvedRole,
+  } = await resolveActiveShopMembership({
+    shopId: input.shopId,
+    actorUserId: input.actorUserId,
+    fallbackRole: input.fallbackRole,
+    authRepos: input.authRepos,
+    shopRepos: input.shopRepos,
+  });
 
   const recordAudit = (action: string) =>
     input.authRepos?.recordAudit({
@@ -129,4 +131,58 @@ export async function executeAuthorizedOrderFileDownload(
     await recordAudit('ORDER_FILE_DOWNLOAD_STREAM_FAILED');
     throw error;
   }
+}
+
+/**
+ * Verifies active shop membership, order/file scoping, expiry, cleanup state, and scan readiness
+ * before opening an authenticated inline preview/print stream from private S3.
+ */
+export async function executeAuthorizedOrderFileStream(input: {
+  shopId: string;
+  orderId: string;
+  fileId: string;
+  rangeHeader?: string | undefined;
+  actorUserId?: string | undefined;
+  orders: MongoOrderPersistence['orders'];
+  storage: OrderStorageAdapter | null;
+  authRepos?: Pick<AuthRepositories, 'findUserById'> | undefined;
+  shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
+  now: Date;
+}): Promise<{ file: OrderFileRecord; stream: S3AssetStreamResult }> {
+  if (input.actorUserId && input.authRepos && input.shopRepos) {
+    const actor = await resolveActiveShopMembership({
+      shopId: input.shopId,
+      actorUserId: input.actorUserId,
+      authRepos: input.authRepos,
+      shopRepos: input.shopRepos,
+    });
+    if (!actor.isActiveUser || !actor.hasActiveMembership) {
+      throw createForbiddenError('Active shop membership is required for file access');
+    }
+  }
+  const foundOrder = await input.orders.findOrderByIdScoped(input.shopId, input.orderId);
+  if (!foundOrder) {
+    throw createNotFoundError('Print request not found');
+  }
+  const file = await assertOrderFileReadyAndUnexpired(
+    input.orders,
+    input.shopId,
+    input.orderId,
+    input.fileId,
+    input.now,
+  );
+  if (!file.storageKey) {
+    throw createForbiddenError('File is still being finalized for secure access');
+  }
+  if (!input.storage) {
+    throw createServiceUnavailableError('File storage is currently unavailable');
+  }
+  const stream = await input.storage.openAuthenticatedAssetStream({
+    key: file.storageKey,
+    scanStatus: file.scanStatus,
+    expiresAt: foundOrder.order.expiresAt,
+    ...(input.rangeHeader ? { range: input.rangeHeader } : {}),
+    now: input.now,
+  });
+  return { file, stream };
 }

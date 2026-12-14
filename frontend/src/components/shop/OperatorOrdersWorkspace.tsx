@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { SavedLayoutDetailDto } from '@printdesk/contracts';
+import type { OperatorOrderFileDto, SavedLayoutDetailDto } from '@printdesk/contracts';
 import { useDirectOrderPrint } from '../../hooks/useDirectOrderPrint';
 import { useOperatorOrders } from '../../hooks/useOperatorOrders';
 import { isOrderExpired } from '../../lib/operatorOrderState';
@@ -11,6 +11,7 @@ import { StatusBanner } from '../ui/StatusBanner';
 import { OrderDetailPanel } from './OrderDetailPanel';
 import { OrderQueueFilters } from './OrderQueueFilters';
 import { OrderQueueList } from './OrderQueueList';
+import { ProtectedDocumentPreviewDialog } from './ProtectedDocumentPreviewDialog';
 
 const scrollWindowY = (top = 0) =>
   typeof window !== 'undefined' && window.scrollTo({ top, behavior: 'instant' });
@@ -22,10 +23,14 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
     orderId: string;
     layout: SavedLayoutDetailDto | null;
   } | null>(null);
+  const [preview, setPreview] = useState<{ orderId: string; file: OperatorOrderFileDto } | null>(
+    null,
+  );
   const savedScrollYRef = useRef(0);
 
   const activeOrder = vm.selectedOrder;
   const expired = activeOrder ? isOrderExpired(activeOrder.expiresAt, vm.nowMs) : false;
+  const previewFile = activeOrder && preview?.orderId === activeOrder.id ? preview.file : null;
   const directPrint = useDirectOrderPrint(shopId, activeOrder, vm.selectedFileIds, expired);
   const isEditing = editorState !== null && activeOrder?.id === editorState.orderId;
   const showingMobileDetail = Boolean(vm.selectedOrderId);
@@ -118,6 +123,7 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
                 getFileDownloadUrl={vm.getFileDownloadUrl}
                 onBackToQueue={handleBackToQueue}
                 onRetryDetail={() => vm.selectedOrderId && void vm.selectOrder(vm.selectedOrderId)}
+                onOpenFile={(file) => activeOrder && setPreview({ orderId: activeOrder.id, file })}
                 onToggleFile={vm.toggleFileSelection}
                 onToggleAllFiles={vm.toggleAllEligibleFiles}
                 onStatusTransition={(status) => void vm.updateStatus(status)}
@@ -128,6 +134,15 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
               />
             </div>
           </div>
+          {activeOrder && (
+            <ProtectedDocumentPreviewDialog
+              shopId={activeOrder.shopId}
+              orderId={activeOrder.id}
+              file={previewFile}
+              expired={expired}
+              onClose={() => setPreview(null)}
+            />
+          )}
         </>
       )}
     </div>
