@@ -127,7 +127,13 @@ export function useEditorKeyboardShortcuts({
         event.preventDefault();
         const [dx, dy] = delta;
         if (ed.selectedItems.length === 1 && ed.activeItem) {
-          ed.moveItem(ed.activeItem.id, ed.activeItem.xMm + dx, ed.activeItem.yMm + dy);
+          ed.moveItem(
+            ed.activeItem.id,
+            ed.activeItem.xMm + dx,
+            ed.activeItem.yMm + dy,
+            false,
+            true,
+          );
         } else {
           ed.updateSelected((item) => ({ ...item, xMm: item.xMm + dx, yMm: item.yMm + dy }));
         }

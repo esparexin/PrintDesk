@@ -8,7 +8,11 @@ import {
   type SavedLayoutDetailDto,
   type SheetCanvasSpec,
 } from '@printdesk/contracts';
-import { computeImageFitSize, normalizeLegacyPlacement } from '@printdesk/editor-core';
+import {
+  computeImageFitSize,
+  fitSourceToSheet,
+  normalizeLegacyPlacement,
+} from '@printdesk/editor-core';
 import { clampPlacementToSheet, DEFAULT_SHEET_CANVAS_SPEC } from '@printdesk/print-engine';
 import { createOrderSavedLayout, updateOrderSavedLayout } from '../api/savedLayouts';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
@@ -190,4 +194,38 @@ export async function executeLayoutSaveOrPrint(input: {
     ? 'Could not save layout or start native print.'
     : 'Saved layout, but native print could not start.';
   return { saved, notice: errMsg, errorNotice: true };
+}
+
+export function resolveStageView(
+  activeItem: LayoutPlacement | null,
+  naturalSize: { naturalWidth: number; naturalHeight: number } | undefined,
+  canvasSpec: SheetCanvasSpec,
+  cropping: boolean,
+  brushMode: string,
+  blocked: boolean,
+  pageItemCount: number,
+  activePageIndex: number,
+) {
+  const imageAspect = naturalSize ? naturalSize.naturalWidth / naturalSize.naturalHeight : 1;
+  const brushOn =
+    brushMode !== 'off' && activeItem?.background && activeItem.background.mode !== 'original';
+  const sourcePreview =
+    activeItem && naturalSize && !blocked && brushOn
+      ? {
+          itemId: activeItem.id,
+          tool: 'brush' as const,
+          fullRect: fitSourceToSheet(imageAspect, canvasSpec.widthMm, canvasSpec.heightMm),
+        }
+      : null;
+  const title = sourcePreview
+    ? 'Refine background on source photo'
+    : `${canvasSpec.widthMm}×${canvasSpec.heightMm} mm sheet`;
+  const subtitle = sourcePreview
+    ? null
+    : cropping
+      ? 'Cropping photo in place'
+      : canvasSpec.pageCount > 1
+        ? `${pageItemCount} on page ${activePageIndex + 1}`
+        : null;
+  return { imageAspect, sourcePreview, header: { title, subtitle } };
 }

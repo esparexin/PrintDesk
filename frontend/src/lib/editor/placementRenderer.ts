@@ -1,5 +1,6 @@
 import {
   DEFAULT_IMAGE_TRANSFORM,
+  EDITOR_RESOURCE_LIMITS,
   type ImageTransform,
   type LayoutPlacement,
 } from '@printdesk/contracts';
@@ -26,7 +27,8 @@ export async function acquireExportBitmap(
   const cached = cache.get(asset.file.assetId);
   if (cached) return cached;
   const bounded = computeWorkingImageDimensions(asset.naturalWidth, asset.naturalHeight, {
-    maxEdgePx: 4000,
+    maxEdgePx: EDITOR_RESOURCE_LIMITS.maxExportBitmapEdgePx,
+    maxPixels: EDITOR_RESOURCE_LIMITS.maxWorkingImagePixels,
   });
   const needsResize = bounded.width < asset.naturalWidth || bounded.height < asset.naturalHeight;
   const bitmap = needsResize

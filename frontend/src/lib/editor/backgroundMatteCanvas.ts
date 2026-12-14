@@ -1,12 +1,10 @@
-import type { BackgroundReplacementSpec } from '@printdesk/contracts';
+import { EDITOR_RESOURCE_LIMITS, type BackgroundReplacementSpec } from '@printdesk/contracts';
 import {
   applyBackgroundMatteToRgba,
   type SegmentationConfidenceMask,
 } from '@printdesk/editor-core';
 import type { AdjustmentWorkerPool } from './adjustmentWorkerClient';
 import type { LoadedEditorSourceAsset } from './imageResourcePool';
-
-const MAX_EXPORT_MATTE_EDGE = 2400;
 
 export function getMatteSpecKey(spec: BackgroundReplacementSpec, highResExport: boolean): string {
   return JSON.stringify([
@@ -40,7 +38,9 @@ export async function ensureMattedSourceCanvas(input: {
   }
 
   const maxDim = Math.max(input.srcW, input.srcH, 1);
-  const edgeCap = input.highResExport ? MAX_EXPORT_MATTE_EDGE : 1280;
+  const edgeCap = input.highResExport
+    ? EDITOR_RESOURCE_LIMITS.maxExportMatteEdgePx
+    : EDITOR_RESOURCE_LIMITS.defaultPreviewMaxEdgePx;
   const scale = maxDim > edgeCap ? edgeCap / maxDim : 1;
   const w = Math.max(8, Math.round(input.srcW * scale));
   const h = Math.max(8, Math.round(input.srcH * scale));

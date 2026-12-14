@@ -4,19 +4,7 @@ import type {
   MaskBrushStroke,
   SheetCanvasSpec,
 } from '@printdesk/contracts';
-import type { CropHandle, SheetRectMm } from '@printdesk/editor-core';
-
-export const HANDLE_CURSORS: Record<CropHandle, string> = {
-  nw: 'cursor-nwse-resize',
-  se: 'cursor-nwse-resize',
-  ne: 'cursor-nesw-resize',
-  sw: 'cursor-nesw-resize',
-  n: 'cursor-ns-resize',
-  s: 'cursor-ns-resize',
-  e: 'cursor-ew-resize',
-  w: 'cursor-ew-resize',
-  center: 'cursor-grab active:cursor-grabbing',
-};
+import { projectSheetDeltaToCropSpace, type SheetRectMm } from '@printdesk/editor-core';
 
 function capturePointerSafely(el: Element | null, pointerId: number): void {
   try {
@@ -36,7 +24,7 @@ function releasePointerSafely(el: Element | null, pointerId: number): void {
   }
 }
 
-function attachPointerDragListeners(
+export function attachPointerDragListeners(
   targetEl: Element | null,
   pointerId: number,
   onMove: (me: PointerEvent) => void,
@@ -121,21 +109,33 @@ export function startCanvasCropDrag(input: {
   surface: HTMLDivElement;
   fullRect: SheetRectMm;
   canvasSpec: SheetCanvasSpec;
+  rotationDeg?: number;
+  flipX?: boolean;
+  flipY?: boolean;
   onDragCrop: (dx: number, dy: number) => void;
   onEndCrop: () => void;
 }): void {
   const rect = input.surface.getBoundingClientRect();
-  const fullPxW = Math.max(10, (input.fullRect.widthMm / input.canvasSpec.widthMm) * rect.width);
-  const fullPxH = Math.max(10, (input.fullRect.heightMm / input.canvasSpec.heightMm) * rect.height);
   const startX = input.ev.clientX;
   const startY = input.ev.clientY;
   attachPointerDragListeners(
     input.ev.currentTarget as Element | null,
     input.ev.pointerId,
     (me) => {
-      const dx = (me.clientX - startX) / fullPxW;
-      const dy = (me.clientY - startY) / fullPxH;
-      input.onDragCrop(dx, dy);
+      const dxMm = ((me.clientX - startX) / Math.max(10, rect.width)) * input.canvasSpec.widthMm;
+      const dyMm = ((me.clientY - startY) / Math.max(10, rect.height)) * input.canvasSpec.heightMm;
+      const { deltaX, deltaY } = projectSheetDeltaToCropSpace(
+        dxMm,
+        dyMm,
+        input.fullRect.widthMm,
+        input.fullRect.heightMm,
+        {
+          rotationDeg: input.rotationDeg ?? 0,
+          flipX: Boolean(input.flipX),
+          flipY: Boolean(input.flipY),
+        },
+      );
+      input.onDragCrop(deltaX, deltaY);
     },
     input.onEndCrop,
     true,
@@ -182,7 +182,13 @@ export function dispatchCanvasItemPointerDown(
   editor: {
     doc: { canvasSpec: SheetCanvasSpec };
     selectPlacement: (id: string, additive: boolean) => void;
-    moveItem: (id: string, xMm: number, yMm: number, asGesture?: boolean) => void;
+    moveItem: (
+      id: string,
+      xMm: number,
+      yMm: number,
+      asGesture?: boolean,
+      bypassSnap?: boolean,
+    ) => void;
     clearGuides: () => void;
     setGestureActive: (active: boolean) => void;
   },
@@ -219,6 +225,7 @@ export function dispatchCanvasItemPointerDown(
         item.xMm + ((me.clientX - startX) / rect.width) * editor.doc.canvasSpec.widthMm,
         item.yMm + ((me.clientY - startY) / rect.height) * editor.doc.canvasSpec.heightMm,
         true,
+        me.altKey,
       );
     },
     () => {

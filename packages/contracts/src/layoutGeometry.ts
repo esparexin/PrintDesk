@@ -38,7 +38,10 @@ export type BackgroundReplacementSpec = z.infer<typeof BackgroundReplacementSpec
 
 export const EDITOR_RESOURCE_LIMITS = {
   maxWorkingImagePixels: 16_000_000,
+  maxSheetExportPixels: 18_000_000,
   defaultPreviewMaxEdgePx: 1280,
+  maxExportBitmapEdgePx: 5000,
+  maxExportMatteEdgePx: 2400,
   maxWorkers: 2,
   maxUndoHistory: 25,
   maxLayoutsPerOrder: 25,

@@ -3,9 +3,11 @@ import {
   DEFAULT_BACKGROUND_SPEC,
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
+  STANDARD_SHEET_PRESETS,
   type LayoutPlacement,
   type OperatorOrderFileDto,
 } from '@printdesk/contracts';
+import { buildCustomerImagePrintHtml } from '../lib/print/nativePrintRunner';
 import { AdjustmentWorkerPool } from '../lib/editor/adjustmentWorkerClient';
 import { renderSheetPageCanvas } from '../lib/editor/canvasRenderer';
 import { resolvePassportAlignedPlacement } from '../lib/editor/editorAiActions';
@@ -197,6 +199,37 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
     expect(targetCanvas.getContext('2d')!.rotate).toHaveBeenCalled();
     expect(workCanvas.ctx.fillRect).toHaveBeenCalled();
     expect(workCanvas).toMatchObject({ width: 0, height: 0, ctx: { fillStyle: '#dbeafe' } });
+
+    // Verify full 300 DPI A3 export (3508x4961 px) and matching @page print sizing
+    const a3Preset = STANDARD_SHEET_PRESETS.find((p) => p.id === 'sheet_a3')!;
+    const a3Canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => makeCtx(),
+    } as unknown as HTMLCanvasElement;
+    await renderSheetPageCanvas({
+      targetCanvas: a3Canvas,
+      pageIndex: 0,
+      canvasSpec: {
+        ...DEFAULT_SHEET_CANVAS,
+        presetId: a3Preset.id,
+        widthMm: a3Preset.widthMm,
+        heightMm: a3Preset.heightMm,
+      },
+      items: [nextItem],
+      pool,
+      workerPool,
+      dpi: 300,
+      highResExport: true,
+    });
+    expect(a3Canvas.width).toBe(3508);
+    expect(a3Canvas.height).toBe(4961);
+    const html = buildCustomerImagePrintHtml(
+      [{ id: 'p1', originalFilename: 'a3.png', objectUrl: 'blob:test' }],
+      { widthMm: a3Preset.widthMm, heightMm: a3Preset.heightMm },
+    );
+    expect(html).toContain('@page { size: 297mm 420mm; margin: 0; }');
+
     workerPool.terminateAll();
   });
 });

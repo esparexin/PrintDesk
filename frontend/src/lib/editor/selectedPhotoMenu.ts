@@ -45,6 +45,18 @@ export function buildSelectedPhotoMenuItems({
       onSelect: editor.startCrop,
     },
     {
+      id: 'rotate-cw',
+      label: 'Rotate 90° clockwise',
+      disabled: locked || !hasSelection,
+      onSelect: () => editor.rotateSelected90('cw'),
+    },
+    {
+      id: 'rotate-ccw',
+      label: 'Rotate 90° anticlockwise',
+      disabled: locked || !hasSelection,
+      onSelect: () => editor.rotateSelected90('ccw'),
+    },
+    {
       id: 'duplicate',
       label: 'Duplicate',
       shortcut: 'Ctrl/Cmd+D',
