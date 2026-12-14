@@ -14,6 +14,7 @@ import { AdminBillingPanel } from './AdminBillingPanel';
 import { AdminOverviewPanel } from './AdminOverviewPanel';
 import { AdminPlansPanel } from './AdminPlansPanel';
 import { AdminShopsPanel } from './AdminShopsPanel';
+import { AdminSiteLegalPanel } from './AdminSiteLegalPanel';
 import { AdminSubscriptionsPanel } from './AdminSubscriptionsPanel';
 
 export interface AdminConsoleViewProps {
@@ -27,6 +28,7 @@ const ADMIN_TABS: readonly TabOption<AdminTabKey>[] = [
   { value: 'plans', label: 'Plans' },
   { value: 'subscriptions', label: 'Subscriptions' },
   { value: 'payments', label: 'Payments' },
+  { value: 'siteLegal', label: 'Site & Legal' },
   { value: 'activity', label: 'Activity' },
 ];
 
@@ -127,6 +129,7 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
               />
             )}
             {admin.tab === 'payments' && <AdminBillingPanel />}
+            {admin.tab === 'siteLegal' && <AdminSiteLegalPanel />}
             {admin.tab === 'activity' && (
               <AdminActivityPanel
                 items={admin.activity}

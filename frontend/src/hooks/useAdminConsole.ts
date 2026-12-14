@@ -19,7 +19,7 @@ import {
 import { useAbortableLoad } from './useAsyncMutation';
 
 export type AdminTabKey =
-  'overview' | 'shops' | 'plans' | 'subscriptions' | 'payments' | 'activity';
+  'overview' | 'shops' | 'plans' | 'subscriptions' | 'payments' | 'siteLegal' | 'activity';
 
 /**
  * Coordinates Super Admin console tab state, search/pagination queries, and cancellable API reads.
@@ -51,12 +51,10 @@ export function useAdminConsole(enabled: boolean) {
     setShopSearchState(value);
     setShopsPage(1);
   }, []);
-
   const setSubsSearch = useCallback((value: string) => {
     setSubsSearchState(value);
     setSubsPage(1);
   }, []);
-
   const setActivitySearch = useCallback((value: string) => {
     setActivitySearchState(value);
     setActivityPage(1);
@@ -94,7 +92,7 @@ export function useAdminConsole(enabled: boolean) {
         setPlans(planRes.items);
         return;
       }
-      if (tab === 'payments') {
+      if (tab === 'payments' || tab === 'siteLegal') {
         setLoading(false);
         return;
       }
