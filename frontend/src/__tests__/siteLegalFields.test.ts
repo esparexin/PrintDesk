@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_SITE_LEGAL_FORM,
+  mergeSiteLegalStarterDraft,
   SITE_LEGAL_SHORT_FIELDS,
   SITE_LEGAL_TEXTAREA_FIELDS,
 } from '../lib/site/siteLegalFields';
@@ -17,5 +18,19 @@ describe('siteLegalFields metadata', () => {
     expect(keys).toContain('privacyPolicyBody');
     expect(keys).toContain('termsBody');
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('fills factual PrintDesk starter draft only for empty fields without auto-publishing or faking contacts', () => {
+    const merged = mergeSiteLegalStarterDraft({
+      ...EMPTY_SITE_LEGAL_FORM,
+      supportEmail: 'owner@example.com',
+      entityName: 'Custom Entity',
+    });
+    expect(merged.published).toBe(false);
+    expect(merged.supportEmail).toBe('owner@example.com');
+    expect(merged.entityName).toBe('Custom Entity');
+    expect(merged.supportPhone).toBeNull();
+    expect(merged.privacyPolicyBody).toContain('verified storage deletion');
+    expect(merged.termsBody).toContain('30-day free trial');
   });
 });

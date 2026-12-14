@@ -6,8 +6,10 @@ import { useAdminSiteLegal } from '../../hooks/useSiteLegal';
 import { formatAdminTimestamp } from '../../lib/adminFormatting';
 import {
   EMPTY_SITE_LEGAL_FORM,
+  mergeSiteLegalStarterDraft,
   SITE_LEGAL_SHORT_FIELDS,
   SITE_LEGAL_TEXTAREA_FIELDS,
+  toSiteLegalFormState,
   type SiteLegalStringFieldKey,
 } from '../../lib/site/siteLegalFields';
 import { Button } from '../ui/Button';
@@ -19,22 +21,6 @@ import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TextareaField } from '../ui/TextareaField';
 
-function toFormState(dto: AdminSiteLegalDto): UpdateSiteLegalSettingsInput {
-  return {
-    published: dto.published,
-    supportEmail: dto.supportEmail,
-    supportPhone: dto.supportPhone,
-    supportHours: dto.supportHours,
-    businessAddress: dto.businessAddress,
-    entityName: dto.entityName,
-    jurisdiction: dto.jurisdiction,
-    gstNote: dto.gstNote,
-    refundPolicy: dto.refundPolicy,
-    privacyPolicyBody: dto.privacyPolicyBody,
-    termsBody: dto.termsBody,
-  };
-}
-
 function SiteLegalFormBody({
   initial,
   busy,
@@ -45,7 +31,7 @@ function SiteLegalFormBody({
   onSave: (input: UpdateSiteLegalSettingsInput) => Promise<boolean>;
 }) {
   const [form, setForm] = useState<UpdateSiteLegalSettingsInput>(() =>
-    initial ? toFormState(initial) : EMPTY_SITE_LEGAL_FORM,
+    initial ? toSiteLegalFormState(initial) : EMPTY_SITE_LEGAL_FORM,
   );
   const setField = (key: SiteLegalStringFieldKey, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -95,6 +81,14 @@ function SiteLegalFormBody({
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" disabled={busy}>
           {busy ? 'Saving...' : form.published ? 'Save & Publish' : 'Save Draft'}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => setForm((prev) => mergeSiteLegalStarterDraft(prev))}
+        >
+          Fill Starter Draft
         </Button>
       </div>
     </form>
