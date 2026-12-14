@@ -1,6 +1,7 @@
 import {
   createMongoBillingPersistence,
   createMongoOrderPersistence,
+  createMongoSiteLegalPersistence,
   createMongoSubscriptionPersistence,
   createMsg91EmailClient,
   createRazorpayClient,
@@ -28,6 +29,7 @@ import { createOrderService } from './order.service.js';
 import { createOrderEventsBroker } from './orderEventsBroker.js';
 import { createSavedLayoutService } from './savedLayout.service.js';
 import { createShopService } from './shop.service.js';
+import { createSiteLegalService } from './siteLegal.service.js';
 import { createStaffInvitationService } from './staffInvitation.service.js';
 
 /** Wires production MongoDB repositories, gateway clients, and domain services for the backend server. */
@@ -41,6 +43,7 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
   const activityRepos = createMongoShopActivityRepository();
   const adminRepos = createMongoAdminRepository();
   const billingPersistence = createMongoBillingPersistence();
+  const siteLegalPersistence = createMongoSiteLegalPersistence();
   const razorpayClient = createRazorpayClient(parseRazorpayEnv(rawEnv));
   const subscriptionPersistence = createMongoSubscriptionPersistence();
   const orderPersistence = createMongoOrderPersistence();
@@ -133,12 +136,17 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     authRepos,
     razorpay: razorpayClient,
   });
+  const siteLegalService = createSiteLegalService({
+    siteLegalRepos: siteLegalPersistence.settings,
+    authRepos,
+  });
 
   return {
     authService,
     accountService,
     adminService,
     billingService,
+    siteLegalService,
     shopService,
     invitationService,
     orderService,

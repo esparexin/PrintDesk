@@ -9,6 +9,7 @@ import { createBillingRouter } from './routes/billing.routes.js';
 import { createHealthRouter } from './routes/health.js';
 import { createOrderRouter, type OrderRateLimitOptions } from './routes/order.routes.js';
 import { createShopRouter } from './routes/shop.routes.js';
+import { createSiteLegalRouter } from './routes/siteLegal.routes.js';
 import type { AccountService } from './services/account.service.js';
 import type { AdminService } from './services/admin.service.js';
 import type { AuthService } from './services/auth.service.js';
@@ -18,6 +19,7 @@ import type { OrderEventsBroker } from './services/orderEventsBroker.js';
 import type { OrderService } from './services/order.service.js';
 import type { SavedLayoutService } from './services/savedLayout.service.js';
 import type { ShopService } from './services/shop.service.js';
+import type { SiteLegalService } from './services/siteLegal.service.js';
 import type { StaffInvitationService } from './services/staffInvitation.service.js';
 
 export interface CreateAppOptions {
@@ -28,6 +30,7 @@ export interface CreateAppOptions {
   accountService?: AccountService | undefined;
   adminService?: AdminService | undefined;
   billingService?: BillingService | undefined;
+  siteLegalService?: SiteLegalService | undefined;
   shopService?: ShopService;
   invitationService?: StaffInvitationService | undefined;
   orderService?: OrderService;
@@ -59,6 +62,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   }
   if (options.authService && options.billingService) {
     app.use(createBillingRouter(options.authService, options.billingService));
+  }
+  if (options.siteLegalService) {
+    app.use(createSiteLegalRouter(options.siteLegalService, options.authService));
   }
   if (options.authService && options.shopService) {
     app.use(createShopRouter(options.authService, options.shopService, options.invitationService));

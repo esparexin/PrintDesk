@@ -9,5 +9,6 @@ export * from './ownerSubscription.model.js';
 export * from './savedLayout.model.js';
 export * from './sharedModel.js';
 export * from './shopCounter.model.js';
+export * from './siteLegalSettings.model.js';
 export * from './subscriptionPlan.model.js';
 export * from './uploadSession.model.js';

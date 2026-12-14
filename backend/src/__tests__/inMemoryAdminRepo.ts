@@ -99,6 +99,7 @@ export function createInMemoryAdminRepo(
             a.targetType === 'SUBSCRIPTION_PLAN' ||
             a.targetType === 'OWNER_SUBSCRIPTION' ||
             a.targetType === 'BILLING_PAYMENT' ||
+            a.targetType === 'SITE_LEGAL_SETTINGS' ||
             a.action === 'ADMIN_SHOP_STATUS_UPDATED' ||
             a.action === 'OWNER_TRIAL_STARTED',
         )
