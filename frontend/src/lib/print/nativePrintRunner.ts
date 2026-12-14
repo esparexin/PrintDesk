@@ -54,7 +54,8 @@ export function buildCustomerImagePrintHtml(
   }
   ${
     sheetSize
-      ? `.sheet, .sheet img {
+      ? `@page { size: ${sheetSize.widthMm}mm ${sheetSize.heightMm}mm; margin: 0; }
+  .sheet, .sheet img {
     width: ${sheetSize.widthMm}mm;
     height: ${sheetSize.heightMm}mm;
     max-width: none;

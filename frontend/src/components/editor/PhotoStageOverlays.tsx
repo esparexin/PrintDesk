@@ -4,18 +4,15 @@ import type { MaskBrushMode, MaskBrushStroke, OperatorOrderFileDto } from '@prin
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { SheetSourcePreview } from '../../lib/editor/canvasRenderer';
 import * as st from '../../lib/editor/editorStateActions';
-import type { LoadedEditorSourceAsset } from '../../lib/editor/imageResourcePool';
 import { PhotoFrameHandles } from './PhotoFrameHandles';
-import { PhotoImageBounds } from './PhotoImageBounds';
 import { PhotoPlacementTarget } from './PhotoPlacementTarget';
 import { SourceBrushTarget } from './SourceBrushTarget';
 
-/** Interactive sheet overlays: snap guides, placements, image bounds, crop/resize handles, and brush. */
+/** Interactive sheet overlays: snap guides, placements, inline crop/resize/rotate handles, and brush. */
 export function PhotoStageOverlays({
   editor,
   orderFiles,
   surfaceRef,
-  asset,
   imageAspect,
   sourcePreview,
   brushMode,
@@ -28,7 +25,6 @@ export function PhotoStageOverlays({
   editor: ReturnType<typeof usePhotoEditorState>;
   orderFiles: readonly OperatorOrderFileDto[];
   surfaceRef: React.RefObject<HTMLDivElement | null>;
-  asset: LoadedEditorSourceAsset | undefined;
   imageAspect: number;
   sourcePreview: SheetSourcePreview | null;
   brushMode: 'off' | MaskBrushMode;
@@ -39,7 +35,7 @@ export function PhotoStageOverlays({
   onExitBrush?: (() => void) | undefined;
 }) {
   const { canvasSpec, items } = editor.doc;
-  const { activePageIndex, beforeMode, activeItem } = editor;
+  const { activePageIndex, beforeMode, activeItem, cropDraft } = editor;
   const pageItems = items.filter((i) => i.pageIndex === activePageIndex);
 
   return (
@@ -47,34 +43,31 @@ export function PhotoStageOverlays({
       {editor.snapGuides.map((g, idx) => (
         <div
           key={idx}
+          aria-hidden="true"
+          data-snap-guide={g.axis}
           style={st.getSnapGuideStyle(g.axis, g.positionMm, canvasSpec)}
-          className={`pointer-events-none absolute bg-[var(--color-accent)] ${g.axis === 'x' ? 'inset-y-0 w-px' : 'inset-x-0 h-px'}`}
+          className={`pointer-events-none absolute z-30 border-[var(--color-accent)] ${g.axis === 'x' ? 'inset-y-0 w-0 border-l border-dashed' : 'inset-x-0 h-0 border-t border-dashed'}`}
         />
       ))}
       {!sourcePreview &&
-        pageItems.map((item) => (
-          <PhotoPlacementTarget
-            key={item.id}
-            item={item}
-            name={orderFiles.find((f) => f.id === item.fileId)?.originalFilename ?? 'Photo'}
-            editor={editor}
-            surfaceRef={surfaceRef}
-            disabled={disabled}
-            onContextMenu={onContextMenu}
-          />
-        ))}
-      {activeItem && asset && !sourcePreview && !beforeMode && !disabled && (
-        <PhotoImageBounds
-          item={activeItem}
-          canvasSpec={canvasSpec}
-          source={{ width: asset.naturalWidth, height: asset.naturalHeight }}
-        />
-      )}
+        pageItems.map((item) => {
+          if (cropDraft?.itemId === item.id) return null;
+          return (
+            <PhotoPlacementTarget
+              key={item.id}
+              item={item}
+              name={orderFiles.find((f) => f.id === item.fileId)?.originalFilename ?? 'Photo'}
+              editor={editor}
+              surfaceRef={surfaceRef}
+              disabled={disabled || Boolean(cropDraft)}
+              onContextMenu={onContextMenu}
+            />
+          );
+        })}
       {activeItem && !beforeMode && !disabled && sourcePreview?.tool !== 'brush' && (
         <PhotoFrameHandles
           item={activeItem}
           surfaceRef={surfaceRef}
-          cropSource={sourcePreview?.fullRect ?? null}
           imageAspect={imageAspect}
           disabled={disabled}
           editor={editor}

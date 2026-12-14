@@ -99,6 +99,8 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p) => actions.mapSelectedItemsInDoc(p, ids, up)),
     updateSelectedTransform: (patch: Partial<ImageTransform>, asGesture = false) =>
       applyForSelected((p, ids) => actions.updateTransformInDoc(p, ids, patch), asGesture),
+    rotateSelected90: (direction: 'cw' | 'ccw') =>
+      applyForSelected((p, ids) => actions.rotateSelectedBy90InDoc(p, ids, direction)),
     applyPhotoPreset: (
       pId: string,
       w: number | null,
@@ -123,8 +125,8 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p) =>
         actions.mapSelectedItemsInDoc(p, [id], (item) => ({ ...item, ...patch })),
       ),
-    moveItem: (id: string, xMm: number, yMm: number, asGesture = false) =>
-      commitDoc((p) => actions.moveItemInDoc(p, id, xMm, yMm), asGesture),
+    moveItem: (id: string, xMm: number, yMm: number, asGesture = false, bypassSnap = false) =>
+      commitDoc((p) => actions.moveItemInDoc(p, id, xMm, yMm, bypassSnap), asGesture),
     reorderActive: (dir: 'front' | 'back') =>
       activeItem &&
       commitDoc((p) => ({

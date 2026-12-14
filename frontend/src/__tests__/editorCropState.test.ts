@@ -8,16 +8,23 @@ import {
 import { setCropAspectLock, undoHistorySnapshot } from '@printdesk/editor-core';
 import {
   applyPresetToDoc,
+  moveItemInDoc,
   resizeItemInDoc,
+  rotateSelectedBy90InDoc,
   updateCanvasSpecInDoc,
 } from '../lib/editor/editorStateActions';
+import { getRotatedHandleCursor, mapVisualCropHandle } from '../lib/editor/canvasRotationDrag';
 import { createCropDraftControls } from '../lib/editor/editorCropDraft';
 import {
   createEditorHookState,
   selectionOnPage,
   stepEditorHookHistory,
 } from '../lib/editor/editorStateHistory';
-import { DEFAULT_SHEET_CANVAS, type EditorDocumentSnapshot } from '../lib/editor/editorDocHelpers';
+import {
+  DEFAULT_SHEET_CANVAS,
+  resolveStageView,
+  type EditorDocumentSnapshot,
+} from '../lib/editor/editorDocHelpers';
 
 function makeDoc(overrides?: Partial<LayoutPlacement>): EditorDocumentSnapshot {
   const item: LayoutPlacement = {
@@ -121,6 +128,44 @@ describe('editor crop and physical frame state', () => {
       .items[0]!;
     expect(resized).toMatchObject({ widthMm: 100, heightMm: 200, imageFit: 'fit' });
     expect(resized.transform).toBe(item.transform);
+  });
+
+  it('rotates 90° CW/CCW preserving proportions, supports Alt snap bypass, inline crop stage, and rotated cursors', () => {
+    const doc = makeDoc({
+      transform: { ...DEFAULT_IMAGE_TRANSFORM, rotationDeg: 135 },
+    });
+    const cw = rotateSelectedBy90InDoc(doc, ['pl-1'], 'cw');
+    expect(cw.items[0]!.transform.rotationDeg).toBe(-135);
+    expect(cw.items[0]!.widthMm).toBe(80);
+    expect(cw.items[0]!.heightMm).toBe(60);
+
+    const ccw = rotateSelectedBy90InDoc(cw, ['pl-1'], 'ccw');
+    expect(ccw.items[0]!.transform.rotationDeg).toBe(135);
+
+    const snapped = moveItemInDoc(makeDoc(), 'pl-1', 6.1, 6.2, false);
+    expect(snapped.guides.length).toBeGreaterThan(0);
+
+    const bypassed = moveItemInDoc(makeDoc(), 'pl-1', 6.1, 6.2, true);
+    expect(bypassed.guides).toEqual([]);
+    expect(bypassed.doc.items[0]).toMatchObject({ xMm: 6.1, yMm: 6.2 });
+
+    const stage = resolveStageView(
+      doc.items[0]!,
+      { naturalWidth: 800, naturalHeight: 600 },
+      doc.canvasSpec,
+      true,
+      'off',
+      false,
+      1,
+      0,
+    );
+    expect(stage.sourcePreview).toBeNull();
+    expect(stage.header.subtitle).toBe('Cropping photo in place');
+
+    expect(getRotatedHandleCursor('n', 90)).toBe('cursor-ew-resize');
+    expect(getRotatedHandleCursor('nw', 45)).toBe('cursor-ns-resize');
+    expect(mapVisualCropHandle('nw', true, false)).toBe('ne');
+    expect(mapVisualCropHandle('se', true, true)).toBe('nw');
   });
 
   it('changes paper size without resizing, moving, stretching, or cropping placed images', () => {

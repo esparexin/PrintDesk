@@ -106,9 +106,23 @@ export function moveItemInDoc(
   id: string,
   xMm: number,
   yMm: number,
+  bypassSnap = false,
 ): { doc: EditorDocumentSnapshot; guides: pe.SnapGuideLine[] } {
   const target = doc.items.find((i) => i.id === id);
   if (!target) return { doc, guides: [] };
+  if (bypassSnap) {
+    const clampedX = Number(Math.min(1500, Math.max(-500, xMm)).toFixed(2));
+    const clampedY = Number(Math.min(1500, Math.max(-500, yMm)).toFixed(2));
+    return {
+      doc: {
+        ...doc,
+        items: doc.items.map((i) =>
+          i.id === id ? { ...target, xMm: clampedX, yMm: clampedY } : i,
+        ),
+      },
+      guides: [],
+    };
+  }
   const samePage = doc.items.filter((i) => i.pageIndex === target.pageIndex);
   const snapped = pe.snapPlacementToGuides(
     { ...target, xMm, yMm },
@@ -208,38 +222,16 @@ export function perspectiveFromTiltPercent(percent: number): ImageTransform['per
   return { tl: { x: d, y: 0 }, tr: { x: 1 - d, y: 0 }, br: { x: 1, y: 1 }, bl: { x: 0, y: 1 } };
 }
 
-export function resolveStageView(
-  activeItem: LayoutPlacement | null,
-  naturalSize: { naturalWidth: number; naturalHeight: number } | undefined,
-  canvasSpec: SheetCanvasSpec,
-  cropping: boolean,
-  brushMode: string,
-  blocked: boolean,
-  pageItemCount: number,
-  activePageIndex: number,
-) {
-  const imageAspect = naturalSize ? naturalSize.naturalWidth / naturalSize.naturalHeight : 1;
-  const brushOn =
-    brushMode !== 'off' && activeItem?.background && activeItem.background.mode !== 'original';
-  const tool = cropping ? ('crop' as const) : brushOn ? ('brush' as const) : null;
-  const sourcePreview =
-    activeItem && naturalSize && !blocked && tool
-      ? {
-          itemId: activeItem.id,
-          tool,
-          fullRect: ec.fitSourceToSheet(imageAspect, canvasSpec.widthMm, canvasSpec.heightMm),
-        }
-      : null;
-  const title =
-    sourcePreview?.tool === 'crop'
-      ? 'Crop source photo'
-      : sourcePreview?.tool === 'brush'
-        ? 'Refine background on source photo'
-        : `${canvasSpec.widthMm}×${canvasSpec.heightMm} mm sheet`;
-  const subtitle = sourcePreview
-    ? null
-    : canvasSpec.pageCount > 1
-      ? `${pageItemCount} on page ${activePageIndex + 1}`
-      : null;
-  return { imageAspect, sourcePreview, header: { title, subtitle } };
+export function rotateSelectedBy90InDoc(
+  doc: EditorDocumentSnapshot,
+  selectedIds: readonly string[],
+  direction: 'cw' | 'ccw',
+): EditorDocumentSnapshot {
+  const delta = direction === 'cw' ? 90 : -90;
+  return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
+    let deg = (item.transform.rotationDeg + delta) % 360;
+    if (deg > 180) deg -= 360;
+    if (deg <= -180) deg += 360;
+    return { ...item, transform: ec.clampImageTransform({ ...item.transform, rotationDeg: deg }) };
+  });
 }

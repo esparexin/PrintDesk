@@ -105,9 +105,9 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   expect(afterRotate.x + afterRotate.width / 2).toBeCloseTo(afterNudge.x + afterNudge.width / 2, 1);
   await expect(rotate).toHaveValue('1');
 
-  // Selecting Resize exits Crop source directly.
+  // Selecting Resize exits in-place cropping directly.
   await page.getByRole('button', { name: 'Crop photo' }).click();
-  await expect(page.getByText('Crop source photo')).toBeVisible();
+  await expect(page.getByText('Cropping photo in place')).toBeVisible();
   await page.getByRole('button', { name: 'Resize', exact: true }).click();
   await expect(page.getByText('210×297 mm sheet')).toBeVisible();
 });

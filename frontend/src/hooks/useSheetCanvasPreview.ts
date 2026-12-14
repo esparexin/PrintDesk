@@ -83,6 +83,7 @@ export function useSheetCanvasPreview(
     input.pageIndex,
     input.beforeMode,
     input.sourcePreview,
+    input.cropDraft,
     input.pool,
     input.workerPool,
     input.dpi,

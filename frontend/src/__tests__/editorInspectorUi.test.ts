@@ -60,6 +60,7 @@ const MENU_EDITOR = {
   cropDraft: null,
   startCrop: noop,
   finishCrop: noop,
+  rotateSelected90: noop,
   duplicateSelected: noop,
   copySelected: noop,
   pasteClipboard: noop,
@@ -108,6 +109,12 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       pageItemCount: 1,
     });
     expect(single.some((i) => i.id === 'front' || i.id === 'back')).toBe(false);
+    expect(single.some((i) => i.id === 'rotate-cw' && i.label === 'Rotate 90° clockwise')).toBe(
+      true,
+    );
+    expect(
+      single.some((i) => i.id === 'rotate-ccw' && i.label === 'Rotate 90° anticlockwise'),
+    ).toBe(true);
     expect(single.find((i) => i.id === 'remove')?.disabled).toBe(true);
     expect(single.find((i) => i.id === 'undo')?.disabled).toBe(false);
     expect(single.find((i) => i.id === 'redo')?.disabled).toBe(true);

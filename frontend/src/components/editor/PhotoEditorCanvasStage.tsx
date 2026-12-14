@@ -5,6 +5,7 @@ import type { MaskBrushMode, MaskBrushStroke, OperatorOrderFileDto } from '@prin
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import { useSheetCanvasPreview } from '../../hooks/useSheetCanvasPreview';
 import type { AdjustmentWorkerPool } from '../../lib/editor/adjustmentWorkerClient';
+import { resolveStageView } from '../../lib/editor/editorDocHelpers';
 import * as st from '../../lib/editor/editorStateActions';
 import type { EditorImageResourcePool } from '../../lib/editor/imageResourcePool';
 import { buildSelectedPhotoMenuItems } from '../../lib/editor/selectedPhotoMenu';
@@ -42,7 +43,7 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
   const brushMode = props.brushMode ?? 'off';
   const { imageAspect, sourcePreview, header } = useMemo(
     () =>
-      st.resolveStageView(
+      resolveStageView(
         activeItem,
         asset,
         canvasSpec,
@@ -74,6 +75,7 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
       dpi: 96,
       beforeMode,
       sourcePreview,
+      cropDraft: editor.cropDraft,
     },
     assetVersion,
     props.onRenderError,
@@ -96,7 +98,7 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
           )}
         </div>
       </div>
-      <div className="max-h-[70dvh] w-full overflow-auto py-0.5">
+      <div className="max-h-[70dvh] w-full overflow-auto py-8 px-4">
         <div
           ref={surfaceRef}
           data-canvas-surface="true"
@@ -108,7 +110,6 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
             editor={editor}
             orderFiles={orderFiles}
             surfaceRef={surfaceRef}
-            asset={asset}
             imageAspect={imageAspect}
             sourcePreview={sourcePreview}
             brushMode={brushMode}
