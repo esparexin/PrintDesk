@@ -1,17 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import { AccountSettingsPanel } from '../../components/auth/AccountSettingsPanel';
 import { ShopWorkspaceView } from '../../components/shop/ShopWorkspaceView';
 import { AppShell } from '../../components/ui/AppShell';
 import { Button, LinkButton } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { Panel } from '../../components/ui/Panel';
 import { useAuthSession } from '../../hooks/useAuthSession';
+import { useOperatorNavigation } from '../../hooks/useOperatorNavigation';
 
 export default function DashboardPage() {
   const auth = useAuthSession();
-  const [showAccount, setShowAccount] = useState(false);
+  const navigation = useOperatorNavigation(auth.session);
 
   if (auth.loading) {
     return (
@@ -65,18 +64,16 @@ export default function DashboardPage() {
     <AppShell
       contentWidth="wide"
       userEmail={auth.session.user.email}
-      onOpenAccount={() => setShowAccount(true)}
+      onOpenAccount={() => navigation.selectMenu('account')}
       onLogout={() => void auth.logout()}
     >
-      {showAccount ? (
-        <AccountSettingsPanel user={auth.session.user} onBack={() => setShowAccount(false)} />
-      ) : (
-        <ShopWorkspaceView
-          session={auth.session}
-          authError={auth.error}
-          onSwitchShop={auth.switchShop}
-        />
-      )}
+      <ShopWorkspaceView
+        session={auth.session}
+        authError={auth.error}
+        onSwitchShop={auth.switchShop}
+        navigation={navigation}
+        onLogout={() => void auth.logout()}
+      />
     </AppShell>
   );
 }
