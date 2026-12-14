@@ -1,4 +1,4 @@
-import { OTP_POLICY, SESSION_POLICY } from '@printdesk/contracts';
+import { EmailSchema, OTP_POLICY, SESSION_POLICY } from '@printdesk/contracts';
 import { z } from 'zod';
 import { AppError } from './errors.js';
 
@@ -141,4 +141,22 @@ export const AuthEnvSchema = z.object({
     .max(300)
     .default(OTP_POLICY.resendCooldownSeconds),
   COOKIE_SAME_SITE: z.enum(['lax', 'none']).optional(),
+});
+
+export function parseEmailAllowlist(raw: string): string[] {
+  const entries = raw
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+  const out: string[] = [];
+  for (const entry of entries) {
+    const parsed = EmailSchema.safeParse(entry);
+    if (!parsed.success) throw configError('Invalid SUPER_ADMIN_EMAILS email entry');
+    if (!out.includes(parsed.data)) out.push(parsed.data);
+  }
+  return out;
+}
+
+export const AdminEnvSchema = z.object({
+  SUPER_ADMIN_EMAILS: z.string().default('').transform(parseEmailAllowlist),
 });
