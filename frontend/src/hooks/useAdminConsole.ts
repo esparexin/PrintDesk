@@ -18,7 +18,8 @@ import {
 } from '../lib/api/admin';
 import { useAbortableLoad } from './useAsyncMutation';
 
-export type AdminTabKey = 'overview' | 'shops' | 'plans' | 'subscriptions' | 'activity';
+export type AdminTabKey =
+  'overview' | 'shops' | 'plans' | 'subscriptions' | 'payments' | 'activity';
 
 /**
  * Coordinates Super Admin console tab state, search/pagination queries, and cancellable API reads.
@@ -91,6 +92,10 @@ export function useAdminConsole(enabled: boolean) {
         setSubscriptions(subRes.items);
         setSubsPagination(subRes.pagination);
         setPlans(planRes.items);
+        return;
+      }
+      if (tab === 'payments') {
+        setLoading(false);
         return;
       }
       const res = await listAdminActivity(

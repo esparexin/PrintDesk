@@ -1,6 +1,6 @@
 'use client';
 
-import type { AdminShopRowDto, AuthSessionResponse } from '@printdesk/contracts';
+import type { AuthSessionResponse } from '@printdesk/contracts';
 import { useAdminConsole, type AdminTabKey } from '../../hooks/useAdminConsole';
 import { useAdminMutations } from '../../hooks/useAdminPlanMutations';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
@@ -10,6 +10,7 @@ import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList, type TabOption } from '../ui/TabList';
 import { AdminActivityPanel } from './AdminActivityPanel';
+import { AdminBillingPanel } from './AdminBillingPanel';
 import { AdminOverviewPanel } from './AdminOverviewPanel';
 import { AdminPlansPanel } from './AdminPlansPanel';
 import { AdminShopsPanel } from './AdminShopsPanel';
@@ -25,6 +26,7 @@ const ADMIN_TABS: readonly TabOption<AdminTabKey>[] = [
   { value: 'shops', label: 'Shops' },
   { value: 'plans', label: 'Plans' },
   { value: 'subscriptions', label: 'Subscriptions' },
+  { value: 'payments', label: 'Payments' },
   { value: 'activity', label: 'Activity' },
 ];
 
@@ -40,14 +42,6 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
   });
 
   const bannerError = mutations.error ?? admin.loadError;
-  const toggleStatus = (shop: AdminShopRowDto, field: 'isActive' | 'ownerActive') =>
-    mutations.updateShopStatus(
-      shop.shopId,
-      field === 'isActive' ? { isActive: !shop.isActive } : { ownerActive: !shop.ownerActive },
-      field === 'isActive'
-        ? `Shop "${shop.shopName}" ${shop.isActive ? 'disabled' : 'enabled'}.`
-        : `Owner ${shop.ownerEmail} ${shop.ownerActive ? 'suspended' : 'reactivated'}.`,
-    );
 
   return (
     <AppShell
@@ -106,8 +100,8 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
                 busy={mutations.busy}
                 onSearchChange={admin.setShopSearch}
                 onPageChange={admin.setShopsPage}
-                onToggleShop={(s) => toggleStatus(s, 'isActive')}
-                onToggleOwner={(s) => toggleStatus(s, 'ownerActive')}
+                onToggleShop={(s) => mutations.toggleShopStatus(s, 'isActive')}
+                onToggleOwner={(s) => mutations.toggleShopStatus(s, 'ownerActive')}
               />
             )}
             {admin.tab === 'plans' && (
@@ -132,6 +126,7 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
                 onUpdateSubscription={mutations.updateOwnerSubscription}
               />
             )}
+            {admin.tab === 'payments' && <AdminBillingPanel />}
             {admin.tab === 'activity' && (
               <AdminActivityPanel
                 items={admin.activity}

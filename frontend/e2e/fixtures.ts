@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { AUTH_ROUTES, ORDER_ROUTES, SHOP_ROUTES } from '@printdesk/contracts';
+import { AUTH_ROUTES, BILLING_ROUTES, ORDER_ROUTES, SHOP_ROUTES } from '@printdesk/contracts';
 import { expect, type Page } from '@playwright/test';
 
 const PNG_1X1_BASE64 =
@@ -91,6 +91,32 @@ export async function mockAppApiRoutes(
       });
     }
     if (pathname === SHOP_ROUTES.myInvitations) return json({ items: [] });
+    if (pathname === BILLING_ROUTES.overview) {
+      return json({
+        subscription: null,
+        plans: [
+          {
+            id: 'plan_1',
+            code: 'pro-studio',
+            name: 'Pro Studio',
+            description: 'Up to 5 operator seats',
+            status: 'PUBLISHED',
+            currency: 'INR',
+            monthlyPriceMinor: 49_900,
+            yearlyPriceMinor: 499_900,
+            maxShopsPerOwner: 1,
+            maxStaffPerOwner: 5,
+            publishedAt: createdAt,
+            archivedAt: null,
+            createdAt,
+            updatedAt: createdAt,
+          },
+        ],
+        payments: [],
+        invoices: [],
+        razorpayEnabled: true,
+      });
+    }
     if (pathname === SHOP_ROUTES.detail.replace(':shopId', 'shop_1')) {
       return json({
         id: 'shop_1',

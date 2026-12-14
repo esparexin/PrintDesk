@@ -203,17 +203,22 @@ describe('Phase 06D expiry cleanup, isolation, partial retries, and worker shutd
     await w.shutdown('SIGTERM');
     expect(disconnect).toHaveBeenCalledTimes(1);
 
-    const loop = startWorkerLoop({
-      persistence: h.persistence,
+    const deleteByOrderScoped = vi.fn().mockResolvedValue(2);
+    const baseDeps = {
+      persistence: { ...h.persistence, layouts: { deleteByOrderScoped } as never },
       storage: h.storage,
       scanner: h.scanner,
       logger: h.logger,
       concurrency: 1,
-      pollIntervalMs: 5,
-      scanEnabled: false,
       now: h.getNow,
-    });
+    };
+    const loop = startWorkerLoop({ ...baseDeps, pollIntervalMs: 5, scanEnabled: false });
     await new Promise((r) => setTimeout(r, 20));
     await loop.stop();
+
+    h.seedOrderWithFile({ shopId: 'shop_lay', orderId: 'ord_lay', expiresInMs: 1_000 });
+    h.advanceMs(2_000);
+    await runWorkerSweep({ ...baseDeps, pollIntervalMs: 1000 });
+    expect(deleteByOrderScoped).toHaveBeenCalledWith('shop_lay', 'ord_lay');
   });
 });
