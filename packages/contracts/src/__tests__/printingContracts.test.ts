@@ -175,50 +175,20 @@ describe('PrintDesk Phase 08 print contracts', () => {
     ).toEqual({ canOpen: false, canEdit: false, canDownload: true, canPrint: false });
 
     // Expired, cleaned/deleted, pending scan, or revoked membership: all false
+    const baseOrder = {
+      downloadAuthorized: true,
+      expiresAt: future,
+      storageCleanupStatus: 'NONE' as const,
+    };
+    const baseFile = { mimeType: 'image/jpeg' as const, scanStatus: 'CLEAN' as const };
     for (const denied of [
+      { order: { ...baseOrder, expiresAt: past }, file: baseFile, actor },
+      { order: { ...baseOrder, storageCleanupStatus: 'VERIFIED' as const }, file: baseFile, actor },
+      { order: baseOrder, file: { ...baseFile, deletedAt: new Date(nowMs) }, actor },
+      { order: baseOrder, file: { ...baseFile, scanStatus: 'PENDING_SCAN' as const }, actor },
       {
-        order: { downloadAuthorized: true, expiresAt: past, storageCleanupStatus: 'NONE' as const },
-        file: { mimeType: 'image/jpeg' as const, scanStatus: 'CLEAN' as const },
-        actor,
-      },
-      {
-        order: {
-          downloadAuthorized: true,
-          expiresAt: future,
-          storageCleanupStatus: 'VERIFIED' as const,
-        },
-        file: { mimeType: 'image/jpeg' as const, scanStatus: 'CLEAN' as const },
-        actor,
-      },
-      {
-        order: {
-          downloadAuthorized: true,
-          expiresAt: future,
-          storageCleanupStatus: 'NONE' as const,
-        },
-        file: {
-          mimeType: 'image/jpeg' as const,
-          scanStatus: 'CLEAN' as const,
-          deletedAt: new Date(nowMs),
-        },
-        actor,
-      },
-      {
-        order: {
-          downloadAuthorized: true,
-          expiresAt: future,
-          storageCleanupStatus: 'NONE' as const,
-        },
-        file: { mimeType: 'image/jpeg' as const, scanStatus: 'PENDING_SCAN' as const },
-        actor,
-      },
-      {
-        order: {
-          downloadAuthorized: true,
-          expiresAt: future,
-          storageCleanupStatus: 'NONE' as const,
-        },
-        file: { mimeType: 'image/jpeg' as const, scanStatus: 'CLEAN' as const },
+        order: baseOrder,
+        file: baseFile,
         actor: { isActiveUser: true, hasActiveMembership: false, role: 'OPERATOR' as const },
       },
     ]) {

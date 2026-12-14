@@ -61,7 +61,7 @@ export function OrderDetailFileList({
           <button
             type="button"
             onClick={onToggleAllFiles}
-            className="cursor-pointer font-medium text-[var(--color-accent)] underline underline-offset-2"
+            className="min-h-11 cursor-pointer px-1 font-medium text-[var(--color-accent)] underline underline-offset-2 sm:min-h-0"
           >
             {selectedFileIds.length === eligibleCount
               ? 'Clear selection'
