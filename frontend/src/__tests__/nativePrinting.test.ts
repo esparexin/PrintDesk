@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OperatorOrderDetailDto } from '@printdesk/contracts';
 import {
   buildCustomerImagePrintHtml,
+  openPdfInNewTabForPrint,
   printImageBatchViaIframe,
   printPdfIframeElement,
 } from '../lib/print/nativePrintRunner';
@@ -173,6 +174,18 @@ describe('phase 08 direct native PDF and image printing behavior', () => {
         contentWindow: { focus: () => undefined, print: () => undefined },
       } as unknown as HTMLIFrameElement),
     ).toBe('invoked');
+    expect(
+      printPdfIframeElement({
+        get contentDocument() {
+          throw new Error('Cross-origin pdf.js');
+        },
+        contentWindow: { focus: () => undefined, print: () => undefined },
+      } as unknown as HTMLIFrameElement),
+    ).toBe('invoked');
+    const openSpy = vi.fn(() => ({ focus: vi.fn(), print: vi.fn() }));
+    vi.stubGlobal('window', { open: openSpy });
+    expect(openPdfInNewTabForPrint('blob:pdf/fallback')).toBe('opened_tab');
+    expect(openSpy).toHaveBeenCalledWith('blob:pdf/fallback', '_blank');
     expect(await printImageBatchViaIframe(imgs)).toBe('unsupported');
     expect(await printLoadedEntriesInOrder(entries)).toBe('unsupported');
 

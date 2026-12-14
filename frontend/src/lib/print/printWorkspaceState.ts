@@ -97,7 +97,9 @@ export async function loadSinglePrintableEntry(
     if (signal.aborted) {
       return { file, status: 'error', objectUrl: null, error: null };
     }
-    const objectUrl = URL.createObjectURL(blob);
+    const typedBlob =
+      blob.type === file.mimeType ? blob : new Blob([blob], { type: file.mimeType });
+    const objectUrl = URL.createObjectURL(typedBlob);
     return { file, status: 'ready', objectUrl, error: null };
   } catch (err) {
     if (isRequestAbortedError(err) || signal.aborted) {
