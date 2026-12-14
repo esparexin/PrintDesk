@@ -2,11 +2,13 @@ import type { Server } from 'node:http';
 import {
   createLogger,
   createMongoOrderPersistence,
+  createMongoSubscriptionPersistence,
   createMsg91EmailClient,
   createS3StorageAdapter,
   createShutdownHandler,
   defaultMongoLifecycle,
   loadRootEnv,
+  parseAdminEnv,
   parseAuthEnv,
   parseBackendEnv,
   parseMsg91Env,
@@ -17,6 +19,7 @@ import {
 } from '@printdesk/server-core';
 import { createApp } from './app.js';
 import {
+  createMongoAdminRepository,
   createMongoAuthRepositories,
   createMongoInvitationRepositories,
   createMongoShopActivityRepository,
@@ -24,6 +27,7 @@ import {
 } from './repositories/index.js';
 import {
   createAccountService,
+  createAdminService,
   createAuthService,
   createOperatorOrderService,
   createOrderEventsBroker,
@@ -32,6 +36,7 @@ import {
   createShopService,
   createStaffInvitationService,
   type AccountService,
+  type AdminService,
   type AuthService,
   type OperatorOrderService,
   type OrderEventsBroker,
@@ -51,6 +56,7 @@ export interface BackendServerDeps {
   mongoLifecycle?: MongoLifecycle;
   authService?: AuthService;
   accountService?: AccountService;
+  adminService?: AdminService;
   shopService?: ShopService;
   invitationService?: StaffInvitationService;
   orderService?: OrderService;
@@ -59,25 +65,16 @@ export interface BackendServerDeps {
   orderEventsBroker?: OrderEventsBroker;
 }
 
-function createProductionServices(
-  env: BackendEnv,
-  rawEnv?: NodeJS.ProcessEnv,
-): {
-  authService: AuthService;
-  accountService: AccountService;
-  shopService: ShopService;
-  invitationService: StaffInvitationService;
-  orderService: OrderService;
-  operatorOrderService: OperatorOrderService;
-  savedLayoutService: SavedLayoutService;
-  orderEventsBroker: OrderEventsBroker;
-} {
+function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.ProcessEnv) {
+  const adminEnv = parseAdminEnv(rawEnv);
   const authEnv = parseAuthEnv(rawEnv);
   const msg91Client = createMsg91EmailClient(parseMsg91Env(rawEnv));
   const authRepos = createMongoAuthRepositories();
   const shopRepos = createMongoShopRepositories();
   const invitationRepos = createMongoInvitationRepositories();
   const activityRepos = createMongoShopActivityRepository();
+  const adminRepos = createMongoAdminRepository();
+  const subscriptionPersistence = createMongoSubscriptionPersistence();
   const orderPersistence = createMongoOrderPersistence();
   const storage = env.customerUploadsEnabled ? createS3StorageAdapter(parseS3Env(rawEnv)) : null;
   const orderEventsBroker = createOrderEventsBroker({ orders: orderPersistence.orders });
@@ -102,6 +99,7 @@ function createProductionServices(
     shopRepos,
     sendOtpEmail,
     config: authEnv,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
   });
 
   const accountService = createAccountService({
@@ -109,12 +107,19 @@ function createProductionServices(
     shopRepos,
     sendOtpEmail,
     config: authEnv,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
   });
 
-  const shopService = createShopService({ shopRepos, activityRepos, authRepos });
+  const shopService = createShopService({
+    shopRepos,
+    activityRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos,
+  });
   const invitationService = createStaffInvitationService({
     shopRepos,
     invitationRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos,
     sendInvitationEmail: async ({ email, shopName, role, inviteUrl, expiresInHours }) => {
       await msg91Client.sendTemplateEmail({
@@ -132,6 +137,7 @@ function createProductionServices(
   });
   const orderService = createOrderService({
     shopRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos,
     orderPersistence,
     storage,
@@ -151,9 +157,16 @@ function createProductionServices(
     orders: orderPersistence.orders,
     layouts: orderPersistence.layouts,
   });
+  const adminService = createAdminService({
+    adminRepos,
+    planRepos: subscriptionPersistence.plans,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos,
+  });
   return {
     authService,
     accountService,
+    adminService,
     shopService,
     invitationService,
     orderService,
@@ -181,6 +194,7 @@ export async function startBackendServer(
       ? {
           authService: resolvedDeps.authService,
           accountService: resolvedDeps.accountService,
+          adminService: resolvedDeps.adminService,
           shopService: resolvedDeps.shopService,
           invitationService: resolvedDeps.invitationService,
           orderService: resolvedDeps.orderService,

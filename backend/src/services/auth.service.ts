@@ -38,6 +38,7 @@ export interface AuthServiceDeps {
   shopRepos: Pick<ShopRepositories, 'listMembershipsForUser' | 'findMembership'>;
   sendOtpEmail: SendOtpEmailFn;
   config: AuthServiceConfig;
+  isSuperAdminEmail?: (email: string) => boolean;
   now?: () => Date;
 }
 
@@ -48,6 +49,7 @@ export interface SessionContext {
   activeShopId: string | null;
   memberships: MembershipSummaryDto[];
   csrfToken: string | null;
+  isSuperAdmin?: boolean | undefined;
 }
 
 export interface AuthService {
@@ -67,6 +69,7 @@ const UNAUTHENTICATED_CONTEXT: SessionContext = {
   activeShopId: null,
   memberships: [],
   csrfToken: null,
+  isSuperAdmin: false,
 };
 
 function deriveCsrfToken(sessionTokenHash: string, secret: string): string {
@@ -81,6 +84,7 @@ export async function issueAuthenticatedSession(input: {
   now: Date;
   user: { id: string; email: string; name: string | null };
   preferredShopId?: string | null;
+  isSuperAdminEmail?: (email: string) => boolean;
 }): Promise<{ session: SessionRecord; sessionToken: string; response: AuthSessionResponse }> {
   const memberships = await input.shopRepos.listMembershipsForUser(input.user.id);
   const hasPreferred = input.preferredShopId
@@ -111,6 +115,7 @@ export async function issueAuthenticatedSession(input: {
       activeShopId,
       memberships,
       csrfToken,
+      isSuperAdmin: input.isSuperAdminEmail?.(input.user.email) ?? false,
     },
   };
 }
@@ -120,6 +125,7 @@ export async function issueAuthenticatedSession(input: {
  */
 export function createAuthService(deps: AuthServiceDeps): AuthService {
   const now = deps.now ?? (() => new Date());
+  const isSuperAdminEmail = deps.isSuperAdminEmail ?? (() => false);
 
   async function buildSessionResponse(
     session: SessionRecord,
@@ -134,6 +140,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       activeShopId,
       memberships,
       csrfToken: deriveCsrfToken(session.tokenHash, deps.config.sessionSecret),
+      isSuperAdmin: isSuperAdminEmail(user.email),
     };
   }
 
@@ -158,6 +165,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         config: deps.config,
         now: currentTime,
         user,
+        isSuperAdminEmail,
       });
 
       await deps.repos.recordAudit({
@@ -172,23 +180,14 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     },
 
     async resolveSession(sessionToken) {
-      if (!sessionToken) {
-        return UNAUTHENTICATED_CONTEXT;
-      }
-
+      if (!sessionToken) return UNAUTHENTICATED_CONTEXT;
       const session = await deps.repos.findActiveSessionByTokenHash(
         hashOpaqueToken(sessionToken),
         now(),
       );
-      if (!session) {
-        return UNAUTHENTICATED_CONTEXT;
-      }
-
+      if (!session) return UNAUTHENTICATED_CONTEXT;
       const user = await deps.repos.findUserById(session.userId);
-      if (!user || !user.isActive) {
-        return UNAUTHENTICATED_CONTEXT;
-      }
-
+      if (!user || !user.isActive) return UNAUTHENTICATED_CONTEXT;
       const summary = await buildSessionResponse(session, {
         id: user.id,
         email: user.email,
@@ -198,9 +197,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     },
 
     verifyCsrfToken(session, headerToken) {
-      if (!headerToken) {
-        return false;
-      }
+      if (!headerToken) return false;
       const expected = deriveCsrfToken(session.tokenHash, deps.config.sessionSecret);
       return hashOpaqueToken(headerToken) === session.csrfTokenHash && headerToken === expected;
     },
@@ -233,16 +230,10 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     },
 
     async logout(sessionToken, actorUserId) {
-      if (!sessionToken) {
-        return;
-      }
+      if (!sessionToken) return;
       await deps.repos.revokeSessionByTokenHash(hashOpaqueToken(sessionToken), now());
       if (actorUserId) {
-        await deps.repos.recordAudit({
-          actorUserId,
-          action: 'AUTH_LOGOUT',
-          targetType: 'SESSION',
-        });
+        await deps.repos.recordAudit({ actorUserId, action: 'AUTH_LOGOUT', targetType: 'SESSION' });
       }
     },
   };

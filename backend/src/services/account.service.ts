@@ -25,6 +25,7 @@ export interface AccountServiceDeps {
   shopRepos: Pick<ShopRepositories, 'listMembershipsForUser'>;
   sendOtpEmail: SendOtpEmailFn;
   config: AuthServiceConfig;
+  isSuperAdminEmail?: (email: string) => boolean;
   now?: () => Date;
 }
 
@@ -69,6 +70,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     shopRepos: deps.shopRepos,
     sendOtpEmail: deps.sendOtpEmail,
     config: deps.config,
+    ...(deps.isSuperAdminEmail ? { isSuperAdminEmail: deps.isSuperAdminEmail } : {}),
     now,
     audit,
   });

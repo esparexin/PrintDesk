@@ -140,3 +140,18 @@ export function createRequireShopMembershipMiddleware(requiredRole?: UserRole): 
     }
   };
 }
+
+export function createRequireSuperAdminMiddleware(): RequestHandler {
+  return (_req, res, next) => {
+    try {
+      const { context } = getAuthenticatedState(res);
+      if (!context.isSuperAdmin) {
+        next(createForbiddenError('Super Admin access required'));
+        return;
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}

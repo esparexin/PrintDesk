@@ -1,4 +1,5 @@
 export * from './account.service.js';
+export * from './admin.service.js';
 export * from './auth.service.js';
 export * from './operatorOrder.service.js';
 export * from './order.service.js';

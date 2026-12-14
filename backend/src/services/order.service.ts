@@ -38,9 +38,12 @@ import {
   issuePresignedUploadGrants,
 } from './uploadGrants.js';
 import { toOperatorOrderSummaryDto } from './operatorOrder.service.js';
+import { assertShopAcceptingNewOrders, type SubscriptionGateRepo } from './subscriptionGate.js';
 
 export interface OrderServiceDeps {
-  shopRepos: Pick<ShopRepositories, 'findShopBySlug' | 'findShopById'>;
+  shopRepos: Pick<ShopRepositories, 'findShopBySlug' | 'findShopById'> &
+    Partial<Pick<ShopRepositories, 'listMembersByShopId'>>;
+  subscriptionRepos?: SubscriptionGateRepo;
   authRepos?: Pick<AuthRepositories, 'recordAudit'>;
   orderPersistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
   storage: OrderStorageAdapter | null;
@@ -102,6 +105,7 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       const shop = await requireActiveShopBySlug(rawShopSlug);
       const parsed = parseWithSchema(InitUploadSessionSchema, rawInput);
       const now = getNow();
+      await assertShopAcceptingNewOrders(deps, shop, now);
 
       const activeSessions = await uploads.countActiveUploadSessionsForShop(shop.id, now);
       if (activeSessions >= maxActiveSessions) {
@@ -150,6 +154,7 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
         existingOrder,
       );
       if (recovered) return recovered;
+      await assertShopAcceptingNewOrders(deps, shop, now);
 
       const secret = prepareCommitTrackingSecret(existingSession, deps.trackingTokenSecret);
       const lockedSession = await uploads.beginUploadSessionCommit(
