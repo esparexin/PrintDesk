@@ -18,46 +18,45 @@ import {
 } from '../lib/api/admin';
 import { useAbortableLoad } from './useAsyncMutation';
 
-export type AdminTabKey =
-  'overview' | 'shops' | 'plans' | 'subscriptions' | 'payments' | 'siteLegal' | 'activity';
+export type AdminTabKey = 'overview' | 'shops' | 'plans' | 'payments' | 'profile' | 'activity';
+export type AdminPlansSubView = 'catalog' | 'subscriptions';
+
+function usePagedList<T>() {
+  const [items, setItems] = useState<T[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
+  const [search, setSearchState] = useState('');
+  const setSearch = useCallback((value: string) => {
+    setSearchState(value);
+    setPage(1);
+  }, []);
+  const applyPage = useCallback((res: { items: T[]; pagination: PaginationMeta }) => {
+    setItems(res.items);
+    setPagination(res.pagination);
+  }, []);
+  return { items, setItems, pagination, page, setPage, search, setSearch, applyPage };
+}
 
 /**
  * Coordinates Super Admin console tab state, search/pagination queries, and cancellable API reads.
  */
 export function useAdminConsole(enabled: boolean) {
   const [tab, setTab] = useState<AdminTabKey>('overview');
+  const [plansSubView, setPlansSubView] = useState<AdminPlansSubView>('catalog');
   const [dashboard, setDashboard] = useState<AdminDashboardSummaryDto | null>(null);
-  const [shops, setShops] = useState<AdminShopRowDto[]>([]);
-  const [shopsPagination, setShopsPagination] = useState<PaginationMeta | null>(null);
-  const [shopsPage, setShopsPage] = useState(1);
-  const [shopSearch, setShopSearchState] = useState('');
+  const shopsList = usePagedList<AdminShopRowDto>();
   const [plans, setPlans] = useState<SubscriptionPlanDto[]>([]);
-  const [subscriptions, setSubscriptions] = useState<OwnerSubscriptionDto[]>([]);
-  const [subsPagination, setSubsPagination] = useState<PaginationMeta | null>(null);
-  const [subsPage, setSubsPage] = useState(1);
-  const [subsSearch, setSubsSearchState] = useState('');
-  const [activity, setActivity] = useState<AdminActivityItemDto[]>([]);
-  const [activityPagination, setActivityPagination] = useState<PaginationMeta | null>(null);
-  const [activityPage, setActivityPage] = useState(1);
-  const [activitySearch, setActivitySearchState] = useState('');
+  const subsList = usePagedList<OwnerSubscriptionDto>();
+  const activityList = usePagedList<AdminActivityItemDto>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const refresh = useCallback(() => setReloadNonce((n) => n + 1), []);
   const onDone = useCallback(() => setLoading(false), []);
-
-  const setShopSearch = useCallback((value: string) => {
-    setShopSearchState(value);
-    setShopsPage(1);
-  }, []);
-  const setSubsSearch = useCallback((value: string) => {
-    setSubsSearchState(value);
-    setSubsPage(1);
-  }, []);
-  const setActivitySearch = useCallback((value: string) => {
-    setActivitySearchState(value);
-    setActivityPage(1);
+  const openPlansTab = useCallback((view: AdminPlansSubView) => {
+    setPlansSubView(view);
+    setTab('plans');
   }, []);
 
   const load = useCallback(
@@ -70,40 +69,55 @@ export function useAdminConsole(enabled: boolean) {
         return;
       }
       if (tab === 'shops') {
-        const res = await listAdminShops(
-          { page: shopsPage, limit: 15, search: shopSearch },
-          { signal },
+        shopsList.applyPage(
+          await listAdminShops(
+            { page: shopsList.page, limit: 15, search: shopsList.search },
+            { signal },
+          ),
         );
-        setShops(res.items);
-        setShopsPagination(res.pagination);
         return;
       }
       if (tab === 'plans') {
-        setPlans((await listAdminPlans({ signal })).items);
-        return;
-      }
-      if (tab === 'subscriptions') {
+        if (plansSubView === 'catalog') {
+          setPlans((await listAdminPlans({ signal })).items);
+          return;
+        }
         const [subRes, planRes] = await Promise.all([
-          listAdminSubscriptions({ page: subsPage, limit: 15, search: subsSearch }, { signal }),
+          listAdminSubscriptions(
+            { page: subsList.page, limit: 15, search: subsList.search },
+            { signal },
+          ),
           listAdminPlans({ signal }),
         ]);
-        setSubscriptions(subRes.items);
-        setSubsPagination(subRes.pagination);
+        subsList.applyPage(subRes);
         setPlans(planRes.items);
         return;
       }
-      if (tab === 'payments' || tab === 'siteLegal') {
+      if (tab === 'payments' || tab === 'profile') {
         setLoading(false);
         return;
       }
-      const res = await listAdminActivity(
-        { page: activityPage, limit: 20, search: activitySearch },
-        { signal },
+      activityList.applyPage(
+        await listAdminActivity(
+          { page: activityList.page, limit: 20, search: activityList.search },
+          { signal },
+        ),
       );
-      setActivity(res.items);
-      setActivityPagination(res.pagination);
     },
-    [tab, shopsPage, shopSearch, subsPage, subsSearch, activityPage, activitySearch, reloadNonce],
+    [
+      tab,
+      plansSubView,
+      shopsList.page,
+      shopsList.search,
+      shopsList.applyPage,
+      subsList.page,
+      subsList.search,
+      subsList.applyPage,
+      activityList.page,
+      activityList.search,
+      activityList.applyPage,
+      reloadNonce,
+    ],
   );
 
   useAbortableLoad({
@@ -117,29 +131,15 @@ export function useAdminConsole(enabled: boolean) {
   return {
     tab,
     setTab,
+    plansSubView,
+    setPlansSubView,
+    openPlansTab,
     dashboard,
-    shops,
-    setShops,
-    shopsPagination,
-    shopsPage,
-    setShopsPage,
-    shopSearch,
-    setShopSearch,
+    shopsList,
     plans,
     setPlans,
-    subscriptions,
-    setSubscriptions,
-    subsPagination,
-    subsPage,
-    setSubsPage,
-    subsSearch,
-    setSubsSearch,
-    activity,
-    activityPagination,
-    activityPage,
-    setActivityPage,
-    activitySearch,
-    setActivitySearch,
+    subsList,
+    activityList,
     loading,
     loadError,
     refresh,
