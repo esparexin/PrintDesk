@@ -7,6 +7,7 @@ import type {
   PublicOrderTrackingDto,
 } from '@printdesk/contracts';
 import { OrderDetailPanel } from '../components/shop/OrderDetailPanel';
+import { ProtectedDocumentPreviewDialog } from '../components/shop/ProtectedDocumentPreviewDialog';
 import { DownloadConsentControl } from '../components/storefront/DownloadConsentControl';
 import { OrderTrackingView } from '../components/storefront/OrderTrackingView';
 import { applySseEventToDetail } from '../lib/operatorOrderState';
@@ -180,9 +181,25 @@ describe('Customer download consent & operator Download visibility UI', () => {
       expect(html).not.toContain('/download');
     }
 
-    // Preview Open remains present when consent is false on non-expired order
+    // Preview Open remains present when consent is false without exposing raw stream href links
     const unconsentedHtml = renderPanel({ ...BASE_ORDER, downloadAuthorized: false }, OWNER_ACTOR);
     expect(unconsentedHtml).toContain('>Open<');
+    expect(unconsentedHtml).not.toContain(
+      'href="/api/v1/shops/shop_1/orders/ord_dl_1/files/f_ready/stream"',
+    );
+
+    const expiredPreviewHtml = renderToStaticMarkup(
+      createElement(ProtectedDocumentPreviewDialog, {
+        shopId: 'shop_1',
+        orderId: 'ord_dl_1',
+        file: BASE_ORDER.files[0]!,
+        expired: true,
+        onClose: () => undefined,
+      }),
+    );
+    expect(expiredPreviewHtml).toContain('Order expired');
+    expect(expiredPreviewHtml).not.toContain('Original quality');
+    expect(expiredPreviewHtml).not.toContain('Open PDF in tab');
 
     // Live SSE revocation updates detail and hides Download immediately
     const revokedDetail = applySseEventToDetail(BASE_ORDER, {

@@ -11,9 +11,7 @@ import {
 } from '@printdesk/contracts';
 import {
   createConflictError,
-  createForbiddenError,
   createNotFoundError,
-  createServiceUnavailableError,
   parseWithSchema,
   type MongoOrderPersistence,
   type OrderFileRecord,
@@ -24,9 +22,9 @@ import {
 import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
 import {
   executeAuthorizedOrderFileDownload,
+  executeAuthorizedOrderFileStream,
   type OrderFileDownloadStreamResult,
 } from './orderDownload.js';
-import { assertOrderFileReadyAndUnexpired } from './orderVerification.js';
 
 export function toOperatorOrderSummaryDto(
   order: OrderRecord,
@@ -94,6 +92,7 @@ export interface OperatorOrderService {
     orderId: string,
     fileId: string,
     rangeHeader?: string,
+    actorUserId?: string,
   ): Promise<OperatorOrderFileStreamResult>;
   openShopOrderFileDownload(input: {
     shopId: string;
@@ -184,33 +183,20 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
       orderId,
       fileId,
       rangeHeader,
+      actorUserId,
     ): Promise<OperatorOrderFileStreamResult> {
-      const now = getNow();
-      const foundOrder = await deps.orders.findOrderByIdScoped(shopId, orderId);
-      if (!foundOrder) {
-        throw createNotFoundError('Print request not found');
-      }
-      const file = await assertOrderFileReadyAndUnexpired(
-        deps.orders,
+      return executeAuthorizedOrderFileStream({
         shopId,
         orderId,
         fileId,
-        now,
-      );
-      if (!file.storageKey) {
-        throw createForbiddenError('File is still being finalized for secure access');
-      }
-      if (!deps.storage) {
-        throw createServiceUnavailableError('File storage is currently unavailable');
-      }
-      const stream = await deps.storage.openAuthenticatedAssetStream({
-        key: file.storageKey,
-        scanStatus: file.scanStatus,
-        expiresAt: foundOrder.order.expiresAt,
-        ...(rangeHeader ? { range: rangeHeader } : {}),
-        now,
+        rangeHeader,
+        actorUserId,
+        orders: deps.orders,
+        storage: deps.storage,
+        authRepos: deps.authRepos,
+        shopRepos: deps.shopRepos,
+        now: getNow(),
       });
-      return { file, stream };
     },
 
     async openShopOrderFileDownload(input): Promise<OperatorOrderFileDownloadResult> {

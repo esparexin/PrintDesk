@@ -10,7 +10,7 @@ import {
 import * as os from '../../lib/operatorOrderState';
 import { isFileEligibleForDownload } from '../../lib/operatorDetailState';
 import { canPreviewFileThumbnail } from '../../lib/orderFormatting';
-import { buttonClasses } from '../ui/Button';
+import { Button, buttonClasses } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
 import { FileMetaSummary } from '../ui/FileMetaSummary';
 
@@ -25,11 +25,12 @@ export interface OrderDetailFileListProps {
   downloadActor?: DownloadAuthorizationActor | undefined;
   getFileStreamUrl: (fileId: string) => string;
   getFileDownloadUrl?: ((fileId: string) => string) | undefined;
+  onOpenFile?: ((file: OperatorOrderFileDto) => void) | undefined;
   onToggleFile: (fileId: string) => void;
   onToggleAllFiles: () => void;
 }
 
-/** Displays order files with duplicate-safe asset keys, scan gating, and authorized stream links. */
+/** Displays order files with duplicate-safe asset keys, scan gating, and authorized actions. */
 export function OrderDetailFileList({
   order,
   files,
@@ -39,6 +40,7 @@ export function OrderDetailFileList({
   downloadActor,
   getFileStreamUrl,
   getFileDownloadUrl,
+  onOpenFile,
   onToggleFile,
   onToggleAllFiles,
 }: OrderDetailFileListProps) {
@@ -68,18 +70,13 @@ export function OrderDetailFileList({
         {files.map((file) => {
           const clean = os.isFileEligibleForSelection(file, expired);
           const streamUrl = clean ? getFileStreamUrl(file.id) : null;
-          const downloadUrl =
+          const canDownload =
             order &&
             downloadActor &&
             getFileDownloadUrl &&
-            isFileEligibleForDownload(order, file, downloadActor, checkNowMs)
-              ? getFileDownloadUrl(file.id)
-              : null;
-          const scanTone = clean
-            ? 'text-[var(--color-success)]'
-            : file.scanStatus === 'INFECTED' || file.scanStatus === 'FAILED' || expired
-              ? 'text-[var(--color-danger)]'
-              : '';
+            isFileEligibleForDownload(order, file, downloadActor, checkNowMs);
+          const downloadUrl = canDownload ? getFileDownloadUrl(file.id) : null;
+          const scanTone = os.getOperatorFileScanTone(file, expired);
 
           return (
             <li
@@ -102,7 +99,9 @@ export function OrderDetailFileList({
                     height={40}
                     unoptimized
                     crossOrigin="use-credentials"
-                    className="h-10 w-10 shrink-0 rounded border border-[var(--color-border-subtle)] object-cover"
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="h-10 w-10 shrink-0 select-none rounded border border-[var(--color-border-subtle)] object-cover"
                   />
                 ) : (
                   <span
@@ -121,14 +120,15 @@ export function OrderDetailFileList({
               </div>
               {streamUrl && (
                 <div className="flex flex-wrap items-center gap-1.5 pl-9 sm:shrink-0 sm:pl-0">
-                  <a
-                    href={streamUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonClasses('secondary', 'shrink-0', 'sm')}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Open ${file.originalFilename}`}
+                    onClick={() => onOpenFile?.(file)}
+                    className="shrink-0"
                   >
                     Open
-                  </a>
+                  </Button>
                   {downloadUrl && (
                     <a
                       href={downloadUrl}

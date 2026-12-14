@@ -78,6 +78,14 @@ export function describeOperatorFileState(
   return FILE_SCAN_LABELS[file.scanStatus];
 }
 
+export function getOperatorFileScanTone(file: OperatorOrderFileDto, orderExpired: boolean): string {
+  if (isFileEligibleForSelection(file, orderExpired)) return 'text-[var(--color-success)]';
+  if (file.scanStatus === 'INFECTED' || file.scanStatus === 'FAILED' || orderExpired) {
+    return 'text-[var(--color-danger)]';
+  }
+  return '';
+}
+
 export function getContextualStatusActions(
   status: OrderStatus,
 ): Array<{ toStatus: OrderStatus; label: string; isPrimary: boolean }> {

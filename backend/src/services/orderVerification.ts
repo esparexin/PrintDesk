@@ -3,6 +3,7 @@ import {
   FILE_UPLOAD_POLICY,
   isAssetReadyForAccess,
   isExtensionMatchingMimeType,
+  type UserRole,
 } from '@printdesk/contracts';
 import {
   buildTemporaryUploadKey,
@@ -16,6 +17,7 @@ import {
   type OrderStorageAdapter,
   type UploadSessionRecord,
 } from '@printdesk/server-core';
+import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
 import { verifyUploadedFileStructure } from './fileStructure.js';
 
 export interface VerifiedStagingFile {
@@ -140,7 +142,7 @@ export async function assertOrderFileReadyAndUnexpired(
   if (!scopedOrder) {
     throw createNotFoundError('Order not found');
   }
-  if (now >= scopedOrder.order.expiresAt) {
+  if (now >= scopedOrder.order.expiresAt || scopedOrder.order.storageCleanupStatus === 'VERIFIED') {
     throw createForbiddenError('Order files have expired and are no longer accessible');
   }
   const file = scopedOrder.files.find((item) => item.id === fileId);
@@ -151,4 +153,31 @@ export async function assertOrderFileReadyAndUnexpired(
     throw createForbiddenError('File cannot be accessed before security verification succeeds');
   }
   return file;
+}
+
+/** Resolves live user, shop, and membership state for shop-scoped file access or download. */
+export async function resolveActiveShopMembership(input: {
+  shopId: string;
+  actorUserId: string;
+  fallbackRole?: UserRole | undefined;
+  authRepos?: Pick<AuthRepositories, 'findUserById'> | undefined;
+  shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
+}): Promise<{ isActiveUser: boolean; hasActiveMembership: boolean; role: UserRole | null }> {
+  if (!input.authRepos || !input.shopRepos) {
+    return {
+      isActiveUser: true,
+      hasActiveMembership: Boolean(input.fallbackRole),
+      role: input.fallbackRole ?? null,
+    };
+  }
+  const [user, shop, membership] = await Promise.all([
+    input.authRepos.findUserById(input.actorUserId),
+    input.shopRepos.findShopById(input.shopId),
+    input.shopRepos.findMembership(input.shopId, input.actorUserId),
+  ]);
+  return {
+    isActiveUser: Boolean(user?.isActive),
+    hasActiveMembership: Boolean(shop?.isActive && membership?.isActive),
+    role: membership?.isActive ? membership.role : null,
+  };
 }
