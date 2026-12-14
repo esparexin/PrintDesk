@@ -37,7 +37,8 @@ export interface RunningWorker {
 
 export interface WorkerStartupDeps {
   mongoLifecycle?: MongoLifecycle;
-  persistence?: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
+  persistence?: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'> &
+    Partial<Pick<MongoOrderPersistence, 'layouts'>>;
   storage?: OrderStorageAdapter | null;
   scanner?: MalwareScanner;
   startLoop?: boolean;

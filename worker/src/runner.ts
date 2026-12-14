@@ -8,7 +8,8 @@ import { processNextPendingScanFile } from './scanProcessor.js';
 import type { MalwareScanner } from './scanner.js';
 
 export interface WorkerSweepDeps {
-  persistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
+  persistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'> &
+    Partial<Pick<MongoOrderPersistence, 'layouts'>>;
   storage: OrderStorageAdapter;
   scanner: MalwareScanner;
   logger: Logger;
