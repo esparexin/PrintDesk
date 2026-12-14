@@ -5,12 +5,14 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { createSecurityMiddleware } from './middleware/security.js';
 import { createAdminRouter } from './routes/admin.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
+import { createBillingRouter } from './routes/billing.routes.js';
 import { createHealthRouter } from './routes/health.js';
 import { createOrderRouter, type OrderRateLimitOptions } from './routes/order.routes.js';
 import { createShopRouter } from './routes/shop.routes.js';
 import type { AccountService } from './services/account.service.js';
 import type { AdminService } from './services/admin.service.js';
 import type { AuthService } from './services/auth.service.js';
+import type { BillingService } from './services/billing.service.js';
 import type { OperatorOrderService } from './services/operatorOrder.service.js';
 import type { OrderEventsBroker } from './services/orderEventsBroker.js';
 import type { OrderService } from './services/order.service.js';
@@ -25,6 +27,7 @@ export interface CreateAppOptions {
   authService?: AuthService;
   accountService?: AccountService | undefined;
   adminService?: AdminService | undefined;
+  billingService?: BillingService | undefined;
   shopService?: ShopService;
   invitationService?: StaffInvitationService | undefined;
   orderService?: OrderService;
@@ -52,7 +55,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
     app.use(createAuthRouter(options.authService, options.accountService));
   }
   if (options.authService && options.adminService) {
-    app.use(createAdminRouter(options.authService, options.adminService));
+    app.use(createAdminRouter(options.authService, options.adminService, options.billingService));
+  }
+  if (options.authService && options.billingService) {
+    app.use(createBillingRouter(options.authService, options.billingService));
   }
   if (options.authService && options.shopService) {
     app.use(createShopRouter(options.authService, options.shopService, options.invitationService));

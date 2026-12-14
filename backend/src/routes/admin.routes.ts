@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { ADMIN_ROUTES } from '@printdesk/contracts';
+import { ADMIN_ROUTES, BILLING_ROUTES } from '@printdesk/contracts';
 import { createAdminController } from '../controllers/admin.controller.js';
 import {
   createRequireAuthMiddleware,
@@ -8,13 +8,18 @@ import {
 } from '../middleware/auth.js';
 import type { AdminService } from '../services/admin.service.js';
 import type { AuthService } from '../services/auth.service.js';
+import type { BillingService } from '../services/billing.service.js';
 
 /**
- * Mounts Super Admin dashboard, shop management, plan management, subscription, and activity endpoints.
+ * Mounts Super Admin dashboard, shop management, plan management, subscription, billing, and activity endpoints.
  */
-export function createAdminRouter(authService: AuthService, adminService: AdminService): Router {
+export function createAdminRouter(
+  authService: AuthService,
+  adminService: AdminService,
+  billingService?: BillingService,
+): Router {
   const router = Router();
-  const controller = createAdminController(adminService);
+  const controller = createAdminController(adminService, billingService);
   const requireAuth = createRequireAuthMiddleware(authService);
   const requireSuperAdmin = createRequireSuperAdminMiddleware();
   const requireCsrf = createRequireCsrfMiddleware(authService);
@@ -73,6 +78,28 @@ export function createAdminRouter(authService: AuthService, adminService: AdminS
     controller.updateOwnerSubscription,
   );
   router.get(ADMIN_ROUTES.activity, requireAuth, requireSuperAdmin, controller.listActivity);
+
+  if (billingService) {
+    router.get(
+      BILLING_ROUTES.adminPayments,
+      requireAuth,
+      requireSuperAdmin,
+      controller.listPayments,
+    );
+    router.post(
+      BILLING_ROUTES.adminOfflineDecision,
+      requireAuth,
+      requireSuperAdmin,
+      requireCsrf,
+      controller.decideOfflinePayment,
+    );
+    router.get(
+      BILLING_ROUTES.adminInvoices,
+      requireAuth,
+      requireSuperAdmin,
+      controller.listInvoices,
+    );
+  }
 
   return router;
 }
