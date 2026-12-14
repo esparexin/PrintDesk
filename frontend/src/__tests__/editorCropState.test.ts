@@ -9,7 +9,6 @@ import { setCropAspectLock, undoHistorySnapshot } from '@printdesk/editor-core';
 import {
   applyPresetToDoc,
   resizeItemInDoc,
-  autoArrangeInDoc,
   updateCanvasSpecInDoc,
 } from '../lib/editor/editorStateActions';
 import { createCropDraftControls } from '../lib/editor/editorCropDraft';
@@ -40,14 +39,30 @@ function makeDoc(overrides?: Partial<LayoutPlacement>): EditorDocumentSnapshot {
 }
 
 describe('editor crop and physical frame state', () => {
-  it('applies passport preset atomically without losing presetId, aspectLock, or dimensions', () => {
-    const doc = applyPresetToDoc(makeDoc(), ['pl-1'], 'passport_35x45', 35, 45, 4 / 3);
-    const updated = doc.items[0]!;
-    expect(updated.widthMm).toBe(35);
-    expect(updated.heightMm).toBe(45);
-    expect(updated.transform.crop.presetId).toBe('passport_35x45');
-    expect(updated.transform.crop.aspectLocked).toBe(true);
-    expect(updated.transform.crop.targetAspectRatio).toBeCloseTo(35 / 45, 4);
+  it('preserves original proportions on preset selection and crops only when explicitly requested', () => {
+    const propDoc = applyPresetToDoc(makeDoc(), ['pl-1'], 'passport_35x45', 35, 45, 4 / 3);
+    const propUpdated = propDoc.items[0]!;
+    expect(propUpdated.widthMm).toBe(35);
+    expect(propUpdated.heightMm).toBe(26.25);
+    expect(propUpdated.transform.crop.presetId).toBe('passport_35x45');
+    expect(propUpdated.transform.crop.aspectLocked).toBe(false);
+    expect(propUpdated.transform.crop.width).toBe(1);
+
+    const croppedDoc = applyPresetToDoc(
+      makeDoc(),
+      ['pl-1'],
+      'passport_35x45',
+      35,
+      45,
+      4 / 3,
+      'crop_to_preset',
+    );
+    const cropped = croppedDoc.items[0]!;
+    expect(cropped.widthMm).toBe(35);
+    expect(cropped.heightMm).toBe(45);
+    expect(cropped.transform.crop.presetId).toBe('passport_35x45');
+    expect(cropped.transform.crop.aspectLocked).toBe(true);
+    expect(cropped.transform.crop.targetAspectRatio).toBeCloseTo(35 / 45, 4);
   });
 
   it('applies freeform crop proportionally in one undo step and cancels cleanly', () => {
@@ -81,25 +96,15 @@ describe('editor crop and physical frame state', () => {
     expect(stepEditorHookHistory(state, undoHistorySnapshot).history.present).toBe(doc);
   });
 
-  it('arranges only the current selection and resolves a selection on the next visible page', () => {
+  it('resolves selection on the next visible page without mutating placements', () => {
     const doc = makeDoc();
     const original = doc.items[0]!;
-    const fixed = { ...original, id: 'fixed', xMm: 110 };
     const nextPage = { ...original, id: 'other-page', pageIndex: 1 };
     const initial = {
       canvasSpec: { ...doc.canvasSpec, pageCount: 2 },
-      items: [original, fixed, nextPage],
+      items: [original, nextPage],
     };
-    const arranged = autoArrangeInDoc(
-      initial,
-      [original.id],
-      { kind: 'count', copiesPerTemplate: 1 },
-      0,
-    );
-    expect(arranged.doc.items).toEqual(
-      expect.arrayContaining([fixed, nextPage, expect.objectContaining({ id: original.id })]),
-    );
-    expect(selectionOnPage(arranged.doc, 1, [original.id]).selectedIds).toEqual([nextPage.id]);
+    expect(selectionOnPage(initial, 1, [original.id]).selectedIds).toEqual([nextPage.id]);
   });
 
   it('preserves the source crop, fitting and zoom on physical resize', () => {

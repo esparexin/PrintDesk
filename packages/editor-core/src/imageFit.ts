@@ -1,4 +1,9 @@
-import type { ImageFitMode, ImageTransform, NormalizedCropRect } from '@printdesk/contracts';
+import {
+  rotateSheetVector,
+  type ImageFitMode,
+  type ImageTransform,
+  type NormalizedCropRect,
+} from '@printdesk/contracts';
 import type { SheetRectMm } from './crop.js';
 
 type Size = { width: number; height: number };
@@ -93,18 +98,95 @@ export function applyCropToPlacementRect(
     fullH *
     (options.flipY ? -1 : 1);
 
-  const rad = ((options.rotationDeg ?? 0) * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const dcx = localDx * cos - localDy * sin;
-  const dcy = localDx * sin + localDy * cos;
-  const newCx = rect.xMm + rect.widthMm / 2 + dcx;
-  const newCy = rect.yMm + rect.heightMm / 2 + dcy;
+  const delta = rotateSheetVector(localDx, localDy, options.rotationDeg ?? 0);
+  const newCx = rect.xMm + rect.widthMm / 2 + delta.x;
+  const newCy = rect.yMm + rect.heightMm / 2 + delta.y;
 
+  return buildCenteredSheetRect(newCx, newCy, widthMm, heightMm);
+}
+
+export function buildCenteredSheetRect(
+  cx: number,
+  cy: number,
+  widthMm: number,
+  heightMm: number,
+  decimals = 2,
+): SheetRectMm {
+  const clampCoord = (v: number) => Number(Math.min(1500, Math.max(-500, v)).toFixed(decimals));
   return {
-    xMm: clamp(Number((newCx - widthMm / 2).toFixed(2)), -500, 1500),
-    yMm: clamp(Number((newCy - heightMm / 2).toFixed(2)), -500, 1500),
+    xMm: clampCoord(cx - widthMm / 2),
+    yMm: clampCoord(cy - heightMm / 2),
+    widthMm: Number(widthMm.toFixed(decimals)),
+    heightMm: Number(heightMm.toFixed(decimals)),
+  };
+}
+
+export function computeCroppedSourceAspect(
+  naturalWidth: number,
+  naturalHeight: number,
+  crop: Pick<NormalizedCropRect, 'width' | 'height'>,
+): number {
+  const w = Math.max(1, naturalWidth) * Math.max(0.02, crop.width);
+  const h = Math.max(1, naturalHeight) * Math.max(0.02, crop.height);
+  return w / h;
+}
+
+/** Resizes an image placement proportionally from one entered axis while keeping center anchored. */
+export function computeProportionalImageSize(
+  rect: SheetRectMm,
+  axis: 'widthMm' | 'heightMm',
+  valueMm: number,
+  aspectRatio: number,
+  maxMm = 1000,
+): SheetRectMm {
+  const safeRatio = Math.max(0.05, Math.min(20, aspectRatio));
+  const minMm = 5;
+  const minW = Math.max(minMm, minMm * safeRatio);
+  const maxW = Math.min(maxMm, maxMm * safeRatio);
+  const desiredW = axis === 'widthMm' ? valueMm : valueMm * safeRatio;
+  const widthMm = Number(Math.min(maxW, Math.max(minW, desiredW)).toFixed(2));
+  const heightMm = Number((widthMm / safeRatio).toFixed(2));
+  return buildCenteredSheetRect(
+    rect.xMm + rect.widthMm / 2,
+    rect.yMm + rect.heightMm / 2,
     widthMm,
     heightMm,
+  );
+}
+
+/** Projects a sheet-space mm drag vector into normalized [0..1] source crop space under rotation and flips. */
+export function projectSheetDeltaToCropSpace(
+  dxMm: number,
+  dyMm: number,
+  fullSourceWidthMm: number,
+  fullSourceHeightMm: number,
+  options: { rotationDeg?: number; flipX?: boolean; flipY?: boolean } = {},
+): { deltaX: number; deltaY: number } {
+  const local = rotateSheetVector(dxMm, dyMm, -(options.rotationDeg ?? 0));
+  return {
+    deltaX: (local.x * (options.flipX ? -1 : 1)) / Math.max(1e-3, fullSourceWidthMm),
+    deltaY: (local.y * (options.flipY ? -1 : 1)) / Math.max(1e-3, fullSourceHeightMm),
   };
+}
+
+/** Computes the unrotated full-source sheet rect aligned behind an active rotated cropped placement. */
+export function computeInlineCropFullSourceRect(
+  rect: SheetRectMm,
+  crop: NormalizedCropRect,
+  options: { rotationDeg?: number; flipX?: boolean; flipY?: boolean } = {},
+): SheetRectMm {
+  const cropW = Math.max(0.02, crop.width);
+  const cropH = Math.max(0.02, crop.height);
+  const fullW = rect.widthMm / cropW;
+  const fullH = rect.heightMm / cropH;
+  const localDx = (crop.x + cropW / 2 - 0.5) * fullW * (options.flipX ? -1 : 1);
+  const localDy = (crop.y + cropH / 2 - 0.5) * fullH * (options.flipY ? -1 : 1);
+  const offset = rotateSheetVector(localDx, localDy, options.rotationDeg ?? 0);
+  return buildCenteredSheetRect(
+    rect.xMm + rect.widthMm / 2 - offset.x,
+    rect.yMm + rect.heightMm / 2 - offset.y,
+    fullW,
+    fullH,
+    4,
+  );
 }

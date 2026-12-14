@@ -1,4 +1,4 @@
-import type { NormalizedCropRect } from '@printdesk/contracts';
+import { getPassportBiometricStandard, type NormalizedCropRect } from '@printdesk/contracts';
 
 export interface NormalizedFaceDetection {
   x: number;
@@ -14,6 +14,9 @@ export interface PassportAlignmentSuggestion {
   crop: NormalizedCropRect;
   rotationDeg: number;
   recommendedZoom: number;
+  facesCount: number;
+  selectedFaceIndex: number;
+  standardName: string;
   advisory: string | null;
 }
 
@@ -75,8 +78,8 @@ function computeEyeStraightenDeg(face: NormalizedFaceDetection, imageRatio: numb
 }
 
 /**
- * Computes an ICAO/passport crop suggestion and gentle head-leveling angle around the primary face.
- * Validates inputs, preserves physical output aspect ratio, and guarantees corner-to-corner bleed.
+ * Computes an ICAO/US/Stamp passport crop suggestion and gentle head-leveling angle around the chosen face.
+ * Uses centralized biometric standards from @printdesk/contracts and surfaces multi-face counts explicitly.
  */
 export function computePassportFaceAlignment(input: {
   faces: readonly NormalizedFaceDetection[];
@@ -85,6 +88,7 @@ export function computePassportFaceAlignment(input: {
   targetWidthMm: number;
   targetHeightMm: number;
   presetId: string;
+  faceIndex?: number;
 }): PassportAlignmentSuggestion | null {
   if (!input || !Array.isArray(input.faces)) {
     throw new Error('faces array is required for passport alignment.');
@@ -109,13 +113,20 @@ export function computePassportFaceAlignment(input: {
   );
   if (validFaces.length === 0) return null;
 
-  const primary = [...validFaces].sort((a, b) => b.width * b.height - a.width * a.height)[0]!;
+  const sortedFaces = [...validFaces].sort((a, b) => b.width * b.height - a.width * a.height);
+  const selectedFaceIndex =
+    input.faceIndex !== undefined && input.faceIndex >= 0 && input.faceIndex < sortedFaces.length
+      ? input.faceIndex
+      : 0;
+  const primary = sortedFaces[selectedFaceIndex]!;
+  const std = getPassportBiometricStandard(input.presetId.trim());
   const imageRatio = input.imageWidth / input.imageHeight;
   const physicalRatio = input.targetWidthMm / input.targetHeightMm;
   const normRatio = physicalRatio / imageRatio;
 
-  // Head + shoulder framing: face height occupies ~44%–52% of crop height with crown headroom above.
-  const desiredCropH = clamp(primary.height / 0.48, 0.25, 1);
+  // Convert BlazeFace tight forehead-to-chin box into crown-to-chin biometric head height.
+  const crownToChin = primary.height * std.blazeFaceToCrownMultiplier;
+  const desiredCropH = clamp(crownToChin / std.targetHeadHeightRatio, 0.2, 1);
   let cropW = desiredCropH * normRatio;
   let cropH = desiredCropH;
   if (cropW > 1) {
@@ -139,13 +150,13 @@ export function computePassportFaceAlignment(input: {
       : primary.y + primary.height * 0.38;
 
   const rawX = faceCenterX - cropW / 2;
-  const rawY = eyeCenterY - cropH * 0.42;
+  const rawY = eyeCenterY - cropH * std.eyeFromTopRatio;
   const x = Number(clamp(rawX, 0, Math.min(0.98, Math.max(0, 1 - cropW))).toFixed(6));
   const y = Number(clamp(rawY, 0, Math.min(0.98, Math.max(0, 1 - cropH))).toFixed(6));
 
   const notes: string[] = [];
   if (validFaces.length > 1) {
-    notes.push(`${validFaces.length} faces found; aligned to the primary face.`);
+    notes.push(`${validFaces.length} faces found; select the intended person if needed.`);
   }
   if (rawY < 0) {
     notes.push('Limited headroom above hair; review top crop edge.');
@@ -173,6 +184,9 @@ export function computePassportFaceAlignment(input: {
     },
     rotationDeg,
     recommendedZoom,
+    facesCount: validFaces.length,
+    selectedFaceIndex,
+    standardName: std.standardName,
     advisory: notes.length > 0 ? notes.join(' ') : null,
   };
 }

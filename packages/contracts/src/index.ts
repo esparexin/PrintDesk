@@ -7,6 +7,7 @@ export * from './formats.js';
 export * from './layoutGeometry.js';
 export * from './layouts.js';
 export * from './orders.js';
+export * from './photoPresets.js';
 export * from './printing.js';
 export * from './shop.js';
 export * from './siteLegal.js';

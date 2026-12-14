@@ -46,26 +46,6 @@ export const EDITOR_RESOURCE_LIMITS = {
   maxPagesPerLayout: 20,
 } as const;
 
-export const STANDARD_PHOTO_PRESETS = [
-  { id: 'freeform', label: 'Freeform', widthMm: null, heightMm: null },
-  { id: 'passport_35x45', label: 'Passport 35×45 mm', widthMm: 35, heightMm: 45 },
-  { id: 'passport_2x2', label: 'US / Visa 2×2 in', widthMm: 50.8, heightMm: 50.8 },
-  { id: 'stamp_25x30', label: 'Stamp 25×30 mm', widthMm: 25, heightMm: 30 },
-  { id: 'photo_3_5x5', label: '3.5×5 in', widthMm: 88.9, heightMm: 127 },
-  { id: 'photo_4x6', label: '4×6 in', widthMm: 101.6, heightMm: 152.4 },
-  { id: 'photo_5x7', label: '5×7 in', widthMm: 127, heightMm: 177.8 },
-] as const;
-
-export const STANDARD_SHEET_PRESETS = [
-  { id: 'sheet_a3', label: 'A3 Sheet (297×420 mm)', widthMm: 297, heightMm: 420 },
-  { id: 'sheet_a4', label: 'A4 Sheet (210×297 mm)', widthMm: 210, heightMm: 297 },
-  { id: 'sheet_a5', label: 'A5 Sheet (148×210 mm)', widthMm: 148, heightMm: 210 },
-  { id: 'sheet_letter', label: 'Letter Sheet (8.5×11 in)', widthMm: 215.9, heightMm: 279.4 },
-  { id: 'sheet_4x6', label: '4×6 in Sheet', widthMm: 101.6, heightMm: 152.4 },
-  { id: 'sheet_5x7', label: '5×7 in Sheet', widthMm: 127, heightMm: 177.8 },
-  { id: 'sheet_6x8', label: '6×8 in Sheet', widthMm: 152.4, heightMm: 203.2 },
-] as const;
-
 export const NormalizedPointSchema = z.object({
   x: z.number().min(-0.25).max(1.25),
   y: z.number().min(-0.25).max(1.25),
@@ -174,7 +154,7 @@ export const SheetCanvasSpecSchema = z.object({
   widthMm: SHEET_DIMENSION_MM_SCHEMA.default(210),
   heightMm: SHEET_DIMENSION_MM_SCHEMA.default(297),
   unit: PhysicalDimensionUnitSchema.default('mm'),
-  showCuttingGuides: z.boolean().default(true),
+  showCuttingGuides: z.boolean().default(false),
   snapEnabled: z.boolean().default(true),
   spacingMm: SHEET_SPACING_MM_SCHEMA.default(3),
   marginMm: z.number().min(0).max(50).default(5),

@@ -39,15 +39,18 @@ export function createCropDraftControls(
         const { itemId, crop } = s.cropDraft;
         const doc = mapSelectedItemsInDoc(s.history.present, [itemId], (item) => {
           if (crop === item.transform.crop) return item;
-          const nextRect =
-            crop.presetId === 'freeform' && (item.imageFit ?? 'fit') === 'fit'
-              ? applyCropToPlacementRect(item, item.transform.crop, crop, {
-                  rotationDeg: item.transform.rotationDeg,
-                  flipX: item.transform.flipX,
-                  flipY: item.transform.flipY,
-                })
-              : {};
-          return { ...item, ...nextRect, transform: { ...item.transform, crop } };
+          const nextRect = applyCropToPlacementRect(item, item.transform.crop, crop, {
+            rotationDeg: item.transform.rotationDeg,
+            flipX: item.transform.flipX,
+            flipY: item.transform.flipY,
+          });
+          return {
+            ...item,
+            ...nextRect,
+            imageFit: undefined,
+            resizeAspectLocked: true,
+            transform: { ...item.transform, crop },
+          };
         });
         return commitEditorHookStep(clear, { doc }, false);
       }),

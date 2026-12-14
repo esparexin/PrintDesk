@@ -99,25 +99,23 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p) => actions.mapSelectedItemsInDoc(p, ids, up)),
     updateSelectedTransform: (patch: Partial<ImageTransform>, asGesture = false) =>
       applyForSelected((p, ids) => actions.updateTransformInDoc(p, ids, patch), asGesture),
-    applyPhotoPreset: (pId: string, w: number | null, h: number | null, r: number) =>
-      applyForSelected((p, ids) => actions.applyPresetToDoc(p, ids, pId, w, h, r)),
+    applyPhotoPreset: (
+      pId: string,
+      w: number | null,
+      h: number | null,
+      r: number,
+      strategy?: ec.PresetFitStrategy,
+    ) => applyForSelected((p, ids) => actions.applyPresetToDoc(p, ids, pId, w, h, r, strategy)),
     updateSelectedAdjustments: (patch: Partial<ImageAdjustments>) =>
       applyForSelected((p, ids) => actions.updateAdjustmentsInDoc(p, ids, patch)),
     resizePlacement: (id: string, size: ec.SheetRectMm, asGesture = false) =>
       applyForSelected((p) => actions.resizeItemInDoc(p, id, size), asGesture),
-    resizeFrameAxis: (item: LayoutPlacement, axis: 'widthMm' | 'heightMm', mm: number) =>
-      applyForSelected((p) =>
-        actions.resizeItemInDoc(p, item.id, {
-          ...item,
-          ...pe.sizePhotoFrame(
-            item,
-            axis,
-            mm,
-            { widthMm: 1000, heightMm: 1000 },
-            Boolean(item.resizeAspectLocked),
-          ),
-        }),
-      ),
+    resizeFrameAxis: (
+      item: LayoutPlacement,
+      axis: 'widthMm' | 'heightMm',
+      mm: number,
+      aspectRatio?: number,
+    ) => applyForSelected((p) => actions.resizeFrameAxisInDoc(p, item, axis, mm, aspectRatio)),
     updateFrameAppearance: (
       id: string,
       patch: Pick<LayoutPlacement, 'imageFit' | 'resizeAspectLocked'>,
@@ -142,8 +140,6 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     copySelected: () => setClipboard(selectedItems),
     pasteClipboard: () => commitDoc((p) => actions.cloneIntoDoc(p, clipboard, activePageIndex)),
     deleteSelected: () => commitDoc((p, ids) => actions.deleteSelectedInDoc(p, ids)),
-    autoArrange: (mode: pe.SheetArrangeMode) =>
-      commitDoc((p, ids) => actions.autoArrangeInDoc(p, ids, mode, activePageIndex)),
     updateCanvasSpec: (patch: Partial<SheetCanvasSpec>) =>
       commitDoc((p) => ({ doc: actions.updateCanvasSpecInDoc(p, patch) })),
   };

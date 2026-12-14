@@ -34,24 +34,23 @@ function applyAspectRatioConstraint(
   const origBottom = orig.y + orig.height;
   const movesLeft = handle === 'nw' || handle === 'w' || handle === 'sw';
   const movesTop = handle === 'nw' || handle === 'n' || handle === 'ne';
+  const minWForAspect = Math.max(MIN_SPAN, MIN_SPAN * aspectRatio);
 
   if (handle === 'n' || handle === 's') {
     const maxH = movesTop ? origBottom : 1 - orig.y;
-    const maxWFromH = maxH * aspectRatio;
-    const clampedW = clamp(Math.min(maxWFromH, 1), MIN_SPAN, 1);
-    const desiredW = clamp(next.height * aspectRatio, MIN_SPAN, clampedW);
-    next.width = desiredW;
-    next.height = desiredW / aspectRatio;
+    const maxW = Math.min(1, maxH * aspectRatio);
+    const minW = Math.min(maxW, minWForAspect);
+    next.width = clamp(next.height * aspectRatio, minW, maxW);
+    next.height = next.width / aspectRatio;
     next.x = clamp(orig.x + orig.width / 2 - next.width / 2, 0, 1 - next.width);
     next.y = movesTop ? origBottom - next.height : orig.y;
     return;
   }
 
   if (handle === 'e' || handle === 'w') {
-    const maxW = movesLeft ? origRight : 1 - orig.x;
-    const maxWFromH = aspectRatio;
-    const clampedW = clamp(Math.min(maxW, maxWFromH), MIN_SPAN, 1);
-    next.width = clamp(next.width, MIN_SPAN, clampedW);
+    const maxW = Math.min(movesLeft ? origRight : 1 - orig.x, aspectRatio);
+    const minW = Math.min(maxW, minWForAspect);
+    next.width = clamp(next.width, minW, maxW);
     next.height = next.width / aspectRatio;
     next.x = movesLeft ? origRight - next.width : orig.x;
     next.y = clamp(orig.y + orig.height / 2 - next.height / 2, 0, 1 - next.height);
@@ -61,10 +60,10 @@ function applyAspectRatioConstraint(
   const maxW = movesLeft ? origRight : 1 - orig.x;
   const maxH = movesTop ? origBottom : 1 - orig.y;
   const boundedMaxW = Math.min(maxW, maxH * aspectRatio);
+  const minW = Math.min(boundedMaxW, minWForAspect);
   const drivenW = Math.abs(deltaY) > Math.abs(deltaX) ? next.height * aspectRatio : next.width;
-  next.width = clamp(drivenW, Math.min(MIN_SPAN, boundedMaxW), Math.max(MIN_SPAN, boundedMaxW));
-  next.height = Math.min(maxH, next.width / aspectRatio);
-  next.width = next.height * aspectRatio;
+  next.width = clamp(drivenW, minW, boundedMaxW);
+  next.height = next.width / aspectRatio;
   next.x = movesLeft ? origRight - next.width : orig.x;
   next.y = movesTop ? origBottom - next.height : orig.y;
 }

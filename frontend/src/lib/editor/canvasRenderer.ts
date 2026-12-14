@@ -119,7 +119,7 @@ export async function renderSheetPageCanvas(input: {
 
         const cx = destX + destW / 2;
         const cy = destY + destH / 2;
-        const rotateFrame = !sourceView && (item.imageFit ?? 'fit') === 'fit';
+        const rotateFrame = !sourceView && item.imageFit !== 'fill';
         const rotRad = rotateFrame && active.rotationDeg ? (active.rotationDeg * Math.PI) / 180 : 0;
 
         if (canDirectDraw) {
@@ -190,7 +190,7 @@ export async function renderSheetPageCanvas(input: {
   if (!input.sourcePreview && input.canvasSpec.showCuttingGuides) {
     drawSheetCuttingGuides(
       ctx,
-      generateCuttingGuideSegments(input.items, input.pageIndex, 3),
+      generateCuttingGuideSegments(input.items, input.pageIndex),
       pxPerMmX,
       pxPerMmY,
     );

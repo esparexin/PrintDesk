@@ -27,28 +27,41 @@ export function applyPresetToDoc(
   widthMm: number | null,
   heightMm: number | null,
   imgRatio: number,
+  strategy: ec.PresetFitStrategy = 'fit_proportional',
 ): EditorDocumentSnapshot {
   return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
     if (!widthMm || !heightMm) {
       return {
         ...item,
+        imageFit: undefined,
+        resizeAspectLocked: true,
         transform: {
           ...item.transform,
           crop: { ...item.transform.crop, presetId, aspectLocked: false, targetAspectRatio: null },
         },
       };
     }
-    const clamped = pe.clampPlacementToSheet({ ...item, widthMm, heightMm }, doc.canvasSpec);
+    const sized = ec.computePresetImageSizing({
+      currentRect: item,
+      naturalWidth: Math.max(0.05, imgRatio),
+      naturalHeight: 1,
+      crop: item.transform.crop,
+      presetId,
+      presetWidthMm: widthMm,
+      presetHeightMm: heightMm,
+      strategy,
+    });
     return {
-      ...clamped,
-      imageFit: 'fill',
+      ...item,
+      ...sized.rect,
+      imageFit: undefined,
+      resizeAspectLocked: true,
       transform: {
         ...item.transform,
-        crop: ec.snapCropToAspectRatio(
-          { ...item.transform.crop, presetId },
-          clamped.widthMm / Math.max(1, clamped.heightMm),
-          imgRatio,
-        ),
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        crop: sized.crop,
       },
     };
   });
@@ -75,6 +88,19 @@ export function resizeItemInDoc(
   });
 }
 
+export function resizeFrameAxisInDoc(
+  doc: EditorDocumentSnapshot,
+  item: LayoutPlacement,
+  axis: 'widthMm' | 'heightMm',
+  mm: number,
+  aspectRatio?: number,
+): EditorDocumentSnapshot {
+  return resizeItemInDoc(doc, item.id, {
+    ...item,
+    ...pe.sizePhotoFrame(item, axis, mm, { widthMm: 1000, heightMm: 1000 }, true, aspectRatio),
+  });
+}
+
 export function moveItemInDoc(
   doc: EditorDocumentSnapshot,
   id: string,
@@ -94,26 +120,6 @@ export function moveItemInDoc(
   return {
     doc: { ...doc, items: doc.items.map((i) => (i.id === id ? snapped.placement : i)) },
     guides: snapped.guides,
-  };
-}
-
-export function autoArrangeInDoc(
-  doc: EditorDocumentSnapshot,
-  selectedIds: readonly string[],
-  mode: pe.SheetArrangeMode,
-  pageIndex: number,
-) {
-  const next = pe.autoArrangeItemsOnSheet(
-    doc.items,
-    doc.canvasSpec,
-    mode,
-    createPlacementId,
-    pageIndex,
-    selectedIds,
-  );
-  return {
-    doc: { canvasSpec: { ...doc.canvasSpec, pageCount: next.pageCount }, items: next.items },
-    arrangeLimited: next.limited,
   };
 }
 

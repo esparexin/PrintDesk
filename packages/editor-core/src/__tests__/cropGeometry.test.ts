@@ -3,9 +3,14 @@ import { DEFAULT_IMAGE_TRANSFORM } from '@printdesk/contracts';
 import {
   applyCropToPlacementRect,
   applyNinePointCropDrag,
+  computeInlineCropFullSourceRect,
   computePlacementImageGeometry,
+  computePresetImageSizing,
+  computeProportionalImageSize,
   createEditorHistory,
   NINE_POINT_HANDLES,
+  normalizeLegacyPlacement,
+  projectSheetDeltaToCropSpace,
   pushHistorySnapshot,
   replacePresentSnapshot,
   snapCropToAspectRatio,
@@ -90,5 +95,76 @@ describe('editor-core nine-point crop geometry and gesture history', () => {
       { ...DEFAULT_IMAGE_TRANSFORM, rotationDeg: 90 },
     );
     expect(geom).toMatchObject({ width: 80, height: 40, rotationDeg: 90 });
+  });
+
+  it('round-trips inline rotated crop geometry, proportional resize, presets, and legacy normalization', () => {
+    const placed = { xMm: 30, yMm: 40, widthMm: 60, heightMm: 30 };
+    const crop = { ...DEFAULT_IMAGE_TRANSFORM.crop, x: 0.2, y: 0.1, width: 0.5, height: 0.5 };
+    for (const opts of [
+      { rotationDeg: 0, flipX: false, flipY: false },
+      { rotationDeg: 90, flipX: false, flipY: false },
+      { rotationDeg: -45, flipX: true, flipY: false },
+      { rotationDeg: 180, flipX: false, flipY: true },
+    ]) {
+      const fullRect = computeInlineCropFullSourceRect(placed, crop, opts);
+      const back = applyCropToPlacementRect(fullRect, DEFAULT_IMAGE_TRANSFORM.crop, crop, opts);
+      expect(back.xMm).toBeCloseTo(placed.xMm, 1);
+      expect(back.yMm).toBeCloseTo(placed.yMm, 1);
+      expect(back.widthMm).toBeCloseTo(placed.widthMm, 1);
+      expect(back.heightMm).toBeCloseTo(placed.heightMm, 1);
+    }
+
+    const projected = projectSheetDeltaToCropSpace(0, 20, 100, 50, { rotationDeg: 90 });
+    expect(projected.deltaX).toBeCloseTo(0.2, 4);
+    expect(projected.deltaY).toBeCloseTo(0, 4);
+
+    const lockedMin = applyNinePointCropDrag(
+      { ...DEFAULT_IMAGE_TRANSFORM.crop, aspectLocked: true, targetAspectRatio: 4 },
+      'se',
+      -0.99,
+      -0.99,
+      1,
+    );
+    expect(lockedMin.width).toBeGreaterThanOrEqual(0.02);
+    expect(lockedMin.height).toBeGreaterThanOrEqual(0.02);
+
+    const resized = computeProportionalImageSize(
+      { xMm: 20, yMm: 20, widthMm: 80, heightMm: 40 },
+      'heightMm',
+      60,
+      2,
+    );
+    expect(resized.widthMm).toBe(120);
+    expect(resized.heightMm).toBe(60);
+
+    const propPreset = computePresetImageSizing({
+      currentRect: { xMm: 10, yMm: 10, widthMm: 100, heightMm: 50 },
+      naturalWidth: 2000,
+      naturalHeight: 1000,
+      crop: DEFAULT_IMAGE_TRANSFORM.crop,
+      presetId: 'passport_35x45',
+      presetWidthMm: 35,
+      presetHeightMm: 45,
+      strategy: 'fit_proportional',
+    });
+    expect(propPreset.aspectMatches).toBe(false);
+    expect(propPreset.rect.widthMm).toBe(35);
+    expect(propPreset.rect.heightMm).toBe(17.5);
+    expect(propPreset.crop.width).toBe(1);
+
+    const legacyFit = normalizeLegacyPlacement(
+      {
+        xMm: 10,
+        yMm: 10,
+        widthMm: 100,
+        heightMm: 200,
+        imageFit: 'fit' as const,
+        resizeAspectLocked: false,
+        transform: DEFAULT_IMAGE_TRANSFORM,
+      },
+      2000,
+      1000,
+    );
+    expect(legacyFit).toMatchObject({ xMm: 10, yMm: 85, widthMm: 100, heightMm: 50 });
   });
 });

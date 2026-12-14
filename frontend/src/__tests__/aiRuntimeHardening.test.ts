@@ -8,10 +8,8 @@ import {
 } from '@printdesk/contracts';
 import { AdjustmentWorkerPool } from '../lib/editor/adjustmentWorkerClient';
 import { renderSheetPageCanvas } from '../lib/editor/canvasRenderer';
-import {
-  DEFAULT_SHEET_CANVAS,
-  resolvePassportAlignedPlacement,
-} from '../lib/editor/editorDocHelpers';
+import { resolvePassportAlignedPlacement } from '../lib/editor/editorAiActions';
+import { DEFAULT_SHEET_CANVAS } from '../lib/editor/editorDocHelpers';
 import type {
   EditorImageResourcePool,
   LoadedEditorSourceAsset,
@@ -93,15 +91,16 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
           rightEye: { x: 0.4, y: 0.33 },
         },
       ],
-      imageWidth: 1000,
-      imageHeight: 1200,
+      imageWidth: 1200,
+      imageHeight: 1500,
       active: baseItem,
       canvasSpec: DEFAULT_SHEET_CANVAS,
     });
     const nextItem = aligned!.apply(baseItem);
     expect(nextItem).toMatchObject({
-      imageFit: 'fill',
-      transform: { panX: 0, panY: 0, zoom: baseItem.transform.zoom },
+      imageFit: undefined,
+      resizeAspectLocked: true,
+      transform: { panX: 0, panY: 0, zoom: 1 },
     });
 
     const makeCtx = () => ({
@@ -169,10 +168,11 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
       }),
     } as unknown as EditorImageResourcePool;
 
+    const targetCtx = makeCtx();
     const targetCanvas = {
       width: 0,
       height: 0,
-      getContext: makeCtx,
+      getContext: () => targetCtx,
     } as unknown as HTMLCanvasElement;
     const workerPool = new AdjustmentWorkerPool();
 
@@ -192,12 +192,9 @@ describe('PR 10.1 AI worker isolation, no main-thread fallback, and passport exp
       (c) => (c.ctx.scale as ReturnType<typeof vi.fn>).mock.calls.length > 0,
     )!;
     const [drawWidth, drawHeight] = workCanvas.ctx.drawImage.mock.calls[0]!.slice(-2);
-    const theta = Math.abs((nextItem.transform.rotationDeg * Math.PI) / 180);
-    const widthMargin =
-      drawWidth - nextItem.widthMm * Math.cos(theta) - nextItem.heightMm * Math.sin(theta);
-    const heightMargin =
-      drawHeight - nextItem.widthMm * Math.sin(theta) - nextItem.heightMm * Math.cos(theta);
-    expect(Math.min(widthMargin, heightMargin)).toBeGreaterThanOrEqual(-1e-8);
+    expect(drawWidth).toBeCloseTo(nextItem.widthMm, 2);
+    expect(drawHeight).toBeCloseTo(nextItem.heightMm, 2);
+    expect(targetCanvas.getContext('2d')!.rotate).toHaveBeenCalled();
     expect(workCanvas.ctx.fillRect).toHaveBeenCalled();
     expect(workCanvas).toMatchObject({ width: 0, height: 0, ctx: { fillStyle: '#dbeafe' } });
     workerPool.terminateAll();
