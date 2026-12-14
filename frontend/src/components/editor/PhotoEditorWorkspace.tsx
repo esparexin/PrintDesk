@@ -39,8 +39,9 @@ export function PhotoEditorWorkspace({
   onSaved,
   onClose,
 }: PhotoEditorWorkspaceProps) {
-  const expired = isOrderExpired(order.expiresAt, nowMs);
-  const cleanImages = selectEditableOrderImages(order.files);
+  const expired =
+    isOrderExpired(order.expiresAt, nowMs) || order.storageCleanupStatus === 'VERIFIED';
+  const cleanImages = selectEditableOrderImages(order.files, undefined, expired);
   const vm = usePhotoEditorSession({
     shopId,
     order,

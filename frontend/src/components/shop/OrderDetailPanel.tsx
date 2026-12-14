@@ -1,43 +1,38 @@
 'use client';
 
+import type { Ref } from 'react';
 import type {
-  DownloadAuthorizationActor,
   OperatorOrderDetailDto,
-  OperatorOrderFileDto,
   OrderStatus,
   SavedLayoutDetailDto,
 } from '@printdesk/contracts';
-import { isOrderExpired } from '../../lib/operatorOrderState';
+import { resolveOrderEditSummary } from '../../lib/operatorDetailState';
 import * as fmt from '../../lib/orderFormatting';
-import { isEditableOrderImage } from '../../lib/print/printWorkspaceState';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { StickyActionFooter } from '../ui/StickyActionFooter';
-import { OrderDetailFileList } from './OrderDetailFileList';
+import { OrderDetailFileList, type OrderDetailFileListProps } from './OrderDetailFileList';
 import { OrderDetailMetaSummary } from './OrderDetailMetaSummary';
 import { OrderDetailStatusActions } from './OrderDetailStatusActions';
 import { SavedLayoutsSection } from './SavedLayoutsSection';
 
-export interface OrderDetailPanelProps {
+export interface OrderDetailPanelProps extends Omit<
+  OrderDetailFileListProps,
+  'order' | 'files' | 'expired' | 'nowMs'
+> {
   order: OperatorOrderDetailDto | null;
-  selectedFileIds: readonly string[];
   loading: boolean;
   mutatingStatus: boolean;
   printing?: boolean | undefined;
   printError?: string | null | undefined;
   error: string | null;
   nowMs: number;
-  downloadActor?: DownloadAuthorizationActor | undefined;
-  getFileStreamUrl: (fileId: string) => string;
-  getFileDownloadUrl?: ((fileId: string) => string) | undefined;
+  panelRef?: Ref<HTMLElement> | undefined;
   onBackToQueue: () => void;
   onRetryDetail: () => void;
-  onToggleFile: (fileId: string) => void;
-  onToggleAllFiles: () => void;
-  onOpenFile?: ((file: OperatorOrderFileDto) => void) | undefined;
   onStatusTransition: (status: OrderStatus) => void;
   onOpenPrint?: (() => void) | undefined;
   onOpenEditor?: ((layout?: SavedLayoutDetailDto) => void) | undefined;
@@ -71,17 +66,21 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
     );
   }
 
-  const expired = isOrderExpired(order.expiresAt, nowMs);
-  const canPrint = Boolean(props.onOpenPrint && !expired && selectedFileIds.length > 0);
-  const cleanImages = order.files.filter(isEditableOrderImage);
-  const editableCount = cleanImages.filter((f) => selectedFileIds.includes(f.id)).length;
-  const canEdit = Boolean(props.onOpenEditor && !expired && editableCount > 0);
+  const summary = resolveOrderEditSummary(order, selectedFileIds, props.downloadActor, nowMs);
+  const canPrint = Boolean(props.onOpenPrint && !summary.expired && selectedFileIds.length > 0);
+  const canEdit = Boolean(
+    props.onOpenEditor && !summary.expired && summary.editableSelectedCount > 0,
+  );
+  const footerSummary = `${order.orderNumber} · ${fmt.ORDER_STATUS_INFO[order.status].label}`;
 
   return (
-    <Panel className="flex flex-col gap-3.5 sm:p-5 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto">
+    <Panel
+      panelRef={props.panelRef}
+      className="flex flex-col gap-3.5 sm:p-5 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"
+    >
       <OrderDetailMetaSummary
         order={order}
-        expired={expired}
+        expired={summary.expired}
         nowMs={nowMs}
         onBackToQueue={onBackToQueue}
       />
@@ -89,11 +88,14 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
         order={order}
         files={order.files}
         selectedFileIds={selectedFileIds}
-        expired={expired}
+        expired={summary.expired}
         nowMs={nowMs}
         downloadActor={props.downloadActor}
+        printingFileId={props.printingFileId}
         getFileStreamUrl={props.getFileStreamUrl}
         getFileDownloadUrl={props.getFileDownloadUrl}
+        onEditFile={props.onEditFile}
+        onPrintFile={props.onPrintFile}
         onOpenFile={props.onOpenFile}
         onToggleFile={props.onToggleFile}
         onToggleAllFiles={props.onToggleAllFiles}
@@ -103,8 +105,8 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
           key={order.id}
           shopId={order.shopId}
           orderId={order.id}
-          hasCleanImages={cleanImages.length > 0}
-          expired={expired}
+          hasCleanImages={summary.hasEditableImages}
+          expired={summary.expired}
           onEditLayout={(detail) => props.onOpenEditor?.(detail)}
         />
       )}
@@ -116,9 +118,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
       />
       {props.printError && <StatusBanner tone="error" message={props.printError} />}
       {(canPrint || canEdit) && (
-        <StickyActionFooter
-          summary={`${order.orderNumber} · ${fmt.ORDER_STATUS_INFO[order.status].label}`}
-        >
+        <StickyActionFooter summary={footerSummary}>
           {canPrint && (
             <Button
               variant="primary"
@@ -135,7 +135,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
               onClick={() => props.onOpenEditor?.()}
               className="w-full sm:w-auto"
             >
-              Edit Selected ({editableCount})
+              Edit Selected ({summary.editableSelectedCount})
             </Button>
           )}
         </StickyActionFooter>

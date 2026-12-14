@@ -2,17 +2,16 @@
 
 import Image from 'next/image';
 import {
-  sanitizeDownloadFilename,
+  resolveOrderFileCapabilities,
   type DownloadAuthorizationActor,
   type OperatorOrderDetailDto,
   type OperatorOrderFileDto,
 } from '@printdesk/contracts';
 import * as os from '../../lib/operatorOrderState';
-import { isFileEligibleForDownload } from '../../lib/operatorDetailState';
 import { canPreviewFileThumbnail } from '../../lib/orderFormatting';
-import { Button, buttonClasses } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
 import { FileMetaSummary } from '../ui/FileMetaSummary';
+import { OrderFileActions } from './OrderFileActions';
 
 export interface OrderDetailFileListProps {
   order?:
@@ -23,14 +22,17 @@ export interface OrderDetailFileListProps {
   expired: boolean;
   nowMs?: number | undefined;
   downloadActor?: DownloadAuthorizationActor | undefined;
+  printingFileId?: string | null | undefined;
   getFileStreamUrl: (fileId: string) => string;
   getFileDownloadUrl?: ((fileId: string) => string) | undefined;
+  onEditFile?: ((file: OperatorOrderFileDto) => void) | undefined;
+  onPrintFile?: ((file: OperatorOrderFileDto) => void) | undefined;
   onOpenFile?: ((file: OperatorOrderFileDto) => void) | undefined;
   onToggleFile: (fileId: string) => void;
   onToggleAllFiles: () => void;
 }
 
-/** Displays order files with duplicate-safe asset keys, scan gating, and authorized actions. */
+/** Displays order files with duplicate-safe asset keys, scan gating, and SSOT file actions. */
 export function OrderDetailFileList({
   order,
   files,
@@ -38,14 +40,16 @@ export function OrderDetailFileList({
   expired,
   nowMs,
   downloadActor,
+  printingFileId,
   getFileStreamUrl,
   getFileDownloadUrl,
+  onEditFile,
+  onPrintFile,
   onOpenFile,
   onToggleFile,
   onToggleAllFiles,
 }: OrderDetailFileListProps) {
   const eligibleCount = files.filter((f) => os.isFileEligibleForSelection(f, expired)).length;
-  const checkNowMs = nowMs ?? (order ? Date.parse(order.expiresAt) + (expired ? 1 : -1) : 0);
 
   return (
     <div className="flex flex-col gap-2">
@@ -69,13 +73,10 @@ export function OrderDetailFileList({
       <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
         {files.map((file) => {
           const clean = os.isFileEligibleForSelection(file, expired);
-          const streamUrl = clean ? getFileStreamUrl(file.id) : null;
-          const canDownload =
-            order &&
-            downloadActor &&
-            getFileDownloadUrl &&
-            isFileEligibleForDownload(order, file, downloadActor, checkNowMs);
-          const downloadUrl = canDownload ? getFileDownloadUrl(file.id) : null;
+          const canStreamThumb = order
+            ? resolveOrderFileCapabilities({ order, file, actor: downloadActor, nowMs }).canOpen
+            : clean;
+          const streamUrl = canStreamThumb ? getFileStreamUrl(file.id) : null;
           const scanTone = os.getOperatorFileScanTone(file, expired);
 
           return (
@@ -118,28 +119,20 @@ export function OrderDetailFileList({
                   statusToneClassName={scanTone}
                 />
               </div>
-              {streamUrl && (
-                <div className="flex flex-wrap items-center gap-1.5 pl-9 sm:shrink-0 sm:pl-0">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`Open ${file.originalFilename}`}
-                    onClick={() => onOpenFile?.(file)}
-                    className="shrink-0"
-                  >
-                    Open
-                  </Button>
-                  {downloadUrl && (
-                    <a
-                      href={downloadUrl}
-                      download={sanitizeDownloadFilename(file.originalFilename)}
-                      className={buttonClasses('secondary', 'shrink-0', 'sm')}
-                    >
-                      Download
-                    </a>
-                  )}
-                </div>
-              )}
+              <OrderFileActions
+                order={order}
+                file={file}
+                expired={expired}
+                nowMs={nowMs}
+                downloadActor={downloadActor}
+                layout="row"
+                printing={printingFileId === file.id}
+                getFileDownloadUrl={getFileDownloadUrl}
+                onEdit={onEditFile}
+                onPrint={onPrintFile}
+                onOpen={onOpenFile}
+                className="pl-9 sm:shrink-0 sm:pl-0"
+              />
             </li>
           );
         })}
