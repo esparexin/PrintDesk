@@ -118,13 +118,13 @@ export function ShopBillingPanel({ enabled, onSubscriptionUpdated }: ShopBilling
         ) : billing.overview ? (
           <>
             <BillingCheckoutForm
-              plans={billing.overview.plans}
-              razorpayEnabled={billing.overview.razorpayEnabled}
+              plans={billing.overview.plans ?? []}
+              razorpayEnabled={Boolean(billing.overview.razorpayEnabled)}
               busy={billing.busy}
               onPayRazorpay={billing.payWithRazorpay}
               onSubmitOffline={billing.submitOffline}
             />
-            {billing.overview.payments.length === 0 ? (
+            {(billing.overview.payments ?? []).length === 0 ? (
               <EmptyState
                 title="No payments recorded yet"
                 description="Completed Razorpay payments and submitted offline transfers appear here with downloadable invoices."
@@ -133,7 +133,7 @@ export function ShopBillingPanel({ enabled, onSubscriptionUpdated }: ShopBilling
               <DataTable
                 caption="Owner payment history"
                 columns={columns}
-                rows={billing.overview.payments}
+                rows={billing.overview.payments ?? []}
                 getRowKey={(r) => r.id}
                 framed
               />
