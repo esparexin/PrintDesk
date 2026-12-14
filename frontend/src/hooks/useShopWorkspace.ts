@@ -1,8 +1,22 @@
 'use client';
 
 import { useCallback } from 'react';
-import type { AddShopMemberInput, CreateShopInput, UpdateShopInput } from '@printdesk/contracts';
-import { addShopMember, createShop, removeShopMember, updateShop } from '../lib/api/shops';
+import type {
+  AddShopMemberInput,
+  CreateShopInput,
+  ShopLogoMimeType,
+  UpdateShopInput,
+  UpdateShopProfileInput,
+} from '@printdesk/contracts';
+import {
+  addShopMember,
+  createShop,
+  deleteShopLogo,
+  removeShopMember,
+  updateShop,
+  updateShopProfile,
+  uploadShopLogoAsset,
+} from '../lib/api/shops';
 import { useAsyncMutation } from './useAsyncMutation';
 import { useShopDetail } from './useShopDetail';
 import { useShopInvitations } from './useShopInvitations';
@@ -76,6 +90,41 @@ export function useShopWorkspace(activeShopId: string | null, loadInvitations = 
     [activeShopId, commitMembers, runMutation],
   );
 
+  const saveShopProfile = useCallback(
+    async (input: UpdateShopProfileInput) => {
+      if (!activeShopId) return false;
+      return runMutation(
+        async () =>
+          commitDetail(await updateShopProfile(activeShopId, input), 'Shop profile saved.'),
+        'Unable to update shop profile.',
+      );
+    },
+    [activeShopId, commitDetail, runMutation],
+  );
+
+  const uploadShopLogo = useCallback(
+    async (file: File, mimeType: ShopLogoMimeType) => {
+      if (!activeShopId) return false;
+      return runMutation(
+        async () =>
+          commitDetail(
+            await uploadShopLogoAsset(activeShopId, file, mimeType),
+            'Shop logo updated.',
+          ),
+        'Unable to upload shop logo.',
+      );
+    },
+    [activeShopId, commitDetail, runMutation],
+  );
+
+  const removeShopLogo = useCallback(async () => {
+    if (!activeShopId) return false;
+    return runMutation(
+      async () => commitDetail(await deleteShopLogo(activeShopId), 'Shop logo removed.'),
+      'Unable to remove shop logo.',
+    );
+  }, [activeShopId, commitDetail, runMutation]);
+
   return {
     shopDetail,
     loadingDetail,
@@ -86,6 +135,9 @@ export function useShopWorkspace(activeShopId: string | null, loadInvitations = 
     invitations: inviteState.invitations,
     registerShop,
     saveShopSettings,
+    saveShopProfile,
+    uploadShopLogo,
+    removeShopLogo,
     sendInvitation: inviteState.sendInvitation,
     revokeInvitation: inviteState.revokeInvitation,
     updateMemberRole,

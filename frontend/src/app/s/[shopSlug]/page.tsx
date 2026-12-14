@@ -1,6 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
+import { ShopStorefrontHeader } from '../../../components/shop/ShopStorefrontHeader';
 import { CustomerUploadForm } from '../../../components/storefront/CustomerUploadForm';
 import { AppShell } from '../../../components/ui/AppShell';
 import { ErrorStatePanel } from '../../../components/ui/ErrorStatePanel';
@@ -37,7 +38,12 @@ export default function PublicShopPage() {
             />
           </Panel>
         )}
-        {!loading && shop && !storePaused && <CustomerUploadForm shop={shop} />}
+        {!loading && shop && !storePaused && (
+          <>
+            <ShopStorefrontHeader shop={shop} />
+            <CustomerUploadForm shop={shop} />
+          </>
+        )}
       </div>
     </AppShell>
   );

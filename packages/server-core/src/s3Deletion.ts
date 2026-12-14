@@ -8,6 +8,8 @@ import { createServiceUnavailableError } from './errors.js';
 import {
   assertOrderDeletionPrefix,
   assertOrderStorageKey,
+  assertShopBrandingKey,
+  buildShopBrandingPrefix,
   mapS3ProviderFailure,
 } from './s3Keys.js';
 import type { DeleteOrderAssetResult } from './s3Types.js';
@@ -15,7 +17,7 @@ import type { DeleteOrderAssetResult } from './s3Types.js';
 async function listMatchingIdentifiers(
   client: S3Client,
   bucketName: string,
-  rootPrefix: string,
+  assertKey: (key: string) => void,
   targetPrefix: string,
   exactKey?: string,
   maxPages?: number,
@@ -37,7 +39,7 @@ async function listMatchingIdentifiers(
 
     for (const entry of [...(listed.Versions ?? []), ...(listed.DeleteMarkers ?? [])]) {
       if (entry.Key && (!exactKey || entry.Key === exactKey)) {
-        assertOrderStorageKey(rootPrefix, entry.Key, true);
+        assertKey(entry.Key);
         identifiers.push({
           Key: entry.Key,
           ...(entry.VersionId ? { VersionId: entry.VersionId } : {}),
@@ -59,14 +61,14 @@ async function listMatchingIdentifiers(
 async function purgeAndVerifyTarget(
   client: S3Client,
   bucketName: string,
-  rootPrefix: string,
+  assertKey: (key: string) => void,
   targetPrefix: string,
   exactKey?: string,
 ): Promise<DeleteOrderAssetResult> {
   const identifiers = await listMatchingIdentifiers(
     client,
     bucketName,
-    rootPrefix,
+    assertKey,
     targetPrefix,
     exactKey,
   );
@@ -90,7 +92,7 @@ async function purgeAndVerifyTarget(
   const remaining = await listMatchingIdentifiers(
     client,
     bucketName,
-    rootPrefix,
+    assertKey,
     targetPrefix,
     exactKey,
     1,
@@ -112,7 +114,13 @@ export async function deleteOrderAssetVersionAware(
 ): Promise<DeleteOrderAssetResult> {
   assertOrderStorageKey(rootPrefix, key, true);
   try {
-    return await purgeAndVerifyTarget(client, bucketName, rootPrefix, key, key);
+    return await purgeAndVerifyTarget(
+      client,
+      bucketName,
+      (k) => assertOrderStorageKey(rootPrefix, k, true),
+      key,
+      key,
+    );
   } catch (error) {
     throw mapS3ProviderFailure('S3 asset deletion failed', error);
   }
@@ -126,8 +134,53 @@ export async function deleteOrderPrefixVersionAware(
 ): Promise<DeleteOrderAssetResult> {
   const normalizedPrefix = assertOrderDeletionPrefix(rootPrefix, orderPrefix);
   try {
-    return await purgeAndVerifyTarget(client, bucketName, rootPrefix, normalizedPrefix);
+    return await purgeAndVerifyTarget(
+      client,
+      bucketName,
+      (k) => assertOrderStorageKey(rootPrefix, k, true),
+      normalizedPrefix,
+    );
   } catch (error) {
     throw mapS3ProviderFailure('S3 order prefix deletion failed', error);
+  }
+}
+
+export async function deleteShopBrandingAssetVersionAware(
+  client: S3Client,
+  bucketName: string,
+  rootPrefix: string,
+  shopId: string,
+  key: string,
+): Promise<DeleteOrderAssetResult> {
+  assertShopBrandingKey(rootPrefix, shopId, key, true);
+  try {
+    return await purgeAndVerifyTarget(
+      client,
+      bucketName,
+      (k) => assertShopBrandingKey(rootPrefix, shopId, k, true),
+      key,
+      key,
+    );
+  } catch (error) {
+    throw mapS3ProviderFailure('S3 branding deletion failed', error);
+  }
+}
+
+export async function deleteShopBrandingPrefixVersionAware(
+  client: S3Client,
+  bucketName: string,
+  rootPrefix: string,
+  shopId: string,
+): Promise<DeleteOrderAssetResult> {
+  const prefix = `${buildShopBrandingPrefix(rootPrefix, shopId)}/`;
+  try {
+    return await purgeAndVerifyTarget(
+      client,
+      bucketName,
+      (k) => assertShopBrandingKey(rootPrefix, shopId, k, false),
+      prefix,
+    );
+  } catch (error) {
+    throw mapS3ProviderFailure('S3 shop branding purge failed', error);
   }
 }

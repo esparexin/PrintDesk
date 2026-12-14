@@ -23,6 +23,9 @@ export interface RawShopOrderEventInput {
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   SHOP_CREATED: 'Created print shop',
   SHOP_UPDATED: 'Updated shop settings',
+  SHOP_PROFILE_UPDATED: 'Updated shop profile',
+  SHOP_LOGO_UPDATED: 'Updated shop logo',
+  SHOP_LOGO_REMOVED: 'Removed shop logo',
   SHOP_ARCHIVED: 'Archived shop',
   SHOP_RESTORED: 'Restored shop',
   SHOP_MEMBER_UPSERTED: 'Updated team member role',

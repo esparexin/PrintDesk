@@ -3,7 +3,10 @@ import {
   type AcceptInvitationResponse,
   type AcceptStaffInvitationInput,
   type AddShopMemberInput,
+  type CommitShopLogoInput,
   type CreateShopInput,
+  type InitShopLogoUploadInput,
+  type InitShopLogoUploadResponse,
   type PublicShopDto,
   type ShopActivityResponse,
   type ShopDetailDto,
@@ -11,8 +14,10 @@ import {
   type StaffInvitationDto,
   type StaffInvitationListResponse,
   type UpdateShopInput,
+  type UpdateShopProfileInput,
 } from '@printdesk/contracts';
 import { apiRequest, interpolateRoutePath } from '../apiClient';
+import { uploadGrantBlob } from './orders';
 
 export function createShop(input: CreateShopInput): Promise<ShopDetailDto> {
   return apiRequest<ShopDetailDto>(SHOP_ROUTES.create, { method: 'POST', body: input });
@@ -32,6 +37,59 @@ export function updateShop(shopId: string, input: UpdateShopInput): Promise<Shop
   return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.update, { shopId }), {
     method: 'PATCH',
     body: input,
+  });
+}
+
+export function updateShopProfile(
+  shopId: string,
+  input: UpdateShopProfileInput,
+): Promise<ShopDetailDto> {
+  return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.profile, { shopId }), {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function initShopLogoUpload(
+  shopId: string,
+  input: InitShopLogoUploadInput,
+): Promise<InitShopLogoUploadResponse> {
+  return apiRequest<InitShopLogoUploadResponse>(
+    interpolateRoutePath(SHOP_ROUTES.logoUploadInit, { shopId }),
+    { method: 'POST', body: input },
+  );
+}
+
+export function commitShopLogo(shopId: string, input: CommitShopLogoInput): Promise<ShopDetailDto> {
+  return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.logoCommit, { shopId }), {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function deleteShopLogo(shopId: string): Promise<ShopDetailDto> {
+  return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.logoDelete, { shopId }), {
+    method: 'DELETE',
+  });
+}
+
+/** Executes presigned branding upload and commits validated shop logo metadata. */
+export async function uploadShopLogoAsset(
+  shopId: string,
+  file: File,
+  mimeType: InitShopLogoUploadInput['mimeType'],
+): Promise<ShopDetailDto> {
+  const grant = await initShopLogoUpload(shopId, {
+    originalFilename: file.name,
+    mimeType,
+    sizeBytes: file.size,
+  });
+  await uploadGrantBlob({ grant, file });
+  return commitShopLogo(shopId, {
+    stagingId: grant.stagingId,
+    stagingKey: grant.stagingKey,
+    mimeType,
+    originalFilename: file.name,
   });
 }
 

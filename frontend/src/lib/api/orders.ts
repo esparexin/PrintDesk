@@ -16,12 +16,16 @@ export interface UploadTransferProgress {
   lengthComputable: boolean;
 }
 
-export interface PresignedUploadRequest {
-  grant: InitUploadGrantDto;
+export interface GenericPresignedUploadRequest {
+  grant: Pick<InitUploadGrantDto, 'uploadUrl' | 'requiredHeaders'>;
   file: Blob;
   signal?: AbortSignal | undefined;
   timeoutMs?: number | undefined;
   onProgress?: ((progress: UploadTransferProgress | number) => void) | undefined;
+}
+
+export interface PresignedUploadRequest extends GenericPresignedUploadRequest {
+  grant: InitUploadGrantDto;
 }
 
 export type PresignedUploadTransport = (request: PresignedUploadRequest) => Promise<void>;
@@ -86,13 +90,13 @@ export function getTrackedOrder(
 /**
  * Uploads one file directly to a server-signed URL with accurate byte progress and cancellation.
  */
-export const uploadFileToPresignedUrl: PresignedUploadTransport = ({
+export function uploadGrantBlob({
   grant,
   file,
   signal,
   timeoutMs = DEFAULT_UPLOAD_TIMEOUT_MS,
   onProgress,
-}) => {
+}: GenericPresignedUploadRequest): Promise<void> {
   if (signal?.aborted) {
     return Promise.reject(new ApiClientError(0, 'ABORTED', 'Upload cancelled.'));
   }
@@ -190,4 +194,7 @@ export const uploadFileToPresignedUrl: PresignedUploadTransport = ({
 
     xhr.send(file);
   });
-};
+}
+
+export const uploadFileToPresignedUrl: PresignedUploadTransport = (request) =>
+  uploadGrantBlob(request);

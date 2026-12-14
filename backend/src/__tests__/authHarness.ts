@@ -5,6 +5,7 @@ import {
   type AuthSessionResponse,
   type UserRole,
 } from '@printdesk/contracts';
+import type { OrderStorageAdapter } from '@printdesk/server-core';
 import { createApp } from '../app.js';
 import {
   createAccountService,
@@ -56,9 +57,7 @@ export function createHarnessAuthService(input: {
   return createAuthService({
     repos: input.repos,
     shopRepos: input.shopRepos,
-    sendOtpEmail: async ({ email, code }) => {
-      input.sentOtps.push({ email, code });
-    },
+    sendOtpEmail: async ({ email, code }) => void input.sentOtps.push({ email, code }),
     config: harnessAuthConfig(input.cookieOverrides),
     ...(input.isSuperAdminEmail ? { isSuperAdminEmail: input.isSuperAdminEmail } : {}),
     now: () => new Date(input.getNowMs()),
@@ -66,7 +65,10 @@ export function createHarnessAuthService(input: {
 }
 
 export function createTestHarness(
-  cookieOverrides?: Partial<CookieOverrides> & { superAdminEmails?: string[] },
+  cookieOverrides?: Partial<CookieOverrides> & {
+    superAdminEmails?: string[];
+    storage?: OrderStorageAdapter | null;
+  },
 ) {
   const store = createInMemoryAuthStore();
   let nowMs = Date.UTC(2026, 5, 1, 10, 0, 0);
@@ -146,6 +148,7 @@ export function createTestHarness(
     shopRepos,
     activityRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
+    storage: cookieOverrides?.storage ?? null,
     authRepos: store.authRepos,
     now,
   });
@@ -154,9 +157,7 @@ export function createTestHarness(
     invitationRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos: store.authRepos,
-    sendInvitationEmail: async (payload) => {
-      sentInvites.push(payload);
-    },
+    sendInvitationEmail: async (payload) => void sentInvites.push(payload),
     tokenSecret: config.sessionSecret,
     appBaseUrl: 'https://printdesk.test',
     now,
@@ -179,9 +180,7 @@ export function createTestHarness(
       debug: noop,
       info: noop,
       warn: noop,
-      error: (_m, meta) => {
-        loggedErrors.push(meta);
-      },
+      error: (_m, meta) => void loggedErrors.push(meta),
     },
   });
   return {
@@ -190,9 +189,7 @@ export function createTestHarness(
     sentInvites,
     loggedErrors,
     subscriptionPersistence,
-    advanceMs: (ms: number) => {
-      nowMs += ms;
-    },
+    advanceMs: (ms: number) => void (nowMs += ms),
   };
 }
 

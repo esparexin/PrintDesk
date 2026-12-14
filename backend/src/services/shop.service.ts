@@ -1,12 +1,10 @@
 import {
-  AddShopMemberSchema,
-  canInviteOrPromoteRole,
   canRegisterOwnedShop,
-  canRolePerform,
   CreateShopSchema,
   ShopActivityQuerySchema,
   ShopSlugSchema,
   UpdateShopSchema,
+  type InitShopLogoUploadResponse,
   type MembershipSummaryDto,
   type PublicShopDto,
   type ShopActivityResponse,
@@ -14,7 +12,13 @@ import {
   type ShopMemberDto,
   type UserRole,
 } from '@printdesk/contracts';
-import { createConflictError, createNotFoundError, parseWithSchema } from '@printdesk/server-core';
+import {
+  createConflictError,
+  createNotFoundError,
+  parseWithSchema,
+  type OrderStorageAdapter,
+  type S3AssetStreamResult,
+} from '@printdesk/server-core';
 import type {
   AuthRepositories,
   ShopActivityRepositories,
@@ -26,12 +30,22 @@ import {
   requireShopMembershipRole,
   resolveNewShopSlug,
 } from './shopAuthz.js';
+import { buildShopDetailDto, toPublicShopDto } from './shopDtoMappers.js';
+import { executeAddShopMember, executeRemoveShopMember } from './shopMembership.js';
+import {
+  executeCommitShopLogo,
+  executeInitShopLogoUpload,
+  executeOpenPublicLogo,
+  executeRemoveShopLogo,
+  executeUpdateShopProfile,
+} from './shopProfile.js';
 import { resolveShopSubscriptionSummary, type SubscriptionGateRepo } from './subscriptionGate.js';
 
 export interface ShopServiceDeps {
   shopRepos: ShopRepositories;
   activityRepos?: ShopActivityRepositories;
   subscriptionRepos?: SubscriptionGateRepo;
+  storage?: OrderStorageAdapter | null;
   authRepos: Pick<
     AuthRepositories,
     'findOrCreateUserByEmail' | 'findUserByEmail' | 'updateSessionActiveShop' | 'recordAudit'
@@ -44,6 +58,14 @@ export interface ShopService {
   listMyShops(actorUserId: string): Promise<MembershipSummaryDto[]>;
   getShopDetail(shopId: string, actorUserId: string): Promise<ShopDetailDto>;
   updateShop(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
+  updateShopProfile(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
+  initShopLogoUpload(
+    shopId: string,
+    actorUserId: string,
+    rawInput: unknown,
+  ): Promise<InitShopLogoUploadResponse>;
+  commitShopLogo(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
+  removeShopLogo(shopId: string, actorUserId: string): Promise<ShopDetailDto>;
   addMember(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopMemberDto[]>;
   removeMember(shopId: string, actorUserId: string, memberId: string): Promise<ShopMemberDto[]>;
   listActivity(
@@ -52,10 +74,13 @@ export interface ShopService {
     rawQuery: unknown,
   ): Promise<ShopActivityResponse>;
   getPublicShopBySlug(rawSlug: string): Promise<PublicShopDto>;
+  openPublicShopLogoStream(
+    rawSlug: string,
+  ): Promise<{ stream: S3AssetStreamResult; mimeType: string }>;
 }
 
 /**
- * Creates shop registration, membership, role authorization, and public slug resolution services.
+ * Creates shop registration, profile/logo, membership, role authorization, and public lookup services.
  */
 export function createShopService(deps: ShopServiceDeps): ShopService {
   const now = deps.now ?? (() => new Date());
@@ -66,32 +91,8 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
     targetType: string,
     targetId: string,
   ) => deps.authRepos.recordAudit({ shopId, actorUserId, action, targetType, targetId });
-
-  async function buildShopDetail(shopId: string, myRole: UserRole): Promise<ShopDetailDto> {
-    const shop = await deps.shopRepos.findShopById(shopId);
-    if (!shop) {
-      throw createNotFoundError('Shop not found');
-    }
-    const members = canRolePerform(myRole, 'canManageStaff')
-      ? await deps.shopRepos.listMembersByShopId(shopId)
-      : [];
-    const sub = await resolveShopSubscriptionSummary(deps, shop, now());
-    const visibleSub =
-      sub && (canRolePerform(myRole, 'canManageBilling') || sub.status === 'EXPIRED')
-        ? sub
-        : undefined;
-    return {
-      id: shop.id,
-      name: shop.name,
-      slug: shop.slug,
-      isActive: shop.isActive,
-      archivedAt: shop.archivedAt ? shop.archivedAt.toISOString() : null,
-      myRole,
-      members,
-      ...(visibleSub ? { subscription: visibleSub } : {}),
-      createdAt: shop.createdAt.toISOString(),
-    };
-  }
+  const buildShopDetail = (shopId: string, myRole: UserRole) =>
+    buildShopDetailDto(deps, shopId, myRole, now());
 
   return {
     async createShop(actorUserId, rawInput, sessionId) {
@@ -103,13 +104,11 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
         );
       }
       const slug = await resolveNewShopSlug(deps.shopRepos, input.name, input.slug);
-
       const created = await deps.shopRepos.createShopWithOwner({
         name: input.name,
         slug,
         ownerUserId: actorUserId,
       });
-
       if (deps.subscriptionRepos) {
         await deps.subscriptionRepos.ensureTrialForOwner(actorUserId, now());
         await deps.authRepos.recordAudit({
@@ -121,19 +120,12 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
           targetId: actorUserId,
         });
       }
-
-      if (sessionId) {
-        await deps.authRepos.updateSessionActiveShop(sessionId, created.id);
-      }
-
+      if (sessionId) await deps.authRepos.updateSessionActiveShop(sessionId, created.id);
       await audit(created.id, actorUserId, 'SHOP_CREATED', 'SHOP', created.id);
-
       return buildShopDetail(created.id, 'OWNER');
     },
 
-    listMyShops(actorUserId) {
-      return deps.shopRepos.listMembershipsForUser(actorUserId);
-    },
+    listMyShops: (actorUserId) => deps.shopRepos.listMembershipsForUser(actorUserId),
 
     async getShopDetail(shopId, actorUserId) {
       const role = await requireShopMembershipRole(deps.shopRepos, shopId, actorUserId);
@@ -169,55 +161,37 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       return buildShopDetail(shopId, 'OWNER');
     },
 
-    async addMember(shopId, actorUserId, rawInput) {
-      const shop = await requireOwnedShop(deps.shopRepos, shopId, actorUserId);
-      if (shop.archivedAt) {
-        throw createConflictError('Restore the archived shop before managing members');
-      }
+    async updateShopProfile(shopId, actorUserId, rawInput) {
+      await executeUpdateShopProfile(deps.shopRepos, audit, shopId, actorUserId, rawInput);
+      return buildShopDetail(shopId, 'OWNER');
+    },
 
-      const input = parseWithSchema(AddShopMemberSchema, rawInput);
-      const targetUser = await deps.authRepos.findUserByEmail(input.email);
-      const existing = targetUser
-        ? await deps.shopRepos.findMembership(shopId, targetUser.id)
-        : null;
-      if (!targetUser || !existing || !existing.isActive) {
-        throw createConflictError(
-          'New team members must be invited by email and accept before joining',
-        );
-      }
-      if (existing.role !== 'OWNER' && !canInviteOrPromoteRole(input.role)) {
-        throw createConflictError('Additional staff must use the OPERATOR role in V1');
-      }
-      if (
-        existing.role === 'OWNER' &&
-        input.role !== 'OWNER' &&
-        (await deps.shopRepos.countActiveOwners(shopId)) <= 1
-      ) {
-        throw createConflictError('Cannot demote the last shop owner');
-      }
-      const member = await deps.shopRepos.upsertMembership({
+    initShopLogoUpload: (shopId, actorUserId, rawInput) =>
+      executeInitShopLogoUpload(deps.shopRepos, deps.storage, shopId, actorUserId, rawInput, now()),
+
+    async commitShopLogo(shopId, actorUserId, rawInput) {
+      await executeCommitShopLogo(
+        deps.shopRepos,
+        deps.storage,
+        audit,
         shopId,
-        userId: targetUser.id,
-        role: input.role,
-      });
-      await audit(shopId, actorUserId, 'SHOP_MEMBER_ROLE_UPDATED', 'MEMBERSHIP', member.id);
-      return deps.shopRepos.listMembersByShopId(shopId);
+        actorUserId,
+        rawInput,
+        now(),
+      );
+      return buildShopDetail(shopId, 'OWNER');
     },
 
-    async removeMember(shopId, actorUserId, memberId) {
-      await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canManageStaff');
-      const target = await deps.shopRepos.findMembershipById(shopId, memberId);
-      if (!target || !target.isActive) throw createNotFoundError('Membership not found');
-      if (target.role === 'OWNER' && (await deps.shopRepos.countActiveOwners(shopId)) <= 1) {
-        throw createConflictError('Cannot remove the last shop owner');
-      }
-      if (!(await deps.shopRepos.removeMembershipById(shopId, memberId))) {
-        throw createNotFoundError('Membership not found');
-      }
-      await deps.shopRepos.clearActiveShopOnSessions(target.userId, shopId);
-      await audit(shopId, actorUserId, 'SHOP_MEMBER_REMOVED', 'MEMBERSHIP', memberId);
-      return deps.shopRepos.listMembersByShopId(shopId);
+    async removeShopLogo(shopId, actorUserId) {
+      await executeRemoveShopLogo(deps.shopRepos, deps.storage, audit, shopId, actorUserId);
+      return buildShopDetail(shopId, 'OWNER');
     },
+
+    addMember: (shopId, actorUserId, rawInput) =>
+      executeAddShopMember(deps.shopRepos, deps.authRepos, audit, shopId, actorUserId, rawInput),
+
+    removeMember: (shopId, actorUserId, memberId) =>
+      executeRemoveShopMember(deps.shopRepos, audit, shopId, actorUserId, memberId),
 
     async listActivity(shopId, actorUserId, rawQuery) {
       await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canViewShopActivity');
@@ -236,12 +210,10 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       if (!shop) throw createNotFoundError('Shop not found');
       const subscription = await resolveShopSubscriptionSummary(deps, shop, now());
       const acceptingOrders = shop.isActive && (!subscription || subscription.acceptingOrders);
-      return {
-        name: shop.name,
-        slug: shop.slug,
-        isActive: shop.isActive,
-        ...(acceptingOrders ? {} : { acceptingOrders: false }),
-      };
+      return toPublicShopDto(shop, acceptingOrders);
     },
+
+    openPublicShopLogoStream: (rawSlug) =>
+      executeOpenPublicLogo(deps.shopRepos, deps.storage, rawSlug),
   };
 }

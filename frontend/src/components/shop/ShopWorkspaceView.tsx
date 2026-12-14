@@ -45,6 +45,12 @@ export function ShopWorkspaceView({
     return ok;
   };
 
+  const saveProfileAndRefresh: typeof workspace.saveShopProfile = async (input) => {
+    const ok = await workspace.saveShopProfile(input);
+    if (ok) onRefreshSession?.();
+    return ok;
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <WorkspaceTopNav
@@ -71,7 +77,11 @@ export function ShopWorkspaceView({
         session={session}
         activeShopId={activeShopId}
         canCreateOwnedShop={canCreateOwnedShop}
-        workspace={{ ...workspace, registerShop: registerAndRefresh }}
+        workspace={{
+          ...workspace,
+          registerShop: registerAndRefresh,
+          saveShopProfile: saveProfileAndRefresh,
+        }}
         activity={activity}
         onSelectMenu={nav.selectMenu}
       />

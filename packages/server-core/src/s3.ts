@@ -13,6 +13,7 @@ import {
   createServiceUnavailableError,
   createValidationError,
 } from './errors.js';
+import { createS3BrandingAdapter } from './s3Branding.js';
 import { deleteOrderAssetVersionAware, deleteOrderPrefixVersionAware } from './s3Deletion.js';
 import {
   createS3Client,
@@ -241,6 +242,7 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
       deleteOrderAssetVersionAware(client, env.bucketName, rootPrefix, input.key),
     deleteOrderAssetsByPrefix: (input: { orderPrefix: string }) =>
       deleteOrderPrefixVersionAware(client, env.bucketName, rootPrefix, input.orderPrefix),
+    ...createS3BrandingAdapter(env, client, signUrl),
   };
 }
 

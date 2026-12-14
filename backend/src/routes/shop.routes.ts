@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { SHOP_ROUTES } from '@printdesk/contracts';
 import { createShopController } from '../controllers/shop.controller.js';
+import { createShopProfileController } from '../controllers/shopProfile.controller.js';
 import {
   createRequireAuthMiddleware,
   createRequireCsrfMiddleware,
@@ -22,9 +23,11 @@ export function createShopRouter(
 ): Router {
   const router = Router();
   const controller = createShopController(shopService, invitationService);
+  const profileController = createShopProfileController(shopService);
   const requireAuth = createRequireAuthMiddleware(authService);
   const requireCsrf = createRequireCsrfMiddleware(authService);
   const requireMember = createRequireShopMembershipMiddleware();
+  const requireProfileCap = createRequireShopCapabilityMiddleware('canManageShopProfile');
   const requireSettingsCap = createRequireShopCapabilityMiddleware('canManageShopSettings');
   const requireStaffCap = createRequireShopCapabilityMiddleware('canManageStaff');
   const requireActivityCap = createRequireShopCapabilityMiddleware('canViewShopActivity');
@@ -36,6 +39,8 @@ export function createShopRouter(
   });
 
   router.get(SHOP_ROUTES.publicBySlug, controller.getPublicShop);
+  router.get(SHOP_ROUTES.publicLogoBySlug, profileController.getPublicLogo);
+  router.get(SHOP_ROUTES.publicLogoBySlug, profileController.getPublicLogo);
 
   router.post(SHOP_ROUTES.create, requireAuth, requireCsrf, controller.createShop);
   router.get(SHOP_ROUTES.listMine, requireAuth, controller.listMyShops);
@@ -46,6 +51,34 @@ export function createShopRouter(
     requireCsrf,
     requireSettingsCap,
     controller.updateShop,
+  );
+  router.patch(
+    SHOP_ROUTES.profile,
+    requireAuth,
+    requireCsrf,
+    requireProfileCap,
+    profileController.updateProfile,
+  );
+  router.post(
+    SHOP_ROUTES.logoUploadInit,
+    requireAuth,
+    requireCsrf,
+    requireProfileCap,
+    profileController.initLogoUpload,
+  );
+  router.post(
+    SHOP_ROUTES.logoCommit,
+    requireAuth,
+    requireCsrf,
+    requireProfileCap,
+    profileController.commitLogo,
+  );
+  router.delete(
+    SHOP_ROUTES.logoDelete,
+    requireAuth,
+    requireCsrf,
+    requireProfileCap,
+    profileController.removeLogo,
   );
   router.post(SHOP_ROUTES.members, requireAuth, requireCsrf, requireStaffCap, controller.addMember);
   router.delete(
