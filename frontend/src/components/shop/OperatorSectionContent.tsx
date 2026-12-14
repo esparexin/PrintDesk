@@ -1,15 +1,8 @@
 'use client';
 
-import type {
-  AddShopMemberInput,
-  AuthSessionResponse,
-  CreateShopInput,
-  OperatorMenuKey,
-  ShopDetailDto,
-  StaffInvitationDto,
-  UpdateShopInput,
-} from '@printdesk/contracts';
+import type { AuthSessionResponse, OperatorMenuKey } from '@printdesk/contracts';
 import type { useShopActivity } from '../../hooks/useShopActivity';
+import type { useShopWorkspace } from '../../hooks/useShopWorkspace';
 import { AccountSettingsPanel } from '../auth/AccountSettingsPanel';
 import { OwnerBillingSection } from '../billing/OwnerBillingSection';
 import { LoadingState } from '../ui/LoadingState';
@@ -28,43 +21,53 @@ export interface OperatorSectionContentProps {
   activeMenu: OperatorMenuKey;
   session: AuthSessionResponse;
   activeShopId: string | null;
-  detail: ShopDetailDto | null;
-  loadingDetail: boolean;
-  invitations: StaffInvitationDto[];
-  busy: boolean;
   canCreateOwnedShop: boolean;
+  workspace: ReturnType<typeof useShopWorkspace>;
   activity: ReturnType<typeof useShopActivity>;
   onSelectMenu: (key: OperatorMenuKey) => void;
-  onCreateShop: (input: CreateShopInput) => Promise<boolean>;
-  onSaveSettings: (input: UpdateShopInput) => Promise<void>;
-  onSendInvite: (input: AddShopMemberInput) => Promise<boolean>;
-  onRevokeInvite: (invitationId: string) => Promise<boolean>;
-  onUpdateRole: (input: AddShopMemberInput) => Promise<boolean>;
-  onRemoveMember: (memberId: string) => Promise<void>;
-  onRefreshDetail: () => void;
 }
 
 /** Renders the active operator workspace section with strict role and shop-state scoping. */
-export function OperatorSectionContent(props: OperatorSectionContentProps) {
-  const { activeMenu, session, activeShopId, detail, loadingDetail } = props;
+export function OperatorSectionContent({
+  activeMenu,
+  session,
+  activeShopId,
+  canCreateOwnedShop,
+  workspace,
+  activity,
+  onSelectMenu,
+}: OperatorSectionContentProps) {
+  const { shopDetail: detail, loadingDetail, busy } = workspace;
 
-  if (activeMenu === 'account' && session.user) return <AccountSettingsPanel user={session.user} />;
   if (activeMenu === 'help') return <HelpSupportSection />;
+  if (session.memberships.length === 0 || !activeShopId) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ShopOnboardingForm
+          title="Set up your print shop"
+          busy={busy}
+          onSubmit={workspace.registerShop}
+        />
+        {activeMenu === 'account' && session.user && <AccountSettingsPanel user={session.user} />}
+      </div>
+    );
+  }
+  if (activeMenu === 'account' && session.user) {
+    return (
+      <div className="flex flex-col gap-4">
+        {canCreateOwnedShop && (
+          <ShopRegisterPrompt busy={busy} onCreateShop={workspace.registerShop} />
+        )}
+        <AccountSettingsPanel user={session.user} />
+      </div>
+    );
+  }
   if (activeMenu === 'billing') {
     return (
       <div className="flex flex-col gap-4">
         {detail && <ShopSubscriptionBanner detail={detail} />}
-        <OwnerBillingSection enabled onSubscriptionUpdated={props.onRefreshDetail} />
+        <OwnerBillingSection enabled onSubscriptionUpdated={workspace.refreshDetail} />
       </div>
-    );
-  }
-  if (session.memberships.length === 0 || !activeShopId) {
-    return (
-      <ShopOnboardingForm
-        title="Set up your print shop"
-        busy={props.busy}
-        onSubmit={props.onCreateShop}
-      />
     );
   }
   if (activeMenu === 'print-requests') {
@@ -74,7 +77,7 @@ export function OperatorSectionContent(props: OperatorSectionContentProps) {
           <ShopSubscriptionBanner
             detail={detail}
             compactWarningOnly
-            onGoToBilling={() => props.onSelectMenu('billing')}
+            onGoToBilling={() => onSelectMenu('billing')}
           />
         )}
         <OperatorOrdersWorkspace key={activeShopId} shopId={activeShopId} />
@@ -85,13 +88,14 @@ export function OperatorSectionContent(props: OperatorSectionContentProps) {
   if (!detail) return null;
 
   if (activeMenu === 'shop-qr') {
-    const paused = detail.archivedAt !== null || !detail.isActive;
     const pausedMsg = detail.archivedAt
       ? 'This shop is archived. Customer uploads on this QR link are paused until restored.'
-      : 'This storefront link is currently paused. Enable it in Shop Settings for uploads.';
+      : !detail.isActive
+        ? 'This storefront link is currently paused. Enable it in Shop Settings for uploads.'
+        : null;
     return (
       <div className="flex flex-col gap-4">
-        {paused && <StatusBanner tone="warning" message={pausedMsg} />}
+        {pausedMsg && <StatusBanner tone="warning" message={pausedMsg} />}
         <ShopQrCard shop={detail} />
       </div>
     );
@@ -103,15 +107,15 @@ export function OperatorSectionContent(props: OperatorSectionContentProps) {
         <ShopSubscriptionBanner detail={detail} />
         <MemberManager
           members={detail.members}
-          invitations={props.invitations}
+          invitations={workspace.invitations}
           myRole={detail.myRole}
           subscription={detail.subscription}
           archived={detail.archivedAt !== null}
-          busy={props.busy}
-          onSendInvite={props.onSendInvite}
-          onRevokeInvite={props.onRevokeInvite}
-          onUpdateRole={props.onUpdateRole}
-          onRemoveMember={props.onRemoveMember}
+          busy={busy}
+          onSendInvite={workspace.sendInvitation}
+          onRevokeInvite={workspace.revokeInvitation}
+          onUpdateRole={workspace.updateMemberRole}
+          onRemoveMember={workspace.removeMember}
         />
       </div>
     );
@@ -119,24 +123,21 @@ export function OperatorSectionContent(props: OperatorSectionContentProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      {props.canCreateOwnedShop && (
-        <ShopRegisterPrompt busy={props.busy} onCreateShop={props.onCreateShop} />
-      )}
       <ShopSettingsPanel
         key={`${detail.id}:${detail.name}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
         shop={detail}
-        busy={props.busy}
-        onSave={props.onSaveSettings}
+        busy={busy}
+        onSave={workspace.saveShopSettings}
       />
       {detail.myRole === 'OWNER' && (
         <ShopActivityPanel
-          items={props.activity.items}
-          nextCursor={props.activity.nextCursor}
-          loading={props.activity.loading}
-          loadingMore={props.activity.loadingMore}
-          error={props.activity.error}
-          onRefresh={props.activity.refresh}
-          onLoadMore={() => void props.activity.loadMore()}
+          items={activity.items}
+          nextCursor={activity.nextCursor}
+          loading={activity.loading}
+          loadingMore={activity.loadingMore}
+          error={activity.error}
+          onRefresh={activity.refresh}
+          onLoadMore={() => void activity.loadMore()}
         />
       )}
     </div>

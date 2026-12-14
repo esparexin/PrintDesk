@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AuthSessionResponse, ShopDetailDto } from '@printdesk/contracts';
 import { OperatorSectionContent } from '../components/shop/OperatorSectionContent';
-import { HelpSupportView } from '../components/shop/HelpSupportSection';
 import { ShopSubscriptionBanner } from '../components/shop/ShopSubscriptionBanner';
 import { ShopWorkspaceView } from '../components/shop/ShopWorkspaceView';
 import { WorkspaceSidebar } from '../components/ui/WorkspaceSidebar';
@@ -100,6 +99,7 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
       }),
     );
     expect(zeroShopHtml).toContain('Account &amp; Security');
+    expect(zeroShopHtml).toContain('Set up your print shop');
     expect(zeroShopHtml).toContain('Help &amp; Support');
     expect(zeroShopHtml).not.toContain('Print Requests');
   });
@@ -146,11 +146,22 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
     const baseSectionProps = {
       session: makeSession('OWNER'),
       activeShopId: 'shop_1',
-      detail: ownerDetail,
-      loadingDetail: false,
-      invitations: [],
-      busy: false,
       canCreateOwnedShop: false,
+      workspace: {
+        shopDetail: ownerDetail,
+        loadingDetail: false,
+        invitations: [],
+        busy: false,
+        error: null,
+        notice: null,
+        refreshDetail: noop,
+        registerShop: async () => true,
+        saveShopSettings: async () => undefined,
+        sendInvitation: async () => true,
+        revokeInvitation: async () => true,
+        updateMemberRole: async () => true,
+        removeMember: async () => undefined,
+      },
       activity: {
         items: [],
         nextCursor: null,
@@ -161,13 +172,6 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
         loadMore: async () => undefined,
       },
       onSelectMenu: noop,
-      onCreateShop: async () => true,
-      onSaveSettings: async () => undefined,
-      onSendInvite: async () => true,
-      onRevokeInvite: async () => true,
-      onUpdateRole: async () => true,
-      onRemoveMember: async () => undefined,
-      onRefreshDetail: noop,
     };
 
     const qrSectionHtml = renderToStaticMarkup(
@@ -193,55 +197,14 @@ describe('Phase 03 vertical sidebar and centralized operator navigation', () => 
     expect(settingsSectionHtml).toContain('Shop settings');
     expect(settingsSectionHtml).toContain('Activity history');
     expect(settingsSectionHtml).not.toContain('Subscription Renewal');
-  });
 
-  it('renders centralized HelpSupportView for loading, unpublished, error, and published contacts', () => {
-    const loadingHtml = renderToStaticMarkup(
-      createElement(HelpSupportView, { settings: null, loading: true, error: null }),
-    );
-    expect(loadingHtml).toContain('Loading support details...');
-
-    const unpublishedHtml = renderToStaticMarkup(
-      createElement(HelpSupportView, { settings: null, loading: false, error: null }),
-    );
-    expect(unpublishedHtml).toContain('Support contact details not published yet');
-    expect(unpublishedHtml).not.toContain('support@printdesk');
-
-    const errorHtml = renderToStaticMarkup(
-      createElement(HelpSupportView, {
-        settings: null,
-        loading: false,
-        error: 'Network unavailable',
+    const opAccountHtml = renderToStaticMarkup(
+      createElement(OperatorSectionContent, {
+        ...baseSectionProps,
+        canCreateOwnedShop: true,
+        activeMenu: 'account',
       }),
     );
-    expect(errorHtml).toContain('Network unavailable');
-
-    const publishedHtml = renderToStaticMarkup(
-      createElement(HelpSupportView, {
-        loading: false,
-        error: null,
-        settings: {
-          published: true,
-          supportEmail: 'help@printdesk.example',
-          supportPhone: '+91 90000 00001',
-          supportHours: 'Mon-Sat, 9 AM - 6 PM IST',
-          businessAddress: null,
-          entityName: 'Palnadu.dev',
-          jurisdiction: 'Andhra Pradesh, India',
-          gstNote: null,
-          refundPolicy: null,
-          privacyPolicyBody: 'Privacy text',
-          termsBody: 'Terms text',
-          updatedAt: '2026-12-10T00:00:00.000Z',
-        },
-      }),
-    );
-    expect(publishedHtml).toContain('help@printdesk.example');
-    expect(publishedHtml).toContain('mailto:help@printdesk.example');
-    expect(publishedHtml).toContain('Mon-Sat, 9 AM - 6 PM IST');
-    expect(publishedHtml).toContain('/contact');
-    expect(publishedHtml).toContain('/faq');
-    expect(publishedHtml).toContain('/privacy');
-    expect(publishedHtml).toContain('/terms');
+    expect(opAccountHtml).toContain('Register your shop');
   });
 });

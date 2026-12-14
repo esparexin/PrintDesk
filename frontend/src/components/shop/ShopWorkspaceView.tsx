@@ -102,20 +102,10 @@ export function ShopWorkspaceView({
           activeMenu={nav.activeMenu}
           session={session}
           activeShopId={activeShopId}
-          detail={detail}
-          loadingDetail={workspace.loadingDetail}
-          invitations={workspace.invitations}
-          busy={workspace.busy}
           canCreateOwnedShop={canCreateOwnedShop}
+          workspace={workspace}
           activity={activity}
           onSelectMenu={nav.selectMenu}
-          onCreateShop={workspace.registerShop}
-          onSaveSettings={workspace.saveShopSettings}
-          onSendInvite={workspace.sendInvitation}
-          onRevokeInvite={workspace.revokeInvitation}
-          onUpdateRole={workspace.updateMemberRole}
-          onRemoveMember={workspace.removeMember}
-          onRefreshDetail={workspace.refreshDetail}
         />
       </div>
     </div>
