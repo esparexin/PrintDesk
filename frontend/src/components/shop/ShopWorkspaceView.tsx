@@ -12,6 +12,7 @@ import { MemberManager } from './MemberManager';
 import { OperatorOrdersWorkspace } from './OperatorOrdersWorkspace';
 import { PendingMyInvitesBanner } from './PendingMyInvitesBanner';
 import { ShopActivityPanel } from './ShopActivityPanel';
+import { ShopBillingPanel } from './ShopBillingPanel';
 import { ShopOnboardingForm } from './ShopOnboardingForm';
 import { ShopQrCard } from './ShopQrCard';
 import { ShopSettingsPanel } from './ShopSettingsPanel';
@@ -32,7 +33,7 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
   const myInvites = useMyInvitations();
   const detail = workspace.shopDetail;
   const canCreateOwnedShop = canRegisterOwnedShop(session.memberships);
-  const activity = useShopActivity(
+  const activeActivity = useShopActivity(
     session.activeShopId,
     activeTab === 'shop' && detail?.myRole === 'OWNER',
   );
@@ -67,10 +68,9 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
             activeShopId={session.activeShopId}
             detail={detail}
             activeTab={activeTab}
-            onSelectShop={(shopId) => void onSwitchShop(shopId)}
+            onSelectShop={(id) => void onSwitchShop(id)}
             onSelectTab={setActiveTab}
           />
-
           {activeTab === 'orders' && session.activeShopId ? (
             <>
               {detail && <ShopSubscriptionBanner detail={detail} compactWarningOnly />}
@@ -126,14 +126,17 @@ export function ShopWorkspaceView({ session, authError, onSwitchShop }: ShopWork
                     />
                   </div>
                   {detail.myRole === 'OWNER' && (
+                    <ShopBillingPanel enabled onSubscriptionUpdated={workspace.refreshDetail} />
+                  )}
+                  {detail.myRole === 'OWNER' && (
                     <ShopActivityPanel
-                      items={activity.items}
-                      nextCursor={activity.nextCursor}
-                      loading={activity.loading}
-                      loadingMore={activity.loadingMore}
-                      error={activity.error}
-                      onRefresh={activity.refresh}
-                      onLoadMore={() => void activity.loadMore()}
+                      items={activeActivity.items}
+                      nextCursor={activeActivity.nextCursor}
+                      loading={activeActivity.loading}
+                      loadingMore={activeActivity.loadingMore}
+                      error={activeActivity.error}
+                      onRefresh={activeActivity.refresh}
+                      onLoadMore={() => void activeActivity.loadMore()}
                     />
                   )}
                 </>

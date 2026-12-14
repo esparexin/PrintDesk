@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type {
   AddShopMemberInput,
   CreateShopInput,
@@ -15,9 +15,8 @@ import {
   removeShopMember,
   updateShop,
 } from '../lib/api/shops';
-import { isRequestAbortedError } from '../lib/apiClient';
-import { resolveAuthOrUiError, updateShopSummaryInSession } from '../lib/sessionStore';
-import { useAsyncMutation } from './useAsyncMutation';
+import { updateShopSummaryInSession } from '../lib/sessionStore';
+import { useAbortableLoad, useAsyncMutation } from './useAsyncMutation';
 import { useShopInvitations } from './useShopInvitations';
 
 /**
@@ -26,9 +25,13 @@ import { useShopInvitations } from './useShopInvitations';
 export function useShopWorkspace(activeShopId: string | null) {
   const [shopDetail, setShopDetail] = useState<ShopDetailDto | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailNonce, setDetailNonce] = useState(0);
   const { busy, error, notice, setError, setNotice, runMutation } = useAsyncMutation();
   const authoritativeRef = useRef<ShopDetailDto | null>(null);
-
+  const refreshDetail = useCallback(() => {
+    authoritativeRef.current = null;
+    setDetailNonce((n) => n + 1);
+  }, []);
   const commitDetail = useCallback(
     (next: ShopDetailDto, message?: string) => {
       authoritativeRef.current = next;
@@ -38,7 +41,6 @@ export function useShopWorkspace(activeShopId: string | null) {
     },
     [setNotice],
   );
-
   const commitMembers = useCallback(
     (members: ShopMemberDto[], message: string) => {
       setShopDetail((prev) => {
@@ -50,32 +52,28 @@ export function useShopWorkspace(activeShopId: string | null) {
     },
     [setNotice],
   );
-
-  useEffect(() => {
-    if (!activeShopId || authoritativeRef.current?.id === activeShopId) return;
-    const controller = new AbortController();
-    void (async () => {
+  const loadDetail = useCallback(
+    async (signal: AbortSignal) => {
+      void detailNonce;
+      if (!activeShopId || authoritativeRef.current?.id === activeShopId) return;
       setShopDetail((prev) => (prev?.id === activeShopId ? prev : null));
       setLoadingDetail(true);
       setError(null);
-      try {
-        const detail = await getShopDetail(activeShopId, { signal: controller.signal });
-        if (!controller.signal.aborted) {
-          authoritativeRef.current = detail;
-          setShopDetail(detail);
-        }
-      } catch (err) {
-        if (!isRequestAbortedError(err) && !controller.signal.aborted) {
-          const msg = resolveAuthOrUiError(err, 'Unable to load shop workspace.');
-          if (msg) setError(msg);
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoadingDetail(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeShopId, setError]);
+      const detail = await getShopDetail(activeShopId, { signal });
+      authoritativeRef.current = detail;
+      setShopDetail(detail);
+    },
+    [activeShopId, detailNonce, setError],
+  );
+  const doneLoading = useCallback(() => setLoadingDetail(false), []);
 
+  useAbortableLoad({
+    enabled: Boolean(activeShopId),
+    fallbackError: 'Unable to load shop workspace.',
+    onError: setError,
+    onDone: doneLoading,
+    load: loadDetail,
+  });
   const inviteState = useShopInvitations({
     shopId: activeShopId,
     enabled: shopDetail?.id === activeShopId && shopDetail.myRole === 'OWNER',
@@ -92,51 +90,54 @@ export function useShopWorkspace(activeShopId: string | null) {
       }, 'Unable to create shop.'),
     [commitDetail, runMutation],
   );
-
   const saveShopSettings = useCallback(
     async (input: UpdateShopInput) => {
       if (!activeShopId) return;
-      await runMutation(async () => {
-        const msg =
-          input.archived === true
+      const msg =
+        input.archived !== undefined
+          ? input.archived
             ? 'Shop archived.'
-            : input.archived === false
-              ? 'Shop restored.'
-              : 'Shop settings updated.';
-        commitDetail(await updateShop(activeShopId, input), msg);
-      }, 'Unable to update shop settings.');
+            : 'Shop restored.'
+          : 'Shop settings updated.';
+      await runMutation(
+        async () => commitDetail(await updateShop(activeShopId, input), msg),
+        'Unable to update shop settings.',
+      );
     },
     [activeShopId, commitDetail, runMutation],
   );
-
   const updateMemberRole = useCallback(
-    async (input: AddShopMemberInput) => {
-      if (!activeShopId) return false;
-      return runMutation(async () => {
-        const members = await addShopMember(activeShopId, input);
-        commitMembers(members, `Updated role for ${input.email} to ${input.role}.`);
-      }, 'Unable to update member role.');
-    },
+    (input: AddShopMemberInput) =>
+      activeShopId
+        ? runMutation(
+            async () =>
+              commitMembers(
+                await addShopMember(activeShopId, input),
+                `Updated role for ${input.email} to ${input.role}.`,
+              ),
+            'Unable to update member role.',
+          )
+        : Promise.resolve(false),
     [activeShopId, commitMembers, runMutation],
   );
-
   const removeMember = useCallback(
     async (memberId: string) => {
       if (!activeShopId) return;
-      await runMutation(async () => {
-        const members = await removeShopMember(activeShopId, memberId);
-        commitMembers(members, 'Member access removed.');
-      }, 'Unable to remove member.');
+      await runMutation(
+        async () =>
+          commitMembers(await removeShopMember(activeShopId, memberId), 'Member access removed.'),
+        'Unable to remove member.',
+      );
     },
     [activeShopId, commitMembers, runMutation],
   );
-
   return {
     shopDetail: activeShopId ? shopDetail : null,
     loadingDetail,
     busy,
     error,
     notice,
+    refreshDetail,
     invitations: inviteState.invitations,
     registerShop,
     saveShopSettings,

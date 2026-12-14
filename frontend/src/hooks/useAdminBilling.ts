@@ -1,0 +1,136 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import {
+  AdminOfflinePaymentDecisionSchema,
+  type BillingInvoiceDto,
+  type BillingPaymentDto,
+  type PaginationMeta,
+  type PaymentStatus,
+} from '@printdesk/contracts';
+import {
+  decideAdminOfflinePayment,
+  getBillingInvoice,
+  listAdminInvoices,
+  listAdminPayments,
+} from '../lib/api/billing';
+import { validateWithSchema } from '../lib/validation';
+import { useAbortableLoad, useAsyncMutation } from './useAsyncMutation';
+
+export type AdminBillingSubView = 'payments' | 'invoices';
+
+/** Coordinates Super Admin payment verification queue, invoice ledger, and approval/rejection actions. */
+export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
+  const [subView, setSubView] = useState<AdminBillingSubView>('payments');
+  const [payments, setPayments] = useState<BillingPaymentDto[]>([]);
+  const [paymentsPagination, setPaymentsPagination] = useState<PaginationMeta | null>(null);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [statusFilter, setStatusFilterState] = useState<PaymentStatus | ''>('');
+  const [invoices, setInvoices] = useState<BillingInvoiceDto[]>([]);
+  const [invoicesPagination, setInvoicesPagination] = useState<PaginationMeta | null>(null);
+  const [invoicesPage, setInvoicesPage] = useState(1);
+  const [search, setSearchState] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<BillingInvoiceDto | null>(null);
+  const mutation = useAsyncMutation();
+
+  const onDone = useCallback(() => setLoading(false), []);
+  const setSearch = useCallback((value: string) => {
+    setSearchState(value);
+    setPaymentsPage(1);
+    setInvoicesPage(1);
+  }, []);
+  const setStatusFilter = useCallback((value: PaymentStatus | '') => {
+    setStatusFilterState(value);
+    setPaymentsPage(1);
+  }, []);
+
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      void externalReloadKey;
+      setLoading(true);
+      setLoadError(null);
+      if (subView === 'payments') {
+        const res = await listAdminPayments(
+          {
+            page: paymentsPage,
+            limit: 15,
+            search,
+            ...(statusFilter ? { status: statusFilter } : {}),
+          },
+          { signal },
+        );
+        setPayments(res.items);
+        setPaymentsPagination(res.pagination);
+        return;
+      }
+      const res = await listAdminInvoices({ page: invoicesPage, limit: 15, search }, { signal });
+      setInvoices(res.items);
+      setInvoicesPagination(res.pagination);
+    },
+    [subView, paymentsPage, statusFilter, invoicesPage, search, externalReloadKey],
+  );
+
+  useAbortableLoad({
+    enabled,
+    fallbackError: 'Unable to load billing records.',
+    onError: setLoadError,
+    onDone,
+    load,
+  });
+
+  const decidePayment = useCallback(
+    (paymentId: string, input: { decision: 'APPROVE' | 'REJECT'; rejectionReason?: string }) => {
+      const checked = validateWithSchema(AdminOfflinePaymentDecisionSchema, input);
+      if (!checked.success) {
+        mutation.setError(checked.message);
+        return Promise.resolve(false);
+      }
+      return mutation.runMutation(async () => {
+        const updated = await decideAdminOfflinePayment(paymentId, checked.data);
+        setPayments((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        mutation.setNotice(
+          updated.status === 'SUCCEEDED'
+            ? `Payment approved and receipt ${updated.receiptNumber ?? ''} issued.`
+            : 'Offline payment rejected.',
+        );
+      }, 'Unable to process payment decision.');
+    },
+    [mutation],
+  );
+
+  const openInvoice = useCallback(
+    (invoiceId: string) =>
+      mutation.runMutation(async () => {
+        setSelectedInvoice(await getBillingInvoice(invoiceId));
+      }, 'Unable to load invoice.'),
+    [mutation],
+  );
+
+  return {
+    subView,
+    setSubView,
+    payments,
+    paymentsPagination,
+    paymentsPage,
+    setPaymentsPage,
+    statusFilter,
+    setStatusFilter,
+    invoices,
+    invoicesPagination,
+    invoicesPage,
+    setInvoicesPage,
+    search,
+    setSearch,
+    loading,
+    loadError,
+    busy: mutation.busy,
+    error: mutation.error,
+    notice: mutation.notice,
+    selectedInvoice,
+    closeInvoice: () => setSelectedInvoice(null),
+    decidePayment,
+    openInvoice,
+  };
+}
