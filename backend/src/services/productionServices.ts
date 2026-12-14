@@ -1,0 +1,149 @@
+import {
+  createMongoBillingPersistence,
+  createMongoOrderPersistence,
+  createMongoSubscriptionPersistence,
+  createMsg91EmailClient,
+  createRazorpayClient,
+  createS3StorageAdapter,
+  parseAdminEnv,
+  parseAuthEnv,
+  parseMsg91Env,
+  parseRazorpayEnv,
+  parseS3Env,
+  type BackendEnv,
+} from '@printdesk/server-core';
+import {
+  createMongoAdminRepository,
+  createMongoAuthRepositories,
+  createMongoInvitationRepositories,
+  createMongoShopActivityRepository,
+  createMongoShopRepositories,
+} from '../repositories/index.js';
+import { createAccountService } from './account.service.js';
+import { createAdminService } from './admin.service.js';
+import { createAuthService } from './auth.service.js';
+import { createBillingService } from './billing.service.js';
+import { createOperatorOrderService } from './operatorOrder.service.js';
+import { createOrderService } from './order.service.js';
+import { createOrderEventsBroker } from './orderEventsBroker.js';
+import { createSavedLayoutService } from './savedLayout.service.js';
+import { createShopService } from './shop.service.js';
+import { createStaffInvitationService } from './staffInvitation.service.js';
+
+/** Wires production MongoDB repositories, gateway clients, and domain services for the backend server. */
+export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.ProcessEnv) {
+  const adminEnv = parseAdminEnv(rawEnv);
+  const authEnv = parseAuthEnv(rawEnv);
+  const msg91Client = createMsg91EmailClient(parseMsg91Env(rawEnv));
+  const authRepos = createMongoAuthRepositories();
+  const shopRepos = createMongoShopRepositories();
+  const invitationRepos = createMongoInvitationRepositories();
+  const activityRepos = createMongoShopActivityRepository();
+  const adminRepos = createMongoAdminRepository();
+  const billingPersistence = createMongoBillingPersistence();
+  const razorpayClient = createRazorpayClient(parseRazorpayEnv(rawEnv));
+  const subscriptionPersistence = createMongoSubscriptionPersistence();
+  const orderPersistence = createMongoOrderPersistence();
+  const storage = env.customerUploadsEnabled ? createS3StorageAdapter(parseS3Env(rawEnv)) : null;
+  const orderEventsBroker = createOrderEventsBroker({ orders: orderPersistence.orders });
+
+  const sendOtpEmail = async ({
+    email,
+    code,
+    expiryMinutes,
+  }: {
+    email: string;
+    code: string;
+    expiryMinutes: number;
+  }) => {
+    await msg91Client.sendTemplateEmail({
+      toEmail: email,
+      variables: { otp: code, expiryMinutes: String(expiryMinutes) },
+    });
+  };
+
+  const authService = createAuthService({
+    repos: authRepos,
+    shopRepos,
+    sendOtpEmail,
+    config: authEnv,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
+  });
+  const accountService = createAccountService({
+    repos: authRepos,
+    shopRepos,
+    sendOtpEmail,
+    config: authEnv,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
+  });
+  const shopService = createShopService({
+    shopRepos,
+    activityRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos,
+  });
+  const invitationService = createStaffInvitationService({
+    shopRepos,
+    invitationRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos,
+    sendInvitationEmail: async ({ email, shopName, role, inviteUrl, expiresInHours }) => {
+      await msg91Client.sendTemplateEmail({
+        toEmail: email,
+        variables: { shopName, role, inviteUrl, expiresInHours: String(expiresInHours) },
+      });
+    },
+    tokenSecret: authEnv.sessionSecret,
+    appBaseUrl: env.frontendOrigins[0] ?? 'http://localhost:3000',
+  });
+  const orderService = createOrderService({
+    shopRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos,
+    orderPersistence,
+    storage,
+    uploadsEnabled: env.customerUploadsEnabled,
+    externalMalwareScanEnabled: env.malwareScannerProvider === 'guardduty_s3',
+    trackingTokenSecret: authEnv.sessionSecret,
+    onOrderEvent: (event) => orderEventsBroker.publish(event),
+  });
+  const operatorOrderService = createOperatorOrderService({
+    orders: orderPersistence.orders,
+    storage,
+    authRepos,
+    shopRepos,
+    onOrderEvent: (event) => orderEventsBroker.publish(event),
+  });
+  const savedLayoutService = createSavedLayoutService({
+    orders: orderPersistence.orders,
+    layouts: orderPersistence.layouts,
+  });
+  const adminService = createAdminService({
+    adminRepos,
+    planRepos: subscriptionPersistence.plans,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos,
+  });
+  const billingService = createBillingService({
+    paymentRepos: billingPersistence.payments,
+    invoiceRepos: billingPersistence.invoices,
+    planRepos: subscriptionPersistence.plans,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    shopRepos,
+    authRepos,
+    razorpay: razorpayClient,
+  });
+
+  return {
+    authService,
+    accountService,
+    adminService,
+    billingService,
+    shopService,
+    invitationService,
+    orderService,
+    operatorOrderService,
+    savedLayoutService,
+    orderEventsBroker,
+  };
+}

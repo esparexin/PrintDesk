@@ -59,7 +59,7 @@ export interface AdminRepository {
 const ADMIN_AUDIT_FILTER = {
   $or: [
     { actorRole: 'SUPER_ADMIN' },
-    { targetType: { $in: ['SUBSCRIPTION_PLAN', 'OWNER_SUBSCRIPTION'] } },
+    { targetType: { $in: ['SUBSCRIPTION_PLAN', 'OWNER_SUBSCRIPTION', 'BILLING_PAYMENT'] } },
     { action: { $in: ['ADMIN_SHOP_STATUS_UPDATED', 'OWNER_TRIAL_STARTED'] } },
   ],
 };

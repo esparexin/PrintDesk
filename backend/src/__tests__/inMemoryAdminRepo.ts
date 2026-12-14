@@ -98,6 +98,7 @@ export function createInMemoryAdminRepo(
             a.actorRole === 'SUPER_ADMIN' ||
             a.targetType === 'SUBSCRIPTION_PLAN' ||
             a.targetType === 'OWNER_SUBSCRIPTION' ||
+            a.targetType === 'BILLING_PAYMENT' ||
             a.action === 'ADMIN_SHOP_STATUS_UPDATED' ||
             a.action === 'OWNER_TRIAL_STARTED',
         )
