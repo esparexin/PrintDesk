@@ -9,4 +9,5 @@ export * from './layouts.js';
 export * from './orders.js';
 export * from './printing.js';
 export * from './shop.js';
+export * from './siteLegal.js';
 export * from './status.js';

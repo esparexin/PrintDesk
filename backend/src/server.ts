@@ -19,6 +19,7 @@ import type {
   OrderService,
   SavedLayoutService,
   ShopService,
+  SiteLegalService,
   StaffInvitationService,
 } from './services/index.js';
 import { createProductionServices } from './services/productionServices.js';
@@ -35,6 +36,7 @@ export interface BackendServerDeps {
   accountService?: AccountService;
   adminService?: AdminService;
   billingService?: BillingService;
+  siteLegalService?: SiteLegalService;
   shopService?: ShopService;
   invitationService?: StaffInvitationService;
   orderService?: OrderService;
@@ -63,6 +65,7 @@ export async function startBackendServer(
           accountService: resolvedDeps.accountService,
           adminService: resolvedDeps.adminService,
           billingService: resolvedDeps.billingService,
+          siteLegalService: resolvedDeps.siteLegalService,
           shopService: resolvedDeps.shopService,
           invitationService: resolvedDeps.invitationService,
           orderService: resolvedDeps.orderService,
