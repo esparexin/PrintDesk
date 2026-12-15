@@ -42,34 +42,9 @@ export function handleEditorKeyDown(
     return;
   }
 
-  if (ed.cropDraft) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      ed.endCropDrag(false);
-    }
-    return;
-  }
-
   const key = event.key.toLowerCase();
   const mod = (event.metaKey || event.ctrlKey) && !event.altKey;
 
-  if (event.key === 'Escape' && !mod && !event.shiftKey && !event.altKey) {
-    if (ed.cropModeItemId) {
-      event.preventDefault();
-      ed.exitCropMode();
-      return;
-    }
-    if (ed.selectedItems.length > 0) {
-      event.preventDefault();
-      ed.selectPlacements('none');
-    }
-    return;
-  }
-  if (mod && !event.shiftKey && key === 'a') {
-    event.preventDefault();
-    ed.selectPlacements('all');
-    return;
-  }
   if (mod && key === 'z') {
     event.preventDefault();
     if (event.shiftKey) {
@@ -82,6 +57,33 @@ export function handleEditorKeyDown(
   if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === 'y') {
     event.preventDefault();
     if (ed.canRedo) ed.redo();
+    return;
+  }
+
+  if (ed.cropDraft) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      ed.finishCrop(false);
+    } else if (
+      event.key === 'Enter' &&
+      !(event.target instanceof HTMLElement && ['BUTTON', 'A'].includes(event.target.tagName))
+    ) {
+      event.preventDefault();
+      ed.finishCrop(true);
+    }
+    return;
+  }
+
+  if (event.key === 'Escape' && !mod && !event.shiftKey && !event.altKey) {
+    if (ed.selectedItems.length > 0) {
+      event.preventDefault();
+      ed.selectPlacements('none');
+    }
+    return;
+  }
+  if (mod && !event.shiftKey && key === 'a') {
+    event.preventDefault();
+    ed.selectPlacements('all');
     return;
   }
   if (mod && !event.shiftKey && key === 'c') {

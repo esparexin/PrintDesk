@@ -16,7 +16,11 @@ import {
 } from '../lib/editor/editorStateActions';
 import { getRotatedHandleCursor, mapVisualCropHandle } from '../lib/editor/canvasRotationDrag';
 import { resolvePassportAlignedPlacement } from '../lib/editor/editorAiActions';
-import { createCropDraftControls } from '../lib/editor/editorCropDraft';
+import {
+  applyFinishCropState,
+  createCropDraftControls,
+  stepEditorOrCropHistory,
+} from '../lib/editor/editorCropDraft';
 import {
   createEditorHookState,
   selectionOnPage,
@@ -76,20 +80,34 @@ describe('editor crop and physical frame state', () => {
       () => undefined,
     );
     controls.startCrop();
-    expect(state.cropModeItemId).toBe('pl-1');
+    expect(state.cropDraft?.itemId).toBe('pl-1');
     controls.dragCropDraft('se', -0.25, -0.25, 4 / 3);
-    controls.endCropDrag(false);
+    controls.endCropDragGesture(false);
+    // Mouse release keeps crop draft active without committing to document
+    expect(state.cropDraft).not.toBeNull();
+    expect(state.history.present).toBe(doc);
+    // Escape cancels unapplied draft adjustments cleanly
+    controls.finishCrop(false);
     expect(state.history.present).toBe(doc);
     expect(state.history.past).toHaveLength(0);
     expect(state.cropDraft).toBeNull();
-    expect(state.cropModeItemId).toBe('pl-1');
 
+    // Multiple adjustments + draft undo/redo + click-away/Enter apply in one document undo step
+    controls.startCrop();
     controls.dragCropDraft('se', -0.25, -0.25, 4 / 3);
+    controls.endCropDragGesture(false);
     controls.dragCropDraft('nw', 0.25, 0.25, 4 / 3);
-    controls.endCropDrag(true);
-    expect(state.history.past).toHaveLength(1);
+    controls.endCropDragGesture(false);
+    expect(state.history.present).toBe(doc);
+
+    state = stepEditorOrCropHistory(state, 'undo');
+    expect(state.cropDraft?.crop).toMatchObject({ x: 0, width: 0.75, height: 0.75 });
+    state = stepEditorOrCropHistory(state, 'redo');
+    expect(state.cropDraft?.crop).toMatchObject({ x: 0.25, width: 0.5, height: 0.5 });
+
+    state = applyFinishCropState(state, true);
     expect(state.cropDraft).toBeNull();
-    expect(state.cropModeItemId).toBe('pl-1');
+    expect(state.history.past).toHaveLength(1);
     expect(state.history.present.items[0]).toMatchObject({
       xMm: 40,
       yMm: 35,
@@ -98,17 +116,6 @@ describe('editor crop and physical frame state', () => {
       transform: { crop: { x: 0.25, width: 0.5, height: 0.5 } },
     });
     expect(stepEditorHookHistory(state, undoHistorySnapshot).history.present).toBe(doc);
-
-    controls.resetCrop();
-    expect(state.history.present.items[0]).toMatchObject({
-      xMm: 20,
-      yMm: 20,
-      widthMm: 80,
-      heightMm: 60,
-      transform: { crop: { x: 0, y: 0, width: 1, height: 1 } },
-    });
-    controls.exitCropMode();
-    expect(state.cropModeItemId).toBeNull();
   });
 
   it('resolves selection on the next visible page without mutating placements', () => {

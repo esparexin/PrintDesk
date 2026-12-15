@@ -6,6 +6,7 @@ import type {
   OperatorOrderFileDto,
   SavedLayoutDetailDto,
 } from '@printdesk/contracts';
+import { applyCropDraftToDoc } from '../lib/editor/editorCropDraft';
 import {
   buildPlacementFromFile,
   DEFAULT_SHEET_CANVAS,
@@ -76,16 +77,19 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
   });
   const { pool, workerPool, ensureAdditionalAsset } = assets;
 
-  const applySaved = (s: SavedLayoutDetailDto) => {
+  const applySaved = (s: SavedLayoutDetailDto, savedDoc: EditorDocumentSnapshot) => {
     setLayoutId(s.id);
     setLayoutName(s.name);
-    setBaseline({ doc: editorDoc, name: s.name });
+    setBaseline({ doc: savedDoc, name: s.name });
     onSaved?.(s);
   };
 
   const runAction = async (kind: 'saving' | 'printing', asNew: boolean) => {
-    if (busyAction || orderExpired || editor.cropDraft || editorDoc.items.length === 0) return;
-    editor.exitCropMode();
+    if (busyAction || orderExpired || editorDoc.items.length === 0) return;
+    const docToSave = editor.cropDraft
+      ? applyCropDraftToDoc(editorDoc, editor.cropDraft)
+      : editorDoc;
+    if (editor.cropDraft) editor.finishCrop(true);
     setBusyAction(kind);
     setStatusNotice(null);
     try {
@@ -97,11 +101,11 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
         orderNumber: order.orderNumber,
         layoutId,
         layoutName,
-        doc: editorDoc,
+        doc: docToSave,
         pool,
         workerPool,
       });
-      if (res.saved) applySaved(res.saved);
+      if (res.saved) applySaved(res.saved, docToSave);
       if (kind === 'saving' && !asNew && res.saved) onClose();
       else if (res.notice) setNotice(res.errorNotice ? 'error' : 'info', res.notice);
     } catch (err) {
@@ -131,7 +135,8 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     layoutId,
     layoutName,
     hasUnsavedChanges:
-      baseline !== null && (baseline.doc !== editorDoc || baseline.name !== layoutName),
+      Boolean(editor.cropDraft) ||
+      (baseline !== null && (baseline.doc !== editorDoc || baseline.name !== layoutName)),
     setLayoutName,
     statusNotice,
     setNotice,

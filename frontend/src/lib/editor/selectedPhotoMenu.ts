@@ -21,6 +21,28 @@ export function executeCutSelection(
   }
 }
 
+function buildUndoRedoMenuItems(
+  editor: ReturnType<typeof usePhotoEditorState>,
+  locked: boolean,
+): ActionMenuItem[] {
+  return [
+    {
+      id: 'undo',
+      label: 'Undo',
+      shortcut: 'Ctrl/Cmd+Z',
+      disabled: locked || !editor.canUndo,
+      onSelect: editor.undo,
+    },
+    {
+      id: 'redo',
+      label: 'Redo',
+      shortcut: 'Ctrl/Cmd+Shift+Z',
+      disabled: locked || !editor.canRedo,
+      onSelect: editor.redo,
+    },
+  ];
+}
+
 export function buildSelectedPhotoMenuItems({
   editor,
   locked,
@@ -33,28 +55,29 @@ export function buildSelectedPhotoMenuItems({
   const selectedCount = editor.selectedItems.length;
   const hasSelection = selectedCount > 0 && editor.activeItem !== null;
   const canDelete = canDeleteSelectedPlacements(editor.doc.items.length, selectedCount);
-  const croppingActive = Boolean(
-    editor.cropModeItemId && editor.cropModeItemId === editor.activeItem?.id,
-  );
+
+  if (editor.cropDraft) {
+    return [
+      {
+        id: 'reset-crop',
+        label: 'Reset crop',
+        disabled: locked,
+        onSelect: editor.resetCropDraft,
+      },
+      ...buildUndoRedoMenuItems(editor, locked),
+    ];
+  }
 
   const items: ActionMenuItem[] = [];
 
   if (hasSelection) {
     if (selectedCount === 1) {
       items.push({
-        id: croppingActive ? 'done-crop' : 'crop',
-        label: croppingActive ? 'Done cropping' : 'Crop photo',
+        id: 'crop',
+        label: 'Crop photo',
         disabled: locked,
-        onSelect: croppingActive ? editor.exitCropMode : editor.startCrop,
+        onSelect: editor.startCrop,
       });
-      if (croppingActive) {
-        items.push({
-          id: 'reset-crop',
-          label: 'Reset crop',
-          disabled: locked,
-          onSelect: editor.resetCrop,
-        });
-      }
     }
     items.push(
       {
@@ -130,22 +153,7 @@ export function buildSelectedPhotoMenuItems({
     );
   }
 
-  items.push(
-    {
-      id: 'undo',
-      label: 'Undo',
-      shortcut: 'Ctrl/Cmd+Z',
-      disabled: locked || !editor.canUndo,
-      onSelect: editor.undo,
-    },
-    {
-      id: 'redo',
-      label: 'Redo',
-      shortcut: 'Ctrl/Cmd+Shift+Z',
-      disabled: locked || !editor.canRedo,
-      onSelect: editor.redo,
-    },
-  );
+  items.push(...buildUndoRedoMenuItems(editor, locked));
 
   if (hasSelection) {
     items.push({

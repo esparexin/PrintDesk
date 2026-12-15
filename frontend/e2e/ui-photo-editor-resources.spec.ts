@@ -45,11 +45,13 @@ test('keeps non-editor routes free of AI/worker assets and gates 20-placement ex
 
   const { getSaved } = await setupEditor(page, 96, 48);
 
-  // Dragging crop handle commits immediately; Done cropping exits crop mode cleanly.
+  // Dragging crop handle keeps crop open; clicking empty canvas applies and exits crop mode.
   await page.getByRole('button', { name: 'Crop photo' }).click();
   const westCrop = page.getByRole('button', { name: 'Crop handle w', exact: true });
   await dragBy(page, westCrop, 24, 0);
-  await page.getByRole('button', { name: 'Done cropping' }).click();
+  await page.locator(canvasSurface).click({ position: { x: 20, y: 180 } });
+  await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
+  await expect(page.getByText('210×297 mm sheet')).toBeVisible();
 
   // Duplicate to 20 placements across the sheet and measure preview render completion + export decode count.
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';

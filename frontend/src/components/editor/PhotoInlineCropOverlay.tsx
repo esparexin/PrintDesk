@@ -50,14 +50,28 @@ export function PhotoInlineCropOverlay({
     height: `${crop.height * 100}%`,
   };
 
-  const applyEdit = (handle: CropHandle, dx: number, dy: number, baseCrop?: NormalizedCropRect) =>
-    editor.dragCropDraft(mapVisualCropHandle(handle, flipX, flipY), dx, dy, imageAspect, baseCrop);
+  const applyEdit = (
+    handle: CropHandle,
+    dx: number,
+    dy: number,
+    baseCrop?: NormalizedCropRect,
+    asGesture = false,
+  ) =>
+    editor.dragCropDraft(
+      mapVisualCropHandle(handle, flipX, flipY),
+      dx,
+      dy,
+      imageAspect,
+      baseCrop,
+      asGesture,
+    );
 
   const startDrag = (ev: PointerEvent<HTMLElement>, handle: CropHandle) => {
     const surface = surfaceRef.current;
     if (!surface || !ev.isPrimary || ev.button !== 0 || disabled) return;
     ev.stopPropagation();
     const startCrop = crop;
+    editor.setGestureActive(true);
     startCanvasCropDrag({
       ev,
       surface,
@@ -66,8 +80,11 @@ export function PhotoInlineCropOverlay({
       rotationDeg,
       flipX,
       flipY,
-      onDragCrop: (dx, dy) => applyEdit(handle, dx, dy, startCrop),
-      onEndCrop: (cancelled) => editor.endCropDrag(!cancelled),
+      onDragCrop: (dx, dy) => applyEdit(handle, dx, dy, startCrop, true),
+      onEndCrop: (reason) => {
+        if (reason === 'escape') editor.finishCrop(false);
+        else editor.endCropDragGesture(reason === 'cancel');
+      },
     });
   };
 
@@ -75,16 +92,11 @@ export function PhotoInlineCropOverlay({
     if (ev.key === 'Enter' || ev.key === 'Escape') {
       ev.preventDefault();
       ev.stopPropagation();
-      editor.exitCropMode();
+      editor.finishCrop(ev.key === 'Enter');
       return;
     }
     handleArrowKey(ev, ev.shiftKey ? 0.05 : 0.01, (dx, dy) =>
-      editor.nudgeCrop(
-        mapVisualCropHandle(handle, flipX, flipY),
-        flipX ? -dx : dx,
-        flipY ? -dy : dy,
-        imageAspect,
-      ),
+      applyEdit(handle, flipX ? -dx : dx, flipY ? -dy : dy),
     );
   };
 

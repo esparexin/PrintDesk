@@ -88,27 +88,15 @@ test('inline crop, rotation handle, 90° rotation, zoom-during-crop, and non-des
   const beforePan = (await interior.boundingBox())!;
   await dragBy(page, interior, -10, 0);
   expect((await interior.boundingBox())!.x).toBeLessThan(beforePan.x - 4);
-  await page.getByRole('button', { name: 'Reset crop', exact: true }).click();
-  const resetHeight = await page.getByLabel('Height (mm)', { exact: true }).inputValue();
-  expect(Number(resetHeight)).toBeCloseTo(88, 1);
-
-  // Escape mid-drag cancels the active crop adjustment without committing
-  const preEscWidth = await page.getByLabel('Width (mm)', { exact: true }).inputValue();
-  const eastBox = (await cropHandle(page, 'e').boundingBox())!;
-  await page.mouse.move(eastBox.x + eastBox.width / 2, eastBox.y + eastBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(eastBox.x + eastBox.width / 2 - 40, eastBox.y + eastBox.height / 2, {
-    steps: 4,
-  });
-  await page.keyboard.press('Escape');
-  await page.mouse.up();
-  await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue(preEscWidth);
-
-  // Escape when idle exits crop mode
+  // Mouse release keeps crop mode open; Escape cancels all unapplied adjustments
+  await expect(page.getByText('Cropping photo in place')).toBeVisible();
   await interior.press('Escape');
-  await expect(page.getByRole('button', { name: 'Done cropping' })).toHaveCount(0);
+  await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
+  await expect(page.getByText('210×297 mm sheet')).toBeVisible();
+  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue('88');
+  await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([220, 40, 40]);
 
-  // Dragging west crop handle commits immediately on pointer release without an Apply crop button
+  // Adjust crop handle multiple times, then click empty canvas to apply and exit crop mode
   await page.getByRole('button', { name: 'Crop photo' }).click();
   await expect(page.getByRole('button', { name: 'Apply crop' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Cancel crop' })).toHaveCount(0);
@@ -117,18 +105,26 @@ test('inline crop, rotation handle, 90° rotation, zoom-during-crop, and non-des
     (await cropHandle(page, 'e').boundingBox())!.x - (await west.boundingBox())!.x;
   await dragBy(page, west, sourceWidth * 0.51, 0);
   await west.press('ArrowRight');
+  await expect(page.getByText('Cropping photo in place')).toBeVisible();
+  const sheetBox = (await page.locator(canvasSurface).boundingBox())!;
+  await page.mouse.click(sheetBox.x + sheetBox.width - 12, sheetBox.y + sheetBox.height - 12);
+  await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
+  await expect(page.getByText('210×297 mm sheet')).toBeVisible();
   expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeLessThan(
     48,
   );
-  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue(resetHeight);
+  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue('88');
   await expect.poll(() => samplePhoto(page, 0.35, 0.35)).toEqual([40, 200, 40]);
 
-  // Handles stay editable for subsequent drag recovery without re-clicking Crop photo
+  // Re-enter crop mode, recover left half non-destructively, and apply via Enter
+  await page.getByRole('button', { name: 'Crop photo' }).click();
   await dragBy(page, cropHandle(page, 'w'), -sourceWidth * 0.52, 0);
+  await cropHandle(page, 'w').press('Enter');
+  await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
+  await expect(page.getByText('210×297 mm sheet')).toBeVisible();
   expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeGreaterThan(
     80,
   );
-  await page.getByRole('button', { name: 'Done cropping' }).click();
 
   await page.getByRole('button', { name: 'Before / After' }).click();
   await expect.poll(() => samplePhoto(page, 0.35, 0.35)).toEqual([220, 40, 40]);
@@ -176,6 +172,9 @@ test('supports touch crop and touch rotation dragging on a mobile viewport', asy
     expect(Number(await page.getByLabel('Height (mm)', { exact: true }).inputValue())).toBeLessThan(
       88,
     );
+    await handle.press('Enter');
+    await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
+    await expect(page.getByText('210×297 mm sheet')).toBeVisible();
   });
 });
 
@@ -219,6 +218,9 @@ test('keeps sibling photos visible during rotated+flipped zoomed inline crop and
   expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeLessThan(
     preCropWidth - 2,
   );
+  await cropHandle(page, 'nw').press('Enter');
+  await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
+  await expect(page.getByText('210×297 mm sheet')).toBeVisible();
   await page.keyboard.press(`${mod}+z`);
   expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeCloseTo(
     preCropWidth,

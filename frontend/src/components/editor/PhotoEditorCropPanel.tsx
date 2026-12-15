@@ -8,6 +8,7 @@ import {
   type NormalizedCropRect,
 } from '@printdesk/contracts';
 import type { NormalizedFaceDetection, PresetFitStrategy } from '@printdesk/editor-core';
+import { projectCroppedPlacement } from '../../lib/editor/editorCropDraft';
 import { perspectiveFromTiltPercent } from '../../lib/editor/editorStateActions';
 import { Button } from '../ui/Button';
 import { DisclosureSection } from '../ui/DisclosureSection';
@@ -31,10 +32,8 @@ export interface PhotoEditorCropPanelProps {
     strategy?: PresetFitStrategy,
   ) => void;
   onToggleAspectLock: (locked: boolean, imgRatio: number) => void;
-  cropping?: boolean | undefined;
-  cropPreview?: NormalizedCropRect | undefined;
+  cropDraft?: NormalizedCropRect | undefined;
   onStartCrop: () => void;
-  onDoneCrop: () => void;
   onResetCrop: () => void;
   onResizePhysical: (axis: 'widthMm' | 'heightMm', mm: number) => void;
   pendingPassportFaces?: readonly NormalizedFaceDetection[] | null | undefined;
@@ -46,14 +45,16 @@ export interface PhotoEditorCropPanelProps {
 /** Contextual preset sizes, inline cropping trigger, millimeter sizing, and transforms. */
 export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
   const { item, imgRatio, disabled, onUpdateTransform, onApplyPreset, onToggleAspectLock } = props;
-  const { crop, perspective } = item.transform;
+  const { perspective } = item.transform;
+  const cropping = Boolean(props.cropDraft);
+  const projected = props.cropDraft ? projectCroppedPlacement(item, props.cropDraft) : item;
 
   return (
     <div className="flex flex-col gap-3 text-xs">
       <PhotoPresetSizeControls
         item={item}
         imgRatio={imgRatio}
-        disabled={disabled}
+        disabled={disabled || cropping}
         onApplyPreset={onApplyPreset}
         pendingFaces={props.pendingPassportFaces}
         onAlignPassport={props.onAlignPassport}
@@ -61,13 +62,12 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         onCancelFace={props.onCancelPassportFace}
       />
 
-      {props.cropping ? (
+      {props.cropDraft ? (
         <PhotoCropDraftControls
-          crop={props.cropPreview ?? crop}
+          crop={props.cropDraft}
           disabled={disabled}
           onLock={(locked) => onToggleAspectLock(locked, imgRatio)}
           onReset={props.onResetCrop}
-          onDone={props.onDoneCrop}
         />
       ) : (
         <Button variant="secondary" size="sm" disabled={disabled} onClick={props.onStartCrop}>
@@ -76,16 +76,16 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
       )}
 
       <PhysicalDimensionInputs
-        widthMm={item.widthMm}
-        heightMm={item.heightMm}
+        widthMm={projected.widthMm}
+        heightMm={projected.heightMm}
         schema={PHOTO_FRAME_MM_SCHEMA}
-        disabled={disabled}
+        disabled={disabled || cropping}
         onChange={props.onResizePhysical}
       />
 
       <PhotoRotationControl
         value={item.transform.rotationDeg}
-        disabled={disabled}
+        disabled={disabled || cropping}
         onChange={(rotationDeg, asGesture) => onUpdateTransform({ rotationDeg }, asGesture)}
         onGestureChange={props.onGestureChange}
       />
@@ -97,7 +97,7 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
               variant="secondary"
               size="sm"
               aria-pressed={item.transform.flipX}
-              disabled={disabled}
+              disabled={disabled || cropping}
               onClick={() => onUpdateTransform({ flipX: !item.transform.flipX })}
             >
               Flip H
@@ -106,7 +106,7 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
               variant="secondary"
               size="sm"
               aria-pressed={item.transform.flipY}
-              disabled={disabled}
+              disabled={disabled || cropping}
               onClick={() => onUpdateTransform({ flipY: !item.transform.flipY })}
             >
               Flip V
@@ -118,7 +118,7 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
             displayValue={`${Math.round(perspective.tl.x * 100)}%`}
             min={-20}
             max={20}
-            disabled={disabled}
+            disabled={disabled || cropping}
             onChange={(p) => onUpdateTransform({ perspective: perspectiveFromTiltPercent(p) })}
           />
         </div>
@@ -127,8 +127,8 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
       <Button
         variant="secondary"
         size="sm"
-        disabled={disabled}
-        onClick={() => onUpdateTransform({ ...DEFAULT_IMAGE_TRANSFORM, crop })}
+        disabled={disabled || cropping}
+        onClick={() => onUpdateTransform({ ...DEFAULT_IMAGE_TRANSFORM, crop: item.transform.crop })}
       >
         Reset image transform
       </Button>

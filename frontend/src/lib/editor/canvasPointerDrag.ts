@@ -121,7 +121,7 @@ export function startCanvasCropDrag(input: {
   flipX?: boolean;
   flipY?: boolean;
   onDragCrop: (dx: number, dy: number) => void;
-  onEndCrop: (cancelled: boolean) => void;
+  onEndCrop: (reason: 'release' | 'cancel' | 'escape') => void;
 }): void {
   const rect = input.surface.getBoundingClientRect();
   const startX = input.ev.clientX;
@@ -145,7 +145,10 @@ export function startCanvasCropDrag(input: {
       );
       input.onDragCrop(deltaX, deltaY);
     },
-    (endEv) => input.onEndCrop(endEv.type === 'pointercancel' || endEv.type === 'keydown'),
+    (endEv) =>
+      input.onEndCrop(
+        endEv.type === 'keydown' ? 'escape' : endEv.type === 'pointercancel' ? 'cancel' : 'release',
+      ),
     true,
     true,
   );

@@ -10,16 +10,14 @@ import {
 import * as ec from '@printdesk/editor-core';
 import * as pe from '@printdesk/print-engine';
 import type { EditorDocumentSnapshot } from '../lib/editor/editorDocHelpers';
-import { createCropDraftControls } from '../lib/editor/editorCropDraft';
-import * as actions from '../lib/editor/editorStateActions';
 import {
-  commitEditorHookStep,
-  createEditorHookState,
-  resolveSelectionTarget,
-  selectEditorPageState,
-  stepEditorHookHistory,
-  togglePlacementSelection,
-} from '../lib/editor/editorStateHistory';
+  createCropDraftControls,
+  selectPageWithCropCommit,
+  stepEditorOrCropHistory,
+  switchSelectionWithCropCommit,
+} from '../lib/editor/editorCropDraft';
+import * as actions from '../lib/editor/editorStateActions';
+import { commitEditorHookStep, createEditorHookState } from '../lib/editor/editorStateHistory';
 
 /** Manages non-destructive sheet state, 25-step gesture-batched undo/redo, and atomic edits. */
 export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
@@ -27,14 +25,7 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
   const [clipboard, setClipboard] = useState<LayoutPlacement[]>([]);
   const [beforeMode, setBeforeMode] = useState(false);
 
-  const {
-    history,
-    selectedIds,
-    activePageIndex,
-    cropModeItemId,
-    cropDraft,
-    guides: snapGuides,
-  } = state;
+  const { history, selectedIds, activePageIndex, cropDraft, guides: snapGuides } = state;
   const doc = history.present;
   const selectedItems = useMemo(
     () => doc.items.filter((i) => selectedIds.includes(i.id)),
@@ -69,14 +60,13 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     clipboardCount: clipboard.length,
     activePageIndex,
     beforeMode,
-    cropModeItemId,
     cropDraft,
     arrangeLimited: state.arrangeLimited,
     ...createCropDraftControls(setState, activeItem, () => setBeforeMode(false)),
     snapGuides,
-    canUndo: history.past.length > 0,
-    canRedo: history.future.length > 0,
-    setActivePageIndex: (page: number) => setState((s) => selectEditorPageState(s, page)),
+    canUndo: cropDraft ? cropDraft.history.past.length > 0 : history.past.length > 0,
+    canRedo: cropDraft ? cropDraft.history.future.length > 0 : history.future.length > 0,
+    setActivePageIndex: (page: number) => setState((s) => selectPageWithCropCommit(s, page)),
     toggleBeforeMode: () => setBeforeMode((b) => !b),
     clearGuides: () => setState((s) => (s.guides.length ? { ...s, guides: [] } : s)),
     setGestureActive: useCallback(
@@ -87,11 +77,16 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       setState(createEditorHookState(next));
     }, []),
     selectPlacement: (id: string, additive = false) =>
-      setState((s) => togglePlacementSelection(s, id, additive)),
+      setState((s) =>
+        switchSelectionWithCropCommit(
+          s,
+          ec.toggleSelectedPlacementIds(s.selectedIds, id, additive),
+        ),
+      ),
     selectPlacements: (target: string[] | 'all' | 'none') =>
-      setState((s) => resolveSelectionTarget(s, target)),
-    undo: () => setState((s) => stepEditorHookHistory(s, ec.undoHistorySnapshot)),
-    redo: () => setState((s) => stepEditorHookHistory(s, ec.redoHistorySnapshot)),
+      setState((s) => switchSelectionWithCropCommit(s, target)),
+    undo: () => setState((s) => stepEditorOrCropHistory(s, 'undo')),
+    redo: () => setState((s) => stepEditorOrCropHistory(s, 'redo')),
     addPlacementFromFactory: (factory: (p: EditorDocumentSnapshot) => LayoutPlacement) =>
       commitDoc((p) => {
         const it = factory(p);

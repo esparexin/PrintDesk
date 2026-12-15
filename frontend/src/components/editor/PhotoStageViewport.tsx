@@ -41,10 +41,12 @@ export function PhotoStageViewport(props: PhotoStageViewportProps) {
   return (
     <div
       onPointerDown={(ev) => {
-        if (ev.target === ev.currentTarget && !disabled && !sourcePreview && !editor.cropDraft) {
-          editor.exitCropMode();
-          editor.selectPlacements('none');
+        if (ev.target !== ev.currentTarget || disabled || sourcePreview) return;
+        if (editor.cropDraft) {
+          editor.finishCrop(true);
+          return;
         }
+        editor.selectPlacements('none');
       }}
       className="max-h-[70dvh] w-full overflow-auto px-4 py-8"
     >
@@ -53,9 +55,9 @@ export function PhotoStageViewport(props: PhotoStageViewportProps) {
         data-canvas-surface="true"
         style={st.getSheetSurfaceStyle(canvasSpec, props.canvasZoom)}
         onPointerDown={(ev) => {
-          if (disabled || sourcePreview || editor.cropDraft) return;
-          if (editor.cropModeItemId) {
-            editor.exitCropMode();
+          if (disabled || sourcePreview) return;
+          if (editor.cropDraft) {
+            editor.finishCrop(true);
             return;
           }
           startCanvasMarqueeOrDeselect({

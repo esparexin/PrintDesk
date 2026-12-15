@@ -142,11 +142,12 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   expect(afterRotate.x + afterRotate.width / 2).toBeCloseTo(afterNudge.x + afterNudge.width / 2, 1);
   await expect(rotate).toHaveValue('1');
 
-  // Compact sticky header keeps save actions accessible; inline crop exits cleanly via Done cropping.
+  // Compact sticky header keeps save actions accessible; click-away applies crop and exits cleanly.
   await expect(page.locator('[data-editor-sticky-header="true"]')).toBeVisible();
   await page.getByRole('button', { name: 'Crop photo' }).click();
   await expect(page.getByText('Cropping photo in place')).toBeVisible();
-  await page.getByRole('button', { name: 'Done cropping', exact: true }).click();
+  await canvas.click({ position: { x: Math.round(sheetBox.width - 12), y: 40 } });
+  await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
   await expect(page.getByText('210×297 mm sheet')).toBeVisible();
 });
 

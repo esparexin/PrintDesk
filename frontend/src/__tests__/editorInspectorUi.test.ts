@@ -59,11 +59,10 @@ const MENU_EDITOR = {
   clipboardCount: 1,
   canUndo: true,
   canRedo: false,
-  cropModeItemId: null,
   cropDraft: null,
   startCrop: noop,
-  exitCropMode: noop,
-  resetCrop: noop,
+  finishCrop: noop,
+  resetCropDraft: noop,
   rotateSelected90: noop,
   duplicateSelected: noop,
   copySelected: noop,
@@ -225,25 +224,24 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(passportHtml).not.toContain('Crop to 35×45');
 
     const croppingHtml = renderInspector({
-      cropModeItemId: PLACEMENT.id,
-      cropDraft: null,
+      cropDraft: {
+        itemId: PLACEMENT.id,
+        crop: DEFAULT_IMAGE_TRANSFORM.crop,
+        history: { past: [], present: DEFAULT_IMAGE_TRANSFORM.crop, future: [], maxDepth: 25 },
+      },
     });
-    expect(croppingHtml).toContain('Done cropping');
+    expect(croppingHtml).toContain('Lock crop aspect ratio');
     expect(croppingHtml).toContain('Reset crop');
+    expect(croppingHtml).toContain('Click empty canvas or press Enter to apply');
     expect(croppingHtml).not.toContain('Apply crop');
     expect(croppingHtml).not.toContain('Cancel crop');
     expect(croppingHtml).not.toContain('Crop source');
 
-    const rotationHtml = renderToStaticMarkup(
-      createElement(PhotoRotationControl, {
-        value: -22.5,
-        disabled: false,
-        onChange: noop,
-      }),
+    const rotHtml = renderToStaticMarkup(
+      createElement(PhotoRotationControl, { value: -22.5, disabled: false, onChange: noop }),
     );
-    expect(rotationHtml).toContain('aria-label="Rotate angle (degrees)"');
-    expect(rotationHtml).toContain('type="number"');
-    expect(rotationHtml).toContain('value="-22.5"');
-    expect(rotationHtml).toContain('type="range"');
+    expect(rotHtml).toContain('aria-label="Rotate angle (degrees)"');
+    expect(rotHtml).toContain('value="-22.5"');
+    expect(rotHtml).toContain('type="range"');
   });
 });

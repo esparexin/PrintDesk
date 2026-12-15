@@ -34,7 +34,7 @@ export function PhotoEditorInspector({
     if (ai.brushMode !== 'off') ai.setBrushMode('off');
   });
   const { activeItem, doc, selectedItems } = editor;
-  const cropping = Boolean(editor.cropModeItemId && activeItem?.id === editor.cropModeItemId);
+  const cropping = Boolean(editor.cropDraft);
   const bgMode = activeItem?.background?.mode;
   const imgRatio = activeAsset
     ? activeAsset.naturalWidth / Math.max(1, activeAsset.naturalHeight)
@@ -46,11 +46,12 @@ export function PhotoEditorInspector({
         title="Paper Size"
         summary={formatPaperSummary(doc.canvasSpec)}
         open={sections.paper}
+        disabled={cropping}
         onOpenChange={(open) => toggleSection('paper', open)}
       >
         <PhotoEditorSheetPanel
           canvasSpec={doc.canvasSpec}
-          disabled={locked}
+          disabled={locked || cropping}
           onUpdateCanvas={editor.updateCanvasSpec}
         />
       </DisclosureSection>
@@ -71,11 +72,11 @@ export function PhotoEditorInspector({
             onGestureChange={editor.setGestureActive}
             onApplyPreset={editor.applyPhotoPreset}
             onToggleAspectLock={editor.toggleCropAspectLock}
-            cropping={cropping}
-            cropPreview={editor.cropDraft?.crop}
+            cropDraft={
+              editor.cropDraft?.itemId === activeItem.id ? editor.cropDraft.crop : undefined
+            }
             onStartCrop={editor.startCrop}
-            onDoneCrop={editor.exitCropMode}
-            onResetCrop={editor.resetCrop}
+            onResetCrop={editor.resetCropDraft}
             onResizePhysical={(axis, mm) =>
               editor.resizeFrameAxis(
                 activeItem,
@@ -97,6 +98,7 @@ export function PhotoEditorInspector({
         title="Photo Enhancement"
         summary={selectedItems.length > 1 ? `${selectedItems.length} selected` : undefined}
         open={sections.adjust}
+        disabled={cropping}
         onOpenChange={(open) => toggleSection('adjust', open)}
       >
         {!activeItem ? (
@@ -107,7 +109,7 @@ export function PhotoEditorInspector({
             selectedCount={selectedItems.length}
             blurScore={activeAsset?.blurScore ?? 100}
             suggestedAutoEnhance={activeAsset?.suggestedAutoEnhance ?? null}
-            disabled={locked}
+            disabled={locked || cropping}
             onChange={editor.updateSelectedAdjustments}
           />
         )}
@@ -116,6 +118,7 @@ export function PhotoEditorInspector({
         title="Background Removal & Color"
         summary={bgMode && bgMode !== 'original' ? bgMode : undefined}
         open={sections.backdrop || ai.brushMode !== 'off'}
+        disabled={cropping}
         onOpenChange={(open) => toggleSection('backdrop', open)}
       >
         {!activeItem ? (
@@ -124,7 +127,7 @@ export function PhotoEditorInspector({
           <PhotoEditorBackgroundPanel
             background={activeItem.background}
             ai={ai}
-            disabled={locked}
+            disabled={locked || cropping}
           />
         )}
       </DisclosureSection>
