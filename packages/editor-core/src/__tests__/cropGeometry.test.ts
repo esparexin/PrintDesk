@@ -152,6 +152,41 @@ describe('editor-core nine-point crop geometry and gesture history', () => {
     expect(propPreset.rect.heightMm).toBe(17.5);
     expect(propPreset.crop.width).toBe(1);
 
+    const visaPreset = computePresetImageSizing({
+      currentRect: { xMm: 10, yMm: 10, widthMm: 100, heightMm: 50 },
+      naturalWidth: 2000,
+      naturalHeight: 1000,
+      crop: DEFAULT_IMAGE_TRANSFORM.crop,
+      presetId: 'passport_2x2',
+      presetWidthMm: 50.8,
+      presetHeightMm: 50.8,
+    });
+    expect(visaPreset.rect.widthMm).toBe(50.8);
+    expect(visaPreset.rect.heightMm).toBe(50.8);
+    expect(visaPreset.crop).toMatchObject({
+      presetId: 'passport_2x2',
+      aspectLocked: true,
+      targetAspectRatio: 1,
+      x: 0.25,
+      y: 0,
+      width: 0.5,
+      height: 1,
+    });
+
+    const switchedPreset = computePresetImageSizing({
+      currentRect: visaPreset.rect,
+      naturalWidth: 2000,
+      naturalHeight: 1000,
+      crop: visaPreset.crop,
+      presetId: 'passport_35x45',
+      presetWidthMm: 35,
+      presetHeightMm: 45,
+    });
+    expect(switchedPreset.rect.widthMm).toBe(35);
+    expect(switchedPreset.rect.heightMm).toBe(45);
+    expect(switchedPreset.crop.height).toBe(1);
+    expect(switchedPreset.crop.width).toBeCloseTo(35 / 45 / 2, 4);
+
     const legacyFit = normalizeLegacyPlacement(
       {
         xMm: 10,

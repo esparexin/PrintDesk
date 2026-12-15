@@ -27,7 +27,7 @@ export function applyPresetToDoc(
   widthMm: number | null,
   heightMm: number | null,
   imgRatio: number,
-  strategy: ec.PresetFitStrategy = 'fit_proportional',
+  strategy: ec.PresetFitStrategy = 'crop_to_preset',
 ): EditorDocumentSnapshot {
   return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
     if (!widthMm || !heightMm) {

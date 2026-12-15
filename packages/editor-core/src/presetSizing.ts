@@ -42,7 +42,7 @@ export function computePresetImageSizing(input: {
   const presetAspect = input.presetWidthMm / Math.max(1, input.presetHeightMm);
   const aspectMatches =
     Math.abs(croppedAspect - presetAspect) / Math.max(croppedAspect, presetAspect) < 0.01;
-  const strategy = input.strategy ?? 'fit_proportional';
+  const strategy = input.strategy ?? 'crop_to_preset';
 
   let widthMm: number;
   let heightMm: number;
@@ -59,18 +59,29 @@ export function computePresetImageSizing(input: {
     };
     if (!aspectMatches) {
       const normRatio = presetAspect / imageAspect;
-      let cw = input.crop.width;
+      const preserveManualRegion =
+        input.crop.presetId === 'freeform' &&
+        (input.crop.width < 0.999 || input.crop.height < 0.999);
+      const boundW = preserveManualRegion ? input.crop.width : 1;
+      const boundH = preserveManualRegion ? input.crop.height : 1;
+      let cw = boundW;
       let ch = cw / normRatio;
-      if (ch > input.crop.height) {
-        ch = input.crop.height;
+      if (ch > boundH) {
+        ch = boundH;
         cw = ch * normRatio;
       }
       cw = Math.min(1, Math.max(0.02, cw));
       ch = Math.min(1, Math.max(0.02, ch));
+      const cx = input.crop.x + input.crop.width / 2;
+      const cy = input.crop.y + input.crop.height / 2;
+      const minX = preserveManualRegion ? input.crop.x : 0;
+      const maxX = preserveManualRegion ? input.crop.x + input.crop.width - cw : 1 - cw;
+      const minY = preserveManualRegion ? input.crop.y : 0;
+      const maxY = preserveManualRegion ? input.crop.y + input.crop.height - ch : 1 - ch;
       nextCrop = {
         ...nextCrop,
-        x: Number((input.crop.x + (input.crop.width - cw) / 2).toFixed(6)),
-        y: Number((input.crop.y + (input.crop.height - ch) / 2).toFixed(6)),
+        x: Number(Math.min(maxX, Math.max(minX, cx - cw / 2)).toFixed(6)),
+        y: Number(Math.min(maxY, Math.max(minY, cy - ch / 2)).toFixed(6)),
         width: Number(cw.toFixed(6)),
         height: Number(ch.toFixed(6)),
       };

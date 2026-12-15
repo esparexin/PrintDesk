@@ -47,30 +47,21 @@ function makeDoc(overrides?: Partial<LayoutPlacement>): EditorDocumentSnapshot {
 }
 
 describe('editor crop and physical frame state', () => {
-  it('preserves original proportions on preset selection and crops only when explicitly requested', () => {
-    const propDoc = applyPresetToDoc(makeDoc(), ['pl-1'], 'passport_35x45', 35, 45, 4 / 3);
-    const propUpdated = propDoc.items[0]!;
-    expect(propUpdated.widthMm).toBe(35);
-    expect(propUpdated.heightMm).toBe(26.25);
-    expect(propUpdated.transform.crop.presetId).toBe('passport_35x45');
-    expect(propUpdated.transform.crop.aspectLocked).toBe(false);
-    expect(propUpdated.transform.crop.width).toBe(1);
+  it('applies preset dimensions immediately with non-destructive crop without altering other photos', () => {
+    const base = makeDoc();
+    const sibling: LayoutPlacement = { ...base.items[0]!, id: 'pl-2', xMm: 110, yMm: 20 };
+    const twoPhotoDoc = { ...base, items: [base.items[0]!, sibling] };
 
-    const croppedDoc = applyPresetToDoc(
-      makeDoc(),
-      ['pl-1'],
-      'passport_35x45',
-      35,
-      45,
-      4 / 3,
-      'crop_to_preset',
-    );
+    const croppedDoc = applyPresetToDoc(twoPhotoDoc, ['pl-1'], 'passport_2x2', 50.8, 50.8, 4 / 3);
     const cropped = croppedDoc.items[0]!;
-    expect(cropped.widthMm).toBe(35);
-    expect(cropped.heightMm).toBe(45);
-    expect(cropped.transform.crop.presetId).toBe('passport_35x45');
+    expect(cropped.widthMm).toBe(50.8);
+    expect(cropped.heightMm).toBe(50.8);
+    expect(cropped.transform.crop.presetId).toBe('passport_2x2');
     expect(cropped.transform.crop.aspectLocked).toBe(true);
-    expect(cropped.transform.crop.targetAspectRatio).toBeCloseTo(35 / 45, 4);
+    expect(cropped.transform.crop.targetAspectRatio).toBeCloseTo(1, 4);
+    expect(cropped.transform.crop.width).toBeCloseTo(0.75, 4);
+    expect(cropped.transform.crop.height).toBe(1);
+    expect(croppedDoc.items[1]).toBe(sibling);
   });
 
   it('applies freeform crop proportionally in one undo step and cancels cleanly', () => {

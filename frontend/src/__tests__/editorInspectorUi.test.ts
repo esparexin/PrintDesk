@@ -209,8 +209,8 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       selectedItems: [passportPlacement],
     });
     expect(passportHtml).toContain('Passport Face Align');
-    expect(passportHtml).toContain('Keep full photo');
-    expect(passportHtml).toContain('Crop to 35×45');
+    expect(passportHtml).not.toContain('Keep full photo');
+    expect(passportHtml).not.toContain('Crop to 35×45');
 
     const croppingHtml = renderInspector({
       cropDraft: { itemId: PLACEMENT.id, crop: DEFAULT_IMAGE_TRANSFORM.crop },
