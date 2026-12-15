@@ -1,12 +1,13 @@
 'use client';
 
-import { useId, type CSSProperties } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 
 export interface RangeFieldProps {
   id?: string | undefined;
   label: string;
   value: number;
   displayValue?: string | undefined;
+  headerControl?: ReactNode | undefined;
   min: number;
   max: number;
   step?: number | undefined;
@@ -23,6 +24,7 @@ export function RangeField({
   label,
   value,
   displayValue,
+  headerControl,
   min,
   max,
   step = 1,
@@ -40,7 +42,9 @@ export function RangeField({
     <div className={`flex flex-col gap-1 text-xs ${className}`}>
       <div className="flex items-center justify-between gap-2 font-medium text-[var(--color-text-secondary)]">
         <label htmlFor={inputId}>{label}</label>
-        <span className="tabular-nums text-[var(--color-text-primary)]">{formatted}</span>
+        {headerControl ?? (
+          <span className="tabular-nums text-[var(--color-text-primary)]">{formatted}</span>
+        )}
       </div>
       <input
         id={inputId}

@@ -16,7 +16,6 @@ export {
   moveItemsFromOriginsInDoc,
   moveSelectedByInDoc,
   type GroupMoveRequest,
-  type PlacementOriginsMap,
 } from './editorPlacementMoves';
 
 export function mapSelectedItemsInDoc(

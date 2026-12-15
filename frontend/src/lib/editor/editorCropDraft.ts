@@ -48,6 +48,21 @@ function applyCropToItem(
   return commitEditorHookStep({ ...state, cropDraft: null }, { doc }, false);
 }
 
+function findCropTarget(state: EditorHookState, activeItem: LayoutPlacement | null) {
+  const itemId = state.cropModeItemId ?? activeItem?.id;
+  const target = itemId ? state.history.present.items.find((i) => i.id === itemId) : undefined;
+  return itemId && target ? { itemId, target } : null;
+}
+
+function updateTargetCrop(
+  state: EditorHookState,
+  activeItem: LayoutPlacement | null,
+  resolve: (target: LayoutPlacement) => NormalizedCropRect,
+): EditorHookState {
+  const found = findCropTarget(state, activeItem);
+  return found ? applyCropToItem(state, found.itemId, resolve(found.target)) : state;
+}
+
 /** Creates non-destructive immediate-commit inline crop controls with drag cancellation and undo. */
 export function createCropDraftControls(
   setState: Dispatch<SetStateAction<EditorHookState>>,
@@ -72,14 +87,16 @@ export function createCropDraftControls(
       baseCrop?: NormalizedCropRect,
     ) =>
       setState((s) => {
-        const itemId = s.cropModeItemId ?? activeItem?.id;
-        const target = itemId ? s.history.present.items.find((i) => i.id === itemId) : undefined;
-        if (!itemId || !target) return s;
-        const base = baseCrop ?? s.cropDraft?.crop ?? target.transform.crop;
+        const found = findCropTarget(s, activeItem);
+        if (!found) return s;
+        const base = baseCrop ?? s.cropDraft?.crop ?? found.target.transform.crop;
         return {
           ...s,
-          cropModeItemId: itemId,
-          cropDraft: { itemId, crop: applyNinePointCropDrag(base, handle, dx, dy, aspect) },
+          cropModeItemId: found.itemId,
+          cropDraft: {
+            itemId: found.itemId,
+            crop: applyNinePointCropDrag(base, handle, dx, dy, aspect),
+          },
         };
       }),
     endCropDrag: (commit: boolean) =>
@@ -89,25 +106,18 @@ export function createCropDraftControls(
         return applyCropToItem(s, s.cropDraft.itemId, s.cropDraft.crop);
       }),
     nudgeCrop: (handle: CropHandle, dx: number, dy: number, aspect: number) =>
-      setState((s) => {
-        const itemId = s.cropModeItemId ?? activeItem?.id;
-        const target = itemId ? s.history.present.items.find((i) => i.id === itemId) : undefined;
-        if (!itemId || !target) return s;
-        const nextCrop = applyNinePointCropDrag(target.transform.crop, handle, dx, dy, aspect);
-        return applyCropToItem(s, itemId, nextCrop);
-      }),
+      setState((s) =>
+        updateTargetCrop(s, activeItem, (target) =>
+          applyNinePointCropDrag(target.transform.crop, handle, dx, dy, aspect),
+        ),
+      ),
     resetCrop: () =>
-      setState((s) => {
-        const itemId = s.cropModeItemId ?? activeItem?.id;
-        return itemId ? applyCropToItem(s, itemId, DEFAULT_IMAGE_TRANSFORM.crop) : s;
-      }),
+      setState((s) => updateTargetCrop(s, activeItem, () => DEFAULT_IMAGE_TRANSFORM.crop)),
     toggleCropAspectLock: (locked: boolean, aspect: number) =>
-      setState((s) => {
-        const itemId = s.cropModeItemId ?? activeItem?.id;
-        const target = itemId ? s.history.present.items.find((i) => i.id === itemId) : undefined;
-        if (!itemId || !target) return s;
-        const nextCrop = setCropAspectLock(target.transform.crop, locked, aspect);
-        return applyCropToItem(s, itemId, nextCrop);
-      }),
+      setState((s) =>
+        updateTargetCrop(s, activeItem, (target) =>
+          setCropAspectLock(target.transform.crop, locked, aspect),
+        ),
+      ),
   };
 }

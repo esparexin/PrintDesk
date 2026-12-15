@@ -1,7 +1,9 @@
 'use client';
 
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, useState } from 'react';
 import { ImageTransformSchema } from '@printdesk/contracts';
+import { FormField } from '../ui/FormField';
+import { RangeField } from '../ui/RangeField';
 
 const ROTATION_SCHEMA = ImageTransformSchema.shape.rotationDeg;
 
@@ -24,14 +26,10 @@ export function PhotoRotationControl({
   onChange,
   onGestureChange,
 }: PhotoRotationControlProps) {
-  const sliderId = useId();
   const numberId = useId();
   const errorId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-
-  const clamped = Math.min(180, Math.max(-180, value));
-  const progressPct = ((clamped + 180) / 360) * 100;
   const displayNumber = normalizeRotationValue(value);
 
   const commitDraft = (raw: string, asGesture: boolean) => {
@@ -58,71 +56,68 @@ export function PhotoRotationControl({
   };
 
   return (
-    <div className="flex flex-col gap-1 text-xs">
-      <div className="flex items-center justify-between gap-2 font-medium text-[var(--color-text-secondary)]">
-        <label htmlFor={sliderId}>Rotate</label>
-        <div className="flex items-center gap-1">
-          <input
-            id={numberId}
-            type="number"
-            aria-label="Rotate angle (degrees)"
-            aria-invalid={invalid ? true : undefined}
-            aria-describedby={invalid ? errorId : undefined}
-            min={-180}
-            max={180}
-            step={1}
-            disabled={disabled}
-            value={draft ?? String(displayNumber)}
-            onFocus={() => onGestureChange?.(true)}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setDraft(raw);
-              commitDraft(raw, true);
-            }}
-            onBlur={(e) => {
-              if (draft !== null) {
-                commitDraft(e.target.value, true);
-                setDraft(null);
-              }
-              setInvalid(false);
-              onGestureChange?.(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                e.currentTarget.blur();
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                setDraft(null);
-                setInvalid(false);
-                e.currentTarget.blur();
-              }
-            }}
-            className={`min-h-11 w-20 rounded-[var(--radius-sm)] border bg-[var(--color-surface)] px-2 py-1 text-right text-base font-medium tabular-nums text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-7 sm:w-16 sm:text-xs ${
-              invalid ? 'border-[var(--color-danger)]' : 'border-[var(--color-border-strong)]'
-            }`}
-          />
-          <span aria-hidden="true" className="text-[var(--color-text-primary)]">
-            °
-          </span>
-        </div>
-      </div>
-      <input
-        id={sliderId}
-        type="range"
+    <div className="flex flex-col gap-1">
+      <RangeField
+        label="Rotate"
+        value={value}
+        displayValue={`${displayNumber}°`}
         min={-180}
         max={180}
-        step={1}
         disabled={disabled}
-        value={clamped}
-        aria-valuetext={`${displayNumber}°`}
-        onChange={(e) => {
+        onChange={(deg) => {
           setDraft(null);
           setInvalid(false);
-          onChange(Number(e.target.value));
+          onChange(deg);
         }}
-        style={{ '--slider-progress': `${progressPct}%` } as CSSProperties}
-        className="pd-range min-h-11 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        headerControl={
+          <div className="flex items-center gap-1">
+            <div className="w-20">
+              <FormField
+                id={numberId}
+                label="Rotate angle (degrees)"
+                labelHidden
+                type="number"
+                aria-label="Rotate angle (degrees)"
+                aria-invalid={invalid ? true : undefined}
+                aria-describedby={invalid ? errorId : undefined}
+                min={-180}
+                max={180}
+                step={1}
+                disabled={disabled}
+                value={draft ?? String(displayNumber)}
+                onFocus={() => onGestureChange?.(true)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setDraft(raw);
+                  commitDraft(raw, true);
+                }}
+                onBlur={(e) => {
+                  if (draft !== null) {
+                    commitDraft(e.target.value, true);
+                    setDraft(null);
+                  }
+                  setInvalid(false);
+                  onGestureChange?.(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setDraft(null);
+                    setInvalid(false);
+                    e.currentTarget.blur();
+                  }
+                }}
+                className="!px-2 !py-1 text-right tabular-nums sm:!min-h-7"
+              />
+            </div>
+            <span aria-hidden="true" className="text-[var(--color-text-primary)]">
+              °
+            </span>
+          </div>
+        }
       />
       {invalid && (
         <p id={errorId} role="alert" className="text-[11px] font-medium text-[var(--color-danger)]">

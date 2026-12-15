@@ -137,30 +137,37 @@ describe('editor-core nine-point crop geometry and gesture history', () => {
     expect(resized.widthMm).toBe(120);
     expect(resized.heightMm).toBe(60);
 
-    const propPreset = computePresetImageSizing({
-      currentRect: { xMm: 10, yMm: 10, widthMm: 100, heightMm: 50 },
-      naturalWidth: 2000,
-      naturalHeight: 1000,
-      crop: DEFAULT_IMAGE_TRANSFORM.crop,
-      presetId: 'passport_35x45',
-      presetWidthMm: 35,
-      presetHeightMm: 45,
-      strategy: 'fit_proportional',
-    });
+    const run2kPreset = (
+      crop: typeof DEFAULT_IMAGE_TRANSFORM.crop,
+      presetId: string,
+      presetWidthMm: number,
+      presetHeightMm: number,
+      strategy?: 'fit_proportional' | 'crop_to_preset',
+    ) =>
+      computePresetImageSizing({
+        currentRect: { xMm: 10, yMm: 10, widthMm: 100, heightMm: 50 },
+        naturalWidth: 2000,
+        naturalHeight: 1000,
+        crop,
+        presetId,
+        presetWidthMm,
+        presetHeightMm,
+        ...(strategy ? { strategy } : {}),
+      });
+
+    const propPreset = run2kPreset(
+      DEFAULT_IMAGE_TRANSFORM.crop,
+      'passport_35x45',
+      35,
+      45,
+      'fit_proportional',
+    );
     expect(propPreset.aspectMatches).toBe(false);
     expect(propPreset.rect.widthMm).toBe(35);
     expect(propPreset.rect.heightMm).toBe(17.5);
     expect(propPreset.crop.width).toBe(1);
 
-    const visaPreset = computePresetImageSizing({
-      currentRect: { xMm: 10, yMm: 10, widthMm: 100, heightMm: 50 },
-      naturalWidth: 2000,
-      naturalHeight: 1000,
-      crop: DEFAULT_IMAGE_TRANSFORM.crop,
-      presetId: 'passport_2x2',
-      presetWidthMm: 50.8,
-      presetHeightMm: 50.8,
-    });
+    const visaPreset = run2kPreset(DEFAULT_IMAGE_TRANSFORM.crop, 'passport_2x2', 50.8, 50.8);
     expect(visaPreset.rect.widthMm).toBe(50.8);
     expect(visaPreset.rect.heightMm).toBe(50.8);
     expect(visaPreset.crop).toMatchObject({
