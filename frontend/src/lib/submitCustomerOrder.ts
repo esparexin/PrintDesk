@@ -24,6 +24,8 @@ import {
   type UploadFailureKind,
 } from './uploadUiState';
 
+export const STOREFRONT_UPLOAD_CONCURRENCY = 2;
+
 export interface SubmitCustomerOrderParams {
   shopSlug: string;
   customerName: string;
@@ -52,18 +54,7 @@ export type SubmitCustomerOrderResult =
   | { outcome: 'aborted' }
   | { outcome: 'error'; message: string; failureKind: UploadFailureKind };
 
-function offlineErrorResult(): SubmitCustomerOrderResult {
-  const err = new ApiClientError(0, 'OFFLINE', 'You are offline.');
-  return {
-    outcome: 'error',
-    failureKind: 'offline',
-    message: formatFailureMessage(err, err.message),
-  };
-}
-
-/**
- * Orchestrates validation, upload session reuse, byte-tracked PUTs, and automatic order commit.
- */
+/** Orchestrates validation, upload session reuse, byte-tracked PUTs, and automatic order commit. */
 export async function executeCustomerOrderSubmission(
   params: SubmitCustomerOrderParams,
 ): Promise<SubmitCustomerOrderResult> {
@@ -97,7 +88,14 @@ export async function executeCustomerOrderSubmission(
       firstErrorField: 'files',
     };
   }
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return offlineErrorResult();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const err = new ApiClientError(0, 'OFFLINE', 'You are offline.');
+    return {
+      outcome: 'error',
+      failureKind: 'offline',
+      message: formatFailureMessage(err, err.message),
+    };
+  }
 
   const uploadFn = params.transport ?? uploadFileToPresignedUrl;
   const fingerprint = buildCustomerOrderFingerprint({ ...params, downloadAuthorized });
@@ -127,6 +125,7 @@ export async function executeCustomerOrderSubmission(
       params.onSessionReady(session);
     }
 
+    const activeSession = session;
     const pendingItems = params.items.filter((item) => item.status !== 'uploaded');
     if (pendingItems.length > 0) {
       params.onPhaseChange('uploading');
@@ -134,8 +133,10 @@ export async function executeCustomerOrderSubmission(
       let lastFailureKind: UploadFailureKind = 'network';
       let lastFailureMessage: string | null = null;
       let grantExpired = false;
+      let nextIndex = 0;
+      let aborted = false;
 
-      const setIdleOrFailed = (
+      const patchStatus = (
         id: string,
         status: 'ready' | 'uploading' | 'failed',
         msg: string | null,
@@ -147,70 +148,74 @@ export async function executeCustomerOrderSubmission(
           errorMessage: msg,
         });
 
-      for (const item of pendingItems) {
-        if (params.signal.aborted) return { outcome: 'aborted' };
-        const grant = session.grantsByClientId[item.clientFileId];
-        if (!grant) {
-          failedCount += 1;
-          grantExpired = true;
-          setIdleOrFailed(
-            item.clientFileId,
-            'failed',
-            'Upload authorization expired. Retry to request a fresh link.',
-          );
-          continue;
-        }
-
-        let lastPercentSent: number | null | undefined = 0;
-        setIdleOrFailed(item.clientFileId, 'uploading', null);
-
-        try {
-          await uploadFn({
-            grant,
-            file: item.file,
-            signal: params.signal,
-            onProgress: (update) => {
-              const patch = toQueueProgressPatch(item.sizeBytes, update);
-              if (patch.progressPercent === lastPercentSent) return;
-              lastPercentSent = patch.progressPercent;
-              params.onFileUpdate(item.clientFileId, patch);
-            },
-          });
-          params.onFileUpdate(item.clientFileId, {
-            status: 'uploaded',
-            uploadedBytes: item.sizeBytes,
-            progressPercent: 100,
-            errorMessage: null,
-          });
-        } catch (err) {
-          if (isRequestAbortedError(err) || params.signal.aborted) {
-            setIdleOrFailed(item.clientFileId, 'ready', null);
-            return { outcome: 'aborted' };
+      const runUploadWorker = async () => {
+        while (!aborted) {
+          if (params.signal.aborted) {
+            aborted = true;
+            return;
           }
-          failedCount += 1;
-          lastFailureKind = classifyUploadFailure(err);
-          if (lastFailureKind === 'expired') grantExpired = true;
-          const msg = formatFailureMessage(err, 'Upload failed. Please retry.');
-          lastFailureMessage = msg;
-          setIdleOrFailed(item.clientFileId, 'failed', msg);
+          const item = pendingItems[nextIndex++];
+          if (!item) return;
+          const grant = activeSession.grantsByClientId[item.clientFileId];
+          if (!grant) {
+            failedCount += 1;
+            grantExpired = true;
+            patchStatus(
+              item.clientFileId,
+              'failed',
+              'Upload authorization expired. Retry to request a fresh link.',
+            );
+            continue;
+          }
+          let lastPercentSent: number | null | undefined = 0;
+          patchStatus(item.clientFileId, 'uploading', null);
+          try {
+            await uploadFn({
+              grant,
+              file: item.file,
+              signal: params.signal,
+              onProgress: (update) => {
+                const patch = toQueueProgressPatch(item.sizeBytes, update);
+                if (patch.progressPercent === lastPercentSent) return;
+                lastPercentSent = patch.progressPercent;
+                params.onFileUpdate(item.clientFileId, patch);
+              },
+            });
+            params.onFileUpdate(item.clientFileId, {
+              status: 'uploaded',
+              uploadedBytes: item.sizeBytes,
+              progressPercent: 100,
+              errorMessage: null,
+            });
+          } catch (err) {
+            if (isRequestAbortedError(err) || params.signal.aborted) {
+              patchStatus(item.clientFileId, 'ready', null);
+              aborted = true;
+              return;
+            }
+            failedCount += 1;
+            lastFailureKind = classifyUploadFailure(err);
+            if (lastFailureKind === 'expired') grantExpired = true;
+            lastFailureMessage = formatFailureMessage(err, 'Upload failed. Please retry.');
+            patchStatus(item.clientFileId, 'failed', lastFailureMessage);
+          }
         }
-      }
+      };
+
+      const workerCount = Math.min(STOREFRONT_UPLOAD_CONCURRENCY, pendingItems.length);
+      await Promise.all(Array.from({ length: workerCount }, () => runUploadWorker()));
+      if (aborted || params.signal.aborted) return { outcome: 'aborted' };
 
       if (grantExpired) params.onSessionExpired?.();
       if (failedCount > 0) {
-        const uploadedCount = params.items.length - failedCount;
-        if (uploadedCount === 0) {
-          return {
-            outcome: 'error',
-            failureKind: lastFailureKind,
-            message:
-              lastFailureMessage ?? 'Files could not be uploaded. Check your connection and retry.',
-          };
-        }
+        const noUploadedFiles = params.items.length - failedCount === 0;
+        const fallbackErr = 'Files could not be uploaded. Check your connection and retry.';
         return {
-          outcome: 'partial_failure',
+          outcome: noUploadedFiles ? 'error' : 'partial_failure',
           failureKind: lastFailureKind,
-          message: `${failedCount} file(s) failed to upload. Already uploaded files stay saved — retry remaining files below.`,
+          message: noUploadedFiles
+            ? (lastFailureMessage ?? fallbackErr)
+            : `${failedCount} file(s) failed to upload. Already uploaded files stay saved — retry remaining files below.`,
         };
       }
     }
@@ -226,15 +231,9 @@ export async function executeCustomerOrderSubmission(
   } catch (err) {
     if (isRequestAbortedError(err) || params.signal.aborted) return { outcome: 'aborted' };
     const failureKind = classifyUploadFailure(err);
-    if (
-      shouldResetUploadSession(
-        err instanceof ApiClientError ? err.statusCode : null,
-        failureKind,
-        commitStarted,
-      )
-    ) {
+    const statusCode = err instanceof ApiClientError ? err.statusCode : null;
+    if (shouldResetUploadSession(statusCode, failureKind, commitStarted))
       params.onSessionExpired?.();
-    }
     const message = formatFailureMessage(
       err,
       'Unable to send print request right now. Please try again.',
