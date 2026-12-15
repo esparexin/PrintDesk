@@ -2,7 +2,8 @@
 
 import type { LayoutPlacement } from '@printdesk/contracts';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
-import { dispatchCanvasItemPointerDown, handleArrowKey } from '../../lib/editor/canvasPointerDrag';
+import { dispatchCanvasItemPointerDown } from '../../lib/editor/canvasMarquee';
+import { handleArrowKey } from '../../lib/editor/canvasPointerDrag';
 import { getPlacementBoxStyle } from '../../lib/editor/editorStateActions';
 import { Button } from '../ui/Button';
 
@@ -37,11 +38,13 @@ export function PhotoPlacementTarget({
       onContextMenu={(ev) => {
         if (disabled || !onContextMenu) return;
         ev.preventDefault();
+        ev.stopPropagation();
         if (!selected) editor.selectPlacement(item.id, false);
         onContextMenu(ev.clientX, ev.clientY);
       }}
       onClick={(ev) => {
-        if (ev.detail === 0) editor.selectPlacement(item.id, ev.shiftKey);
+        if (ev.detail === 0)
+          editor.selectPlacement(item.id, ev.shiftKey || ev.metaKey || ev.ctrlKey);
       }}
       onKeyDown={(ev) => {
         if (
@@ -55,7 +58,9 @@ export function PhotoPlacementTarget({
           return;
         }
         handleArrowKey(ev, ev.shiftKey ? 5 : 2, (dx, dy) =>
-          editor.moveItem(item.id, item.xMm + dx, item.yMm + dy),
+          selected && editor.selectedItems.length > 1
+            ? editor.moveSelectedBy(dx, dy)
+            : editor.moveItem(item.id, item.xMm + dx, item.yMm + dy),
         );
       }}
       style={{

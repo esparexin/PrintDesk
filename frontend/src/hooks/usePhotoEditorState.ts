@@ -15,6 +15,7 @@ import * as actions from '../lib/editor/editorStateActions';
 import {
   commitEditorHookStep,
   createEditorHookState,
+  resolveSelectionTarget,
   selectionOnPage,
   stepEditorHookHistory,
 } from '../lib/editor/editorStateHistory';
@@ -86,6 +87,8 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
         ...s,
         selectedIds: ec.toggleSelectedPlacementIds(s.selectedIds, id, additive),
       })),
+    selectPlacements: (target: string[] | 'all' | 'none') =>
+      setState((s) => resolveSelectionTarget(s, target)),
     undo: () => setState((s) => stepEditorHookHistory(s, ec.undoHistorySnapshot)),
     redo: () => setState((s) => stepEditorHookHistory(s, ec.redoHistorySnapshot)),
     addPlacementFromFactory: (factory: (p: EditorDocumentSnapshot) => LayoutPlacement) =>
@@ -120,6 +123,10 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     ) => applyForSelected((p) => actions.resizeFrameAxisInDoc(p, item, axis, mm, aspectRatio)),
     moveItem: (id: string, xMm: number, yMm: number, asGesture = false, bypassSnap = false) =>
       commitDoc((p) => actions.moveItemInDoc(p, id, xMm, yMm, bypassSnap), asGesture),
+    moveItemsFromOrigins: (req: actions.GroupMoveRequest) =>
+      commitDoc((p) => actions.moveItemsFromOriginsInDoc(p, req), true),
+    moveSelectedBy: (dxMm: number, dyMm: number, bypassSnap = true) =>
+      commitDoc((p, ids) => actions.moveSelectedByInDoc(p, ids, dxMm, dyMm, bypassSnap)),
     reorderActive: (dir: 'front' | 'back') =>
       activeItem &&
       commitDoc((p) => ({

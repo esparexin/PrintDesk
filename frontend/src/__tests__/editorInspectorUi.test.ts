@@ -128,6 +128,15 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     });
     expect(multi.some((i) => i.id === 'front')).toBe(true);
     expect(multi.some((i) => i.id === 'back')).toBe(true);
+    expect(multi.some((i) => i.id === 'cut')).toBe(true);
+    expect(multi.some((i) => i.id === 'select-all')).toBe(true);
+
+    const emptyCanvasMenu = buildSelectedPhotoMenuItems({
+      editor: { ...MENU_EDITOR, activeItem: null, selectedItems: [] },
+      locked: false,
+      pageItemCount: 2,
+    });
+    expect(emptyCanvasMenu.map((i) => i.id)).toEqual(['paste', 'select-all', 'undo', 'redo']);
   });
 
   it('formats paper summary and safely loads/saves disclosure defaults', () => {
