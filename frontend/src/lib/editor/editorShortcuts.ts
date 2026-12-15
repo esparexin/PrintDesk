@@ -30,7 +30,7 @@ export function handleEditorKeyDown(
   locked: boolean,
   notify?: (tone: 'error' | 'info', message: string) => void,
 ): void {
-  if (locked) return;
+  if (locked || event.defaultPrevented) return;
   if (
     document.querySelector(
       'dialog[open], [role="dialog"]:not([hidden]), [role="menu"]:not([hidden])',

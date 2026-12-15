@@ -48,18 +48,6 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
   const { item, imgRatio, disabled, onUpdateTransform, onApplyPreset, onToggleAspectLock } = props;
   const { crop, perspective } = item.transform;
 
-  if (props.cropping) {
-    return (
-      <PhotoCropDraftControls
-        crop={props.cropPreview ?? crop}
-        disabled={disabled}
-        onLock={(locked) => onToggleAspectLock(locked, imgRatio)}
-        onReset={props.onResetCrop}
-        onDone={props.onDoneCrop}
-      />
-    );
-  }
-
   return (
     <div className="flex flex-col gap-3 text-xs">
       <PhotoPresetSizeControls
@@ -73,9 +61,19 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         onCancelFace={props.onCancelPassportFace}
       />
 
-      <Button variant="secondary" size="sm" disabled={disabled} onClick={props.onStartCrop}>
-        Crop photo
-      </Button>
+      {props.cropping ? (
+        <PhotoCropDraftControls
+          crop={props.cropPreview ?? crop}
+          disabled={disabled}
+          onLock={(locked) => onToggleAspectLock(locked, imgRatio)}
+          onReset={props.onResetCrop}
+          onDone={props.onDoneCrop}
+        />
+      ) : (
+        <Button variant="secondary" size="sm" disabled={disabled} onClick={props.onStartCrop}>
+          Crop photo
+        </Button>
+      )}
 
       <PhysicalDimensionInputs
         widthMm={item.widthMm}
