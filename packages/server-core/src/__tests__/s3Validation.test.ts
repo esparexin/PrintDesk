@@ -107,5 +107,18 @@ describe('server-core VALIDATED promotion, streaming, and bounded range reads', 
         expectedVersionId: 'ver-1',
       }),
     ).rejects.toMatchObject({ code: 'CONFLICT', statusCode: 409 });
+
+    const emptyBodyClient = createS3StorageAdapter(DEV_S3_ENV, {
+      client: {
+        send: vi.fn(async () => ({ ETag: '"etag-val-1"', VersionId: 'ver-1' })),
+      } as unknown as S3Client,
+    });
+    await expect(
+      emptyBodyClient.readStagingByteRange({
+        key: 'printdesk/development/staging/shops/shop_1/orders/ord_1/up_val',
+        start: 0,
+        end: 63,
+      }),
+    ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', statusCode: 503 });
   });
 });

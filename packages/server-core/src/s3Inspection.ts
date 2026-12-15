@@ -1,6 +1,10 @@
 import { GetObjectCommand, HeadObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { S3Env } from './env.js';
-import { createConflictError, createNotFoundError } from './errors.js';
+import {
+  createConflictError,
+  createNotFoundError,
+  createServiceUnavailableError,
+} from './errors.js';
 import {
   assertOrderStorageKey,
   assertStagingStorageKey,
@@ -94,7 +98,12 @@ export async function readStagingByteRange(
     if (expectedVersionId && res.VersionId && res.VersionId !== expectedVersionId) {
       throw createConflictError('Staged object VersionId changed during validation');
     }
-    if (!res.Body) return new Uint8Array(0);
+    if (!res.Body) {
+      throw createServiceUnavailableError(
+        'S3 staging range read returned empty body',
+        'Storage service temporarily unavailable',
+      );
+    }
     return await res.Body.transformToByteArray();
   } catch (error) {
     if (matchesProviderError(error, 412, 'PreconditionFailed')) {
