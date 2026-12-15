@@ -123,7 +123,7 @@ export const mongoOrderEventAndScanMethods: Pick<
     if (docs.length === 0) return [];
     const orderIds = docs.map((d) => d._id);
     const countRows = await OrderFileModel.aggregate<{ _id: Types.ObjectId; count: number }>([
-      { $match: { orderId: { $in: orderIds } } },
+      { $match: { shopId: new Types.ObjectId(shopId), orderId: { $in: orderIds } } },
       { $group: { _id: '$orderId', count: { $sum: 1 } } },
     ]);
     const counts = new Map(countRows.map((row) => [row._id.toString(), row.count]));

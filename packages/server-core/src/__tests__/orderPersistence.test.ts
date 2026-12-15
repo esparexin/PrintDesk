@@ -40,6 +40,11 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
       ttl: undefined,
     });
     expect(uploadIdx).toContainEqual({
+      fields: { shopId: 1, status: 1, expiresAt: 1 },
+      unique: false,
+      ttl: undefined,
+    });
+    expect(uploadIdx).toContainEqual({
       fields: { status: 1, expiresAt: 1 },
       unique: false,
       ttl: undefined,

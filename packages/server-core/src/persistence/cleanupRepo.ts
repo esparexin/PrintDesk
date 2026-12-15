@@ -144,17 +144,23 @@ export function createMongoCleanupJobRepository(): CleanupJobRepository {
       if (!Types.ObjectId.isValid(jobId) || !Types.ObjectId.isValid(orderId)) return false;
       const filter: Record<string, unknown> = { _id: new Types.ObjectId(jobId) };
       if (expectedClaimToken !== undefined) filter['claimToken'] = expectedClaimToken;
-      const res = await CleanupJobModel.updateOne(filter, {
-        $set: {
-          status: 'COMPLETED',
-          claimToken: null,
-          leaseUntil: null,
-          verifiedEmpty: true,
-          completedAt,
-          lastErrorSafe: null,
+      const completedJob = await CleanupJobModel.findOneAndUpdate(
+        filter,
+        {
+          $set: {
+            status: 'COMPLETED',
+            claimToken: null,
+            leaseUntil: null,
+            verifiedEmpty: true,
+            completedAt,
+            lastErrorSafe: null,
+          },
         },
-      });
-      if (res.matchedCount === 0) return false;
+        { returnDocument: 'after' },
+      )
+        .select({ shopId: 1 })
+        .lean<Pick<CleanupJobDocument, 'shopId'> | null>();
+      if (!completedJob) return false;
 
       const orderObjectId = new Types.ObjectId(orderId);
       await OrderModel.updateOne(
@@ -167,7 +173,10 @@ export function createMongoCleanupJobRepository(): CleanupJobRepository {
           },
         },
       );
-      const orderFiles = await OrderFileModel.find({ orderId: orderObjectId })
+      const orderFiles = await OrderFileModel.find({
+        shopId: completedJob.shopId,
+        orderId: orderObjectId,
+      })
         .select({ _id: 1, extension: 1 })
         .lean<Array<Pick<OrderFileDocument, '_id' | 'extension'>>>();
       if (orderFiles.length > 0) {

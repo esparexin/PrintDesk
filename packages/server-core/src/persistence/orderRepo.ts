@@ -177,7 +177,8 @@ export function createMongoOrderRepository(): OrderRepository {
           pagination: { page: query.page, limit: query.limit, total: 0, totalPages: 0 },
         };
       }
-      const filter: Record<string, unknown> = { shopId: new Types.ObjectId(shopId) };
+      const shopObjectId = new Types.ObjectId(shopId);
+      const filter: Record<string, unknown> = { shopId: shopObjectId };
       if (query.status) filter['status'] = query.status;
       if (query.expired === 'only' || query.expired === 'exclude') {
         const now = query.now ?? new Date();
@@ -202,7 +203,7 @@ export function createMongoOrderRepository(): OrderRepository {
       const countRows =
         orderIds.length > 0
           ? await OrderFileModel.aggregate<{ _id: Types.ObjectId; count: number }>([
-              { $match: { orderId: { $in: orderIds } } },
+              { $match: { shopId: shopObjectId, orderId: { $in: orderIds } } },
               { $group: { _id: '$orderId', count: { $sum: 1 } } },
             ])
           : [];
