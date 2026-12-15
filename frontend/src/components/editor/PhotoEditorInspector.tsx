@@ -41,7 +41,7 @@ export function PhotoEditorInspector({
     : 1;
 
   return (
-    <aside className="flex min-w-0 flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3 md:sticky md:top-3 md:max-h-[calc(100dvh-9.5rem)] md:overflow-y-auto">
+    <aside className="flex min-w-0 flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3 md:sticky md:top-20 md:max-h-[calc(100dvh-6.5rem)] md:overflow-y-auto">
       <DisclosureSection
         title="Paper Size"
         summary={formatPaperSummary(doc.canvasSpec)}

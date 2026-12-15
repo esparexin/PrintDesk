@@ -16,25 +16,34 @@ export interface PhotoEditorHeaderProps {
   hasUnsavedChanges: boolean;
   locked: boolean;
   beforeMode: boolean;
+  busyAction: 'saving' | 'printing' | null;
+  saveDisabled: boolean;
+  hasLayoutId: boolean;
   onNameChange: (name: string) => void;
   onToggleBefore: () => void;
+  onSaveAndPrint: () => void;
+  onSaveAndClose: () => void;
+  onSaveAsNew: () => void;
   onClose: () => void;
 }
 
-/** Compact top toolbar with order retention display, layout naming, before/after, and unsaved exit guard. */
+/** Compact sticky editor header with retention timer, layout naming, comparison, and save/print actions. */
 export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const remainingMs = Date.parse(props.expiresAt) - props.nowMs;
   const expiryTone = props.expired ? 'danger' : remainingMs <= 3600_000 ? 'warning' : 'neutral';
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-2.5 border-b border-[var(--color-border-subtle)] pb-2.5">
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
+    <header
+      data-editor-sticky-header="true"
+      className="sticky top-0 z-30 -mx-3 -mt-3 flex flex-col gap-2 rounded-t-[var(--radius-lg)] border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-3 py-2 backdrop-blur-sm sm:-mx-4 sm:-mt-4 sm:px-4 lg:flex-row lg:items-center lg:justify-between"
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
           <span className="font-semibold text-[var(--color-text-primary)]">
             {props.orderNumber}
           </span>
-          <span className="truncate">{props.customerName}</span>
+          <span className="max-w-[140px] truncate">{props.customerName}</span>
           <StatusBadge tone={expiryTone} className="tabular-nums">
             {props.expired ? 'Expired' : formatRemainingCountdown(props.expiresAt, props.nowMs)}
           </StatusBadge>
@@ -47,7 +56,7 @@ export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
           disabled={props.locked}
           value={props.layoutName}
           onChange={(e) => props.onNameChange(e.target.value)}
-          className="min-h-11 w-full max-w-xs rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 text-base font-semibold text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] sm:min-h-9 sm:text-sm"
+          className="min-h-11 w-full max-w-xs rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 text-base font-semibold text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] sm:min-h-9 sm:max-w-[220px] sm:text-sm"
         />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -68,6 +77,32 @@ export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
         >
           Back to order
         </Button>
+        {props.hasLayoutId && (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={props.saveDisabled}
+            onClick={props.onSaveAsNew}
+          >
+            Save as New
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={props.saveDisabled}
+          onClick={props.onSaveAndClose}
+        >
+          {props.busyAction === 'saving' ? 'Saving…' : 'Save & Close'}
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={props.saveDisabled}
+          onClick={props.onSaveAndPrint}
+        >
+          {props.busyAction === 'printing' ? 'Preparing print…' : 'Save & Print'}
+        </Button>
       </div>
       <ConfirmDialog
         open={confirmLeave}
@@ -79,6 +114,6 @@ export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
         onConfirm={() => (setConfirmLeave(false), props.onClose())}
         onClose={() => setConfirmLeave(false)}
       />
-    </div>
+    </header>
   );
 }

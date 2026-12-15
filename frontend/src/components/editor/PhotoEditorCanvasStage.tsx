@@ -83,7 +83,7 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
   );
 
   return (
-    <div className="flex min-w-0 flex-col items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3.5 md:sticky md:top-3">
+    <div className="flex min-w-0 flex-col items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3.5 md:sticky md:top-20">
       <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
         <span className="font-medium tabular-nums text-[var(--color-text-primary)]">
           {header.title}
