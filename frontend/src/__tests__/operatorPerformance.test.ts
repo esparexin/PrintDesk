@@ -35,7 +35,7 @@ const FILES: readonly OperatorOrderFileDto[] = [
 ];
 
 describe('Phase 01 Operator Dashboard performance regressions', () => {
-  it('skips auto-streaming row thumbnails above AUTO_THUMBNAIL_MAX_BYTES while preserving actions', () => {
+  it('never auto-streams full-resolution images for row thumbnails while preserving preview and print actions', () => {
     expect(canPreviewFileThumbnail('image/jpeg', 150_000)).toBe(true);
     expect(canPreviewFileThumbnail('image/jpeg', AUTO_THUMBNAIL_MAX_BYTES)).toBe(true);
     expect(canPreviewFileThumbnail('image/jpeg', AUTO_THUMBNAIL_MAX_BYTES + 1)).toBe(false);
@@ -61,10 +61,10 @@ describe('Phase 01 Operator Dashboard performance regressions', () => {
       }),
     );
 
-    expect(html).toContain('/files/f_small/stream');
-    expect(html).toContain('loading="lazy"');
-    expect(html).toContain('decoding="async"');
+    expect(html).not.toContain('/files/f_small/stream');
     expect(html).not.toContain('/files/f_large/stream');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('aria-label="Open passport.jpg"');
     expect(html).toContain('aria-label="Edit poster-raw.jpg"');
     expect(html).toContain('aria-label="Print poster-raw.jpg"');
     expect(html).toContain('aria-label="Open poster-raw.jpg"');
