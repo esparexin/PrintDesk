@@ -1,9 +1,4 @@
-import type {
-  LayoutPlacement,
-  MaskBrushMode,
-  MaskBrushStroke,
-  SheetCanvasSpec,
-} from '@printdesk/contracts';
+import type { MaskBrushMode, MaskBrushStroke, SheetCanvasSpec } from '@printdesk/contracts';
 import { projectSheetDeltaToCropSpace, type SheetRectMm } from '@printdesk/editor-core';
 
 function capturePointerSafely(el: Element | null, pointerId: number): void {
@@ -28,8 +23,9 @@ export function attachPointerDragListeners(
   targetEl: Element | null,
   pointerId: number,
   onMove: (me: PointerEvent) => void,
-  onFinish: (endEv: PointerEvent) => void,
+  onFinish: (endEv: PointerEvent | KeyboardEvent) => void,
   coalesce = false,
+  cancelOnEscape = false,
 ): void {
   capturePointerSafely(targetEl, pointerId);
   let rafId = 0;
@@ -40,6 +36,14 @@ export function attachPointerDragListeners(
     const ev = pendingMove;
     pendingMove = null;
     onMove(ev);
+  };
+  const cleanup = () => {
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    if (cancelOnEscape) window.removeEventListener('keydown', onEscape, true);
+    releasePointerSafely(targetEl, pointerId);
   };
   const onPointerMove = (ev: PointerEvent) => {
     if (ev.pointerId !== pointerId) return;
@@ -52,17 +56,21 @@ export function attachPointerDragListeners(
   };
   const onEnd = (endEv: PointerEvent) => {
     if (endEv.pointerId !== pointerId) return;
-    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
-    flushMove();
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onEnd);
-    window.removeEventListener('pointercancel', onEnd);
-    releasePointerSafely(targetEl, pointerId);
+    if (endEv.type !== 'pointercancel') flushMove();
+    cleanup();
     onFinish(endEv);
+  };
+  const onEscape = (keyEv: KeyboardEvent) => {
+    if (keyEv.key !== 'Escape') return;
+    keyEv.preventDefault();
+    keyEv.stopPropagation();
+    cleanup();
+    onFinish(keyEv);
   };
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onEnd);
   window.addEventListener('pointercancel', onEnd);
+  if (cancelOnEscape) window.addEventListener('keydown', onEscape, true);
 }
 
 export function startSheetFrameDrag(input: {
@@ -113,7 +121,7 @@ export function startCanvasCropDrag(input: {
   flipX?: boolean;
   flipY?: boolean;
   onDragCrop: (dx: number, dy: number) => void;
-  onEndCrop: () => void;
+  onEndCrop: (reason: 'release' | 'cancel' | 'escape') => void;
 }): void {
   const rect = input.surface.getBoundingClientRect();
   const startX = input.ev.clientX;
@@ -137,7 +145,11 @@ export function startCanvasCropDrag(input: {
       );
       input.onDragCrop(deltaX, deltaY);
     },
-    input.onEndCrop,
+    (endEv) =>
+      input.onEndCrop(
+        endEv.type === 'keydown' ? 'escape' : endEv.type === 'pointercancel' ? 'cancel' : 'release',
+      ),
+    true,
     true,
   );
 }
@@ -171,70 +183,5 @@ export function startCanvasMaskBrushDraw(input: {
         input.onCommitStroke({ mode: input.mode, radiusNorm: input.radiusNorm, points });
       }
     },
-  );
-}
-
-/** Starts a sheet placement move (and touch long-press context menu) without mutating source geometry. */
-export function dispatchCanvasItemPointerDown(
-  ev: React.PointerEvent<HTMLElement>,
-  surface: HTMLDivElement | null,
-  item: LayoutPlacement,
-  editor: {
-    doc: { canvasSpec: SheetCanvasSpec };
-    selectPlacement: (id: string, additive: boolean) => void;
-    moveItem: (
-      id: string,
-      xMm: number,
-      yMm: number,
-      asGesture?: boolean,
-      bypassSnap?: boolean,
-    ) => void;
-    clearGuides: () => void;
-    setGestureActive: (active: boolean) => void;
-  },
-  onLongPress?: (x: number, y: number) => void,
-): void {
-  if (!surface || !ev.isPrimary || ev.button !== 0) return;
-  ev.stopPropagation();
-  editor.selectPlacement(item.id, ev.shiftKey || ev.metaKey || ev.ctrlKey);
-  editor.setGestureActive(true);
-  const startX = ev.clientX;
-  const startY = ev.clientY;
-  let longPressed = false;
-  const timer =
-    ev.pointerType === 'touch' && onLongPress
-      ? window.setTimeout(() => {
-          longPressed = true;
-          editor.clearGuides();
-          editor.setGestureActive(false);
-          onLongPress(startX, startY);
-        }, 480)
-      : 0;
-  const cancelTimer = () => {
-    if (timer) window.clearTimeout(timer);
-  };
-  const rect = surface.getBoundingClientRect();
-  attachPointerDragListeners(
-    ev.currentTarget,
-    ev.pointerId,
-    (me) => {
-      if (longPressed) return;
-      if (timer && Math.hypot(me.clientX - startX, me.clientY - startY) > 6) cancelTimer();
-      editor.moveItem(
-        item.id,
-        item.xMm + ((me.clientX - startX) / rect.width) * editor.doc.canvasSpec.widthMm,
-        item.yMm + ((me.clientY - startY) / rect.height) * editor.doc.canvasSpec.heightMm,
-        true,
-        me.altKey,
-      );
-    },
-    () => {
-      cancelTimer();
-      if (!longPressed) {
-        editor.clearGuides();
-        editor.setGestureActive(false);
-      }
-    },
-    true,
   );
 }

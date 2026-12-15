@@ -8,6 +8,15 @@ import {
 import * as ec from '@printdesk/editor-core';
 import * as pe from '@printdesk/print-engine';
 import { createPlacementId, type EditorDocumentSnapshot } from './editorDocHelpers';
+export {
+  getPlacementBoxStyle,
+  getSheetSurfaceStyle,
+  getSnapGuideStyle,
+  moveItemInDoc,
+  moveItemsFromOriginsInDoc,
+  moveSelectedByInDoc,
+  type GroupMoveRequest,
+} from './editorPlacementMoves';
 
 export function mapSelectedItemsInDoc(
   doc: EditorDocumentSnapshot,
@@ -27,7 +36,7 @@ export function applyPresetToDoc(
   widthMm: number | null,
   heightMm: number | null,
   imgRatio: number,
-  strategy: ec.PresetFitStrategy = 'fit_proportional',
+  strategy: ec.PresetFitStrategy = 'crop_to_preset',
 ): EditorDocumentSnapshot {
   return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
     if (!widthMm || !heightMm) {
@@ -101,42 +110,6 @@ export function resizeFrameAxisInDoc(
   });
 }
 
-export function moveItemInDoc(
-  doc: EditorDocumentSnapshot,
-  id: string,
-  xMm: number,
-  yMm: number,
-  bypassSnap = false,
-): { doc: EditorDocumentSnapshot; guides: pe.SnapGuideLine[] } {
-  const target = doc.items.find((i) => i.id === id);
-  if (!target) return { doc, guides: [] };
-  if (bypassSnap) {
-    const clampedX = Number(Math.min(1500, Math.max(-500, xMm)).toFixed(2));
-    const clampedY = Number(Math.min(1500, Math.max(-500, yMm)).toFixed(2));
-    return {
-      doc: {
-        ...doc,
-        items: doc.items.map((i) =>
-          i.id === id ? { ...target, xMm: clampedX, yMm: clampedY } : i,
-        ),
-      },
-      guides: [],
-    };
-  }
-  const samePage = doc.items.filter((i) => i.pageIndex === target.pageIndex);
-  const snapped = pe.snapPlacementToGuides(
-    { ...target, xMm, yMm },
-    samePage,
-    doc.canvasSpec,
-    2,
-    false,
-  );
-  return {
-    doc: { ...doc, items: doc.items.map((i) => (i.id === id ? snapped.placement : i)) },
-    guides: snapped.guides,
-  };
-}
-
 export function cloneIntoDoc(
   doc: EditorDocumentSnapshot,
   src: readonly LayoutPlacement[],
@@ -160,29 +133,6 @@ export function deleteSelectedInDoc(
   const remaining = doc.items.filter((i) => !set.has(i.id));
   if (remaining.length === 0 || remaining.length === doc.items.length) return { doc, ids: [] };
   return { doc: { ...doc, items: remaining }, ids: [remaining[0]!.id] };
-}
-
-export function getPlacementBoxStyle(rect: ec.SheetRectMm, canvasSpec: SheetCanvasSpec) {
-  return {
-    left: `${(rect.xMm / canvasSpec.widthMm) * 100}%`,
-    top: `${(rect.yMm / canvasSpec.heightMm) * 100}%`,
-    width: `${(rect.widthMm / canvasSpec.widthMm) * 100}%`,
-    height: `${(rect.heightMm / canvasSpec.heightMm) * 100}%`,
-  };
-}
-
-export function getSheetSurfaceStyle(canvasSpec: SheetCanvasSpec, canvasZoom = 1) {
-  const ratio = (canvasSpec.widthMm / Math.max(1, canvasSpec.heightMm)).toFixed(4);
-  const baseWidth = `min(100%, 600px, calc(66dvh * ${ratio}))`;
-  return {
-    aspectRatio: `${canvasSpec.widthMm} / ${canvasSpec.heightMm}`,
-    width: canvasZoom === 1 ? baseWidth : `calc(${baseWidth} * ${canvasZoom})`,
-  };
-}
-
-export function getSnapGuideStyle(axis: 'x' | 'y', posMm: number, canvasSpec: SheetCanvasSpec) {
-  const span = axis === 'x' ? canvasSpec.widthMm : canvasSpec.heightMm;
-  return { [axis === 'x' ? 'left' : 'top']: `${(posMm / span) * 100}%` };
 }
 
 export function updateTransformInDoc(

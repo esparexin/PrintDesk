@@ -159,6 +159,11 @@ describe('phase 08 direct native PDF and image printing behavior', () => {
     expect(html).not.toContain('PrintDesk');
     expect(html).not.toContain('Palnadu');
 
+    const landscapeHtml = buildCustomerImagePrintHtml(imgs, { widthMm: 297, heightMm: 210 });
+    expect(landscapeHtml).toContain('@page { size: 297mm 210mm; margin: 0; }');
+    expect(landscapeHtml).toContain('width: 297mm;');
+    expect(landscapeHtml).toContain('height: 210mm;');
+
     expect(printPdfIframeElement(null)).toBe('unsupported');
     expect(
       printPdfIframeElement({

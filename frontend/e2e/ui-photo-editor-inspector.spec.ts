@@ -72,12 +72,49 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   await expect(layoutName).toHaveValue('Passport Cop');
   await expect(photos).toHaveCount(1);
 
-  // Canvas shortcuts copy, paste, duplicate, undo, and delete without affecting text inputs.
+  // Canvas shortcuts select all, copy, paste, duplicate, cut, undo, and delete without affecting text inputs.
   await photoPlacement(page).focus();
   await page.keyboard.press(`${mod}+c`);
   await page.keyboard.press(`${mod}+v`);
   await expect(photos).toHaveCount(2);
+  await page.keyboard.press(`${mod}+a`);
+  await expect(photos.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(photos.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(photos.nth(0)).toHaveAttribute('aria-pressed', 'false');
+  await expect(photos.nth(1)).toHaveAttribute('aria-pressed', 'false');
+
+  // Marquee drag-selection rectangle selects both photos, and dragging one moves the group
+  const sheetBox = (await canvas.boundingBox())!;
+  await page.mouse.move(sheetBox.x + sheetBox.width - 10, sheetBox.y + sheetBox.height - 10);
+  await page.mouse.down();
+  await page.mouse.move(sheetBox.x + 2, sheetBox.y + 2, { steps: 6 });
+  await expect(page.locator(`${canvasSurface} [data-marquee-rect="true"]`)).toBeVisible();
+  await page.mouse.up();
+  await expect(photos.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(photos.nth(1)).toHaveAttribute('aria-pressed', 'true');
+
+  const p0Before = (await photos.nth(0).boundingBox())!;
+  const p1Before = (await photos.nth(1).boundingBox())!;
+  await page.mouse.move(p1Before.x + p1Before.width / 2, p1Before.y + p1Before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    p1Before.x + p1Before.width / 2 + 25,
+    p1Before.y + p1Before.height / 2 + 15,
+    {
+      steps: 6,
+    },
+  );
+  await page.mouse.up();
+  expect((await photos.nth(0).boundingBox())!.x).toBeGreaterThan(p0Before.x + 15);
+  expect((await photos.nth(1).boundingBox())!.x).toBeGreaterThan(p1Before.x + 15);
+
+  await photoPlacement(page).last().click();
   await page.keyboard.press(`${mod}+d`);
+  await expect(photos).toHaveCount(3);
+  await page.keyboard.press(`${mod}+x`);
+  await expect(photos).toHaveCount(2);
+  await page.keyboard.press(`${mod}+z`);
   await expect(photos).toHaveCount(3);
   await page.keyboard.press(`${mod}+z`);
   await expect(photos).toHaveCount(2);
@@ -105,10 +142,12 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   expect(afterRotate.x + afterRotate.width / 2).toBeCloseTo(afterNudge.x + afterNudge.width / 2, 1);
   await expect(rotate).toHaveValue('1');
 
-  // Compact crop actions appear only during active cropping and Cancel crop exits cleanly.
+  // Compact sticky header keeps save actions accessible; click-away applies crop and exits cleanly.
+  await expect(page.locator('[data-editor-sticky-header="true"]')).toBeVisible();
   await page.getByRole('button', { name: 'Crop photo' }).click();
   await expect(page.getByText('Cropping photo in place')).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel crop', exact: true }).click();
+  await canvas.click({ position: { x: Math.round(sheetBox.width - 12), y: 40 } });
+  await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
   await expect(page.getByText('210×297 mm sheet')).toBeVisible();
 });
 

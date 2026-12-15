@@ -127,12 +127,29 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
       hasUnsavedChanges: true,
       locked: false,
       beforeMode: true,
+      busyAction: null,
+      saveDisabled: false,
+      hasLayoutId: true,
       onNameChange: noop,
       onToggleBefore: noop,
+      onSaveAndPrint: noop,
+      onSaveAndClose: noop,
+      onSaveAsNew: noop,
       onClose: noop,
     });
     const has = (h: string, ...xs: string[]) => xs.forEach((x) => expect(h).toContain(x));
-    has(headerHtml, 'Unsaved edits', 'Showing Original', 'Discard unsaved edits?', 'Back to order');
+    has(
+      headerHtml,
+      'data-editor-sticky-header="true"',
+      'sticky top-0',
+      'Unsaved edits',
+      'Showing Original',
+      'Discard unsaved edits?',
+      'Back to order',
+      'Save as New',
+      'Save &amp; Close',
+      'Save &amp; Print',
+    );
     expect(headerHtml).not.toContain('>Undo<');
     expect(headerHtml).not.toContain('>Redo<');
 
@@ -201,6 +218,8 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
     });
     expect(wsHtml).toContain('Save &amp; Print');
     expect(wsHtml).toContain('Save &amp; Close');
+    expect(wsHtml).toContain('data-editor-sticky-header="true"');
+    expect(wsHtml).not.toContain('data-sticky-footer="true"');
 
     const railWithoutInstructions = r(PhotoEditorSourceRail, {
       files: [ORDER_FIXTURE.files[0]!],

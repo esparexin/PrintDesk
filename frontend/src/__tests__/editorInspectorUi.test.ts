@@ -10,6 +10,7 @@ import {
 import { PhotoEditorAdjustPanel } from '../components/editor/PhotoEditorAdjustPanel';
 import { PhotoEditorInspector } from '../components/editor/PhotoEditorInspector';
 import { PhotoEditorSheetPanel } from '../components/editor/PhotoEditorSheetPanel';
+import { PhotoRotationControl } from '../components/editor/PhotoRotationControl';
 import type { useEditorAiTools } from '../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../hooks/usePhotoEditorState';
 import {
@@ -61,6 +62,7 @@ const MENU_EDITOR = {
   cropDraft: null,
   startCrop: noop,
   finishCrop: noop,
+  resetCropDraft: noop,
   rotateSelected90: noop,
   duplicateSelected: noop,
   copySelected: noop,
@@ -127,6 +129,15 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     });
     expect(multi.some((i) => i.id === 'front')).toBe(true);
     expect(multi.some((i) => i.id === 'back')).toBe(true);
+    expect(multi.some((i) => i.id === 'cut')).toBe(true);
+    expect(multi.some((i) => i.id === 'select-all')).toBe(true);
+
+    const emptyCanvasMenu = buildSelectedPhotoMenuItems({
+      editor: { ...MENU_EDITOR, activeItem: null, selectedItems: [] },
+      locked: false,
+      pageItemCount: 2,
+    });
+    expect(emptyCanvasMenu.map((i) => i.id)).toEqual(['paste', 'select-all', 'undo', 'redo']);
   });
 
   it('formats paper summary and safely loads/saves disclosure defaults', () => {
@@ -185,9 +196,15 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       }),
     );
     expect(sheetHtml).toContain('Paper Sizes');
+    expect(sheetHtml).toContain('Paper orientation');
+    expect(sheetHtml).toContain('portrait');
+    expect(sheetHtml).toContain('landscape');
     expect(sheetHtml).toContain('Cutting guides');
     expect(sheetHtml).not.toContain('Units');
     expect(sheetHtml).not.toContain('Snap');
+    expect(formatPaperSummary({ ...CANVAS_SPEC, widthMm: 297, heightMm: 210 })).toBe(
+      'A4 · 297×210 mm · 2 pg',
+    );
 
     const passportPlacement: LayoutPlacement = {
       ...PLACEMENT,
@@ -203,15 +220,28 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       selectedItems: [passportPlacement],
     });
     expect(passportHtml).toContain('Passport Face Align');
-    expect(passportHtml).toContain('Keep full photo');
-    expect(passportHtml).toContain('Crop to 35×45');
+    expect(passportHtml).not.toContain('Keep full photo');
+    expect(passportHtml).not.toContain('Crop to 35×45');
 
     const croppingHtml = renderInspector({
-      cropDraft: { itemId: PLACEMENT.id, crop: DEFAULT_IMAGE_TRANSFORM.crop },
+      cropDraft: {
+        itemId: PLACEMENT.id,
+        crop: DEFAULT_IMAGE_TRANSFORM.crop,
+        history: { past: [], present: DEFAULT_IMAGE_TRANSFORM.crop, future: [], maxDepth: 25 },
+      },
     });
-    expect(croppingHtml).toContain('Apply crop');
-    expect(croppingHtml).toContain('Cancel crop');
+    expect(croppingHtml).toContain('Lock crop aspect ratio');
     expect(croppingHtml).toContain('Reset crop');
+    expect(croppingHtml).toContain('Click empty canvas or press Enter to apply');
+    expect(croppingHtml).not.toContain('Apply crop');
+    expect(croppingHtml).not.toContain('Cancel crop');
     expect(croppingHtml).not.toContain('Crop source');
+
+    const rotHtml = renderToStaticMarkup(
+      createElement(PhotoRotationControl, { value: -22.5, disabled: false, onChange: noop }),
+    );
+    expect(rotHtml).toContain('aria-label="Rotate angle (degrees)"');
+    expect(rotHtml).toContain('value="-22.5"');
+    expect(rotHtml).toContain('type="range"');
   });
 });

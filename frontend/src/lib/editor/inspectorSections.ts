@@ -1,4 +1,4 @@
-import { STANDARD_SHEET_PRESETS, type SheetCanvasSpec } from '@printdesk/contracts';
+import { findSheetPresetForDimensions, type SheetCanvasSpec } from '@printdesk/contracts';
 
 export type InspectorSectionKey = 'paper' | 'crop' | 'adjust' | 'backdrop';
 
@@ -47,9 +47,8 @@ export function saveInspectorSections(state: InspectorSectionState): void {
 
 export function formatPaperSummary(canvasSpec: SheetCanvasSpec): string {
   const preset =
-    STANDARD_SHEET_PRESETS.find(
-      (p) => p.widthMm === canvasSpec.widthMm && p.heightMm === canvasSpec.heightMm,
-    )?.label.split(' ')[0] ?? 'Custom';
+    findSheetPresetForDimensions(canvasSpec.widthMm, canvasSpec.heightMm)?.label.split(' ')[0] ??
+    'Custom';
   return `${preset} · ${canvasSpec.widthMm}×${canvasSpec.heightMm} mm · ${canvasSpec.pageCount} pg`;
 }
 

@@ -50,14 +50,28 @@ export function PhotoInlineCropOverlay({
     height: `${crop.height * 100}%`,
   };
 
-  const applyEdit = (handle: CropHandle, dx: number, dy: number, baseCrop?: NormalizedCropRect) =>
-    editor.dragCropDraft(mapVisualCropHandle(handle, flipX, flipY), dx, dy, imageAspect, baseCrop);
+  const applyEdit = (
+    handle: CropHandle,
+    dx: number,
+    dy: number,
+    baseCrop?: NormalizedCropRect,
+    asGesture = false,
+  ) =>
+    editor.dragCropDraft(
+      mapVisualCropHandle(handle, flipX, flipY),
+      dx,
+      dy,
+      imageAspect,
+      baseCrop,
+      asGesture,
+    );
 
   const startDrag = (ev: PointerEvent<HTMLElement>, handle: CropHandle) => {
     const surface = surfaceRef.current;
     if (!surface || !ev.isPrimary || ev.button !== 0 || disabled) return;
     ev.stopPropagation();
     const startCrop = crop;
+    editor.setGestureActive(true);
     startCanvasCropDrag({
       ev,
       surface,
@@ -66,8 +80,11 @@ export function PhotoInlineCropOverlay({
       rotationDeg,
       flipX,
       flipY,
-      onDragCrop: (dx, dy) => applyEdit(handle, dx, dy, startCrop),
-      onEndCrop: () => undefined,
+      onDragCrop: (dx, dy) => applyEdit(handle, dx, dy, startCrop, true),
+      onEndCrop: (reason) => {
+        if (reason === 'escape') editor.finishCrop(false);
+        else editor.endCropDragGesture(reason === 'cancel');
+      },
     });
   };
 

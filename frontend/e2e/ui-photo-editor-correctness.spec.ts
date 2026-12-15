@@ -23,6 +23,17 @@ test('changing paper size and canvas zoom preserves selected image dimensions an
   await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
   await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
 
+  // Paper orientation switches canvas dimensions without altering photo dimensions or rotation
+  await page.getByLabel('Rotate angle (degrees)').fill('-15');
+  await page.getByRole('button', { name: 'landscape', exact: true }).click();
+  await expect(page.getByText('420×297 mm sheet')).toBeVisible();
+  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
+  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+  await expect(page.getByRole('slider', { name: 'Rotate' })).toHaveValue('-15');
+  await page.getByLabel('Rotate angle (degrees)').fill('0');
+  await page.getByRole('button', { name: 'portrait', exact: true }).click();
+  await expect(page.getByText('297×420 mm sheet')).toBeVisible();
+
   const beforeZoom = (await canvas.boundingBox())!;
   await page.getByRole('button', { name: 'Zoom in canvas' }).click();
   await expect(page.getByRole('button', { name: /reset canvas zoom/i })).toHaveText('125%');

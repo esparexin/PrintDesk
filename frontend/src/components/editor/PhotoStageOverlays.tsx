@@ -1,6 +1,7 @@
 'use client';
 
 import type { MaskBrushMode, MaskBrushStroke, OperatorOrderFileDto } from '@printdesk/contracts';
+import type { SheetRectMm } from '@printdesk/editor-core';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import type { SheetSourcePreview } from '../../lib/editor/canvasRenderer';
 import * as st from '../../lib/editor/editorStateActions';
@@ -8,13 +9,14 @@ import { PhotoFrameHandles } from './PhotoFrameHandles';
 import { PhotoPlacementTarget } from './PhotoPlacementTarget';
 import { SourceBrushTarget } from './SourceBrushTarget';
 
-/** Interactive sheet overlays: snap guides, placements, inline crop/resize/rotate handles, and brush. */
+/** Interactive sheet overlays: snap guides, marquee rect, placements, crop/resize/rotate handles, and brush. */
 export function PhotoStageOverlays({
   editor,
   orderFiles,
   surfaceRef,
   imageAspect,
   sourcePreview,
+  marqueeRect,
   brushMode,
   brushRadiusNorm,
   disabled,
@@ -27,6 +29,7 @@ export function PhotoStageOverlays({
   surfaceRef: React.RefObject<HTMLDivElement | null>;
   imageAspect: number;
   sourcePreview: SheetSourcePreview | null;
+  marqueeRect?: SheetRectMm | null | undefined;
   brushMode: 'off' | MaskBrushMode;
   brushRadiusNorm?: number | undefined;
   disabled: boolean;
@@ -35,7 +38,7 @@ export function PhotoStageOverlays({
   onExitBrush?: (() => void) | undefined;
 }) {
   const { canvasSpec, items } = editor.doc;
-  const { activePageIndex, beforeMode, activeItem, cropDraft } = editor;
+  const { activePageIndex, beforeMode, activeItem, cropDraft, selectedItems } = editor;
   const pageItems = items.filter((i) => i.pageIndex === activePageIndex);
 
   return (
@@ -49,6 +52,14 @@ export function PhotoStageOverlays({
           className={`pointer-events-none absolute z-30 border-[var(--color-accent)] ${g.axis === 'x' ? 'inset-y-0 w-0 border-l border-dashed' : 'inset-x-0 h-0 border-t border-dashed'}`}
         />
       ))}
+      {marqueeRect && (
+        <div
+          aria-hidden="true"
+          data-marquee-rect="true"
+          style={st.getPlacementBoxStyle(marqueeRect, canvasSpec)}
+          className="pointer-events-none absolute z-30 border border-[var(--color-accent)] bg-[var(--color-accent)]/15"
+        />
+      )}
       {!sourcePreview &&
         pageItems.map((item) => {
           if (cropDraft?.itemId === item.id) return null;
@@ -59,20 +70,24 @@ export function PhotoStageOverlays({
               name={orderFiles.find((f) => f.id === item.fileId)?.originalFilename ?? 'Photo'}
               editor={editor}
               surfaceRef={surfaceRef}
-              disabled={disabled || Boolean(cropDraft)}
+              disabled={disabled}
               onContextMenu={onContextMenu}
             />
           );
         })}
-      {activeItem && !beforeMode && !disabled && sourcePreview?.tool !== 'brush' && (
-        <PhotoFrameHandles
-          item={activeItem}
-          surfaceRef={surfaceRef}
-          imageAspect={imageAspect}
-          disabled={disabled}
-          editor={editor}
-        />
-      )}
+      {activeItem &&
+        selectedItems.length === 1 &&
+        !beforeMode &&
+        !disabled &&
+        sourcePreview?.tool !== 'brush' && (
+          <PhotoFrameHandles
+            item={activeItem}
+            surfaceRef={surfaceRef}
+            imageAspect={imageAspect}
+            disabled={disabled}
+            editor={editor}
+          />
+        )}
       {activeItem && sourcePreview?.tool === 'brush' && brushMode !== 'off' && (
         <SourceBrushTarget
           rect={sourcePreview.fullRect}

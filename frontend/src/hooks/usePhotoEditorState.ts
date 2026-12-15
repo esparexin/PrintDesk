@@ -10,14 +10,14 @@ import {
 import * as ec from '@printdesk/editor-core';
 import * as pe from '@printdesk/print-engine';
 import type { EditorDocumentSnapshot } from '../lib/editor/editorDocHelpers';
-import { createCropDraftControls } from '../lib/editor/editorCropDraft';
-import * as actions from '../lib/editor/editorStateActions';
 import {
-  commitEditorHookStep,
-  createEditorHookState,
-  selectionOnPage,
-  stepEditorHookHistory,
-} from '../lib/editor/editorStateHistory';
+  createCropDraftControls,
+  selectPageWithCropCommit,
+  stepEditorOrCropHistory,
+  switchSelectionWithCropCommit,
+} from '../lib/editor/editorCropDraft';
+import * as actions from '../lib/editor/editorStateActions';
+import { commitEditorHookStep, createEditorHookState } from '../lib/editor/editorStateHistory';
 
 /** Manages non-destructive sheet state, 25-step gesture-batched undo/redo, and atomic edits. */
 export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
@@ -64,14 +64,9 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     arrangeLimited: state.arrangeLimited,
     ...createCropDraftControls(setState, activeItem, () => setBeforeMode(false)),
     snapGuides,
-    canUndo: history.past.length > 0,
-    canRedo: history.future.length > 0,
-    setActivePageIndex: (page: number) =>
-      setState((s) => ({
-        ...s,
-        ...selectionOnPage(s.history.present, page, s.selectedIds),
-        guides: [],
-      })),
+    canUndo: cropDraft ? cropDraft.history.past.length > 0 : history.past.length > 0,
+    canRedo: cropDraft ? cropDraft.history.future.length > 0 : history.future.length > 0,
+    setActivePageIndex: (page: number) => setState((s) => selectPageWithCropCommit(s, page)),
     toggleBeforeMode: () => setBeforeMode((b) => !b),
     clearGuides: () => setState((s) => (s.guides.length ? { ...s, guides: [] } : s)),
     setGestureActive: useCallback(
@@ -82,12 +77,16 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       setState(createEditorHookState(next));
     }, []),
     selectPlacement: (id: string, additive = false) =>
-      setState((s) => ({
-        ...s,
-        selectedIds: ec.toggleSelectedPlacementIds(s.selectedIds, id, additive),
-      })),
-    undo: () => setState((s) => stepEditorHookHistory(s, ec.undoHistorySnapshot)),
-    redo: () => setState((s) => stepEditorHookHistory(s, ec.redoHistorySnapshot)),
+      setState((s) =>
+        switchSelectionWithCropCommit(
+          s,
+          ec.toggleSelectedPlacementIds(s.selectedIds, id, additive),
+        ),
+      ),
+    selectPlacements: (target: string[] | 'all' | 'none') =>
+      setState((s) => switchSelectionWithCropCommit(s, target)),
+    undo: () => setState((s) => stepEditorOrCropHistory(s, 'undo')),
+    redo: () => setState((s) => stepEditorOrCropHistory(s, 'redo')),
     addPlacementFromFactory: (factory: (p: EditorDocumentSnapshot) => LayoutPlacement) =>
       commitDoc((p) => {
         const it = factory(p);
@@ -120,6 +119,10 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     ) => applyForSelected((p) => actions.resizeFrameAxisInDoc(p, item, axis, mm, aspectRatio)),
     moveItem: (id: string, xMm: number, yMm: number, asGesture = false, bypassSnap = false) =>
       commitDoc((p) => actions.moveItemInDoc(p, id, xMm, yMm, bypassSnap), asGesture),
+    moveItemsFromOrigins: (req: actions.GroupMoveRequest) =>
+      commitDoc((p) => actions.moveItemsFromOriginsInDoc(p, req), true),
+    moveSelectedBy: (dxMm: number, dyMm: number, bypassSnap = true) =>
+      commitDoc((p, ids) => actions.moveSelectedByInDoc(p, ids, dxMm, dyMm, bypassSnap)),
     reorderActive: (dir: 'front' | 'back') =>
       activeItem &&
       commitDoc((p) => ({

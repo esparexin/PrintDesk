@@ -12,10 +12,15 @@ import {
   resizeItemInDoc,
   rotateSelectedBy90InDoc,
   updateCanvasSpecInDoc,
+  updateTransformInDoc,
 } from '../lib/editor/editorStateActions';
 import { getRotatedHandleCursor, mapVisualCropHandle } from '../lib/editor/canvasRotationDrag';
 import { resolvePassportAlignedPlacement } from '../lib/editor/editorAiActions';
-import { createCropDraftControls } from '../lib/editor/editorCropDraft';
+import {
+  applyFinishCropState,
+  createCropDraftControls,
+  stepEditorOrCropHistory,
+} from '../lib/editor/editorCropDraft';
 import {
   createEditorHookState,
   selectionOnPage,
@@ -47,30 +52,21 @@ function makeDoc(overrides?: Partial<LayoutPlacement>): EditorDocumentSnapshot {
 }
 
 describe('editor crop and physical frame state', () => {
-  it('preserves original proportions on preset selection and crops only when explicitly requested', () => {
-    const propDoc = applyPresetToDoc(makeDoc(), ['pl-1'], 'passport_35x45', 35, 45, 4 / 3);
-    const propUpdated = propDoc.items[0]!;
-    expect(propUpdated.widthMm).toBe(35);
-    expect(propUpdated.heightMm).toBe(26.25);
-    expect(propUpdated.transform.crop.presetId).toBe('passport_35x45');
-    expect(propUpdated.transform.crop.aspectLocked).toBe(false);
-    expect(propUpdated.transform.crop.width).toBe(1);
+  it('applies preset dimensions immediately with non-destructive crop without altering other photos', () => {
+    const base = makeDoc();
+    const sibling: LayoutPlacement = { ...base.items[0]!, id: 'pl-2', xMm: 110, yMm: 20 };
+    const twoPhotoDoc = { ...base, items: [base.items[0]!, sibling] };
 
-    const croppedDoc = applyPresetToDoc(
-      makeDoc(),
-      ['pl-1'],
-      'passport_35x45',
-      35,
-      45,
-      4 / 3,
-      'crop_to_preset',
-    );
+    const croppedDoc = applyPresetToDoc(twoPhotoDoc, ['pl-1'], 'passport_2x2', 50.8, 50.8, 4 / 3);
     const cropped = croppedDoc.items[0]!;
-    expect(cropped.widthMm).toBe(35);
-    expect(cropped.heightMm).toBe(45);
-    expect(cropped.transform.crop.presetId).toBe('passport_35x45');
+    expect(cropped.widthMm).toBe(50.8);
+    expect(cropped.heightMm).toBe(50.8);
+    expect(cropped.transform.crop.presetId).toBe('passport_2x2');
     expect(cropped.transform.crop.aspectLocked).toBe(true);
-    expect(cropped.transform.crop.targetAspectRatio).toBeCloseTo(35 / 45, 4);
+    expect(cropped.transform.crop.targetAspectRatio).toBeCloseTo(1, 4);
+    expect(cropped.transform.crop.width).toBeCloseTo(0.75, 4);
+    expect(cropped.transform.crop.height).toBe(1);
+    expect(croppedDoc.items[1]).toBe(sibling);
   });
 
   it('applies freeform crop proportionally in one undo step and cancels cleanly', () => {
@@ -84,15 +80,33 @@ describe('editor crop and physical frame state', () => {
       () => undefined,
     );
     controls.startCrop();
+    expect(state.cropDraft?.itemId).toBe('pl-1');
     controls.dragCropDraft('se', -0.25, -0.25, 4 / 3);
+    controls.endCropDragGesture(false);
+    // Mouse release keeps crop draft active without committing to document
+    expect(state.cropDraft).not.toBeNull();
+    expect(state.history.present).toBe(doc);
+    // Escape cancels unapplied draft adjustments cleanly
     controls.finishCrop(false);
     expect(state.history.present).toBe(doc);
     expect(state.history.past).toHaveLength(0);
+    expect(state.cropDraft).toBeNull();
 
+    // Multiple adjustments + draft undo/redo + click-away/Enter apply in one document undo step
     controls.startCrop();
     controls.dragCropDraft('se', -0.25, -0.25, 4 / 3);
+    controls.endCropDragGesture(false);
     controls.dragCropDraft('nw', 0.25, 0.25, 4 / 3);
-    controls.finishCrop(true);
+    controls.endCropDragGesture(false);
+    expect(state.history.present).toBe(doc);
+
+    state = stepEditorOrCropHistory(state, 'undo');
+    expect(state.cropDraft?.crop).toMatchObject({ x: 0, width: 0.75, height: 0.75 });
+    state = stepEditorOrCropHistory(state, 'redo');
+    expect(state.cropDraft?.crop).toMatchObject({ x: 0.25, width: 0.5, height: 0.5 });
+
+    state = applyFinishCropState(state, true);
+    expect(state.cropDraft).toBeNull();
     expect(state.history.past).toHaveLength(1);
     expect(state.history.present.items[0]).toMatchObject({
       xMm: 40,
@@ -143,6 +157,12 @@ describe('editor crop and physical frame state', () => {
     const ccw = rotateSelectedBy90InDoc(cw, ['pl-1'], 'ccw');
     expect(ccw.items[0]!.transform.rotationDeg).toBe(135);
 
+    const exactRot = updateTransformInDoc(doc, ['pl-1'], { rotationDeg: -45 });
+    expect(exactRot.items[0]!.transform.rotationDeg).toBe(-45);
+    expect(exactRot.items[0]!.widthMm).toBe(80);
+    expect(exactRot.items[0]!.heightMm).toBe(60);
+    expect(exactRot.items[0]!.transform.crop).toEqual(doc.items[0]!.transform.crop);
+
     const snapped = moveItemInDoc(makeDoc(), 'pl-1', 6.1, 6.2, false);
     expect(snapped.guides.length).toBeGreaterThan(0);
 
@@ -169,8 +189,14 @@ describe('editor crop and physical frame state', () => {
     expect(mapVisualCropHandle('se', true, true)).toBe('nw');
   });
 
-  it('changes paper size without resizing, moving, stretching, or cropping placed images', () => {
-    const doc = makeDoc({ xMm: 25, yMm: 30, widthMm: 180, heightMm: 240 });
+  it('changes paper size and orientation without resizing, moving, stretching, or cropping placed images', () => {
+    const doc = makeDoc({
+      xMm: 25,
+      yMm: 30,
+      widthMm: 180,
+      heightMm: 240,
+      transform: { ...DEFAULT_IMAGE_TRANSFORM, rotationDeg: 25 },
+    });
     const next = updateCanvasSpecInDoc(doc, {
       presetId: 'sheet_a5',
       widthMm: 148,
@@ -178,6 +204,15 @@ describe('editor crop and physical frame state', () => {
     });
     expect(next.canvasSpec).toMatchObject({ presetId: 'sheet_a5', widthMm: 148, heightMm: 210 });
     expect(next.items[0]).toBe(doc.items[0]);
+
+    const landscape = updateCanvasSpecInDoc(next, { widthMm: 210, heightMm: 148 });
+    expect(landscape.canvasSpec).toMatchObject({
+      presetId: 'sheet_a5',
+      widthMm: 210,
+      heightMm: 148,
+    });
+    expect(landscape.items[0]).toBe(doc.items[0]);
+    expect(landscape.items[0]!.transform.rotationDeg).toBe(25);
   });
 
   it('never silently selects a face when multiple faces are detected and preserves manual orientation', () => {

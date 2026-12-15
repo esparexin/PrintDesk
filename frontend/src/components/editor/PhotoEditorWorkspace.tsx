@@ -16,7 +16,6 @@ import { EditorAiFeedback } from './EditorAiFeedback';
 import { PhotoEditorCanvasStage } from './PhotoEditorCanvasStage';
 import { PhotoEditorHeader } from './PhotoEditorHeader';
 import { PhotoEditorInspector } from './PhotoEditorInspector';
-import { PhotoEditorSaveFooter } from './PhotoEditorSaveFooter';
 import { PhotoEditorSourceRail } from './PhotoEditorSourceRail';
 
 export interface PhotoEditorWorkspaceProps {
@@ -75,8 +74,14 @@ export function PhotoEditorWorkspace({
         hasUnsavedChanges={vm.hasUnsavedChanges}
         locked={locked || cropping}
         beforeMode={vm.editor.beforeMode}
+        busyAction={vm.busyAction}
+        saveDisabled={locked || vm.editor.doc.items.length === 0}
+        hasLayoutId={Boolean(vm.layoutId)}
         onNameChange={vm.setLayoutName}
         onToggleBefore={vm.editor.toggleBeforeMode}
+        onSaveAndPrint={() => void vm.saveAndPrint()}
+        onSaveAndClose={() => void vm.saveAndClose(false)}
+        onSaveAsNew={() => void vm.saveAndClose(true)}
         onClose={onClose}
       />
       {notice && <StatusBanner tone={notice.tone} message={notice.message} />}
@@ -112,16 +117,6 @@ export function PhotoEditorWorkspace({
           />
         </div>
       )}
-      <PhotoEditorSaveFooter
-        itemCount={vm.editor.doc.items.length}
-        pageCount={vm.editor.doc.canvasSpec.pageCount}
-        busyAction={vm.busyAction}
-        disabled={locked || cropping || vm.editor.doc.items.length === 0}
-        hasLayoutId={Boolean(vm.layoutId)}
-        onSaveAndPrint={() => void vm.saveAndPrint()}
-        onSaveAndClose={() => void vm.saveAndClose(false)}
-        onSaveAsNew={() => void vm.saveAndClose(true)}
-      />
     </Panel>
   );
 }

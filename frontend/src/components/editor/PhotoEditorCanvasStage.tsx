@@ -2,16 +2,16 @@
 
 import { useMemo, useRef, useState } from 'react';
 import type { MaskBrushMode, MaskBrushStroke, OperatorOrderFileDto } from '@printdesk/contracts';
+import type { SheetRectMm } from '@printdesk/editor-core';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import { useSheetCanvasPreview } from '../../hooks/useSheetCanvasPreview';
 import type { AdjustmentWorkerPool } from '../../lib/editor/adjustmentWorkerClient';
 import { resolveStageView } from '../../lib/editor/editorDocHelpers';
-import * as st from '../../lib/editor/editorStateActions';
 import type { EditorImageResourcePool } from '../../lib/editor/imageResourcePool';
 import { buildSelectedPhotoMenuItems } from '../../lib/editor/selectedPhotoMenu';
 import { ActionMenu } from '../ui/ActionMenu';
 import { CanvasZoomControls } from './CanvasZoomControls';
-import { PhotoStageOverlays } from './PhotoStageOverlays';
+import { PhotoStageViewport } from './PhotoStageViewport';
 import { SheetPageTabs } from './SheetPageTabs';
 
 export interface PhotoEditorCanvasStageProps {
@@ -33,6 +33,7 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
   const { editor, orderFiles, pool, workerPool, assetVersion, disabled } = props;
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const [contextPoint, setContextPoint] = useState<{ x: number; y: number } | null>(null);
+  const [marqueeRect, setMarqueeRect] = useState<SheetRectMm | null>(null);
   const [canvasZoom, setCanvasZoom] = useState(1);
   const stepZoom = (delta: number) =>
     setCanvasZoom((z) => Math.min(2.5, Math.max(0.5, Number((z + delta).toFixed(2)))));
@@ -82,7 +83,7 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
   );
 
   return (
-    <div className="flex min-w-0 flex-col items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3.5 md:sticky md:top-3">
+    <div className="flex min-w-0 flex-col items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3.5 md:sticky md:top-20">
       <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
         <span className="font-medium tabular-nums text-[var(--color-text-primary)]">
           {header.title}
@@ -98,33 +99,25 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
           )}
         </div>
       </div>
-      <div className="max-h-[70dvh] w-full overflow-auto py-8 px-4">
-        <div
-          ref={surfaceRef}
-          data-canvas-surface="true"
-          style={st.getSheetSurfaceStyle(canvasSpec, canvasZoom)}
-          className="relative mx-auto touch-none select-none bg-[var(--color-surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--color-border-strong)]"
-        >
-          <canvas
-            ref={canvasRef}
-            onContextMenu={(e) => e.preventDefault()}
-            className="block h-full w-full"
-          />
-          <PhotoStageOverlays
-            editor={editor}
-            orderFiles={orderFiles}
-            surfaceRef={surfaceRef}
-            imageAspect={imageAspect}
-            sourcePreview={sourcePreview}
-            brushMode={brushMode}
-            brushRadiusNorm={props.brushRadiusNorm}
-            disabled={disabled}
-            onContextMenu={(x, y) => setContextPoint({ x, y })}
-            onCommitBrushStroke={props.onCommitBrushStroke}
-            onExitBrush={props.onExitBrush}
-          />
-        </div>
-      </div>
+      <PhotoStageViewport
+        editor={editor}
+        orderFiles={orderFiles}
+        surfaceRef={surfaceRef}
+        canvasRef={canvasRef}
+        canvasSpec={canvasSpec}
+        pageItems={pageItems}
+        canvasZoom={canvasZoom}
+        imageAspect={imageAspect}
+        sourcePreview={sourcePreview}
+        marqueeRect={marqueeRect}
+        brushMode={brushMode}
+        brushRadiusNorm={props.brushRadiusNorm}
+        disabled={disabled}
+        onMarqueeChange={setMarqueeRect}
+        onContextMenu={(x, y) => setContextPoint({ x, y })}
+        onCommitBrushStroke={props.onCommitBrushStroke}
+        onExitBrush={props.onExitBrush}
+      />
       <ActionMenu
         label="Photo context menu"
         open={contextPoint !== null}
