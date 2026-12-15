@@ -49,7 +49,10 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
   const subscriptionPersistence = createMongoSubscriptionPersistence();
   const orderPersistence = createMongoOrderPersistence();
   const storage = env.customerUploadsEnabled ? createS3StorageAdapter(parseS3Env(rawEnv)) : null;
-  const orderEventsBroker = createOrderEventsBroker({ orders: orderPersistence.orders });
+  const orderEventsBroker = createOrderEventsBroker({
+    orders: orderPersistence.orders,
+    pollFileUpdates: env.malwareScannerProvider === 'guardduty_s3',
+  });
 
   const sendOtpEmail = async ({
     email,

@@ -9,7 +9,7 @@ import { useOperatorOrderDetail } from './useOperatorOrderDetail';
 import { useOperatorOrderEvents } from './useOperatorOrderEvents';
 
 /** Coordinates paginated shop print queue, live SSE stream, and active request details. */
-export function useOperatorOrders(shopId: string, isActiveTab = true) {
+export function useOperatorOrders(shopId: string, isActiveTab = true, enabled = true) {
   const [filter, setFilter] = useState(opState.INITIAL_OPERATOR_FILTER);
   const [searchInput, setSearchInputState] = useState('');
   const [actionBanner, setActionBanner] = useState<qState.OperatorBanner | null>(null);
@@ -76,19 +76,20 @@ export function useOperatorOrders(shopId: string, isActiveTab = true) {
   );
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const r = refs.current;
     void Promise.resolve().then(() => fetchQueue(opState.INITIAL_OPERATOR_FILTER));
     return () => {
       r.seq += 1;
       r.abort?.abort();
     };
-  }, [fetchQueue, shopId]);
+  }, [enabled, fetchQueue, shopId]);
 
   useEffect(() => {
-    if (!isActiveTab) return undefined;
+    if (!enabled || !isActiveTab) return undefined;
     const t = globalThis.setInterval(() => setQueue((p) => ({ ...p, nowMs: Date.now() })), 30_000);
     return () => globalThis.clearInterval(t);
-  }, [isActiveTab]);
+  }, [enabled, isActiveTab]);
 
   const handleSseEvent = useCallback(
     (ev: OperatorOrderSseEvent) => {
@@ -109,7 +110,7 @@ export function useOperatorOrders(shopId: string, isActiveTab = true) {
 
   const sseState = useOperatorOrderEvents({
     shopId,
-    enabled: Boolean(shopId),
+    enabled: Boolean(shopId && enabled),
     active: isActiveTab,
     onEvent: handleSseEvent,
     onReconnect: refreshAll,
