@@ -35,7 +35,7 @@ export function useLegalAgreements({
       setLoading(true);
       setLoadError(null);
       const next = await getLegalAgreementStatus(query, { signal });
-      if (!signal.aborted) setStatus(next);
+      if (!signal.aborted && next && Array.isArray(next.requiredDocuments)) setStatus(next);
     },
     [query],
   );
@@ -49,30 +49,27 @@ export function useLegalAgreements({
     load,
   });
 
+  const acceptedInput = useMemo<AcceptedLegalDocumentInput[] | undefined>(() => {
+    const docs = status?.requiredDocuments;
+    if (!Array.isArray(docs) || docs.length === 0) return undefined;
+    return docs.map((doc) => ({
+      key: doc.key,
+      version: doc.version,
+      contentHash: doc.contentHash,
+    }));
+  }, [status]);
+
   const acceptAllRequired = useCallback(async () => {
     if (!status) return false;
     return mutation.runMutation(async () => {
       const updated = await acceptLegalAgreements({
         ...(shopId ? { shopId } : {}),
         role: status.role,
-        documents: status.requiredDocuments.map((doc) => ({
-          key: doc.key,
-          version: doc.version,
-          contentHash: doc.contentHash,
-        })),
+        documents: acceptedInput ?? [],
       });
       setStatus(updated);
     }, 'Unable to record agreement acceptance.');
-  }, [mutation, shopId, status]);
-
-  const acceptedInput = useMemo<AcceptedLegalDocumentInput[] | undefined>(() => {
-    if (!status || status.requiredDocuments.length === 0) return undefined;
-    return status.requiredDocuments.map((doc) => ({
-      key: doc.key,
-      version: doc.version,
-      contentHash: doc.contentHash,
-    }));
-  }, [status]);
+  }, [acceptedInput, mutation, shopId, status]);
 
   return {
     status,
