@@ -177,7 +177,13 @@ export async function ensureAuthSession(options?: {
   const requestEpoch = sessionEpoch;
   const controller = new AbortController();
   inFlightController = controller;
-  emitSnapshot({ ...snapshot, loading: true, error: null, errorKind: null, backendUnavailable: false });
+  emitSnapshot({
+    ...snapshot,
+    loading: true,
+    error: null,
+    errorKind: null,
+    backendUnavailable: false,
+  });
 
   const promise = (async (): Promise<AuthSessionResponse | null> => {
     try {

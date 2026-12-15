@@ -22,23 +22,22 @@ export function OperatorOrdersWorkspace({
   isActiveTab?: boolean;
 }) {
   const agreements = useLegalAgreements({ shopId, enabled: Boolean(shopId) });
-  const agreementsReady = Boolean(agreements.status && !agreements.status.requiresAcceptance);
-  const vm = useOperatorOrders(shopId, isActiveTab, agreementsReady);
+  const vm = useOperatorOrders(
+    shopId,
+    isActiveTab,
+    Boolean(agreements.status && !agreements.status.requiresAcceptance),
+  );
   const activeOrder = vm.selectedOrder;
-  const view = useOperatorOrderView({
-    activeOrder,
-    selectedOrderId: vm.selectedOrderId,
-    selectedFileIds: vm.selectedFileIds,
-    downloadActor: vm.downloadActor,
-    nowMs: vm.nowMs,
-    selectOrder: vm.selectOrder,
-    clearSelection: vm.clearSelection,
-  });
+  const view = useOperatorOrderView({ ...vm, activeOrder });
   const directPrint = useDirectOrderPrint(shopId, activeOrder, vm.selectedFileIds, view.expired);
 
-  if (agreements.loading && !agreements.status) return <LoadingState message="Loading print requests…" />;
-  if (agreements.loadError && !agreements.status) return <StatusBanner tone="error" message={agreements.loadError} />;
-  if (agreements.status?.requiresAcceptance) {
+  if (!agreements.status)
+    return agreements.loadError ? (
+      <StatusBanner tone="error" message={agreements.loadError} />
+    ) : (
+      <LoadingState message="Loading print requests…" />
+    );
+  if (agreements.status.requiresAcceptance) {
     return (
       <AgreementGatePanel
         status={agreements.status}

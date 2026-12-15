@@ -202,7 +202,12 @@ describe('V1 file signature and structural validation policy', () => {
     );
     const storage = {
       rootPrefix: 'printdesk/test',
-      headOrderAsset: vi.fn(async () => ({ exists: true, size: 20_000, eTag: 'e1', versionId: 'v1' })),
+      headOrderAsset: vi.fn(async () => ({
+        exists: true,
+        size: 20_000,
+        eTag: 'e1',
+        versionId: 'v1',
+      })),
       readStagingByteRange: readRange,
       deleteOrderAsset: vi.fn(async () => ({ verifiedEmpty: true })),
     } as unknown as OrderStorageAdapter;

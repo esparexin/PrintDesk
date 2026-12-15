@@ -72,7 +72,11 @@ async function verifySingleStagingFile(
   } else if (TAIL_VALIDATED_EXTENSIONS.has(expected.extension)) {
     [headBytes, tailBytes] = await Promise.all([
       storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 }),
-      storage.readStagingByteRange({ ...rangeBinding, start: head.size - 2048, end: head.size - 1 }),
+      storage.readStagingByteRange({
+        ...rangeBinding,
+        start: head.size - 2048,
+        end: head.size - 1,
+      }),
     ]);
   } else {
     headBytes = await storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 });

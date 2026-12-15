@@ -133,7 +133,13 @@ describe('Order file stream direct-URL, membership, and cleanup security guards'
       files: [{ assetId: 'as_spy', filename: 'p.jpg', ext: 'jpg', mime: 'image/jpeg', size: 8 }],
     });
     const file = seeded.files[0]!;
-    const key = buildOrderAssetKey(h.rootPrefix, shop.id, seeded.order.id, 'originals', file.assetId);
+    const key = buildOrderAssetKey(
+      h.rootPrefix,
+      shop.id,
+      seeded.order.id,
+      'originals',
+      file.assetId,
+    );
     await h.orderStore.persistence.orders.updateFileScanOutcome({
       fileId: file.id,
       shopId: shop.id,

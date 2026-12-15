@@ -241,7 +241,9 @@ describe('frontend centralized request lifecycle and session store', () => {
     expect(first.status).toBe('RECEIVED');
     expect(second.status).toBe('READY_FOR_PICKUP');
 
-    expect(classifyApiErrorKind(new ApiClientError(429, 'RATE_LIMITED', 'slow down'))).toBe('rate_limited');
+    expect(classifyApiErrorKind(new ApiClientError(429, 'RATE_LIMITED', 'slow down'))).toBe(
+      'rate_limited',
+    );
     expect(getUnavailableSessionTitle('timeout')).toContain('timeout');
     expect(getUnavailableSessionTitle('rate_limited')).toContain('Too many requests');
   });
