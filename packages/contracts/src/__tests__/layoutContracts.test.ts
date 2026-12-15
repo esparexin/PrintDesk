@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applySheetOrientation,
   CreateSavedLayoutSchema,
   DEFAULT_IMAGE_ADJUSTMENTS,
   DEFAULT_IMAGE_TRANSFORM,
   EDITOR_RESOURCE_LIMITS,
+  findSheetPresetForDimensions,
   getPassportBiometricStandard,
   getRotatedRectMetrics,
   isPassportPhotoPreset,
   LAYOUT_ROUTES,
   LayoutPlacementSchema,
   resolveSavedPlacementFit,
+  resolveSheetOrientation,
+  resolveSheetPresetDimensions,
   SheetCanvasSpecSchema,
   STANDARD_PHOTO_PRESETS,
   STANDARD_SHEET_PRESETS,
@@ -91,6 +95,18 @@ describe('Phase 09.1 shared layout and editor geometry contracts', () => {
     expect(UpdateSavedLayoutStatusSchema.parse({ printStatus: 'PRINTED' }).printStatus).toBe(
       'PRINTED',
     );
+
+    expect(resolveSheetOrientation({ widthMm: 210, heightMm: 297 })).toBe('portrait');
+    expect(resolveSheetOrientation({ widthMm: 297, heightMm: 210 })).toBe('landscape');
+    expect(resolveSheetPresetDimensions('sheet_a4', 'landscape')).toEqual({
+      widthMm: 297,
+      heightMm: 210,
+    });
+    expect(applySheetOrientation({ widthMm: 210, heightMm: 297 }, 'landscape')).toEqual({
+      widthMm: 297,
+      heightMm: 210,
+    });
+    expect(findSheetPresetForDimensions(297, 210)?.id).toBe('sheet_a4');
   });
 
   it('rejects empty layout items, invalid status, and out-of-range adjustments', () => {

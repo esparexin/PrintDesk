@@ -169,8 +169,14 @@ describe('editor crop and physical frame state', () => {
     expect(mapVisualCropHandle('se', true, true)).toBe('nw');
   });
 
-  it('changes paper size without resizing, moving, stretching, or cropping placed images', () => {
-    const doc = makeDoc({ xMm: 25, yMm: 30, widthMm: 180, heightMm: 240 });
+  it('changes paper size and orientation without resizing, moving, stretching, or cropping placed images', () => {
+    const doc = makeDoc({
+      xMm: 25,
+      yMm: 30,
+      widthMm: 180,
+      heightMm: 240,
+      transform: { ...DEFAULT_IMAGE_TRANSFORM, rotationDeg: 25 },
+    });
     const next = updateCanvasSpecInDoc(doc, {
       presetId: 'sheet_a5',
       widthMm: 148,
@@ -178,6 +184,15 @@ describe('editor crop and physical frame state', () => {
     });
     expect(next.canvasSpec).toMatchObject({ presetId: 'sheet_a5', widthMm: 148, heightMm: 210 });
     expect(next.items[0]).toBe(doc.items[0]);
+
+    const landscape = updateCanvasSpecInDoc(next, { widthMm: 210, heightMm: 148 });
+    expect(landscape.canvasSpec).toMatchObject({
+      presetId: 'sheet_a5',
+      widthMm: 210,
+      heightMm: 148,
+    });
+    expect(landscape.items[0]).toBe(doc.items[0]);
+    expect(landscape.items[0]!.transform.rotationDeg).toBe(25);
   });
 
   it('never silently selects a face when multiple faces are detected and preserves manual orientation', () => {

@@ -50,6 +50,55 @@ export const STANDARD_SHEET_PRESETS = [
   { id: 'sheet_6x8', label: '6×8 in Sheet', widthMm: 152.4, heightMm: 203.2 },
 ] as const;
 
+export const SHEET_ORIENTATIONS = ['portrait', 'landscape'] as const;
+export type SheetOrientation = (typeof SHEET_ORIENTATIONS)[number];
+
+/** Resolves sheet orientation from physical canvas dimensions. */
+export function resolveSheetOrientation(canvas: {
+  widthMm: number;
+  heightMm: number;
+}): SheetOrientation {
+  return canvas.widthMm > canvas.heightMm ? 'landscape' : 'portrait';
+}
+
+/** Computes oriented sheet dimensions from a centralized preset definition. */
+export function resolveSheetPresetDimensions(
+  presetId: string,
+  orientation: SheetOrientation,
+): { widthMm: number; heightMm: number } | null {
+  const preset = STANDARD_SHEET_PRESETS.find((s) => s.id === presetId);
+  if (!preset) return null;
+  const minSide = Math.min(preset.widthMm, preset.heightMm);
+  const maxSide = Math.max(preset.widthMm, preset.heightMm);
+  return orientation === 'landscape'
+    ? { widthMm: maxSide, heightMm: minSide }
+    : { widthMm: minSide, heightMm: maxSide };
+}
+
+/** Applies Portrait or Landscape orientation to existing sheet dimensions without altering items. */
+export function applySheetOrientation(
+  canvas: { widthMm: number; heightMm: number },
+  orientation: SheetOrientation,
+): { widthMm: number; heightMm: number } {
+  const minSide = Math.min(canvas.widthMm, canvas.heightMm);
+  const maxSide = Math.max(canvas.widthMm, canvas.heightMm);
+  return orientation === 'landscape'
+    ? { widthMm: maxSide, heightMm: minSide }
+    : { widthMm: minSide, heightMm: maxSide };
+}
+
+/** Finds a standard sheet preset matching physical dimensions in either orientation. */
+export function findSheetPresetForDimensions(
+  widthMm: number,
+  heightMm: number,
+): (typeof STANDARD_SHEET_PRESETS)[number] | undefined {
+  return STANDARD_SHEET_PRESETS.find(
+    (p) =>
+      (p.widthMm === widthMm && p.heightMm === heightMm) ||
+      (p.widthMm === heightMm && p.heightMm === widthMm),
+  );
+}
+
 export interface PassportBiometricStandard {
   presetId: 'passport_35x45' | 'passport_2x2' | 'stamp_25x30';
   standardName: string;

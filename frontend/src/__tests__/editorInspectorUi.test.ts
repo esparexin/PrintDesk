@@ -185,9 +185,15 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       }),
     );
     expect(sheetHtml).toContain('Paper Sizes');
+    expect(sheetHtml).toContain('Paper orientation');
+    expect(sheetHtml).toContain('portrait');
+    expect(sheetHtml).toContain('landscape');
     expect(sheetHtml).toContain('Cutting guides');
     expect(sheetHtml).not.toContain('Units');
     expect(sheetHtml).not.toContain('Snap');
+    expect(formatPaperSummary({ ...CANVAS_SPEC, widthMm: 297, heightMm: 210 })).toBe(
+      'A4 · 297×210 mm · 2 pg',
+    );
 
     const passportPlacement: LayoutPlacement = {
       ...PLACEMENT,
