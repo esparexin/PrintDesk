@@ -1,6 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import type { AcceptStaffInvitationInput, StaffInvitationDto } from '@printdesk/contracts';
+import { useLegalAgreements } from '../../hooks/useLegalAgreements';
+import { AgreementAcceptanceControl } from '../legal/AgreementAcceptanceControl';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
@@ -27,12 +30,46 @@ export function PendingMyInvitesBanner({
   onAccept,
   onDecline,
 }: PendingMyInvitesBannerProps) {
-  if (!error && !notice && invitations.length === 0 && !urlToken) return null;
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
+  const hasPending = invitations.length > 0 || Boolean(urlToken);
+  const agreements = useLegalAgreements({ role: 'OPERATOR', enabled: hasPending });
+
+  if (!error && !notice && !hasPending) return null;
+
+  const handleAccept = async (input: AcceptStaffInvitationInput) => {
+    if (!acceptedTerms) {
+      setConsentError(
+        'Please accept the Staff Confidentiality & Customer File Protection Agreement first.',
+      );
+      return;
+    }
+    setConsentError(null);
+    await onAccept({
+      ...input,
+      ...(agreements.acceptedInput ? { acceptedAgreements: agreements.acceptedInput } : {}),
+    });
+  };
 
   return (
     <div className="flex flex-col gap-3">
       {error && <StatusBanner tone="error" message={error} />}
       {notice && <StatusBanner tone="success" message={notice} />}
+
+      {hasPending && (
+        <AgreementAcceptanceControl
+          id="staff-invite-agreements"
+          checked={acceptedTerms}
+          disabled={busy}
+          documents={agreements.status?.requiredDocuments ?? []}
+          error={consentError ?? agreements.error}
+          label="I agree to keep all customer documents confidential and refrain from unauthorized downloads, screenshots, copying, or external sharing."
+          onChange={(checked) => {
+            setAcceptedTerms(checked);
+            if (checked) setConsentError(null);
+          }}
+        />
+      )}
 
       {urlToken && (
         <Panel className="flex flex-wrap items-center justify-between gap-3">
@@ -44,7 +81,7 @@ export function PendingMyInvitesBanner({
               Accept this invitation to join the print shop with your verified email account.
             </p>
           </div>
-          <Button disabled={busy} onClick={() => void onAccept({ token: urlToken })}>
+          <Button disabled={busy} onClick={() => void handleAccept({ token: urlToken })}>
             Accept invitation
           </Button>
         </Panel>
@@ -65,7 +102,7 @@ export function PendingMyInvitesBanner({
             <Button variant="secondary" disabled={busy} onClick={() => void onDecline(inv.id)}>
               Decline
             </Button>
-            <Button disabled={busy} onClick={() => void onAccept({ invitationId: inv.id })}>
+            <Button disabled={busy} onClick={() => void handleAccept({ invitationId: inv.id })}>
               Accept invite
             </Button>
           </div>

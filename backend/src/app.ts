@@ -7,6 +7,7 @@ import { createAdminRouter } from './routes/admin.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createBillingRouter } from './routes/billing.routes.js';
 import { createHealthRouter } from './routes/health.js';
+import { createLegalAgreementRouter } from './routes/legalAgreement.routes.js';
 import { createOrderRouter, type OrderRateLimitOptions } from './routes/order.routes.js';
 import { createShopRouter } from './routes/shop.routes.js';
 import { createSiteLegalRouter } from './routes/siteLegal.routes.js';
@@ -14,6 +15,7 @@ import type { AccountService } from './services/account.service.js';
 import type { AdminService } from './services/admin.service.js';
 import type { AuthService } from './services/auth.service.js';
 import type { BillingService } from './services/billing.service.js';
+import type { LegalAgreementService } from './services/legalAgreement.service.js';
 import type { OperatorOrderService } from './services/operatorOrder.service.js';
 import type { OrderEventsBroker } from './services/orderEventsBroker.js';
 import type { OrderService } from './services/order.service.js';
@@ -31,6 +33,7 @@ export interface CreateAppOptions {
   adminService?: AdminService | undefined;
   billingService?: BillingService | undefined;
   siteLegalService?: SiteLegalService | undefined;
+  legalAgreementService?: LegalAgreementService | undefined;
   shopService?: ShopService;
   invitationService?: StaffInvitationService | undefined;
   orderService?: OrderService;
@@ -66,6 +69,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   if (options.siteLegalService) {
     app.use(createSiteLegalRouter(options.siteLegalService, options.authService));
   }
+  if (options.authService && options.legalAgreementService) {
+    app.use(createLegalAgreementRouter(options.authService, options.legalAgreementService));
+  }
   if (options.authService && options.shopService) {
     app.use(createShopRouter(options.authService, options.shopService, options.invitationService));
   }
@@ -74,6 +80,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       createOrderRouter(options.orderService, {
         ...options.orderRateLimits,
         authService: options.authService,
+        legalAgreementService: options.legalAgreementService,
         operatorOrderService: options.operatorOrderService,
         savedLayoutService: options.savedLayoutService,
         eventsBroker: options.orderEventsBroker,

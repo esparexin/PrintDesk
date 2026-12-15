@@ -9,9 +9,7 @@ import {
 } from '@printdesk/contracts';
 import {
   createConflictError,
-  createForbiddenError,
   createNotFoundError,
-  createUnauthorizedError,
   generateOpaqueToken,
   parseWithSchema,
 } from '@printdesk/server-core';
@@ -22,11 +20,15 @@ import type {
 } from '../repositories/interfaces.js';
 import {
   hashInviteToken,
+  loadOwnedPendingInvite,
+  requireActiveShopUser,
   requireOwnedShop,
   requireShopCapability,
   toInvitationDto,
 } from './shopAuthz.js';
 import { assertOwnerCanAddStaff, type SubscriptionGateRepo } from './subscriptionGate.js';
+import type { LegalAgreementService } from './legalAgreement.service.js';
+import { runWithOptionalAgreements } from './legalAgreementPolicy.js';
 
 export type SendInvitationEmailFn = (input: {
   email: string;
@@ -40,6 +42,7 @@ export interface StaffInvitationServiceDeps {
   shopRepos: ShopRepositories;
   invitationRepos: StaffInvitationRepositories;
   subscriptionRepos?: SubscriptionGateRepo;
+  legalAgreementService?: LegalAgreementService;
   authRepos: Pick<
     AuthRepositories,
     'findUserById' | 'findUserByEmail' | 'updateSessionActiveShop' | 'recordAudit'
@@ -92,27 +95,8 @@ export function createStaffInvitationService(
     return { items: rows.map((r) => toInvitationDto(r, currentTime)) };
   }
 
-  async function requireActiveUser(userId: string) {
-    const user = await deps.authRepos.findUserById(userId);
-    if (!user || !user.isActive) throw createUnauthorizedError('Authentication required');
-    return user;
-  }
-
-  async function loadOwnedPendingInvite(
-    userId: string,
-    lookup: { token?: string; invitationId?: string },
-  ) {
-    const user = await requireActiveUser(userId);
-    const inv = lookup.token
-      ? await deps.invitationRepos.findByTokenHash(hashInviteToken(lookup.token, deps.tokenSecret))
-      : await deps.invitationRepos.findById(lookup.invitationId ?? '');
-    if (!inv) throw createNotFoundError('Invitation not found');
-    if (inv.email !== user.email) {
-      throw createForbiddenError('This invitation belongs to a different email address');
-    }
-    if (inv.status !== 'PENDING') throw createConflictError('Invitation has already been resolved');
-    return { user, inv };
-  }
+  const loadInvite = (userId: string, lookup: { token?: string; invitationId?: string }) =>
+    loadOwnedPendingInvite(deps.authRepos, deps.invitationRepos, deps.tokenSecret, userId, lookup);
 
   return {
     async createInvitation(shopId, actorUserId, rawInput) {
@@ -194,13 +178,13 @@ export function createStaffInvitationService(
     },
 
     async listMyInvitations(userId) {
-      const user = await requireActiveUser(userId);
+      const user = await requireActiveShopUser(deps.authRepos, userId);
       return listPendingDtos(user.email, now());
     },
 
     async acceptInvitation(userId, sessionId, rawInput) {
       const input = parseWithSchema(AcceptStaffInvitationSchema, rawInput);
-      const { user, inv } = await loadOwnedPendingInvite(userId, {
+      const { user, inv } = await loadInvite(userId, {
         ...(input.token ? { token: input.token } : {}),
         ...(input.invitationId ? { invitationId: input.invitationId } : {}),
       });
@@ -219,10 +203,23 @@ export function createStaffInvitationService(
         throw createConflictError('Additional OWNER invitations can no longer be accepted in V1');
       }
       if (!existing?.isActive) await assertOwnerCanAddStaff(deps, shop, currentTime, false);
-      if (!(await deps.invitationRepos.consumeAtomically(inv.id, user.id, currentTime))) {
-        throw createConflictError('Invitation is no longer available');
-      }
-      await deps.shopRepos.upsertMembership({ shopId: shop.id, userId: user.id, role: finalRole });
+      await runWithOptionalAgreements(deps.legalAgreementService, {
+        userId: user.id,
+        shopId: shop.id,
+        role: finalRole,
+        acceptedDocuments: input.acceptedAgreements,
+        activate: async () => {
+          if (!(await deps.invitationRepos.consumeAtomically(inv.id, user.id, currentTime))) {
+            throw createConflictError('Invitation is no longer available');
+          }
+          await deps.shopRepos.upsertMembership({
+            shopId: shop.id,
+            userId: user.id,
+            role: finalRole,
+          });
+          return { shopId: shop.id, result: undefined };
+        },
+      });
       await deps.authRepos.updateSessionActiveShop(sessionId, shop.id);
       await auditInvite(shop.id, user.id, 'SHOP_INVITATION_ACCEPTED', inv.id);
       return {
@@ -238,7 +235,7 @@ export function createStaffInvitationService(
     },
 
     async declineInvitation(userId, invitationId) {
-      const { user, inv } = await loadOwnedPendingInvite(userId, { invitationId });
+      const { user, inv } = await loadInvite(userId, { invitationId });
       const currentTime = now();
       if (!(await deps.invitationRepos.revokeById(inv.id, currentTime))) {
         throw createConflictError('Invitation is no longer pending');

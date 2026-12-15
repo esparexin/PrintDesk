@@ -16,6 +16,7 @@ import { StatusBanner } from '../ui/StatusBanner';
 import { StickyActionFooter } from '../ui/StickyActionFooter';
 import { TextareaField } from '../ui/TextareaField';
 import { TransferProgressBar } from '../ui/TransferProgressBar';
+import { CustomerUploadNotice } from './CustomerUploadNotice';
 import { DownloadConsentControl } from './DownloadConsentControl';
 import { FileDropzone } from './FileDropzone';
 import { OrderConfirmationView } from './OrderConfirmationView';
@@ -121,6 +122,7 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
             disabled={state.isBusy}
             onChange={(checked) => state.updateField('downloadAuthorized', checked)}
           />
+          <CustomerUploadNotice />
           {state.bannerMessage && <StatusBanner tone={bannerTone} message={state.bannerMessage} />}
           <StickyActionFooter
             header={

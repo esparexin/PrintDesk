@@ -8,8 +8,10 @@ import {
   createRequireCsrfMiddleware,
   createRequireShopCapabilityMiddleware,
 } from '../middleware/auth.js';
+import { createRequireShopAgreementsMiddleware } from '../middleware/legalAgreements.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import type { AuthService } from '../services/auth.service.js';
+import type { LegalAgreementService } from '../services/legalAgreement.service.js';
 import type { OperatorOrderService } from '../services/operatorOrder.service.js';
 import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
 import type { OrderService } from '../services/order.service.js';
@@ -21,6 +23,7 @@ export interface OrderRateLimitOptions {
   createMaxRequests?: number;
   trackMaxRequests?: number;
   authService?: AuthService | undefined;
+  legalAgreementService?: LegalAgreementService | undefined;
   operatorOrderService?: OperatorOrderService | undefined;
   savedLayoutService?: SavedLayoutService | undefined;
   eventsBroker?: OrderEventsBroker | undefined;
@@ -71,24 +74,45 @@ export function createOrderRouter(
     const requireAuth = createRequireAuthMiddleware(options.authService);
     const requireCsrf = createRequireCsrfMiddleware(options.authService);
     const requireMember = createRequireShopCapabilityMiddleware('canOperateOrders');
+    const requireAgreements = createRequireShopAgreementsMiddleware(options.legalAgreementService);
     const opController = createOperatorOrderController(
       options.operatorOrderService,
       options.eventsBroker,
     );
 
-    router.get(ORDER_ROUTES.orderEventsSse, requireAuth, requireMember, opController.streamEvents);
-    router.get(ORDER_ROUTES.listOrders, requireAuth, requireMember, opController.listOrders);
-    router.get(ORDER_ROUTES.orderDetail, requireAuth, requireMember, opController.getOrderDetail);
+    router.get(
+      ORDER_ROUTES.orderEventsSse,
+      requireAuth,
+      requireMember,
+      requireAgreements,
+      opController.streamEvents,
+    );
+    router.get(
+      ORDER_ROUTES.listOrders,
+      requireAuth,
+      requireMember,
+      requireAgreements,
+      opController.listOrders,
+    );
+    router.get(
+      ORDER_ROUTES.orderDetail,
+      requireAuth,
+      requireMember,
+      requireAgreements,
+      opController.getOrderDetail,
+    );
     router.get(
       ORDER_ROUTES.orderFileStream,
       requireAuth,
       requireMember,
+      requireAgreements,
       opController.streamOrderFile,
     );
     router.get(
       ORDER_ROUTES.orderFileDownload,
       requireAuth,
       requireMember,
+      requireAgreements,
       opController.downloadOrderFile,
     );
     router.patch(
@@ -96,25 +120,40 @@ export function createOrderRouter(
       requireAuth,
       requireCsrf,
       requireMember,
+      requireAgreements,
       opController.updateOrderStatus,
     );
 
     if (options.savedLayoutService) {
       const layoutCtrl = createSavedLayoutController(options.savedLayoutService);
-      router.get(LAYOUT_ROUTES.listLayouts, requireAuth, requireMember, layoutCtrl.listLayouts);
+      router.get(
+        LAYOUT_ROUTES.listLayouts,
+        requireAuth,
+        requireMember,
+        requireAgreements,
+        layoutCtrl.listLayouts,
+      );
       router.post(
         LAYOUT_ROUTES.createLayout,
         requireAuth,
         requireCsrf,
         requireMember,
+        requireAgreements,
         layoutCtrl.createLayout,
       );
-      router.get(LAYOUT_ROUTES.getLayout, requireAuth, requireMember, layoutCtrl.getLayout);
+      router.get(
+        LAYOUT_ROUTES.getLayout,
+        requireAuth,
+        requireMember,
+        requireAgreements,
+        layoutCtrl.getLayout,
+      );
       router.patch(
         LAYOUT_ROUTES.updateLayout,
         requireAuth,
         requireCsrf,
         requireMember,
+        requireAgreements,
         layoutCtrl.updateLayout,
       );
       router.patch(
@@ -122,6 +161,7 @@ export function createOrderRouter(
         requireAuth,
         requireCsrf,
         requireMember,
+        requireAgreements,
         layoutCtrl.updateLayoutStatus,
       );
       router.delete(
@@ -129,6 +169,7 @@ export function createOrderRouter(
         requireAuth,
         requireCsrf,
         requireMember,
+        requireAgreements,
         layoutCtrl.deleteLayout,
       );
     }

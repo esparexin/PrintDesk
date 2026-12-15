@@ -4,33 +4,14 @@ import {
   type AdminSiteLegalDto,
   type PublicSiteLegalDto,
 } from '@printdesk/contracts';
-import type { SiteLegalSettingsRecord, SiteLegalSettingsRepository } from '@printdesk/server-core';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { createSiteLegalService } from '../services/index.js';
 import { createHarnessAuthService, signInTestUser } from './authHarness.js';
 import { invokeApp } from './httpHelper.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
+import { createInMemorySiteLegalRepo } from './inMemoryLegalRepo.js';
 import { createInMemoryShopRepo } from './inMemoryShopRepo.js';
-
-function createInMemorySiteLegalRepo(): SiteLegalSettingsRepository {
-  let current: SiteLegalSettingsRecord | null = null;
-  return {
-    findDefault: async () => (current ? { ...current } : null),
-    async upsertDefault(input) {
-      const { actorUserId, now, ...fields } = input;
-      current = {
-        ...fields,
-        id: 'site_legal_default',
-        publishedAt: fields.published ? (current?.publishedAt ?? now) : null,
-        updatedByUserId: actorUserId,
-        createdAt: current?.createdAt ?? now,
-        updatedAt: now,
-      };
-      return { ...current };
-    },
-  };
-}
 
 function setupSiteLegalHarness() {
   const store = createInMemoryAuthStore();

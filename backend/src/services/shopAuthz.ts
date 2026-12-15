@@ -6,14 +6,18 @@ import {
   type UserRole,
 } from '@printdesk/contracts';
 import {
+  createConflictError,
   createForbiddenError,
   createNotFoundError,
+  createUnauthorizedError,
   generateOpaqueToken,
   hashWithSecret,
 } from '@printdesk/server-core';
 import type {
+  AuthRepositories,
   ShopRecord,
   ShopRepositories,
+  StaffInvitationRepositories,
   StaffInvitationRecord,
 } from '../repositories/interfaces.js';
 
@@ -116,4 +120,34 @@ export function toInvitationDto(rec: StaffInvitationRecord, currentTime: Date): 
     expiresAt: rec.expiresAt.toISOString(),
     createdAt: rec.createdAt.toISOString(),
   };
+}
+
+/** Ensures the acting user exists and is active. */
+export async function requireActiveShopUser(
+  authRepos: Pick<AuthRepositories, 'findUserById'>,
+  userId: string,
+) {
+  const user = await authRepos.findUserById(userId);
+  if (!user || !user.isActive) throw createUnauthorizedError('Authentication required');
+  return user;
+}
+
+/** Loads and verifies ownership of a pending staff invitation by token or invitation ID. */
+export async function loadOwnedPendingInvite(
+  authRepos: Pick<AuthRepositories, 'findUserById'>,
+  invitationRepos: Pick<StaffInvitationRepositories, 'findByTokenHash' | 'findById'>,
+  tokenSecret: string,
+  userId: string,
+  lookup: { token?: string; invitationId?: string },
+) {
+  const user = await requireActiveShopUser(authRepos, userId);
+  const inv = lookup.token
+    ? await invitationRepos.findByTokenHash(hashInviteToken(lookup.token, tokenSecret))
+    : await invitationRepos.findById(lookup.invitationId ?? '');
+  if (!inv) throw createNotFoundError('Invitation not found');
+  if (inv.email !== user.email) {
+    throw createForbiddenError('This invitation belongs to a different email address');
+  }
+  if (inv.status !== 'PENDING') throw createConflictError('Invitation has already been resolved');
+  return { user, inv };
 }
