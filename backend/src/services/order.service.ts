@@ -28,6 +28,7 @@ import {
 } from './orderCommit.js';
 import {
   executeCustomerDownloadConsentUpdate,
+  executeCustomerOrderFilePurge,
   executeTrackCustomerOrder,
   recordOrderDownloadConsentAudit,
 } from './orderTracking.js';
@@ -45,7 +46,8 @@ export interface OrderServiceDeps {
     Partial<Pick<ShopRepositories, 'listMembersByShopId'>>;
   subscriptionRepos?: SubscriptionGateRepo;
   authRepos?: Pick<AuthRepositories, 'recordAudit'>;
-  orderPersistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
+  orderPersistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'> &
+    Partial<Pick<MongoOrderPersistence, 'layouts'>>;
   storage: OrderStorageAdapter | null;
   uploadsEnabled: boolean;
   externalMalwareScanEnabled?: boolean;
@@ -63,6 +65,7 @@ export interface OrderService {
     rawToken: string,
     rawInput: unknown,
   ): Promise<PublicOrderTrackingDto>;
+  deleteCustomerOrderFiles(rawToken: string): Promise<PublicOrderTrackingDto>;
   assertOrderFileAccessibleForOperator(
     shopId: string,
     orderId: string,
@@ -72,15 +75,12 @@ export interface OrderService {
 
 const DEFAULT_MAX_ACTIVE_SESSIONS_PER_SHOP = 100;
 
-/**
- * Creates customer upload initialization, order creation, and private tracking services.
- */
+/** Creates customer upload initialization, order creation, and private tracking services. */
 export function createOrderService(deps: OrderServiceDeps): OrderService {
   const getNow = deps.now ?? (() => new Date());
-  const { uploads, orders, cleanup } = deps.orderPersistence;
+  const { uploads, orders, cleanup, layouts } = deps.orderPersistence;
   const maxActiveSessions = deps.maxActiveSessionsPerShop ?? DEFAULT_MAX_ACTIVE_SESSIONS_PER_SHOP;
-
-  function requireUploadsReady(): OrderStorageAdapter {
+  const requireUploadsReady = (): OrderStorageAdapter => {
     if (!deps.uploadsEnabled || !deps.storage) {
       throw createServiceUnavailableError(
         'Customer uploads are disabled by server configuration',
@@ -88,16 +88,19 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       );
     }
     return deps.storage;
-  }
-
-  async function requireActiveShopBySlug(rawSlug: string) {
-    const slug = parseWithSchema(ShopSlugSchema, rawSlug);
-    const shop = await deps.shopRepos.findShopBySlug(slug);
-    if (!shop || !shop.isActive) {
-      throw createNotFoundError('Print shop not found');
-    }
+  };
+  const requireActiveShopBySlug = async (rawSlug: string) => {
+    const shop = await deps.shopRepos.findShopBySlug(parseWithSchema(ShopSlugSchema, rawSlug));
+    if (!shop || !shop.isActive) throw createNotFoundError('Print shop not found');
     return shop;
-  }
+  };
+  const trackingBaseDeps = () => ({
+    orders,
+    shopRepos: deps.shopRepos,
+    ...(deps.authRepos ? { authRepos: deps.authRepos } : {}),
+    ...(deps.onOrderEvent ? { onOrderEvent: deps.onOrderEvent } : {}),
+    now: getNow(),
+  });
 
   return {
     async initCustomerUpload(rawShopSlug, rawInput): Promise<InitUploadSessionResponse> {
@@ -207,7 +210,6 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
           shopId: shop.id,
           order: toOperatorOrderSummaryDto(createdOrder.order, createdOrder.files.length),
         });
-
         return {
           orderNumber: createdOrder.order.orderNumber,
           status: createdOrder.order.status,
@@ -227,14 +229,16 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
     },
 
     async updateCustomerDownloadConsent(rawToken, rawInput): Promise<PublicOrderTrackingDto> {
-      return executeCustomerDownloadConsentUpdate({
+      return executeCustomerDownloadConsentUpdate({ rawToken, rawInput, ...trackingBaseDeps() });
+    },
+
+    async deleteCustomerOrderFiles(rawToken): Promise<PublicOrderTrackingDto> {
+      return executeCustomerOrderFilePurge({
         rawToken,
-        rawInput,
-        orders,
-        shopRepos: deps.shopRepos,
-        ...(deps.authRepos ? { authRepos: deps.authRepos } : {}),
-        ...(deps.onOrderEvent ? { onOrderEvent: deps.onOrderEvent } : {}),
-        now: getNow(),
+        cleanup,
+        layouts,
+        storage: deps.storage,
+        ...trackingBaseDeps(),
       });
     },
 

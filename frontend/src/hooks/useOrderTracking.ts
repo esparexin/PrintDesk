@@ -1,19 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getTrackedOrder, updateOrderDownloadConsent } from '../lib/api/orders';
+import {
+  deleteTrackedOrderFiles,
+  getTrackedOrder,
+  updateOrderDownloadConsent,
+} from '../lib/api/orders';
 import { isRequestAbortedError, toUiErrorMessage } from '../lib/apiClient';
 import { useCancelableRead } from './useCancelableRead';
 
 /**
- * Loads private customer order status and manages customer download consent mutations.
+ * Loads private customer order status and manages customer download consent & early file purge.
  */
 export function useOrderTracking(trackingToken: string) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [consentBusy, setConsentBusy] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
-  const consentBusyRef = useRef(false);
-  const consentAbortRef = useRef<AbortController | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const mutationRef = useRef(false);
+  const mutationAbortRef = useRef<AbortController | null>(null);
 
   const loader = useCallback(
     async (signal: AbortSignal) => {
@@ -38,36 +44,61 @@ export function useOrderTracking(trackingToken: string) {
     return () => globalThis.clearInterval(timer);
   }, [order]);
 
-  useEffect(() => () => consentAbortRef.current?.abort(), []);
+  useEffect(() => () => mutationAbortRef.current?.abort(), []);
 
-  const updateConsent = useCallback(
-    async (downloadAuthorized: boolean) => {
-      if (consentBusyRef.current) return;
-      consentBusyRef.current = true;
-      setConsentBusy(true);
-      setConsentError(null);
+  const runTrackingMutation = useCallback(
+    async (
+      setBusy: (b: boolean) => void,
+      setErr: (m: string | null) => void,
+      fallbackMsg: string,
+      action: (signal: AbortSignal) => ReturnType<typeof getTrackedOrder>,
+    ): Promise<boolean> => {
+      if (mutationRef.current) return false;
+      mutationRef.current = true;
+      setBusy(true);
+      setErr(null);
       const controller = new AbortController();
-      consentAbortRef.current = controller;
+      mutationAbortRef.current = controller;
       try {
-        const updated = await updateOrderDownloadConsent(
-          trackingToken,
-          { downloadAuthorized },
-          { signal: controller.signal },
-        );
+        const updated = await action(controller.signal);
         if (!controller.signal.aborted) {
           setOrder(updated);
           setNowMs(Date.now());
         }
+        return !controller.signal.aborted;
       } catch (err) {
         if (!isRequestAbortedError(err) && !controller.signal.aborted) {
-          setConsentError(toUiErrorMessage(err, 'Unable to update file download permission.'));
+          setErr(toUiErrorMessage(err, fallbackMsg));
         }
+        return false;
       } finally {
-        consentBusyRef.current = false;
-        if (!controller.signal.aborted) setConsentBusy(false);
+        mutationRef.current = false;
+        if (!controller.signal.aborted) setBusy(false);
       }
     },
-    [setOrder, trackingToken],
+    [setOrder],
+  );
+
+  const updateConsent = useCallback(
+    (downloadAuthorized: boolean) =>
+      runTrackingMutation(
+        setConsentBusy,
+        setConsentError,
+        'Unable to update file download permission.',
+        (signal) => updateOrderDownloadConsent(trackingToken, { downloadAuthorized }, { signal }),
+      ),
+    [runTrackingMutation, trackingToken],
+  );
+
+  const deleteFiles = useCallback(
+    () =>
+      runTrackingMutation(
+        setDeleteBusy,
+        setDeleteError,
+        'Unable to delete uploaded files right now.',
+        (signal) => deleteTrackedOrderFiles(trackingToken, { signal }),
+      ),
+    [runTrackingMutation, trackingToken],
   );
 
   return {
@@ -80,5 +111,8 @@ export function useOrderTracking(trackingToken: string) {
     consentBusy,
     consentError,
     updateConsent,
+    deleteBusy,
+    deleteError,
+    deleteFiles,
   };
 }

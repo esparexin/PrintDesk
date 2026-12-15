@@ -41,6 +41,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     heading: 'Company',
     links: [
       { label: 'About PrintDesk', href: PUBLIC_ROUTE_REGISTRY.about.path },
+      { label: 'Legal Centre', href: PUBLIC_ROUTE_REGISTRY.legal.path },
       { label: 'Privacy Policy', href: PUBLIC_ROUTE_REGISTRY.privacy.path },
       { label: 'Terms & Conditions', href: PUBLIC_ROUTE_REGISTRY.terms.path },
     ],

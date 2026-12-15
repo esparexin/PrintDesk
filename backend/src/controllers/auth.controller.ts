@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import {
   AuthSessionResponseSchema,
   AuthUserDtoSchema,
+  DeleteAccountResponseSchema,
   RequestEmailChangeResponseSchema,
   RequestOtpResponseSchema,
   RevokeSessionsResponseSchema,
@@ -122,6 +123,13 @@ export function createAuthController(authService: AuthService, accountService?: 
       const { session, user } = getAuthenticatedState(res);
       const result = await requireAccount().revokeOtherSessions(user.id, session.id);
       sendNoStoreJson(res, 200, RevokeSessionsResponseSchema, result);
+    }),
+
+    deleteAccount: asyncHandler(async (req: Request, res: Response) => {
+      const { user } = getAuthenticatedState(res);
+      const result = await requireAccount().deleteAccount(user.id, req.body);
+      clearSessionCookie(res, authService.config);
+      sendNoStoreJson(res, 200, DeleteAccountResponseSchema, result);
     }),
   };
 }

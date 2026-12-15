@@ -1,5 +1,5 @@
 export type PublicRouteKey =
-  'home' | 'features' | 'howItWorks' | 'about' | 'faq' | 'contact' | 'privacy' | 'terms';
+  'home' | 'features' | 'howItWorks' | 'about' | 'faq' | 'contact' | 'privacy' | 'terms' | 'legal';
 
 export interface PublicRouteDefinition {
   key: PublicRouteKey;
@@ -84,6 +84,15 @@ export const PUBLIC_ROUTE_REGISTRY: Record<PublicRouteKey, PublicRouteDefinition
     title: 'Terms & Conditions — PrintDesk',
     description:
       'Platform usage terms, subscription billing, and service conditions published by PrintDesk.',
+    indexable: false,
+  },
+  legal: {
+    key: 'legal',
+    path: '/legal',
+    label: 'Legal Centre',
+    title: 'Legal Centre — PrintDesk',
+    description:
+      'Consolidated privacy, file protection, shop agreements, grievance officer contacts, and Telugu summary published by PrintDesk.',
     indexable: false,
   },
 };

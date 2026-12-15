@@ -70,6 +70,7 @@ export function createAuthRouter(
       requireCsrf,
       controller.revokeOtherSessions,
     );
+    router.delete(AUTH_ROUTES.deleteAccount, requireAuth, requireCsrf, controller.deleteAccount);
   }
 
   return router;

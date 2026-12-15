@@ -2,6 +2,7 @@ export * from './billingCounter.model.js';
 export * from './billingInvoice.model.js';
 export * from './billingPayment.model.js';
 export * from './cleanupJob.model.js';
+export * from './legalAgreementAcceptance.model.js';
 export * from './order.model.js';
 export * from './orderEvent.model.js';
 export * from './orderFile.model.js';

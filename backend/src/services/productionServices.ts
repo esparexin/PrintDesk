@@ -24,6 +24,7 @@ import { createAccountService } from './account.service.js';
 import { createAdminService } from './admin.service.js';
 import { createAuthService } from './auth.service.js';
 import { createBillingService } from './billing.service.js';
+import { createLegalAgreementService } from './legalAgreement.service.js';
 import { createOperatorOrderService } from './operatorOrder.service.js';
 import { createOrderService } from './order.service.js';
 import { createOrderEventsBroker } from './orderEventsBroker.js';
@@ -79,10 +80,17 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     config: authEnv,
     isSuperAdminEmail: adminEnv.isSuperAdminEmail,
   });
+  const legalAgreementService = createLegalAgreementService({
+    siteLegalRepos: siteLegalPersistence.settings,
+    acceptanceRepos: siteLegalPersistence.acceptances,
+    shopRepos,
+    authRepos,
+  });
   const shopService = createShopService({
     shopRepos,
     activityRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
+    legalAgreementService,
     orderPersistence,
     storage,
     authRepos,
@@ -91,6 +99,7 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     shopRepos,
     invitationRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
+    legalAgreementService,
     authRepos,
     sendInvitationEmail: async ({ email, shopName, role, inviteUrl, expiresInHours }) => {
       await msg91Client.sendTemplateEmail({
@@ -149,6 +158,7 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     adminService,
     billingService,
     siteLegalService,
+    legalAgreementService,
     shopService,
     invitationService,
     orderService,

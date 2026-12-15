@@ -5,6 +5,8 @@ export * from './cleanupInterfaces.js';
 export * from './cleanupRepo.js';
 export * from './layoutInterfaces.js';
 export * from './layoutRepo.js';
+export * from './legalAgreementInterfaces.js';
+export * from './legalAgreementRepo.js';
 export * from './models/index.js';
 export * from './mongoQueryHelpers.js';
 export * from './orderInterfaces.js';
@@ -20,6 +22,7 @@ import { createMongoBillingInvoiceRepository } from './billingInvoiceRepo.js';
 import { createMongoBillingPaymentRepository } from './billingPaymentRepo.js';
 import { createMongoCleanupJobRepository } from './cleanupRepo.js';
 import { createMongoSavedLayoutRepository } from './layoutRepo.js';
+import { createMongoLegalAgreementRepository } from './legalAgreementRepo.js';
 import { createMongoOrderRepository } from './orderRepo.js';
 import { createMongoOwnerSubscriptionRepository } from './ownerSubscriptionRepo.js';
 import { createMongoSiteLegalRepository } from './siteLegalRepo.js';
@@ -52,6 +55,7 @@ export function createMongoBillingPersistence() {
 export function createMongoSiteLegalPersistence() {
   return {
     settings: createMongoSiteLegalRepository(),
+    acceptances: createMongoLegalAgreementRepository(),
   };
 }
 

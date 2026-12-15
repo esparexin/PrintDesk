@@ -3,6 +3,8 @@ import {
   type AuthSessionResponse,
   type AuthUserDto,
   type ConfirmEmailChangeInput,
+  type DeleteAccountInput,
+  type DeleteAccountResponse,
   type RequestEmailChangeInput,
   type RequestEmailChangeResponse,
   type RevokeSessionsResponse,
@@ -75,6 +77,17 @@ export async function revokeOtherUserSessions(options?: {
   return apiRequest<RevokeSessionsResponse>(AUTH_ROUTES.revokeOtherSessions, {
     method: 'POST',
     body: {},
+    signal: options?.signal,
+  });
+}
+
+export async function deleteUserAccount(
+  input: DeleteAccountInput,
+  options?: { signal?: AbortSignal },
+): Promise<DeleteAccountResponse> {
+  return apiRequest<DeleteAccountResponse>(AUTH_ROUTES.deleteAccount, {
+    method: 'DELETE',
+    body: input,
     signal: options?.signal,
   });
 }

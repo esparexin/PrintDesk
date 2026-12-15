@@ -1,3 +1,4 @@
+import { REDACTED_CUSTOMER_NAME } from '@printdesk/contracts';
 import { buildStagingRootPrefix, buildTemporaryUploadKey } from '@printdesk/server-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -83,8 +84,12 @@ describe('Phase 06D expiry cleanup, isolation, partial retries, and worker shutd
     );
     expect(h.cleanupJobs[0]?.status).toBe('COMPLETED');
     expect(h.cleanupJobs[0]?.verifiedEmpty).toBe(true);
-    expect(h.orders.find((o) => o.id === 'ord_exp')?.storageCleanupStatus).toBe('VERIFIED');
+    const scrubbedOrder = h.orders.find((o) => o.id === 'ord_exp');
+    expect(scrubbedOrder?.storageCleanupStatus).toBe('VERIFIED');
+    expect(scrubbedOrder?.customerName).toBe(REDACTED_CUSTOMER_NAME);
+    expect(scrubbedOrder?.printInstructions).toBe('');
     expect(expiredItem.file.stagingKey).toBeNull();
+    expect(expiredItem.file.originalFilename).toBe(`removed.${expiredItem.file.extension}`);
     expect(h.s3Objects.has(expiredItem.stagingKey)).toBe(false);
     expect(h.s3Objects.has(`${prefix1}/outputs/out1`)).toBe(false);
 
@@ -172,6 +177,8 @@ describe('Phase 06D expiry cleanup, isolation, partial retries, and worker shutd
     });
     expect(summary.abandonedSessionsCleaned).toBe(1);
     expect(h.sessions[0]?.status).toBe('EXPIRED');
+    expect(h.sessions[0]?.customerName).toBe(REDACTED_CUSTOMER_NAME);
+    expect(h.sessions[0]?.expectedFiles).toEqual([]);
     expect(h.s3Objects.has(staleKey)).toBe(false);
   });
 

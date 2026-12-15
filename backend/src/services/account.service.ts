@@ -1,7 +1,9 @@
 import {
+  DeleteAccountSchema,
   UpdateProfileSchema,
   type AuthSessionResponse,
   type AuthUserDto,
+  type DeleteAccountResponse,
   type RequestEmailChangeResponse,
   type RevokeSessionsResponse,
   type SessionListResponse,
@@ -10,6 +12,7 @@ import {
   createConflictError,
   createNotFoundError,
   createUnauthorizedError,
+  createValidationError,
   parseWithSchema,
 } from '@printdesk/server-core';
 import type {
@@ -43,6 +46,7 @@ export interface AccountService {
     targetSessionId: string,
   ): Promise<RevokeSessionsResponse>;
   revokeOtherSessions(userId: string, currentSessionId: string): Promise<RevokeSessionsResponse>;
+  deleteAccount(userId: string, rawInput: unknown): Promise<DeleteAccountResponse>;
 }
 
 /**
@@ -122,6 +126,35 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       );
       await audit(userId, 'AUTH_SESSIONS_REVOKED_OTHERS', 'SESSION', currentSessionId);
       return { ok: true, revokedCount };
+    },
+
+    async deleteAccount(userId, rawInput) {
+      const { confirmEmail } = parseWithSchema(DeleteAccountSchema, rawInput);
+      const user = await deps.repos.findUserById(userId);
+      if (!user || !user.isActive) {
+        throw createUnauthorizedError('Authentication required');
+      }
+      if (confirmEmail !== user.email.trim().toLowerCase()) {
+        throw createValidationError('Type your account email address to confirm deletion');
+      }
+      const memberships = await deps.shopRepos.listMembershipsForUser(userId);
+      if (memberships.some((m) => m.role === 'OWNER')) {
+        throw createConflictError(
+          'Delete your active print shop in Shop Settings before deleting your account.',
+        );
+      }
+      const deletedEmail = `deleted-${user.id}@deleted.printdesk.invalid`;
+      const deleted = await deps.repos.anonymizeAndDeleteUserAccount(
+        user.id,
+        deletedEmail,
+        user.email,
+        now(),
+      );
+      if (!deleted) {
+        throw createUnauthorizedError('Authentication required');
+      }
+      await audit(user.id, 'AUTH_ACCOUNT_DELETED', 'USER', user.id);
+      return { deleted: true };
     },
   };
 }

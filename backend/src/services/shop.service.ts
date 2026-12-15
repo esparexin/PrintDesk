@@ -43,11 +43,14 @@ import {
   executeUpdateShopProfile,
 } from './shopProfile.js';
 import { resolveShopSubscriptionSummary, type SubscriptionGateRepo } from './subscriptionGate.js';
+import type { LegalAgreementService } from './legalAgreement.service.js';
+import { runWithOptionalAgreements } from './legalAgreementPolicy.js';
 
 export interface ShopServiceDeps {
   shopRepos: ShopRepositories;
   activityRepos?: ShopActivityRepositories;
   subscriptionRepos?: SubscriptionGateRepo;
+  legalAgreementService?: LegalAgreementService;
   orderPersistence?: Pick<MongoOrderPersistence, 'orders' | 'cleanup'>;
   storage?: OrderStorageAdapter | null;
   onAfterDeleteShop?: (shopId: string, now: Date) => Promise<void>;
@@ -114,11 +117,20 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
           'Additional shop registration is currently unavailable. Each account can own one shop in V1.',
         );
       }
-      const slug = await resolveNewShopSlug(deps.shopRepos, input.name, input.slug);
-      const created = await deps.shopRepos.createShopWithOwner({
-        name: input.name,
-        slug,
-        ownerUserId: actorUserId,
+      const created = await runWithOptionalAgreements(deps.legalAgreementService, {
+        userId: actorUserId,
+        shopId: null,
+        role: 'OWNER',
+        acceptedDocuments: input.acceptedAgreements,
+        activate: async () => {
+          const slug = await resolveNewShopSlug(deps.shopRepos, input.name, input.slug);
+          const shop = await deps.shopRepos.createShopWithOwner({
+            name: input.name,
+            slug,
+            ownerUserId: actorUserId,
+          });
+          return { shopId: shop.id, result: shop };
+        },
       });
       if (deps.subscriptionRepos) {
         await deps.subscriptionRepos.ensureTrialForOwner(actorUserId, now());

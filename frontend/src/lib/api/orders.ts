@@ -88,6 +88,19 @@ export function getTrackedOrder(
 }
 
 /**
+ * Permanently deletes uploaded customer files before expiry and disables download access.
+ */
+export function deleteTrackedOrderFiles(
+  trackingToken: string,
+  options?: { signal?: AbortSignal },
+): Promise<PublicOrderTrackingDto> {
+  return apiRequest<PublicOrderTrackingDto>(
+    interpolateRoutePath(ORDER_ROUTES.deleteTrackingOrderFiles, { trackingToken }),
+    { method: 'DELETE', signal: options?.signal },
+  );
+}
+
+/**
  * Uploads one file directly to a server-signed URL with accurate byte progress and cancellation.
  */
 export function uploadGrantBlob({
