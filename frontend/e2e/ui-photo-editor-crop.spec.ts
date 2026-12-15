@@ -16,7 +16,11 @@ function cropHandle(page: Page, handle: string) {
 }
 
 async function samplePhoto(page: Page, nx: number, ny: number) {
-  const placement = await photoPlacement(page).boundingBox();
+  const target =
+    (await photoPlacement(page).count()) > 0
+      ? photoPlacement(page)
+      : page.getByRole('region', { name: 'Crop area interior' });
+  const placement = await target.boundingBox();
   if (!placement) return [];
   return page.locator(`${canvasSurface} canvas`).evaluate(
     (canvas: HTMLCanvasElement, point) => {
@@ -84,44 +88,65 @@ test('inline crop, rotation handle, 90° rotation, zoom-during-crop, and non-des
   const beforePan = (await interior.boundingBox())!;
   await dragBy(page, interior, -10, 0);
   expect((await interior.boundingBox())!.x).toBeLessThan(beforePan.x - 4);
-  await interior.press('Escape');
-  await expect.poll(() => samplePhoto(page, 0.35, 0.25)).toEqual([220, 40, 40]);
+  await page.getByRole('button', { name: 'Reset crop', exact: true }).click();
+  const resetHeight = await page.getByLabel('Height (mm)', { exact: true }).inputValue();
+  expect(Number(resetHeight)).toBeCloseTo(88, 1);
 
-  // Apply crop on right half, verify green quadrant, then recover left half non-destructively
+  // Escape mid-drag cancels the active crop adjustment without committing
+  const preEscWidth = await page.getByLabel('Width (mm)', { exact: true }).inputValue();
+  const eastBox = (await cropHandle(page, 'e').boundingBox())!;
+  await page.mouse.move(eastBox.x + eastBox.width / 2, eastBox.y + eastBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(eastBox.x + eastBox.width / 2 - 40, eastBox.y + eastBox.height / 2, {
+    steps: 4,
+  });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue(preEscWidth);
+
+  // Escape when idle exits crop mode
+  await interior.press('Escape');
+  await expect(page.getByRole('button', { name: 'Done cropping' })).toHaveCount(0);
+
+  // Dragging west crop handle commits immediately on pointer release without an Apply crop button
   await page.getByRole('button', { name: 'Crop photo' }).click();
+  await expect(page.getByRole('button', { name: 'Apply crop' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancel crop' })).toHaveCount(0);
   const west = cropHandle(page, 'w');
   const sourceWidth =
     (await cropHandle(page, 'e').boundingBox())!.x - (await west.boundingBox())!.x;
   await dragBy(page, west, sourceWidth * 0.51, 0);
   await west.press('ArrowRight');
-  await west.press('Enter');
   expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeLessThan(
     48,
   );
-  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue('88');
+  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue(resetHeight);
   await expect.poll(() => samplePhoto(page, 0.35, 0.35)).toEqual([40, 200, 40]);
 
-  await page.getByRole('button', { name: 'Crop photo' }).click();
+  // Handles stay editable for subsequent drag recovery without re-clicking Crop photo
   await dragBy(page, cropHandle(page, 'w'), -sourceWidth * 0.52, 0);
-  await page.getByRole('button', { name: 'Apply crop' }).click();
   expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeGreaterThan(
     80,
   );
+  await page.getByRole('button', { name: 'Done cropping' }).click();
 
   await page.getByRole('button', { name: 'Before / After' }).click();
   await expect.poll(() => samplePhoto(page, 0.35, 0.35)).toEqual([220, 40, 40]);
 
   await page.getByRole('button', { name: 'Showing Original' }).click();
+  await page.getByLabel('Photo Preset Sizes').selectOption('passport_2x2');
+  await expect(page.getByRole('button', { name: 'Keep full photo' })).toHaveCount(0);
+  await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue('50.8');
+  await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue('50.8');
+
   await page.getByLabel('Photo Preset Sizes').selectOption('passport_35x45');
-  await expect(page.getByRole('button', { name: 'Keep full photo' })).toBeVisible();
-  await page.getByRole('button', { name: 'Crop to 35×45' }).click();
   await expect(page.getByLabel('Width (mm)', { exact: true })).toHaveValue('35');
   await expect(page.getByLabel('Height (mm)', { exact: true })).toHaveValue('45');
   await page.locator(canvasSurface).locator('button[aria-pressed]').first().focus();
   await page.keyboard.press(`${mod}+z`);
   expect(await saveAndClose(page, getSaved)).toMatchObject({
     resizeAspectLocked: true,
-    transform: { crop: { presetId: 'passport_35x45', aspectLocked: false } },
+    transform: { crop: { presetId: 'passport_2x2', aspectLocked: true } },
   });
 });
 
@@ -145,7 +170,6 @@ test('supports touch crop and touch rotation dragging on a mobile viewport', asy
     const after = (await handle.boundingBox())!;
     expect(after.x).toBeLessThan(before.x - 10);
     expect(after.y).toBeLessThan(before.y - 10);
-    await page.getByRole('button', { name: 'Apply crop' }).click();
     expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeLessThan(
       88,
     );
@@ -192,7 +216,6 @@ test('keeps sibling photos visible during rotated+flipped zoomed inline crop and
     page.locator(canvasSurface).getByRole('button', { name: /^passport-photo.jpg/ }),
   ).toHaveCount(1);
   await dragBy(page, cropHandle(page, 'nw'), 14, 14);
-  await page.getByRole('button', { name: 'Apply crop' }).click();
   expect(Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue())).toBeLessThan(
     preCropWidth - 2,
   );
