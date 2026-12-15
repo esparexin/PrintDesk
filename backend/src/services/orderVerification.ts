@@ -27,6 +27,83 @@ export interface VerifiedStagingFile {
   versionId: string | null;
 }
 
+export const ORDER_S3_VERIFICATION_CONCURRENCY = 2;
+
+async function verifySingleStagingFile(
+  storage: OrderStorageAdapter,
+  expected: ExpectedUploadFileInput,
+  trackTotalBytes: (delta: number) => void,
+): Promise<VerifiedStagingFile> {
+  const head = await storage.headOrderAsset({ key: expected.stagingKey });
+  if (!head.exists || head.size === null) {
+    throw createNotFoundError(
+      `Uploaded file "${expected.originalFilename}" was not found in temporary storage`,
+    );
+  }
+  if (head.size < FILE_UPLOAD_POLICY.minBytes) {
+    throw createValidationError(`Uploaded file "${expected.originalFilename}" is empty`);
+  }
+  if (head.size > FILE_UPLOAD_POLICY.maxFileSizeBytes) {
+    throw createValidationError(
+      `Uploaded file "${expected.originalFilename}" exceeds the 50 MB limit`,
+    );
+  }
+
+  trackTotalBytes(head.size);
+
+  const rangeBinding = {
+    key: expected.stagingKey,
+    expectedETag: head.eTag,
+    expectedVersionId: head.versionId,
+  };
+  let headBytes: Uint8Array;
+  let tailBytes: Uint8Array;
+  if (head.size <= 8192) {
+    headBytes = await storage.readStagingByteRange({
+      ...rangeBinding,
+      start: 0,
+      end: head.size - 1,
+    });
+    tailBytes = headBytes;
+  } else {
+    [headBytes, tailBytes] = await Promise.all([
+      storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 }),
+      storage.readStagingByteRange({
+        ...rangeBinding,
+        start: head.size - 2048,
+        end: head.size - 1,
+      }),
+    ]);
+  }
+  const sig = verifyUploadedFileStructure({
+    headBytes,
+    tailBytes,
+    totalSizeBytes: head.size,
+    extension: expected.extension,
+  });
+  if (!sig.valid) {
+    await storage.deleteOrderAsset({ key: expected.stagingKey }).catch(() => undefined);
+    throw createValidationError(sig.reason ?? 'Unsupported or corrupted file structure');
+  }
+
+  const resolvedExtension = sig.resolvedExtension ?? expected.extension;
+  const resolvedMimeType =
+    resolvedExtension === expected.extension
+      ? expected.mimeType
+      : (EXTENSION_MIME_ALLOWLIST[resolvedExtension][0] ?? expected.mimeType);
+
+  return {
+    expected: {
+      ...expected,
+      extension: resolvedExtension,
+      mimeType: resolvedMimeType,
+    },
+    sizeBytes: head.size,
+    eTag: head.eTag,
+    versionId: head.versionId,
+  };
+}
+
 /**
  * Verifies every expected staging object against S3 metadata, bounds, MIME rules, signature, and structure.
  */
@@ -34,9 +111,6 @@ export async function verifyStagingFilesForOrder(
   storage: OrderStorageAdapter,
   session: UploadSessionRecord,
 ): Promise<VerifiedStagingFile[]> {
-  const verified: VerifiedStagingFile[] = [];
-  let totalBytes = 0;
-
   for (const expected of session.expectedFiles) {
     const stagingOrderId = extractTemporaryUploadOrderId(
       storage.rootPrefix,
@@ -58,71 +132,30 @@ export async function verifyStagingFilesForOrder(
     if (!isExtensionMatchingMimeType(expected.extension, expected.mimeType)) {
       throw createValidationError('File MIME type does not match its extension');
     }
+  }
 
-    const head = await storage.headOrderAsset({ key: expected.stagingKey });
-    if (!head.exists || head.size === null) {
-      throw createNotFoundError(
-        `Uploaded file "${expected.originalFilename}" was not found in temporary storage`,
-      );
-    }
-    if (head.size < FILE_UPLOAD_POLICY.minBytes) {
-      throw createValidationError(`Uploaded file "${expected.originalFilename}" is empty`);
-    }
-    if (head.size > FILE_UPLOAD_POLICY.maxFileSizeBytes) {
-      throw createValidationError(
-        `Uploaded file "${expected.originalFilename}" exceeds the 50 MB limit`,
-      );
-    }
-
-    totalBytes += head.size;
+  const verified = new Array<VerifiedStagingFile>(session.expectedFiles.length);
+  let totalBytes = 0;
+  let nextIndex = 0;
+  const trackTotalBytes = (delta: number) => {
+    totalBytes += delta;
     if (totalBytes > FILE_UPLOAD_POLICY.maxTotalOrderBytes) {
       throw createValidationError('Combined order size exceeds the 150 MB limit');
     }
+  };
 
-    const rangeBinding = {
-      key: expected.stagingKey,
-      expectedETag: head.eTag,
-      expectedVersionId: head.versionId,
-    };
-    const headBytes =
-      head.size <= 8192
-        ? await storage.readStagingByteRange({ ...rangeBinding, start: 0, end: head.size - 1 })
-        : await storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 });
-    const tailBytes =
-      head.size <= 8192
-        ? headBytes
-        : await storage.readStagingByteRange({
-            ...rangeBinding,
-            start: head.size - 2048,
-            end: head.size - 1,
-          });
-    const sig = verifyUploadedFileStructure({
-      headBytes,
-      tailBytes,
-      totalSizeBytes: head.size,
-      extension: expected.extension,
-    });
-    if (!sig.valid) {
-      await storage.deleteOrderAsset({ key: expected.stagingKey }).catch(() => undefined);
-      throw createValidationError(sig.reason ?? 'Unsupported or corrupted file structure');
+  const runWorker = async () => {
+    while (true) {
+      const idx = nextIndex++;
+      const expected = session.expectedFiles[idx];
+      if (!expected) return;
+      verified[idx] = await verifySingleStagingFile(storage, expected, trackTotalBytes);
     }
+  };
 
-    const resolvedExtension = sig.resolvedExtension ?? expected.extension;
-    const resolvedMimeType =
-      resolvedExtension === expected.extension
-        ? expected.mimeType
-        : (EXTENSION_MIME_ALLOWLIST[resolvedExtension][0] ?? expected.mimeType);
-
-    verified.push({
-      expected: {
-        ...expected,
-        extension: resolvedExtension,
-        mimeType: resolvedMimeType,
-      },
-      sizeBytes: head.size,
-      eTag: head.eTag,
-      versionId: head.versionId,
-    });
+  const workerCount = Math.min(ORDER_S3_VERIFICATION_CONCURRENCY, session.expectedFiles.length);
+  if (workerCount > 0) {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
   }
 
   return verified;

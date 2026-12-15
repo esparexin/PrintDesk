@@ -135,7 +135,7 @@ export function createMongoShopRepositories(): ShopRepositories {
         userId: new Types.ObjectId(userId),
         isActive: true,
       })
-        .populate<{ shopId: ShopDocument | null }>('shopId')
+        .populate<{ shopId: ShopDocument | null }>('shopId', 'name slug isActive deletedAt')
         .lean();
 
       return rows
@@ -162,13 +162,22 @@ export function createMongoShopRepositories(): ShopRepositories {
       return doc ? mapMembership(doc) : null;
     },
 
+    async findActiveOwnerUserIdByShopId(shopId) {
+      if (!Types.ObjectId.isValid(shopId)) return null;
+      const doc = await MembershipModel.findOne(
+        { shopId: new Types.ObjectId(shopId), role: 'OWNER', isActive: true },
+        { userId: 1 },
+      ).lean<{ userId: Types.ObjectId } | null>();
+      return doc ? doc.userId.toString() : null;
+    },
+
     async listMembersByShopId(shopId) {
       if (!Types.ObjectId.isValid(shopId)) return [];
       const rows = await MembershipModel.find({
         shopId: new Types.ObjectId(shopId),
         isActive: true,
       })
-        .populate<{ userId: UserDocument | null }>('userId')
+        .populate<{ userId: UserDocument | null }>('userId', 'email name')
         .sort({ createdAt: 1 })
         .lean();
 

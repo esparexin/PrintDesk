@@ -169,6 +169,7 @@ export interface ShopRepositories {
   softDeleteShopAtomic(shopId: string, now: Date): Promise<boolean>;
   listMembershipsForUser(userId: string): Promise<MembershipSummaryDto[]>;
   findMembership(shopId: string, userId: string): Promise<MembershipRecord | null>;
+  findActiveOwnerUserIdByShopId?(shopId: string): Promise<string | null>;
   listMembersByShopId(shopId: string): Promise<ShopMemberDto[]>;
   findMembershipById(shopId: string, memberId: string): Promise<MembershipRecord | null>;
   upsertMembership(input: {

@@ -130,8 +130,10 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
   async function buildSessionResponse(
     session: SessionRecord,
     user: AuthUserDto,
+    preloadedMemberships?: Awaited<ReturnType<typeof deps.shopRepos.listMembershipsForUser>>,
   ): Promise<AuthSessionResponse> {
-    const memberships = await deps.shopRepos.listMembershipsForUser(user.id);
+    const memberships =
+      preloadedMemberships ?? (await deps.shopRepos.listMembershipsForUser(user.id));
     const hasActive = memberships.some((m) => m.shopId === session.activeShopId);
     const activeShopId = hasActive ? session.activeShopId : (memberships[0]?.shopId ?? null);
     return {
@@ -186,13 +188,13 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         now(),
       );
       if (!session) return UNAUTHENTICATED_CONTEXT;
-      const user = await deps.repos.findUserById(session.userId);
+      const [user, memberships] = await Promise.all([
+        deps.repos.findUserById(session.userId),
+        deps.shopRepos.listMembershipsForUser(session.userId),
+      ]);
       if (!user || !user.isActive) return UNAUTHENTICATED_CONTEXT;
-      const summary = await buildSessionResponse(session, {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-      });
+      const authUser: AuthUserDto = { id: user.id, email: user.email, name: user.name };
+      const summary = await buildSessionResponse(session, authUser, memberships);
       return { ...summary, session };
     },
 

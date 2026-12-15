@@ -77,6 +77,8 @@ export function prepareCommitTrackingSecret(
   };
 }
 
+const ORDER_S3_PROMOTION_CONCURRENCY = 2;
+
 async function promoteValidatedFiles(
   orders: MongoOrderPersistence['orders'],
   storage: OrderStorageAdapter,
@@ -84,21 +86,33 @@ async function promoteValidatedFiles(
   files: OrderFileRecord[],
   now: Date,
 ): Promise<OrderFileRecord[]> {
-  const result: OrderFileRecord[] = [];
-  for (const file of files) {
-    if (isAssetReadyForAccess(file.scanStatus)) {
-      result.push(file);
-      continue;
+  const result = new Array<OrderFileRecord>(files.length);
+  let nextIndex = 0;
+
+  const runWorker = async () => {
+    while (true) {
+      const idx = nextIndex++;
+      const file = files[idx];
+      if (!file) return;
+      if (isAssetReadyForAccess(file.scanStatus)) {
+        result[idx] = file;
+        continue;
+      }
+      const updated = await promoteAndRecordVerifiedFile({
+        storage,
+        orders,
+        file,
+        expiresAt: order.expiresAt,
+        scanStatus: 'VALIDATED',
+        now,
+      });
+      result[idx] = updated ?? file;
     }
-    const updated = await promoteAndRecordVerifiedFile({
-      storage,
-      orders,
-      file,
-      expiresAt: order.expiresAt,
-      scanStatus: 'VALIDATED',
-      now,
-    });
-    result.push(updated ?? file);
+  };
+
+  const workerCount = Math.min(ORDER_S3_PROMOTION_CONCURRENCY, files.length);
+  if (workerCount > 0) {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
   }
   return result;
 }

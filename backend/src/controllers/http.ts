@@ -62,11 +62,17 @@ export function sendPublicBrandingStream(
   res: Response,
   stream: S3AssetStreamResult,
   mimeType: string,
+  versionMatched = false,
 ): void {
   res.status(200);
   res.setHeader('Content-Type', mimeType || stream.contentType);
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+  res.setHeader(
+    'Cache-Control',
+    versionMatched
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=300, stale-while-revalidate=600',
+  );
   if (stream.contentLength !== null) res.setHeader('Content-Length', String(stream.contentLength));
   const body = stream.body;
   const nodeStream =

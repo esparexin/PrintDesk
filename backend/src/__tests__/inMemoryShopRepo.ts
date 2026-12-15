@@ -166,6 +166,13 @@ export function createInMemoryShopRepo(
       return null;
     },
 
+    async findActiveOwnerUserIdByShopId(shopId) {
+      for (const m of memberships.values()) {
+        if (m.shopId === shopId && m.isActive && m.role === 'OWNER') return m.userId;
+      }
+      return null;
+    },
+
     async listMembersByShopId(shopId) {
       const list: ShopMemberDto[] = [];
       for (const m of memberships.values()) {

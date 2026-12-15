@@ -226,7 +226,8 @@ export async function executeOpenPublicLogo(
   shopRepos: ShopRepositories,
   storage: OrderStorageAdapter | null | undefined,
   rawSlug: string,
-): Promise<{ stream: S3AssetStreamResult; mimeType: string }> {
+  requestedVersion?: string,
+): Promise<{ stream: S3AssetStreamResult; mimeType: string; versionMatched: boolean }> {
   const parsed = ShopSlugSchema.safeParse(rawSlug);
   if (!parsed.success) throw createNotFoundError('Shop logo not found');
   const shop = await shopRepos.findShopBySlug(parsed.data);
@@ -234,5 +235,9 @@ export async function executeOpenPublicLogo(
     throw createNotFoundError('Shop logo not found');
   }
   const stream = await storage.openBrandingLogoStream(shop.id, shop.logo.assetKey);
-  return { stream, mimeType: shop.logo.mimeType };
+  return {
+    stream,
+    mimeType: shop.logo.mimeType,
+    versionMatched: Boolean(requestedVersion && requestedVersion === shop.logo.assetId),
+  };
 }

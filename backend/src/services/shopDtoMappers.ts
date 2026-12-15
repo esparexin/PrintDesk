@@ -26,11 +26,15 @@ export async function buildShopDetailDto(
   myRole: UserRole,
   currentTime: Date,
 ): Promise<ShopDetailDto> {
-  const shop = await deps.shopRepos.findShopById(shopId);
+  const canManageStaff = canRolePerform(myRole, 'canManageStaff');
+  const [shop, members] = await Promise.all([
+    deps.shopRepos.findShopById(shopId),
+    canManageStaff ? deps.shopRepos.listMembersByShopId(shopId) : Promise.resolve([]),
+  ]);
   if (!shop) throw createNotFoundError('Shop not found');
-  const members = canRolePerform(myRole, 'canManageStaff')
-    ? await deps.shopRepos.listMembersByShopId(shopId)
-    : [];
+  const preloadedOwnerUserId = canManageStaff
+    ? members.find((member) => member.role === 'OWNER')?.userId
+    : undefined;
   const sub = await resolveShopSubscriptionSummary(
     {
       shopRepos: deps.shopRepos,
@@ -38,6 +42,7 @@ export async function buildShopDetailDto(
     },
     shop,
     currentTime,
+    preloadedOwnerUserId,
   );
   const visibleSub =
     sub && (canRolePerform(myRole, 'canManageBilling') || sub.status === 'EXPIRED')

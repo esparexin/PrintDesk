@@ -61,7 +61,11 @@ export interface ShopServiceDeps {
 export interface ShopService {
   createShop(actorUserId: string, rawInput: unknown, sessionId?: string): Promise<ShopDetailDto>;
   listMyShops(actorUserId: string): Promise<MembershipSummaryDto[]>;
-  getShopDetail(shopId: string, actorUserId: string): Promise<ShopDetailDto>;
+  getShopDetail(
+    shopId: string,
+    actorUserId: string,
+    preauthorizedRole?: UserRole,
+  ): Promise<ShopDetailDto>;
   updateShop(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
   deleteShop(shopId: string, actorUserId: string, rawInput: unknown): Promise<DeleteShopResponse>;
   updateShopProfile(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
@@ -82,7 +86,8 @@ export interface ShopService {
   getPublicShopBySlug(rawSlug: string): Promise<PublicShopDto>;
   openPublicShopLogoStream(
     rawSlug: string,
-  ): Promise<{ stream: S3AssetStreamResult; mimeType: string }>;
+    requestedVersion?: string,
+  ): Promise<{ stream: S3AssetStreamResult; mimeType: string; versionMatched: boolean }>;
 }
 
 /**
@@ -133,8 +138,9 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
 
     listMyShops: (actorUserId) => deps.shopRepos.listMembershipsForUser(actorUserId),
 
-    async getShopDetail(shopId, actorUserId) {
-      const role = await requireShopMembershipRole(deps.shopRepos, shopId, actorUserId);
+    async getShopDetail(shopId, actorUserId, preauthorizedRole) {
+      const role =
+        preauthorizedRole ?? (await requireShopMembershipRole(deps.shopRepos, shopId, actorUserId));
       return buildShopDetail(shopId, role);
     },
 
@@ -229,7 +235,7 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       return toPublicShopDto(shop, acceptingOrders);
     },
 
-    openPublicShopLogoStream: (rawSlug) =>
-      executeOpenPublicLogo(deps.shopRepos, deps.storage, rawSlug),
+    openPublicShopLogoStream: (rawSlug, requestedVersion) =>
+      executeOpenPublicLogo(deps.shopRepos, deps.storage, rawSlug, requestedVersion),
   };
 }
