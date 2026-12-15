@@ -67,7 +67,7 @@ export function PhotoInlineCropOverlay({
       flipX,
       flipY,
       onDragCrop: (dx, dy) => applyEdit(handle, dx, dy, startCrop),
-      onEndCrop: () => undefined,
+      onEndCrop: (cancelled) => editor.endCropDrag(!cancelled),
     });
   };
 
@@ -75,11 +75,16 @@ export function PhotoInlineCropOverlay({
     if (ev.key === 'Enter' || ev.key === 'Escape') {
       ev.preventDefault();
       ev.stopPropagation();
-      editor.finishCrop(ev.key === 'Enter');
+      editor.exitCropMode();
       return;
     }
     handleArrowKey(ev, ev.shiftKey ? 0.05 : 0.01, (dx, dy) =>
-      applyEdit(handle, flipX ? -dx : dx, flipY ? -dy : dy),
+      editor.nudgeCrop(
+        mapVisualCropHandle(handle, flipX, flipY),
+        flipX ? -dx : dx,
+        flipY ? -dy : dy,
+        imageAspect,
+      ),
     );
   };
 

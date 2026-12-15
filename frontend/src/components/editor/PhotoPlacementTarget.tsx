@@ -46,6 +46,11 @@ export function PhotoPlacementTarget({
         if (ev.detail === 0)
           editor.selectPlacement(item.id, ev.shiftKey || ev.metaKey || ev.ctrlKey);
       }}
+      onDoubleClick={() => {
+        if (disabled) return;
+        if (!selected || editor.selectedItems.length !== 1) editor.selectPlacement(item.id, false);
+        editor.startCrop();
+      }}
       onKeyDown={(ev) => {
         if (
           !disabled &&

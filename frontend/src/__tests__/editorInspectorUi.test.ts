@@ -59,9 +59,11 @@ const MENU_EDITOR = {
   clipboardCount: 1,
   canUndo: true,
   canRedo: false,
+  cropModeItemId: null,
   cropDraft: null,
   startCrop: noop,
-  finishCrop: noop,
+  exitCropMode: noop,
+  resetCrop: noop,
   rotateSelected90: noop,
   duplicateSelected: noop,
   copySelected: noop,
@@ -223,11 +225,13 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(passportHtml).not.toContain('Crop to 35×45');
 
     const croppingHtml = renderInspector({
-      cropDraft: { itemId: PLACEMENT.id, crop: DEFAULT_IMAGE_TRANSFORM.crop },
+      cropModeItemId: PLACEMENT.id,
+      cropDraft: null,
     });
-    expect(croppingHtml).toContain('Apply crop');
-    expect(croppingHtml).toContain('Cancel crop');
+    expect(croppingHtml).toContain('Done cropping');
     expect(croppingHtml).toContain('Reset crop');
+    expect(croppingHtml).not.toContain('Apply crop');
+    expect(croppingHtml).not.toContain('Cancel crop');
     expect(croppingHtml).not.toContain('Crop source');
 
     const rotationHtml = renderToStaticMarkup(

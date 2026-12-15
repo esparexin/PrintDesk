@@ -33,11 +33,13 @@ export function PhotoFrameHandles({
   disabled,
   editor,
 }: PhotoFrameHandlesProps) {
-  if (editor.cropDraft?.itemId === item.id) {
+  if (editor.cropModeItemId === item.id) {
+    const activeCrop =
+      editor.cropDraft?.itemId === item.id ? editor.cropDraft.crop : item.transform.crop;
     return (
       <PhotoInlineCropOverlay
         item={item}
-        crop={editor.cropDraft.crop}
+        crop={activeCrop}
         surfaceRef={surfaceRef}
         imageAspect={imageAspect}
         disabled={disabled}

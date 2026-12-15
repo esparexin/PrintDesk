@@ -31,9 +31,10 @@ export interface PhotoEditorCropPanelProps {
     strategy?: PresetFitStrategy,
   ) => void;
   onToggleAspectLock: (locked: boolean, imgRatio: number) => void;
-  cropDraft?: NormalizedCropRect | undefined;
+  cropping?: boolean | undefined;
+  cropPreview?: NormalizedCropRect | undefined;
   onStartCrop: () => void;
-  onFinishCrop: (apply: boolean) => void;
+  onDoneCrop: () => void;
   onResetCrop: () => void;
   onResizePhysical: (axis: 'widthMm' | 'heightMm', mm: number) => void;
   pendingPassportFaces?: readonly NormalizedFaceDetection[] | null | undefined;
@@ -47,14 +48,14 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
   const { item, imgRatio, disabled, onUpdateTransform, onApplyPreset, onToggleAspectLock } = props;
   const { crop, perspective } = item.transform;
 
-  if (props.cropDraft) {
+  if (props.cropping) {
     return (
       <PhotoCropDraftControls
-        crop={props.cropDraft}
+        crop={props.cropPreview ?? crop}
         disabled={disabled}
         onLock={(locked) => onToggleAspectLock(locked, imgRatio)}
-        onFinish={props.onFinishCrop}
         onReset={props.onResetCrop}
+        onDone={props.onDoneCrop}
       />
     );
   }

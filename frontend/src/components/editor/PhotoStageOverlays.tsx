@@ -38,7 +38,7 @@ export function PhotoStageOverlays({
   onExitBrush?: (() => void) | undefined;
 }) {
   const { canvasSpec, items } = editor.doc;
-  const { activePageIndex, beforeMode, activeItem, cropDraft, selectedItems } = editor;
+  const { activePageIndex, beforeMode, activeItem, cropModeItemId, selectedItems } = editor;
   const pageItems = items.filter((i) => i.pageIndex === activePageIndex);
 
   return (
@@ -62,7 +62,7 @@ export function PhotoStageOverlays({
       )}
       {!sourcePreview &&
         pageItems.map((item) => {
-          if (cropDraft?.itemId === item.id) return null;
+          if (cropModeItemId === item.id) return null;
           return (
             <PhotoPlacementTarget
               key={item.id}
@@ -70,7 +70,7 @@ export function PhotoStageOverlays({
               name={orderFiles.find((f) => f.id === item.fileId)?.originalFilename ?? 'Photo'}
               editor={editor}
               surfaceRef={surfaceRef}
-              disabled={disabled || Boolean(cropDraft)}
+              disabled={disabled}
               onContextMenu={onContextMenu}
             />
           );

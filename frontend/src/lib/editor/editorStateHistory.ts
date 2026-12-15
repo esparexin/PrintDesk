@@ -7,6 +7,7 @@ export interface EditorHookState {
   history: ec.EditorHistoryState<EditorDocumentSnapshot>;
   selectedIds: string[];
   activePageIndex: number;
+  cropModeItemId: string | null;
   cropDraft: { itemId: string; crop: NormalizedCropRect } | null;
   arrangeLimited: boolean;
   gestureActive: boolean;
@@ -20,6 +21,7 @@ export function createEditorHookState(initial: EditorDocumentSnapshot): EditorHo
     history: ec.createEditorHistory(initial),
     selectedIds: first ? [first.id] : [],
     activePageIndex: 0,
+    cropModeItemId: null,
     cropDraft: null,
     arrangeLimited: false,
     gestureActive: false,
@@ -52,10 +54,22 @@ export function commitEditorHookStep(
   const history = useReplace
     ? ec.replacePresentSnapshot(state.history, res.doc)
     : ec.pushHistorySnapshot(state.history, res.doc);
+  const nextSelection = selectionOnPage(
+    res.doc,
+    state.activePageIndex,
+    selectedIds,
+    selectedIds.length > 0,
+  );
+  const keepCrop =
+    state.cropModeItemId &&
+    nextSelection.selectedIds.length === 1 &&
+    nextSelection.selectedIds[0] === state.cropModeItemId;
   return {
     ...state,
     guides,
-    ...selectionOnPage(res.doc, state.activePageIndex, selectedIds, selectedIds.length > 0),
+    ...nextSelection,
+    cropModeItemId: keepCrop ? state.cropModeItemId : null,
+    cropDraft: keepCrop ? state.cropDraft : null,
     arrangeLimited,
     gesturePushed: state.gestureActive ? true : state.gesturePushed,
     history,
@@ -67,15 +81,22 @@ export function stepEditorHookHistory(
   hFn: typeof ec.undoHistorySnapshot<EditorDocumentSnapshot>,
 ): EditorHookState {
   const history = hFn(state.history);
+  const nextSelection = selectionOnPage(
+    history.present,
+    state.activePageIndex,
+    state.selectedIds,
+    state.selectedIds.length > 0,
+  );
+  const keepCrop =
+    state.cropModeItemId &&
+    nextSelection.selectedIds.length === 1 &&
+    nextSelection.selectedIds[0] === state.cropModeItemId;
   return {
     ...state,
     history,
-    ...selectionOnPage(
-      history.present,
-      state.activePageIndex,
-      state.selectedIds,
-      state.selectedIds.length > 0,
-    ),
+    ...nextSelection,
+    cropModeItemId: keepCrop ? state.cropModeItemId : null,
+    cropDraft: null,
     guides: [],
     arrangeLimited: false,
   };
@@ -108,5 +129,33 @@ export function resolveSelectionTarget(
             .filter((i) => i.pageIndex === state.activePageIndex)
             .map((i) => i.id)
         : target;
-  return { ...state, selectedIds };
+  const keepCrop =
+    state.cropModeItemId && selectedIds.length === 1 && selectedIds[0] === state.cropModeItemId;
+  return {
+    ...state,
+    selectedIds,
+    cropModeItemId: keepCrop ? state.cropModeItemId : null,
+    cropDraft: null,
+  };
+}
+
+export function togglePlacementSelection(
+  state: EditorHookState,
+  id: string,
+  additive: boolean,
+): EditorHookState {
+  return resolveSelectionTarget(
+    state,
+    ec.toggleSelectedPlacementIds(state.selectedIds, id, additive),
+  );
+}
+
+export function selectEditorPageState(state: EditorHookState, page: number): EditorHookState {
+  return {
+    ...state,
+    ...selectionOnPage(state.history.present, page, state.selectedIds),
+    cropModeItemId: null,
+    cropDraft: null,
+    guides: [],
+  };
 }

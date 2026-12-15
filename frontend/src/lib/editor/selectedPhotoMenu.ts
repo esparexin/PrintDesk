@@ -33,36 +33,28 @@ export function buildSelectedPhotoMenuItems({
   const selectedCount = editor.selectedItems.length;
   const hasSelection = selectedCount > 0 && editor.activeItem !== null;
   const canDelete = canDeleteSelectedPlacements(editor.doc.items.length, selectedCount);
-
-  if (editor.cropDraft) {
-    return [
-      {
-        id: 'apply-crop',
-        label: 'Apply crop',
-        shortcut: 'Enter',
-        disabled: locked,
-        onSelect: () => editor.finishCrop(true),
-      },
-      {
-        id: 'cancel-crop',
-        label: 'Cancel crop',
-        shortcut: 'Esc',
-        disabled: locked,
-        onSelect: () => editor.finishCrop(false),
-      },
-    ];
-  }
+  const croppingActive = Boolean(
+    editor.cropModeItemId && editor.cropModeItemId === editor.activeItem?.id,
+  );
 
   const items: ActionMenuItem[] = [];
 
   if (hasSelection) {
     if (selectedCount === 1) {
       items.push({
-        id: 'crop',
-        label: 'Crop photo',
+        id: croppingActive ? 'done-crop' : 'crop',
+        label: croppingActive ? 'Done cropping' : 'Crop photo',
         disabled: locked,
-        onSelect: editor.startCrop,
+        onSelect: croppingActive ? editor.exitCropMode : editor.startCrop,
       });
+      if (croppingActive) {
+        items.push({
+          id: 'reset-crop',
+          label: 'Reset crop',
+          disabled: locked,
+          onSelect: editor.resetCrop,
+        });
+      }
     }
     items.push(
       {

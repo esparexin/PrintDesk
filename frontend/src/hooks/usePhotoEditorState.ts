@@ -16,8 +16,9 @@ import {
   commitEditorHookStep,
   createEditorHookState,
   resolveSelectionTarget,
-  selectionOnPage,
+  selectEditorPageState,
   stepEditorHookHistory,
+  togglePlacementSelection,
 } from '../lib/editor/editorStateHistory';
 
 /** Manages non-destructive sheet state, 25-step gesture-batched undo/redo, and atomic edits. */
@@ -26,7 +27,14 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
   const [clipboard, setClipboard] = useState<LayoutPlacement[]>([]);
   const [beforeMode, setBeforeMode] = useState(false);
 
-  const { history, selectedIds, activePageIndex, cropDraft, guides: snapGuides } = state;
+  const {
+    history,
+    selectedIds,
+    activePageIndex,
+    cropModeItemId,
+    cropDraft,
+    guides: snapGuides,
+  } = state;
   const doc = history.present;
   const selectedItems = useMemo(
     () => doc.items.filter((i) => selectedIds.includes(i.id)),
@@ -61,18 +69,14 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
     clipboardCount: clipboard.length,
     activePageIndex,
     beforeMode,
+    cropModeItemId,
     cropDraft,
     arrangeLimited: state.arrangeLimited,
     ...createCropDraftControls(setState, activeItem, () => setBeforeMode(false)),
     snapGuides,
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
-    setActivePageIndex: (page: number) =>
-      setState((s) => ({
-        ...s,
-        ...selectionOnPage(s.history.present, page, s.selectedIds),
-        guides: [],
-      })),
+    setActivePageIndex: (page: number) => setState((s) => selectEditorPageState(s, page)),
     toggleBeforeMode: () => setBeforeMode((b) => !b),
     clearGuides: () => setState((s) => (s.guides.length ? { ...s, guides: [] } : s)),
     setGestureActive: useCallback(
@@ -83,10 +87,7 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       setState(createEditorHookState(next));
     }, []),
     selectPlacement: (id: string, additive = false) =>
-      setState((s) => ({
-        ...s,
-        selectedIds: ec.toggleSelectedPlacementIds(s.selectedIds, id, additive),
-      })),
+      setState((s) => togglePlacementSelection(s, id, additive)),
     selectPlacements: (target: string[] | 'all' | 'none') =>
       setState((s) => resolveSelectionTarget(s, target)),
     undo: () => setState((s) => stepEditorHookHistory(s, ec.undoHistorySnapshot)),

@@ -85,6 +85,7 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
 
   const runAction = async (kind: 'saving' | 'printing', asNew: boolean) => {
     if (busyAction || orderExpired || editor.cropDraft || editorDoc.items.length === 0) return;
+    editor.exitCropMode();
     setBusyAction(kind);
     setStatusNotice(null);
     try {
@@ -130,8 +131,7 @@ export function usePhotoEditorSession(opts: UsePhotoEditorSessionOptions) {
     layoutId,
     layoutName,
     hasUnsavedChanges:
-      Boolean(editor.cropDraft) ||
-      (baseline !== null && (baseline.doc !== editorDoc || baseline.name !== layoutName)),
+      baseline !== null && (baseline.doc !== editorDoc || baseline.name !== layoutName),
     setLayoutName,
     statusNotice,
     setNotice,

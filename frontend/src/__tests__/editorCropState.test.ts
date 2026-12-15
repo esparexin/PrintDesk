@@ -76,16 +76,20 @@ describe('editor crop and physical frame state', () => {
       () => undefined,
     );
     controls.startCrop();
+    expect(state.cropModeItemId).toBe('pl-1');
     controls.dragCropDraft('se', -0.25, -0.25, 4 / 3);
-    controls.finishCrop(false);
+    controls.endCropDrag(false);
     expect(state.history.present).toBe(doc);
     expect(state.history.past).toHaveLength(0);
+    expect(state.cropDraft).toBeNull();
+    expect(state.cropModeItemId).toBe('pl-1');
 
-    controls.startCrop();
     controls.dragCropDraft('se', -0.25, -0.25, 4 / 3);
     controls.dragCropDraft('nw', 0.25, 0.25, 4 / 3);
-    controls.finishCrop(true);
+    controls.endCropDrag(true);
     expect(state.history.past).toHaveLength(1);
+    expect(state.cropDraft).toBeNull();
+    expect(state.cropModeItemId).toBe('pl-1');
     expect(state.history.present.items[0]).toMatchObject({
       xMm: 40,
       yMm: 35,
@@ -94,6 +98,17 @@ describe('editor crop and physical frame state', () => {
       transform: { crop: { x: 0.25, width: 0.5, height: 0.5 } },
     });
     expect(stepEditorHookHistory(state, undoHistorySnapshot).history.present).toBe(doc);
+
+    controls.resetCrop();
+    expect(state.history.present.items[0]).toMatchObject({
+      xMm: 20,
+      yMm: 20,
+      widthMm: 80,
+      heightMm: 60,
+      transform: { crop: { x: 0, y: 0, width: 1, height: 1 } },
+    });
+    controls.exitCropMode();
+    expect(state.cropModeItemId).toBeNull();
   });
 
   it('resolves selection on the next visible page without mutating placements', () => {

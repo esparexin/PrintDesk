@@ -54,7 +54,6 @@ export function PhotoEditorWorkspace({
   const activeAsset = vm.editor.activeItem ? vm.pool.get(vm.editor.activeItem.assetId) : undefined;
   const locked = expired || vm.busyAction !== null || vm.loadingAssets;
   const ai = useEditorAiTools({ editor: vm.editor, pool: vm.pool, locked, notices: vm });
-  const cropping = Boolean(vm.editor.cropDraft);
   const notice = expired
     ? {
         tone: 'error' as const,
@@ -73,7 +72,7 @@ export function PhotoEditorWorkspace({
         expired={expired}
         layoutName={vm.layoutName}
         hasUnsavedChanges={vm.hasUnsavedChanges}
-        locked={locked || cropping}
+        locked={locked}
         beforeMode={vm.editor.beforeMode}
         onNameChange={vm.setLayoutName}
         onToggleBefore={vm.editor.toggleBeforeMode}
@@ -88,7 +87,7 @@ export function PhotoEditorWorkspace({
           <PhotoEditorSourceRail
             files={cleanImages}
             printInstructions={order.printInstructions}
-            expired={locked || cropping}
+            expired={locked}
             onAddFile={vm.addFileToSheet}
           />
           <PhotoEditorCanvasStage
@@ -116,7 +115,7 @@ export function PhotoEditorWorkspace({
         itemCount={vm.editor.doc.items.length}
         pageCount={vm.editor.doc.canvasSpec.pageCount}
         busyAction={vm.busyAction}
-        disabled={locked || cropping || vm.editor.doc.items.length === 0}
+        disabled={locked || vm.editor.doc.items.length === 0}
         hasLayoutId={Boolean(vm.layoutId)}
         onSaveAndPrint={() => void vm.saveAndPrint()}
         onSaveAndClose={() => void vm.saveAndClose(false)}

@@ -42,6 +42,7 @@ export function PhotoStageViewport(props: PhotoStageViewportProps) {
     <div
       onPointerDown={(ev) => {
         if (ev.target === ev.currentTarget && !disabled && !sourcePreview && !editor.cropDraft) {
+          editor.exitCropMode();
           editor.selectPlacements('none');
         }
       }}
@@ -53,6 +54,10 @@ export function PhotoStageViewport(props: PhotoStageViewportProps) {
         style={st.getSheetSurfaceStyle(canvasSpec, props.canvasZoom)}
         onPointerDown={(ev) => {
           if (disabled || sourcePreview || editor.cropDraft) return;
+          if (editor.cropModeItemId) {
+            editor.exitCropMode();
+            return;
+          }
           startCanvasMarqueeOrDeselect({
             ev,
             surface: surfaceRef.current,

@@ -45,13 +45,7 @@ export function handleEditorKeyDown(
   if (ed.cropDraft) {
     if (event.key === 'Escape') {
       event.preventDefault();
-      ed.finishCrop(false);
-    } else if (
-      event.key === 'Enter' &&
-      !(event.target instanceof HTMLElement && ['BUTTON', 'A'].includes(event.target.tagName))
-    ) {
-      event.preventDefault();
-      ed.finishCrop(true);
+      ed.endCropDrag(false);
     }
     return;
   }
@@ -60,6 +54,11 @@ export function handleEditorKeyDown(
   const mod = (event.metaKey || event.ctrlKey) && !event.altKey;
 
   if (event.key === 'Escape' && !mod && !event.shiftKey && !event.altKey) {
+    if (ed.cropModeItemId) {
+      event.preventDefault();
+      ed.exitCropMode();
+      return;
+    }
     if (ed.selectedItems.length > 0) {
       event.preventDefault();
       ed.selectPlacements('none');

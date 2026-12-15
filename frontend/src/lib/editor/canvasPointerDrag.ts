@@ -23,8 +23,9 @@ export function attachPointerDragListeners(
   targetEl: Element | null,
   pointerId: number,
   onMove: (me: PointerEvent) => void,
-  onFinish: (endEv: PointerEvent) => void,
+  onFinish: (endEv: PointerEvent | KeyboardEvent) => void,
   coalesce = false,
+  cancelOnEscape = false,
 ): void {
   capturePointerSafely(targetEl, pointerId);
   let rafId = 0;
@@ -35,6 +36,14 @@ export function attachPointerDragListeners(
     const ev = pendingMove;
     pendingMove = null;
     onMove(ev);
+  };
+  const cleanup = () => {
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    if (cancelOnEscape) window.removeEventListener('keydown', onEscape, true);
+    releasePointerSafely(targetEl, pointerId);
   };
   const onPointerMove = (ev: PointerEvent) => {
     if (ev.pointerId !== pointerId) return;
@@ -47,17 +56,21 @@ export function attachPointerDragListeners(
   };
   const onEnd = (endEv: PointerEvent) => {
     if (endEv.pointerId !== pointerId) return;
-    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
-    flushMove();
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onEnd);
-    window.removeEventListener('pointercancel', onEnd);
-    releasePointerSafely(targetEl, pointerId);
+    if (endEv.type !== 'pointercancel') flushMove();
+    cleanup();
     onFinish(endEv);
+  };
+  const onEscape = (keyEv: KeyboardEvent) => {
+    if (keyEv.key !== 'Escape') return;
+    keyEv.preventDefault();
+    keyEv.stopPropagation();
+    cleanup();
+    onFinish(keyEv);
   };
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onEnd);
   window.addEventListener('pointercancel', onEnd);
+  if (cancelOnEscape) window.addEventListener('keydown', onEscape, true);
 }
 
 export function startSheetFrameDrag(input: {
@@ -108,7 +121,7 @@ export function startCanvasCropDrag(input: {
   flipX?: boolean;
   flipY?: boolean;
   onDragCrop: (dx: number, dy: number) => void;
-  onEndCrop: () => void;
+  onEndCrop: (cancelled: boolean) => void;
 }): void {
   const rect = input.surface.getBoundingClientRect();
   const startX = input.ev.clientX;
@@ -132,7 +145,8 @@ export function startCanvasCropDrag(input: {
       );
       input.onDragCrop(deltaX, deltaY);
     },
-    input.onEndCrop,
+    (endEv) => input.onEndCrop(endEv.type === 'pointercancel' || endEv.type === 'keydown'),
+    true,
     true,
   );
 }
