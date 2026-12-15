@@ -8,6 +8,7 @@ import {
   type ShopDetailDto,
 } from '@printdesk/contracts';
 import { HeaderAuthActions } from '../components/marketing/HeaderAuthActions';
+import { MarketingHeaderActions } from '../components/marketing/MarketingHeaderActions';
 import { MobileNavDrawer } from '../components/marketing/MobileNavDrawer';
 import { getPublicShop, getShopDetail } from '../lib/api/shops';
 import {
@@ -214,6 +215,12 @@ describe('frontend centralized request lifecycle and session store', () => {
     expect(html(HeaderAuthActions, true)).toContain('Open Dashboard');
     expect(html(MobileNavDrawer, false)).toContain('Register Free');
     expect(html(MobileNavDrawer, true)).toContain('Dashboard');
+    const marketingFetchSpy = vi.fn();
+    vi.stubGlobal('fetch', marketingFetchSpy);
+    expect(renderToStaticMarkup(createElement(MarketingHeaderActions))).toContain('Login');
+    commitAuthSession(AUTH_SESSION);
+    expect(renderToStaticMarkup(createElement(MarketingHeaderActions))).toContain('Open Dashboard');
+    expect(marketingFetchSpy).not.toHaveBeenCalled();
 
     let seq = 0;
     const path = ORDER_ROUTES.trackOrder.replace(':trackingToken', 'tok_secret_32_chars');

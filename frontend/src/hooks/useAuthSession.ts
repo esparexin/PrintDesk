@@ -28,9 +28,13 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
   const switchControllerRef = useRef<AbortController | null>(null);
   const actionBusyRef = useRef(false);
 
+  const optional = options.optional ?? false;
+
   useEffect(() => {
-    void ensureAuthSession();
-  }, []);
+    if (!optional) {
+      void ensureAuthSession();
+    }
+  }, [optional]);
 
   useEffect(
     () => () => {
@@ -87,9 +91,9 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
 
   return {
     session: snapshot.session,
-    loading: snapshot.loading,
-    error: options.optional ? null : snapshot.error,
-    backendUnavailable: snapshot.backendUnavailable,
+    loading: optional ? false : snapshot.loading,
+    error: optional ? null : snapshot.error,
+    backendUnavailable: optional ? false : snapshot.backendUnavailable,
     refreshSession,
     switchShop,
     logout,
