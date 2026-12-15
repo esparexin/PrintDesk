@@ -3,7 +3,7 @@
 import type { PublicSiteLegalDto } from '@printdesk/contracts';
 import { usePublicSiteLegal } from '../../hooks/useSiteLegal';
 import { PUBLIC_ROUTE_REGISTRY } from '../../lib/seo/routes';
-import { buildPublicContactRows } from '../../lib/site/siteLegalFields';
+import { buildGrievanceOfficerRows, buildPublicContactRows } from '../../lib/site/siteLegalFields';
 import { LinkButton } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { LoadingState } from '../ui/LoadingState';
@@ -35,7 +35,9 @@ const WORKFLOW_GUIDE_ITEMS: ReadonlyArray<{ title: string; summary: string }> = 
 
 /** Presentational Help & Support view backed by published site-legal settings without fabricated defaults. */
 export function HelpSupportView({ settings, loading, error }: HelpSupportViewProps) {
-  const contactRows = settings?.published ? buildPublicContactRows(settings) : [];
+  const contactRows = settings?.published
+    ? [...buildPublicContactRows(settings), ...buildGrievanceOfficerRows(settings)]
+    : [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -101,6 +103,9 @@ export function HelpSupportView({ settings, loading, error }: HelpSupportViewPro
           ))}
         </dl>
         <div className="flex flex-wrap gap-2 pt-1">
+          <LinkButton href={PUBLIC_ROUTE_REGISTRY.legal.path} variant="secondary" size="sm">
+            Legal Centre
+          </LinkButton>
           <LinkButton href={PUBLIC_ROUTE_REGISTRY.contact.path} variant="secondary" size="sm">
             Contact Page
           </LinkButton>

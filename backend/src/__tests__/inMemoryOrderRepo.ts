@@ -8,25 +8,17 @@ import {
   type CleanupJobRecord,
   type MongoOrderPersistence,
   type OrderFileRecord,
-  type OrderRecord,
   type UploadSessionRecord,
 } from '@printdesk/server-core';
-import { createInMemoryUploadRepo } from './inMemoryUploadRepo.js';
-
-type StoredOrderRecord = OrderRecord & {
-  trackingTokenHash: string;
-  uploadSessionId: string | null;
-  updatedAt: Date;
-};
-
-interface InternalOrderEntry {
-  order: StoredOrderRecord;
-  files: Array<OrderFileRecord & { updatedAt?: Date }>;
-}
+import {
+  createInMemoryCleanupRepo,
+  createInMemoryUploadRepo,
+  type InMemoryOrderEntry,
+} from './inMemoryUploadRepo.js';
 
 export interface InMemoryOrderStore {
   sessions: UploadSessionRecord[];
-  orders: InternalOrderEntry[];
+  orders: InMemoryOrderEntry[];
   cleanupJobs: CleanupJobRecord[];
   counters: Map<string, number>;
   persistence: Pick<MongoOrderPersistence, 'uploads' | 'orders' | 'cleanup'>;
@@ -36,11 +28,12 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
   let seq = 1;
   const nextId = () => (seq++).toString(16).padStart(24, '0');
   const sessions: UploadSessionRecord[] = [];
-  const orders: InternalOrderEntry[] = [];
+  const orders: InMemoryOrderEntry[] = [];
   const cleanupJobs: CleanupJobRecord[] = [];
   const counters = new Map<string, number>();
 
   const uploads = createInMemoryUploadRepo(sessions, nextId);
+  const cleanup = createInMemoryCleanupRepo(orders, cleanupJobs, nextId);
 
   const findScoped = (shopId: string, orderId: string) =>
     orders.find((item) => item.order.shopId === shopId && item.order.id === orderId);
@@ -61,7 +54,7 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
         );
       if (dup) throw createConflictError('Duplicate order submission');
       const orderId = nextId();
-      const order: StoredOrderRecord = {
+      const order: InMemoryOrderEntry['order'] = {
         ...input,
         id: orderId,
         uploadSessionId: input.uploadSessionId ?? null,
@@ -165,6 +158,24 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
       return { ...entry.order };
     },
 
+    async expireOrderNowByTrackingTokenHash(hash, now) {
+      const entry = orders.find(
+        (item) =>
+          item.order.trackingTokenHash === hash &&
+          item.order.expiresAt > now &&
+          item.order.storageCleanupStatus !== 'VERIFIED',
+      );
+      if (!entry) return null;
+      Object.assign(entry.order, {
+        expiresAt: now,
+        downloadAuthorized: false,
+        downloadConsentUpdatedAt: now,
+        storageCleanupStatus: 'PENDING' as const,
+        updatedAt: now,
+      });
+      return { ...entry.order };
+    },
+
     async listUpdatedOrdersSince(shopId, since, limit) {
       return orders
         .filter((entry) => entry.order.shopId === shopId && entry.order.updatedAt > since)
@@ -211,30 +222,6 @@ export function createInMemoryOrderStore(): InMemoryOrderStore {
       orders
         .filter((e) => e.order.shopId === shopId && e.order.storageCleanupStatus !== 'VERIFIED')
         .map((e) => ({ id: e.order.id })),
-  };
-
-  const cleanup: MongoOrderPersistence['cleanup'] = {
-    listExpiredOrdersNeedingCleanup: async () => [],
-    async enqueueCleanupJobIdempotent(input) {
-      const existing = cleanupJobs.find((job) => job.orderId === input.orderId);
-      if (existing) return existing;
-      const created: CleanupJobRecord = {
-        id: nextId(),
-        ...input,
-        status: 'PENDING',
-        attempts: 0,
-        nextRetryAt: input.runAt,
-        verifiedEmpty: false,
-        completedAt: null,
-        lastErrorSafe: null,
-      };
-      cleanupJobs.push(created);
-      return created;
-    },
-    claimDueCleanupJobs: async () => [],
-    claimDueCleanupJobAtomically: async () => null,
-    recordCleanupRetry: async () => false,
-    markCleanupVerified: async () => false,
   };
 
   return {

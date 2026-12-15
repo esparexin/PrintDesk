@@ -213,6 +213,7 @@ describe('Customer download consent & operator Download visibility UI', () => {
     );
     expect(activePreviewHtml).toContain('>Print<');
     expect(activePreviewHtml).toContain('>Close<');
+    expect(activePreviewHtml).toContain('Browsers cannot block screenshots');
 
     const heicPreviewHtml = renderToStaticMarkup(
       createElement(ProtectedDocumentPreviewDialog, {

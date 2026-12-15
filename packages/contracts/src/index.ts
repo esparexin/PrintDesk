@@ -6,6 +6,7 @@ export * from './fileSignatures.js';
 export * from './formats.js';
 export * from './layoutGeometry.js';
 export * from './layouts.js';
+export * from './legalAgreements.js';
 export * from './operatorNavigation.js';
 export * from './orderQueue.js';
 export * from './orders.js';

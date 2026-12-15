@@ -141,6 +141,8 @@ export function createInMemoryShopRepo(
     },
 
     async listMembershipsForUser(userId) {
+      const user = store.users.get(userId);
+      if (!user || !user.isActive) return [];
       const result: MembershipSummaryDto[] = [];
       for (const m of memberships.values()) {
         if (m.userId === userId && m.isActive) {
@@ -160,6 +162,8 @@ export function createInMemoryShopRepo(
     },
 
     async findMembership(shopId, userId) {
+      const user = store.users.get(userId);
+      if (!user || !user.isActive) return null;
       for (const m of memberships.values()) {
         if (m.shopId === shopId && m.userId === userId && m.isActive) return m;
       }
@@ -171,7 +175,7 @@ export function createInMemoryShopRepo(
       for (const m of memberships.values()) {
         if (m.shopId === shopId && m.isActive) {
           const user = store.users.get(m.userId);
-          if (user) {
+          if (user && user.isActive) {
             list.push({
               memberId: m.id,
               userId: user.id,

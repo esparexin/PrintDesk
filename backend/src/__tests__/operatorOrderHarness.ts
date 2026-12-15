@@ -7,6 +7,7 @@ import {
 } from '@printdesk/server-core';
 import { createApp } from '../app.js';
 import {
+  createAccountService,
   createOperatorOrderService,
   createOrderEventsBroker,
   createOrderService,
@@ -64,6 +65,21 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
         acceptRanges: 'bytes',
       };
     },
+    async deleteOrderAsset({ key }) {
+      const existed = storedBytes.delete(key);
+      return { deletedCount: existed ? 1 : 0, verifiedEmpty: !storedBytes.has(key) };
+    },
+    async deleteOrderAssetsByPrefix({ orderPrefix }) {
+      const prefix = orderPrefix.endsWith('/') ? orderPrefix : `${orderPrefix}/`;
+      let deletedCount = 0;
+      for (const key of Array.from(storedBytes.keys())) {
+        if (key.startsWith(prefix)) {
+          storedBytes.delete(key);
+          deletedCount += 1;
+        }
+      }
+      return { deletedCount, verifiedEmpty: true };
+    },
   };
 
   const eventsBroker = createOrderEventsBroker({
@@ -76,6 +92,13 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
     shopRepos,
     sentOtps,
     getNowMs: () => nowMs,
+  });
+  const accountService = createAccountService({
+    repos: authStore.authRepos,
+    shopRepos,
+    sendOtpEmail: async () => undefined,
+    config: authService.config,
+    now: () => new Date(nowMs),
   });
   const invitationRepos = createInMemoryInvitationRepo(authStore, shopRepos, () => nowMs);
   const activityRepos = createInMemoryActivityRepo(authStore, orderStore);
@@ -109,7 +132,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
   const orderService = createOrderService({
     shopRepos,
     authRepos: authStore.authRepos,
-    orderPersistence: orderStore.persistence,
+    orderPersistence: { ...orderStore.persistence, layouts: layoutRepo },
     storage: storage as OrderStorageAdapter,
     uploadsEnabled: true,
     trackingTokenSecret: 'test_tracking_secret_with_more_than_32_characters',
@@ -124,6 +147,7 @@ export function createDashboardHarness(options?: { pollIntervalMs?: number }) {
 
   const app = createApp({
     authService,
+    accountService,
     shopService,
     invitationService,
     orderService,

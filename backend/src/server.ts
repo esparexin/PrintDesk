@@ -14,6 +14,7 @@ import type {
   AdminService,
   AuthService,
   BillingService,
+  LegalAgreementService,
   OperatorOrderService,
   OrderEventsBroker,
   OrderService,
@@ -37,6 +38,7 @@ export interface BackendServerDeps {
   adminService?: AdminService;
   billingService?: BillingService;
   siteLegalService?: SiteLegalService;
+  legalAgreementService?: LegalAgreementService;
   shopService?: ShopService;
   invitationService?: StaffInvitationService;
   orderService?: OrderService;
@@ -66,6 +68,7 @@ export async function startBackendServer(
           adminService: resolvedDeps.adminService,
           billingService: resolvedDeps.billingService,
           siteLegalService: resolvedDeps.siteLegalService,
+          legalAgreementService: resolvedDeps.legalAgreementService,
           shopService: resolvedDeps.shopService,
           invitationService: resolvedDeps.invitationService,
           orderService: resolvedDeps.orderService,

@@ -166,3 +166,9 @@ export function computeOrderExpiryFromCompletion(
   }
   return new Date(uploadCompletedAt.getTime() + retentionHours * 60 * 60 * 1000);
 }
+
+export const REDACTED_CUSTOMER_NAME = 'Expired customer';
+
+export function buildRedactedFilename(extension: TargetV1FileExtension): string {
+  return `removed.${extension}`;
+}

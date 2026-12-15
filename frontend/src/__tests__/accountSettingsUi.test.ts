@@ -2,12 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_ROUTES } from '@printdesk/contracts';
+import { AccountDangerZone } from '../components/auth/AccountDangerZone';
 import { AccountEmailChangeCard } from '../components/auth/AccountEmailChangeCard';
 import { AccountSessionsSection } from '../components/auth/AccountSessionsSection';
 import { AccountSettingsPanel } from '../components/auth/AccountSettingsPanel';
 import { AppShell } from '../components/ui/AppShell';
 import {
   confirmEmailChange,
+  deleteUserAccount,
   listActiveSessions,
   requestEmailChange,
   revokeOtherUserSessions,
@@ -104,6 +106,15 @@ describe('account settings API, session store, and UI states', () => {
     expect(sessionsHtml).toContain('Current device session');
     expect(sessionsHtml).toContain('Sign out device');
     expect(sessionsHtml).toContain('Sign out other devices');
+
+    const dangerHtml = renderToStaticMarkup(
+      createElement(AccountDangerZone, {
+        userEmail: 'op@printdesk.test',
+        busy: false,
+        onDeleteAccount: asyncFalse,
+      }),
+    );
+    expect(dangerHtml).toContain('Delete account');
   });
 
   it('calls centralized account routes and updates session store CSRF & user state', async () => {
@@ -165,6 +176,12 @@ describe('account settings API, session store, and UI states', () => {
           status: 200,
           headers: { 'content-type': 'application/json' },
         }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deleted: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
       );
 
     const updatedUser = await updateAccountProfile({ name: 'Kiran' });
@@ -186,6 +203,9 @@ describe('account settings API, session store, and UI states', () => {
     await listActiveSessions();
     await revokeUserSession('sess_99');
     await revokeOtherUserSessions();
+    expect(await deleteUserAccount({ confirmEmail: 'new@printdesk.test' })).toEqual({
+      deleted: true,
+    });
 
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       `https://api.printdesk.test${AUTH_ROUTES.profile}`,
@@ -194,6 +214,7 @@ describe('account settings API, session store, and UI states', () => {
       `https://api.printdesk.test${AUTH_ROUTES.sessions}`,
       'https://api.printdesk.test/api/v1/auth/sessions/sess_99',
       `https://api.printdesk.test${AUTH_ROUTES.revokeOtherSessions}`,
+      `https://api.printdesk.test${AUTH_ROUTES.deleteAccount}`,
     ]);
   });
 });

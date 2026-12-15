@@ -20,6 +20,9 @@ export default function CustomerOrderTrackingPage() {
     consentBusy,
     consentError,
     updateConsent,
+    deleteBusy,
+    deleteError,
+    deleteFiles,
   } = useOrderTracking(trackingToken);
 
   return (
@@ -36,8 +39,11 @@ export default function CustomerOrderTrackingPage() {
             refreshing={refreshing}
             consentBusy={consentBusy}
             consentError={consentError}
+            deleteBusy={deleteBusy}
+            deleteError={deleteError}
             onRefresh={refresh}
             onToggleDownloadConsent={(next) => void updateConsent(next)}
+            onDeleteFilesNow={deleteFiles}
           />
         )}
       </div>

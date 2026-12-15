@@ -82,16 +82,16 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
   {
     id: 'multi-shop',
     category: 'Shop Owners',
-    question: 'Can I manage multiple print shops?',
+    question: 'Can I access multiple print shops?',
     answer:
-      'Yes. Shop owners can add multiple shop branches under one verified email account and switch between active shop workspaces from the dashboard.',
+      'In V1, each account can own one registered print shop, while staff members invited as Operators across multiple shops can switch between their active shop workspaces from the dashboard.',
   },
   {
     id: 'add-operators',
     category: 'Shop Owners',
     question: 'Can I add employees to my shop?',
     answer:
-      'Yes. Owners can grant shop access to employees as Operators or co-Owners using their email addresses, while keeping shop settings and team controls restricted to Owners.',
+      'Yes. Shop owners can invite employees as Operators using a 24-hour email invitation link while keeping shop settings, billing, and team controls restricted to the Owner.',
   },
   {
     id: 'passport-photo',

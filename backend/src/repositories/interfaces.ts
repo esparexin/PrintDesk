@@ -102,6 +102,12 @@ export interface AuthRepositories {
   findUserByEmail(email: string): Promise<UserRecord | null>;
   updateUserName(userId: string, name: string): Promise<UserRecord | null>;
   updateUserEmail(userId: string, email: string): Promise<UserRecord | null>;
+  anonymizeAndDeleteUserAccount(
+    userId: string,
+    deletedEmail: string,
+    previousEmail: string,
+    now: Date,
+  ): Promise<boolean>;
   findLatestOtpByEmail(email: string): Promise<OtpRecord | null>;
   createOtp(input: {
     email: string;

@@ -1,3 +1,4 @@
+import { buildRedactedFilename, REDACTED_CUSTOMER_NAME } from '@printdesk/contracts';
 import type {
   CleanupJobRecord,
   MongoOrderPersistence,
@@ -43,7 +44,14 @@ export function createInMemoryWorkerPersistence(nextId: () => string) {
     },
     async markUploadSessionStatus(sessionId, status) {
       const s = sessions.find((item) => item.id === sessionId);
-      if (s) s.status = status;
+      if (!s) return;
+      s.status = status;
+      if (status === 'EXPIRED') {
+        s.customerName = REDACTED_CUSTOMER_NAME;
+        s.printInstructions = '';
+        s.recoveryTokenCiphertext = null;
+        s.expectedFiles = [];
+      }
     },
   };
 
@@ -210,10 +218,23 @@ export function createInMemoryWorkerPersistence(nextId: () => string) {
         lastErrorSafe: null,
       });
       const order = orders.find((o) => o.id === orderId);
-      if (order) order.storageCleanupStatus = 'VERIFIED';
+      if (order) {
+        Object.assign(order, {
+          storageCleanupStatus: 'VERIFIED' as const,
+          customerName: REDACTED_CUSTOMER_NAME,
+          printInstructions: '',
+        });
+      }
       for (const f of files.filter((item) => item.orderId === orderId)) {
         f.storageKey = null;
         f.stagingKey = null;
+        f.originalFilename = buildRedactedFilename(f.extension);
+      }
+      for (const sess of sessions.filter((s) => s.orderId === orderId)) {
+        sess.customerName = REDACTED_CUSTOMER_NAME;
+        sess.printInstructions = '';
+        sess.recoveryTokenCiphertext = null;
+        sess.expectedFiles = [];
       }
       return true;
     },

@@ -70,7 +70,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(titles.size).toBe(INDEXABLE_PUBLIC_ROUTES.length);
     expect(descriptions.size).toBe(INDEXABLE_PUBLIC_ROUTES.length);
 
-    for (const key of ['contact', 'privacy', 'terms'] as const) {
+    for (const key of ['contact', 'privacy', 'terms', 'legal'] as const) {
       expect(buildPublicPageMetadata(key, prodEnv).robots).toEqual({ index: false, follow: false });
     }
 
@@ -94,7 +94,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     for (const entry of entries) {
       expect(entry.lastModified).toBeUndefined();
       expect(entry.url).not.toMatch(
-        /\/(login|register|dashboard|s\/|track\/|contact|privacy|terms)/,
+        /\/(login|register|dashboard|s\/|track\/|contact|privacy|terms|legal)/,
       );
     }
 
@@ -138,6 +138,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(footerHtml).toContain('referrerPolicy="no-referrer"');
     expect(footerHtml).toContain('data-brand-footer="marketing"');
     expect(footerHtml).toContain('href="/contact"');
+    expect(footerHtml).toContain('href="/legal"');
     expect(footerHtml).toContain('href="/privacy"');
     expect(footerHtml).toContain('href="/terms"');
 

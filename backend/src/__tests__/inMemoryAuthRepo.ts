@@ -39,14 +39,22 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
   const sessions = new Map<string, SessionRecord>();
   const audits: InMemoryAuditEntry[] = [];
 
-  const findUserNormalized = (email: string): UserRecord | null => {
-    const normalized = email.trim().toLowerCase();
-    for (const user of users.values()) {
-      if (user.email === normalized) return user;
+  const revokeSessionsWhere = (pred: (s: SessionRecord) => boolean, now: Date) => {
+    let count = 0;
+    for (const s of sessions.values()) {
+      if (s.revokedAt === null && pred(s)) {
+        s.revokedAt = now;
+        count += 1;
+      }
     }
-    return null;
+    return count;
   };
 
+  const findUserNormalized = (email: string): UserRecord | null => {
+    const normalized = email.trim().toLowerCase();
+    for (const user of users.values()) if (user.email === normalized) return user;
+    return null;
+  };
   const authRepos: AuthRepositories = {
     async findOrCreateUserByEmail(email) {
       const existing = findUserNormalized(email);
@@ -87,10 +95,21 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       return { ...target };
     },
 
+    async anonymizeAndDeleteUserAccount(userId, deletedEmail, previousEmail, now) {
+      const target = users.get(userId);
+      if (!target || !target.isActive) return false;
+      Object.assign(target, { isActive: false, name: null, email: deletedEmail });
+      revokeSessionsWhere((s) => s.userId === userId, now);
+      const norm = previousEmail.trim().toLowerCase();
+      for (let i = otps.length - 1; i >= 0; i -= 1) if (otps[i]!.email === norm) otps.splice(i, 1);
+      for (let i = emailChanges.length - 1; i >= 0; i -= 1)
+        if (emailChanges[i]!.userId === userId) emailChanges.splice(i, 1);
+      return true;
+    },
+
     async findLatestOtpByEmail(email) {
-      const normalized = email.trim().toLowerCase();
-      const matching = otps.filter((o) => o.email === normalized);
-      return matching.at(-1) ?? null;
+      const norm = email.trim().toLowerCase();
+      return otps.filter((o) => o.email === norm).at(-1) ?? null;
     },
 
     async createOtp(input) {
@@ -117,15 +136,11 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
 
     async incrementOtpAttempts(id) {
       const target = otps.find((o) => o.id === id);
-      if (!target) return 0;
-      target.attempts += 1;
-      return target.attempts;
+      return target ? (target.attempts += 1) : 0;
     },
 
-    async findLatestEmailChangeByUser(userId) {
-      const rows = emailChanges.filter((c) => c.userId === userId);
-      return rows.length > 0 ? (rows[rows.length - 1] ?? null) : null;
-    },
+    findLatestEmailChangeByUser: async (userId) =>
+      emailChanges.filter((c) => c.userId === userId).at(-1) ?? null,
 
     async createEmailChangeChallenge(input) {
       const rec: EmailChangeChallengeRecord = {
@@ -194,9 +209,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
     },
 
     async revokeSessionByTokenHash(tokenHash, now) {
-      for (const s of sessions.values()) {
-        if (s.tokenHash === tokenHash && s.revokedAt === null) s.revokedAt = now;
-      }
+      revokeSessionsWhere((s) => s.tokenHash === tokenHash, now);
     },
 
     async listActiveSessionsForUser(userId, now) {
@@ -206,27 +219,15 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
     },
 
     async revokeSessionByIdForUser(userId, sessionId, now) {
-      const target = sessions.get(sessionId);
-      if (!target || target.userId !== userId || target.revokedAt !== null) return false;
-      target.revokedAt = now;
-      return true;
+      return revokeSessionsWhere((s) => s.id === sessionId && s.userId === userId, now) > 0;
     },
 
     async revokeOtherSessionsForUser(userId, keepSessionId, now) {
-      let count = 0;
-      for (const s of sessions.values()) {
-        if (s.userId === userId && s.id !== keepSessionId && s.revokedAt === null) {
-          s.revokedAt = now;
-          count += 1;
-        }
-      }
-      return count;
+      return revokeSessionsWhere((s) => s.userId === userId && s.id !== keepSessionId, now);
     },
 
     async revokeAllSessionsForUser(userId, now) {
-      for (const s of sessions.values()) {
-        if (s.userId === userId && s.revokedAt === null) s.revokedAt = now;
-      }
+      revokeSessionsWhere((s) => s.userId === userId, now);
     },
 
     async recordAudit(input) {
@@ -244,6 +245,5 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       });
     },
   };
-
   return { authRepos, users, otps, emailChanges, sessions, audits, nextId };
 }

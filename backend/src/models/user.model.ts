@@ -7,6 +7,7 @@ export interface UserDocument {
   name: string | null;
   isActive: boolean;
   shopRegistrationLockedAt?: Date | null;
+  deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,6 +18,7 @@ const userSchema = new Schema<UserDocument>(
     name: { type: String, default: null, trim: true },
     isActive: { type: Boolean, required: true, default: true },
     shopRegistrationLockedAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false },
 );

@@ -2,7 +2,9 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import { buildPublicShopPath, CreateShopSchema, type CreateShopInput } from '@printdesk/contracts';
+import { useLegalAgreements } from '../../hooks/useLegalAgreements';
 import { validateWithSchema } from '../../lib/validation';
+import { AgreementAcceptanceControl } from '../legal/AgreementAcceptanceControl';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
 import { Panel } from '../ui/Panel';
@@ -20,7 +22,9 @@ export interface ShopOnboardingFormProps {
 export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnboardingFormProps) {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const agreements = useLegalAgreements({ role: 'OWNER', enabled: true });
   const nameRef = useRef<HTMLInputElement>(null);
   const slugRef = useRef<HTMLInputElement>(null);
 
@@ -37,12 +41,23 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
       }
       return;
     }
+    if (!acceptedTerms) {
+      setFieldErrors({
+        acceptedAgreements:
+          'Please confirm acceptance of the Terms, Privacy, and Shop Owner Agreement.',
+      });
+      return;
+    }
 
     setFieldErrors({});
-    const created = await onSubmit(validated.data);
+    const created = await onSubmit({
+      ...validated.data,
+      ...(agreements.acceptedInput ? { acceptedAgreements: agreements.acceptedInput } : {}),
+    });
     if (created) {
       setName('');
       setSlug('');
+      setAcceptedTerms(false);
     }
   }
 
@@ -84,6 +99,18 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
             setFieldErrors((prev) => ({ ...prev, slug: '' }));
           }}
           error={fieldErrors['slug'] || null}
+        />
+        <AgreementAcceptanceControl
+          id="shop-create-agreements"
+          checked={acceptedTerms}
+          disabled={busy}
+          documents={agreements.status?.requiredDocuments ?? []}
+          error={fieldErrors['acceptedAgreements'] || agreements.error || null}
+          label="I agree to the PrintDesk Terms & Conditions, Privacy Policy, and Shop Owner Customer File Confidentiality Agreement."
+          onChange={(checked) => {
+            setAcceptedTerms(checked);
+            if (checked) setFieldErrors((prev) => ({ ...prev, acceptedAgreements: '' }));
+          }}
         />
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy}>

@@ -1,9 +1,11 @@
 'use client';
 
 import { useDirectOrderPrint } from '../../hooks/useDirectOrderPrint';
+import { useLegalAgreements } from '../../hooks/useLegalAgreements';
 import { useOperatorOrderView } from '../../hooks/useOperatorOrderView';
 import { useOperatorOrders } from '../../hooks/useOperatorOrders';
 import { LazyPhotoEditorWorkspace } from '../editor/LazyPhotoEditor';
+import { AgreementGatePanel } from '../legal/AgreementGatePanel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderDetailPanel } from './OrderDetailPanel';
 import { OrderQueueFilters } from './OrderQueueFilters';
@@ -12,6 +14,7 @@ import { ProtectedDocumentPreviewDialog } from './ProtectedDocumentPreviewDialog
 
 /** Primary operational Print Requests workspace combining live SSE queue, direct print, and lazy editor. */
 export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
+  const agreements = useLegalAgreements({ shopId, enabled: Boolean(shopId) });
   const vm = useOperatorOrders(shopId);
   const activeOrder = vm.selectedOrder;
   const view = useOperatorOrderView({
@@ -24,6 +27,17 @@ export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
     clearSelection: vm.clearSelection,
   });
   const directPrint = useDirectOrderPrint(shopId, activeOrder, vm.selectedFileIds, view.expired);
+
+  if (agreements.status?.requiresAcceptance) {
+    return (
+      <AgreementGatePanel
+        status={agreements.status}
+        busy={agreements.busy}
+        error={agreements.error}
+        onAccept={agreements.acceptAllRequired}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">

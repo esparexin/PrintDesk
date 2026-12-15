@@ -39,12 +39,13 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
       },
       {
         title: 'Staff and owner access',
-        description: 'Invite employees as Operators or co-Owners with owner-controlled settings.',
+        description:
+          'Invite employees as Operators via 24-hour email links with owner-controlled settings.',
       },
       {
-        title: 'Multi-shop access',
+        title: 'Role-scoped counter switching',
         description:
-          'Manage multiple shop branches under one verified email and switch counters easily.',
+          'Each account can own one shop in V1 while Operators with multiple shop invites switch counters easily.',
       },
       {
         title: 'Verified customer shop page',

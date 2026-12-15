@@ -1,10 +1,13 @@
+import { buildRedactedFilename, REDACTED_CUSTOMER_NAME } from '@printdesk/contracts';
 import { Types } from 'mongoose';
 import {
   CleanupJobModel,
   OrderFileModel,
   OrderModel,
+  UploadSessionModel,
   type CleanupJobDocument,
   type OrderDocument,
+  type OrderFileDocument,
 } from './models/index.js';
 import { isMongoDuplicateKey } from './models/sharedModel.js';
 import type { CleanupJobRecord, CleanupJobRepository } from './cleanupInterfaces.js';
@@ -74,6 +77,14 @@ export function createMongoCleanupJobRepository(): CleanupJobRepository {
 
       if (!job) {
         throw new Error('Failed to create or retrieve cleanup job');
+      }
+
+      if (job.status === 'PENDING' && input.runAt.getTime() < job.nextRetryAt.getTime()) {
+        await CleanupJobModel.updateOne(
+          { _id: job._id, status: 'PENDING' },
+          { $set: { nextRetryAt: input.runAt } },
+        );
+        job = { ...job, nextRetryAt: input.runAt };
       }
 
       await OrderModel.updateOne(
@@ -148,11 +159,44 @@ export function createMongoCleanupJobRepository(): CleanupJobRepository {
       const orderObjectId = new Types.ObjectId(orderId);
       await OrderModel.updateOne(
         { _id: orderObjectId },
-        { $set: { storageCleanupStatus: 'VERIFIED' } },
+        {
+          $set: {
+            storageCleanupStatus: 'VERIFIED',
+            customerName: REDACTED_CUSTOMER_NAME,
+            printInstructions: '',
+          },
+        },
       );
-      await OrderFileModel.updateMany(
+      const orderFiles = await OrderFileModel.find({ orderId: orderObjectId })
+        .select({ _id: 1, extension: 1 })
+        .lean<Array<Pick<OrderFileDocument, '_id' | 'extension'>>>();
+      if (orderFiles.length > 0) {
+        await OrderFileModel.bulkWrite(
+          orderFiles.map((file) => ({
+            updateOne: {
+              filter: { _id: file._id },
+              update: {
+                $set: {
+                  storageKey: null,
+                  stagingKey: null,
+                  originalFilename: buildRedactedFilename(file.extension),
+                },
+              },
+            },
+          })),
+        );
+      }
+      await UploadSessionModel.updateMany(
         { orderId: orderObjectId },
-        { $set: { storageKey: null, stagingKey: null } },
+        {
+          $set: {
+            customerName: REDACTED_CUSTOMER_NAME,
+            printInstructions: '',
+            recoveryTokenCiphertext: null,
+            expectedFiles: [],
+            purgeAt: completedAt,
+          },
+        },
       );
       return true;
     },

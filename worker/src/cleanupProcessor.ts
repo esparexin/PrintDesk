@@ -144,7 +144,11 @@ export async function processExpiredUploadSessions(
         }
       }
       if (allEmpty) {
-        await deps.persistence.uploads.markUploadSessionStatus(session.id, 'EXPIRED');
+        await deps.persistence.uploads.markUploadSessionStatus(
+          session.id,
+          'EXPIRED',
+          (deps.now ?? (() => new Date()))(),
+        );
         cleaned += 1;
       }
     } catch (error) {

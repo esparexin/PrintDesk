@@ -1,8 +1,72 @@
+import { buildRedactedFilename, REDACTED_CUSTOMER_NAME } from '@printdesk/contracts';
 import {
   createConflictError,
+  type CleanupJobRecord,
   type MongoOrderPersistence,
+  type OrderFileRecord,
+  type OrderRecord,
   type UploadSessionRecord,
 } from '@printdesk/server-core';
+
+export interface InMemoryOrderEntry {
+  order: OrderRecord & {
+    trackingTokenHash: string;
+    uploadSessionId: string | null;
+    updatedAt: Date;
+  };
+  files: Array<OrderFileRecord & { updatedAt?: Date }>;
+}
+
+export function createInMemoryCleanupRepo(
+  orders: InMemoryOrderEntry[],
+  cleanupJobs: CleanupJobRecord[],
+  nextId: () => string,
+): MongoOrderPersistence['cleanup'] {
+  return {
+    listExpiredOrdersNeedingCleanup: async () => [],
+    async enqueueCleanupJobIdempotent(input) {
+      const existing = cleanupJobs.find((job) => job.orderId === input.orderId);
+      if (existing) {
+        if (existing.status === 'PENDING' && input.runAt < existing.nextRetryAt) {
+          existing.nextRetryAt = input.runAt;
+        }
+        return existing;
+      }
+      const created: CleanupJobRecord = {
+        id: nextId(),
+        ...input,
+        status: 'PENDING',
+        attempts: 0,
+        nextRetryAt: input.runAt,
+        verifiedEmpty: false,
+        completedAt: null,
+        lastErrorSafe: null,
+      };
+      cleanupJobs.push(created);
+      return created;
+    },
+    claimDueCleanupJobs: async () => [],
+    claimDueCleanupJobAtomically: async () => null,
+    recordCleanupRetry: async () => false,
+    async markCleanupVerified(jobId, orderId, completedAt) {
+      const job = cleanupJobs.find((j) => j.id === jobId && j.orderId === orderId);
+      if (!job) return false;
+      Object.assign(job, { status: 'COMPLETED' as const, verifiedEmpty: true, completedAt });
+      const entry = orders.find((item) => item.order.id === orderId);
+      if (entry) {
+        entry.order.storageCleanupStatus = 'VERIFIED';
+        entry.order.customerName = REDACTED_CUSTOMER_NAME;
+        entry.order.printInstructions = '';
+        for (const f of entry.files) {
+          f.storageKey = null;
+          f.stagingKey = null;
+          f.originalFilename = buildRedactedFilename(f.extension);
+        }
+      }
+      return true;
+    },
+  };
+}
 
 export function createInMemoryUploadRepo(
   sessions: UploadSessionRecord[],
@@ -99,7 +163,16 @@ export function createInMemoryUploadRepo(
 
     async markUploadSessionStatus(sessionId, status) {
       const found = sessions.find((s) => s.id === sessionId);
-      if (found) found.status = status;
+      if (!found) return;
+      found.status = status;
+      if (status === 'EXPIRED') {
+        Object.assign(found, {
+          customerName: REDACTED_CUSTOMER_NAME,
+          printInstructions: '',
+          recoveryTokenCiphertext: null,
+          expectedFiles: [],
+        });
+      }
     },
   };
 }

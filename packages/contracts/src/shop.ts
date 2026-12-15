@@ -5,6 +5,7 @@ import {
   SubscriptionStatusSchema,
 } from './adminSubscriptions.js';
 import { EmailSchema, MembershipSummaryDtoSchema, UserRoleSchema, type UserRole } from './auth.js';
+import { AcceptedLegalDocumentInputSchema } from './legalAgreements.js';
 import {
   ShopAddressSchema,
   ShopLogoDtoSchema,
@@ -63,6 +64,7 @@ export const ShopSlugSchema = z
 export const CreateShopSchema = z.object({
   name: ShopNameSchema,
   slug: ShopSlugSchema.optional(),
+  acceptedAgreements: z.array(AcceptedLegalDocumentInputSchema).min(1).max(10).optional(),
 });
 export type CreateShopInput = z.infer<typeof CreateShopSchema>;
 
@@ -99,6 +101,7 @@ export const AcceptStaffInvitationSchema = z
   .object({
     token: z.string().trim().min(16).max(256).optional(),
     invitationId: z.string().trim().min(1).max(64).optional(),
+    acceptedAgreements: z.array(AcceptedLegalDocumentInputSchema).min(1).max(10).optional(),
   })
   .refine((val) => Boolean(val.token) !== Boolean(val.invitationId), {
     message: 'Provide either an invitation token or invitation ID',

@@ -50,6 +50,41 @@ export function buildOrderContentDisposition(
   return `${dispositionType}; filename="${asciiFallback || 'document'}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
 }
 
+function createFileAuditRecorder(input: {
+  authRepos?: Pick<AuthRepositories, 'recordAudit'> | undefined;
+  shopId: string;
+  actorUserId?: string | undefined;
+  actorRole: UserRole | null;
+  orderId: string;
+  fileId: string;
+  deniedAction: string;
+}) {
+  const record = (action: string) =>
+    input.authRepos?.recordAudit({
+      shopId: input.shopId,
+      actorUserId: input.actorUserId ?? null,
+      actorRole: input.actorRole,
+      orderId: input.orderId,
+      fileId: input.fileId,
+      action,
+      targetType: 'ORDER_FILE',
+      targetId: input.fileId,
+    });
+
+  return {
+    record,
+    async deny(error: unknown): Promise<never> {
+      await record(input.deniedAction);
+      throw error;
+    },
+  };
+}
+
+function isInitialStreamRead(rangeHeader?: string): boolean {
+  if (!rangeHeader) return true;
+  return /^bytes=0-/i.test(rangeHeader.trim());
+}
+
 /**
  * Authorizes an active shop OWNER/OPERATOR and opens a non-cached S3 attachment stream
  * using the canonical V1 download policy and complete security audit trail.
@@ -69,31 +104,24 @@ export async function executeAuthorizedOrderFileDownload(
     shopRepos: input.shopRepos,
   });
 
-  const recordAudit = (action: string) =>
-    input.authRepos?.recordAudit({
-      shopId: input.shopId,
-      actorUserId: input.actorUserId,
-      actorRole: resolvedRole,
-      orderId: input.orderId,
-      fileId: input.fileId,
-      action,
-      targetType: 'ORDER_FILE',
-      targetId: input.fileId,
-    });
-
-  const deny = async (error: Error): Promise<never> => {
-    await recordAudit('ORDER_FILE_DOWNLOAD_DENIED');
-    throw error;
-  };
+  const audit = createFileAuditRecorder({
+    authRepos: input.authRepos,
+    shopId: input.shopId,
+    actorUserId: input.actorUserId,
+    actorRole: resolvedRole,
+    orderId: input.orderId,
+    fileId: input.fileId,
+    deniedAction: 'ORDER_FILE_DOWNLOAD_DENIED',
+  });
 
   if (!isActiveUser || !hasActiveMembership || !canRolePerform(resolvedRole, 'canOperateOrders')) {
-    return deny(createForbiddenError('Active shop membership is required for file download'));
+    return audit.deny(createForbiddenError('Active shop membership is required for file download'));
   }
 
   const scopedOrder = await input.orders.findOrderByIdScoped(input.shopId, input.orderId);
-  if (!scopedOrder) return deny(createNotFoundError('Print request not found'));
+  if (!scopedOrder) return audit.deny(createNotFoundError('Print request not found'));
   const file = scopedOrder.files.find((item) => item.id === input.fileId);
-  if (!file) return deny(createNotFoundError('Order file not found'));
+  if (!file) return audit.deny(createNotFoundError('Order file not found'));
 
   const allowed = isOrderFileDownloadAuthorized({
     order: scopedOrder.order,
@@ -108,7 +136,7 @@ export async function executeAuthorizedOrderFileDownload(
         : !isAssetReadyForAccess(file.scanStatus) || !file.storageKey
           ? 'File cannot be downloaded before security verification succeeds'
           : 'Customer has not authorized file downloading for this order';
-    return deny(createForbiddenError(reason));
+    return audit.deny(createForbiddenError(reason));
   }
 
   if (!input.storage) {
@@ -122,10 +150,10 @@ export async function executeAuthorizedOrderFileDownload(
       expiresAt: scopedOrder.order.expiresAt,
       now: input.now,
     });
-    await recordAudit('ORDER_FILE_DOWNLOAD_AUTHORIZED');
+    await audit.record('ORDER_FILE_DOWNLOAD_AUTHORIZED');
     return { file, stream, actorUserId: input.actorUserId, actorRole: resolvedRole };
   } catch (error) {
-    await recordAudit('ORDER_FILE_DOWNLOAD_STREAM_FAILED');
+    await audit.record('ORDER_FILE_DOWNLOAD_STREAM_FAILED');
     throw error;
   }
 }
@@ -143,40 +171,59 @@ export async function executeAuthorizedOrderFileStream(input: {
   fallbackRole?: UserRole | undefined;
   orders: MongoOrderPersistence['orders'];
   storage: OrderStorageAdapter | null;
-  authRepos?: Pick<AuthRepositories, 'findUserById'> | undefined;
+  authRepos?: Pick<AuthRepositories, 'findUserById' | 'recordAudit'> | undefined;
   shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
   now: Date;
 }): Promise<{ file: OrderFileRecord; stream: S3AssetStreamResult }> {
-  if (!input.actorUserId) {
-    throw createForbiddenError('Active shop membership is required for file access');
-  }
-  const actor = await resolveActiveShopMembership({
+  const actor = input.actorUserId
+    ? await resolveActiveShopMembership({
+        shopId: input.shopId,
+        actorUserId: input.actorUserId,
+        fallbackRole: input.fallbackRole,
+        authRepos: input.authRepos,
+        shopRepos: input.shopRepos,
+      })
+    : { isActiveUser: false, hasActiveMembership: false, role: null };
+
+  const audit = createFileAuditRecorder({
+    authRepos: input.authRepos,
     shopId: input.shopId,
     actorUserId: input.actorUserId,
-    fallbackRole: input.fallbackRole,
-    authRepos: input.authRepos,
-    shopRepos: input.shopRepos,
+    actorRole: actor.role,
+    orderId: input.orderId,
+    fileId: input.fileId,
+    deniedAction: 'ORDER_FILE_STREAM_DENIED',
   });
+
   if (
+    !input.actorUserId ||
     !actor.isActiveUser ||
     !actor.hasActiveMembership ||
     !canRolePerform(actor.role, 'canOperateOrders')
   ) {
-    throw createForbiddenError('Active shop membership is required for file access');
+    return audit.deny(createForbiddenError('Active shop membership is required for file access'));
   }
+
   const foundOrder = await input.orders.findOrderByIdScoped(input.shopId, input.orderId);
   if (!foundOrder) {
-    throw createNotFoundError('Print request not found');
+    return audit.deny(createNotFoundError('Print request not found'));
   }
-  const file = await assertOrderFileReadyAndUnexpired(
-    input.orders,
-    input.shopId,
-    input.orderId,
-    input.fileId,
-    input.now,
-  );
+
+  let file: OrderFileRecord;
+  try {
+    file = await assertOrderFileReadyAndUnexpired(
+      input.orders,
+      input.shopId,
+      input.orderId,
+      input.fileId,
+      input.now,
+    );
+  } catch (error) {
+    return audit.deny(error);
+  }
+
   if (!file.storageKey) {
-    throw createForbiddenError('File is still being finalized for secure access');
+    return audit.deny(createForbiddenError('File is still being finalized for secure access'));
   }
   if (!input.storage) {
     throw createServiceUnavailableError('File storage is currently unavailable');
@@ -188,5 +235,8 @@ export async function executeAuthorizedOrderFileStream(input: {
     ...(input.rangeHeader ? { range: input.rangeHeader } : {}),
     now: input.now,
   });
+  if (isInitialStreamRead(input.rangeHeader)) {
+    await audit.record('ORDER_FILE_STREAM_OPENED');
+  }
   return { file, stream };
 }
