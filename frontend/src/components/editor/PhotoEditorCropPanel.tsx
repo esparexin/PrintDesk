@@ -14,13 +14,15 @@ import { DisclosureSection } from '../ui/DisclosureSection';
 import { RangeField } from '../ui/RangeField';
 import { PhotoCropDraftControls } from './PhotoCropDraftControls';
 import { PhotoPresetSizeControls } from './PhotoPresetSizeControls';
+import { PhotoRotationControl } from './PhotoRotationControl';
 import { PhysicalDimensionInputs } from './PhysicalDimensionInputs';
 
 export interface PhotoEditorCropPanelProps {
   item: LayoutPlacement;
   imgRatio: number;
   disabled: boolean;
-  onUpdateTransform: (patch: Partial<ImageTransform>) => void;
+  onUpdateTransform: (patch: Partial<ImageTransform>, asGesture?: boolean) => void;
+  onGestureChange?: ((active: boolean) => void) | undefined;
   onApplyPreset: (
     presetId: string,
     widthMm: number | null,
@@ -82,14 +84,11 @@ export function PhotoEditorCropPanel(props: PhotoEditorCropPanelProps) {
         onChange={props.onResizePhysical}
       />
 
-      <RangeField
-        label="Rotate"
+      <PhotoRotationControl
         value={item.transform.rotationDeg}
-        displayValue={`${item.transform.rotationDeg}°`}
-        min={-180}
-        max={180}
         disabled={disabled}
-        onChange={(rotationDeg) => onUpdateTransform({ rotationDeg })}
+        onChange={(rotationDeg, asGesture) => onUpdateTransform({ rotationDeg }, asGesture)}
+        onGestureChange={props.onGestureChange}
       />
 
       <DisclosureSection title="Advanced geometry" variant="nested" defaultOpen={false}>

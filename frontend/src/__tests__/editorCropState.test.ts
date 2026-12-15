@@ -12,6 +12,7 @@ import {
   resizeItemInDoc,
   rotateSelectedBy90InDoc,
   updateCanvasSpecInDoc,
+  updateTransformInDoc,
 } from '../lib/editor/editorStateActions';
 import { getRotatedHandleCursor, mapVisualCropHandle } from '../lib/editor/canvasRotationDrag';
 import { resolvePassportAlignedPlacement } from '../lib/editor/editorAiActions';
@@ -133,6 +134,12 @@ describe('editor crop and physical frame state', () => {
 
     const ccw = rotateSelectedBy90InDoc(cw, ['pl-1'], 'ccw');
     expect(ccw.items[0]!.transform.rotationDeg).toBe(135);
+
+    const exactRot = updateTransformInDoc(doc, ['pl-1'], { rotationDeg: -45 });
+    expect(exactRot.items[0]!.transform.rotationDeg).toBe(-45);
+    expect(exactRot.items[0]!.widthMm).toBe(80);
+    expect(exactRot.items[0]!.heightMm).toBe(60);
+    expect(exactRot.items[0]!.transform.crop).toEqual(doc.items[0]!.transform.crop);
 
     const snapped = moveItemInDoc(makeDoc(), 'pl-1', 6.1, 6.2, false);
     expect(snapped.guides.length).toBeGreaterThan(0);

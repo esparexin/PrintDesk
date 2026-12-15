@@ -10,6 +10,7 @@ import {
 import { PhotoEditorAdjustPanel } from '../components/editor/PhotoEditorAdjustPanel';
 import { PhotoEditorInspector } from '../components/editor/PhotoEditorInspector';
 import { PhotoEditorSheetPanel } from '../components/editor/PhotoEditorSheetPanel';
+import { PhotoRotationControl } from '../components/editor/PhotoRotationControl';
 import type { useEditorAiTools } from '../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../hooks/usePhotoEditorState';
 import {
@@ -219,5 +220,17 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(croppingHtml).toContain('Cancel crop');
     expect(croppingHtml).toContain('Reset crop');
     expect(croppingHtml).not.toContain('Crop source');
+
+    const rotationHtml = renderToStaticMarkup(
+      createElement(PhotoRotationControl, {
+        value: -22.5,
+        disabled: false,
+        onChange: noop,
+      }),
+    );
+    expect(rotationHtml).toContain('aria-label="Rotate angle (degrees)"');
+    expect(rotationHtml).toContain('type="number"');
+    expect(rotationHtml).toContain('value="-22.5"');
+    expect(rotationHtml).toContain('type="range"');
   });
 });

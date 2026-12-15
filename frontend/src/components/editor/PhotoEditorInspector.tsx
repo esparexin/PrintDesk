@@ -69,6 +69,7 @@ export function PhotoEditorInspector({
             imgRatio={imgRatio}
             disabled={locked || ai.aiBusy}
             onUpdateTransform={editor.updateSelectedTransform}
+            onGestureChange={editor.setGestureActive}
             onApplyPreset={editor.applyPhotoPreset}
             onToggleAspectLock={editor.toggleCropAspectLock}
             cropDraft={editor.cropDraft?.crop}
