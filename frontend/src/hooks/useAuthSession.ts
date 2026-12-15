@@ -93,6 +93,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     session: snapshot.session,
     loading: optional ? false : snapshot.loading,
     error: optional ? null : snapshot.error,
+    errorKind: optional ? null : snapshot.errorKind,
     backendUnavailable: optional ? false : snapshot.backendUnavailable,
     refreshSession,
     switchShop,

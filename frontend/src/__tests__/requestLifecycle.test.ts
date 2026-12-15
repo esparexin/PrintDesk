@@ -14,10 +14,12 @@ import { getPublicShop, getShopDetail } from '../lib/api/shops';
 import {
   ApiClientError,
   apiRequest,
+  classifyApiErrorKind,
   getClientCsrfToken,
   isRequestAbortedError,
   setClientCsrfToken,
 } from '../lib/apiClient';
+import { getUnavailableSessionTitle } from '../lib/apiErrors';
 import {
   clearAuthSessionState,
   commitAuthSession,
@@ -238,5 +240,9 @@ describe('frontend centralized request lifecycle and session store', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(first.status).toBe('RECEIVED');
     expect(second.status).toBe('READY_FOR_PICKUP');
+
+    expect(classifyApiErrorKind(new ApiClientError(429, 'RATE_LIMITED', 'slow down'))).toBe('rate_limited');
+    expect(getUnavailableSessionTitle('timeout')).toContain('timeout');
+    expect(getUnavailableSessionTitle('rate_limited')).toContain('Too many requests');
   });
 });
