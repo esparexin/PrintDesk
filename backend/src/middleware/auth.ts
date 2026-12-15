@@ -140,6 +140,7 @@ function requireShopAccess(
         return;
       }
       res.locals.shopRole = membership.role;
+      res.locals.shopActive = membership.shopActive;
       next();
     } catch (error) {
       next(error);
@@ -149,6 +150,17 @@ function requireShopAccess(
 
 export function getAuthorizedShopRole(res: Response): UserRole | undefined {
   return res.locals.shopRole as UserRole | undefined;
+}
+
+export function getVerifiedShopActor(res: Response) {
+  const { user } = getAuthenticatedState(res);
+  const role = getAuthorizedShopRole(res) ?? null;
+  const shopActive = Boolean(res.locals.shopActive);
+  return {
+    userId: user.id,
+    ...(role ? { fallbackRole: role } : {}),
+    verifiedActor: { isActiveUser: true, hasActiveMembership: Boolean(role && shopActive), role },
+  };
 }
 
 /** Enforces active shop membership and optional role authorization on shop-scoped routes. */

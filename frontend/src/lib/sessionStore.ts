@@ -6,10 +6,12 @@ import type {
 import { getAuthSession } from './api/auth';
 import {
   ApiClientError,
+  classifyApiErrorKind,
   isApiConfigured,
   isRequestAbortedError,
   setClientCsrfToken,
   toUiErrorMessage,
+  type UiErrorKind,
 } from './apiClient';
 
 export const SESSION_UNAVAILABLE_MESSAGE =
@@ -19,6 +21,7 @@ export interface AuthSessionSnapshot {
   session: AuthSessionResponse | null;
   loading: boolean;
   error: string | null;
+  errorKind: UiErrorKind | null;
   backendUnavailable: boolean;
   initialized: boolean;
 }
@@ -38,6 +41,7 @@ function createInitialSnapshot(): AuthSessionSnapshot {
     session: null,
     loading: configured,
     error: configured ? null : SESSION_UNAVAILABLE_MESSAGE,
+    errorKind: configured ? null : 'service_unavailable',
     backendUnavailable: !configured,
     initialized: false,
   };
@@ -77,6 +81,7 @@ export function commitAuthSession(session: AuthSessionResponse): void {
     session,
     loading: false,
     error: null,
+    errorKind: null,
     backendUnavailable: false,
     initialized: true,
   });
@@ -92,6 +97,7 @@ export function clearAuthSessionState(error: string | null = null): void {
     session: LOGGED_OUT_SESSION,
     loading: false,
     error,
+    errorKind: null,
     backendUnavailable: false,
     initialized: true,
   });
@@ -138,29 +144,28 @@ export function updateShopSummaryInSession(updated: ShopDetailDto): void {
   });
 }
 
+function emitUnavailable(error: string, errorKind: UiErrorKind): null {
+  setClientCsrfToken(null);
+  emitSnapshot({
+    session: null,
+    loading: false,
+    error,
+    errorKind,
+    backendUnavailable: true,
+    initialized: false,
+  });
+  return null;
+}
+
 export async function ensureAuthSession(options?: {
   force?: boolean;
 }): Promise<AuthSessionResponse | null> {
   const force = options?.force ?? false;
   if (!isApiConfigured()) {
-    setClientCsrfToken(null);
-    emitSnapshot({
-      session: null,
-      loading: false,
-      error: SESSION_UNAVAILABLE_MESSAGE,
-      backendUnavailable: true,
-      initialized: false,
-    });
-    return null;
+    return emitUnavailable(SESSION_UNAVAILABLE_MESSAGE, 'service_unavailable');
   }
-
-  if (!force && snapshot.initialized && !snapshot.backendUnavailable) {
-    return snapshot.session;
-  }
-
-  if (!force && inFlightFetch) {
-    return inFlightFetch;
-  }
+  if (!force && snapshot.initialized && !snapshot.backendUnavailable) return snapshot.session;
+  if (!force && inFlightFetch) return inFlightFetch;
 
   if (force) {
     sessionEpoch += 1;
@@ -176,6 +181,7 @@ export async function ensureAuthSession(options?: {
     ...snapshot,
     loading: true,
     error: null,
+    errorKind: null,
     backendUnavailable: false,
   });
 
@@ -191,6 +197,7 @@ export async function ensureAuthSession(options?: {
         session: data,
         loading: false,
         error: null,
+        errorKind: null,
         backendUnavailable: false,
         initialized: true,
       });
@@ -200,15 +207,10 @@ export async function ensureAuthSession(options?: {
         setClientCsrfToken(snapshot.session?.csrfToken ?? null);
         return snapshot.session;
       }
-      setClientCsrfToken(null);
-      emitSnapshot({
-        session: null,
-        loading: false,
-        error: toUiErrorMessage(err, SESSION_UNAVAILABLE_MESSAGE),
-        backendUnavailable: true,
-        initialized: false,
-      });
-      return null;
+      return emitUnavailable(
+        toUiErrorMessage(err, SESSION_UNAVAILABLE_MESSAGE),
+        classifyApiErrorKind(err),
+      );
     } finally {
       if (inFlightController === controller) {
         inFlightController = null;

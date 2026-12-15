@@ -199,9 +199,10 @@ export function applySseEventToDetail(
 
 const OPERATOR_ERROR_MESSAGES: Partial<Record<UiErrorKind, string>> = {
   offline: 'You are offline. Reconnect and tap Try Again.',
-  timeout: 'Request timed out. Tap Try Again to reload.',
+  timeout: 'Request timed out. If the server was waking up, tap Try Again.',
   network: 'Unable to reach PrintDesk service. Check your connection and retry.',
   expired: 'Requested files have expired and can no longer be accessed.',
+  rate_limited: 'Too many requests right now. Wait a moment and tap Try Again.',
   service_unavailable: 'PrintDesk service is temporarily unavailable. Try again shortly.',
 };
 

@@ -1,17 +1,19 @@
 import { createValidationError } from './errors.js';
 import type { Logger } from './logger.js';
-import { connectMongo, disconnectMongo } from './mongo.js';
+import { connectMongo, disconnectMongo, isMongoReady } from './mongo.js';
 import type { OrderFileRecord, OrderRepository } from './persistence/orderInterfaces.js';
 import type { OrderStorageAdapter } from './s3.js';
 
 export interface MongoLifecycle {
   connect: typeof connectMongo;
   disconnect: typeof disconnectMongo;
+  isReady?: () => boolean;
 }
 
 export const defaultMongoLifecycle: MongoLifecycle = {
   connect: connectMongo,
   disconnect: disconnectMongo,
+  isReady: isMongoReady,
 };
 
 export interface ShutdownControllerOptions {

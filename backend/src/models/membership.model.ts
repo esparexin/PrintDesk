@@ -24,5 +24,6 @@ const membershipSchema = new Schema<MembershipDocument>(
 
 membershipSchema.index({ shopId: 1, userId: 1 }, { unique: true });
 membershipSchema.index({ userId: 1, isActive: 1 });
+membershipSchema.index({ isActive: 1, role: 1 });
 
 export const MembershipModel = getOrCreateModel<MembershipDocument>('Membership', membershipSchema);

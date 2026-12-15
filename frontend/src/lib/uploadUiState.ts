@@ -14,6 +14,7 @@ export type UploadFailureKind =
   | 'unauthorized'
   | 'forbidden'
   | 'expired'
+  | 'rate_limited'
   | 'service_unavailable'
   | 'server';
 
@@ -34,6 +35,7 @@ const FAILURE_MESSAGES: Partial<Record<UploadFailureKind, string>> = {
   expired: 'Your upload session expired. Tap Try Again for a fresh upload link.',
   unauthorized: 'This upload link is no longer permitted. Refresh or try again.',
   forbidden: 'This upload link is no longer permitted. Refresh or try again.',
+  rate_limited: 'Too many requests right now. Wait a moment and tap Try Again.',
   service_unavailable:
     'PrintDesk upload service is temporarily unavailable. Please try again shortly.',
 };

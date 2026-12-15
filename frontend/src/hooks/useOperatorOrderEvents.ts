@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ORDER_SSE_EVENT_NAMES,
   OperatorOrderSseEventSchema,
@@ -18,9 +18,10 @@ export interface UseOperatorOrderEventsOptions {
 }
 
 export const SSE_IDLE_CLOSE_DELAY_MS = 30_000;
+export const SSE_RESYNC_COOLDOWN_MS = 10_000;
 
 /**
- * Maintains one credentialed EventSource subscription per active shop, closing after idle tab switches.
+ * Maintains one credentialed EventSource subscription per active shop, closing on idle/hidden tabs.
  */
 export function useOperatorOrderEvents({
   shopId,
@@ -30,70 +31,78 @@ export function useOperatorOrderEvents({
   onReconnect,
 }: UseOperatorOrderEventsOptions): SseConnectionState {
   const [state, setState] = useState<SseConnectionState>('connecting');
-  const onEventRef = useRef(onEvent);
-  const onReconnectRef = useRef(onReconnect);
-  const activeRef = useRef(active);
+  const refs = useRef({ onEvent, onReconnect, active });
   const sourceRef = useRef<EventSource | null>(null);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const needsResyncRef = useRef(false);
+  const lastResyncAtRef = useRef(0);
   const connectRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    onEventRef.current = onEvent;
-    onReconnectRef.current = onReconnect;
+    Object.assign(refs.current, { onEvent, onReconnect });
   }, [onEvent, onReconnect]);
 
+  const clearIdle = useCallback(() => {
+    if (idleTimerRef.current !== null) globalThis.clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = null;
+  }, []);
+  const closeSource = useCallback(() => {
+    sourceRef.current?.close();
+    sourceRef.current = null;
+  }, []);
+  const scheduleIdleClose = useCallback(() => {
+    if (idleTimerRef.current !== null || !sourceRef.current) return;
+    idleTimerRef.current = globalThis.setTimeout(() => {
+      idleTimerRef.current = null;
+      needsResyncRef.current = true;
+      closeSource();
+      setState('disconnected');
+    }, SSE_IDLE_CLOSE_DELAY_MS);
+  }, [closeSource]);
+
   useEffect(() => {
-    if (
-      !enabled ||
-      !shopId ||
-      typeof window === 'undefined' ||
-      typeof EventSource === 'undefined'
-    ) {
+    if (!enabled || !shopId || typeof window === 'undefined' || typeof EventSource === 'undefined')
       return undefined;
-    }
 
     let closed = false;
-    const closeSource = () => {
-      sourceRef.current?.close();
-      sourceRef.current = null;
+    const markOffline = () => {
+      needsResyncRef.current = true;
+      closeSource();
+      setState('offline');
     };
     const handleMessage = (raw: MessageEvent<string>) => {
       if (closed) return;
       try {
         const parsed = OperatorOrderSseEventSchema.safeParse(JSON.parse(raw.data));
         if (!parsed.success || parsed.data.shopId !== shopId) return;
-        if (parsed.data.type !== 'connected') return void onEventRef.current(parsed.data);
+        if (parsed.data.type !== 'connected') return void refs.current.onEvent(parsed.data);
         setState('live');
         if (needsResyncRef.current) {
           needsResyncRef.current = false;
-          onReconnectRef.current();
+          const now = Date.now();
+          if (refs.current.active && now - lastResyncAtRef.current >= SSE_RESYNC_COOLDOWN_MS) {
+            lastResyncAtRef.current = now;
+            refs.current.onReconnect();
+          }
         }
       } catch {
         // Ignore malformed frame safely.
       }
     };
     const connect = () => {
-      if (closed || sourceRef.current) return;
-      if (navigator.onLine === false) {
-        needsResyncRef.current = true;
-        return void setState('offline');
-      }
+      if (closed || sourceRef.current || document.visibilityState === 'hidden') return;
+      if (navigator.onLine === false) return markOffline();
       setState((p) => (p === 'disconnected' || p === 'offline' ? 'reconnecting' : 'connecting'));
       const es = new EventSource(buildOperatorOrderEventsUrl(shopId), { withCredentials: true });
       sourceRef.current = es;
       for (const name of ORDER_SSE_EVENT_NAMES)
         es.addEventListener(name, handleMessage as EventListener);
-      es.onopen = () => {
-        if (!closed) setState('live');
-      };
+      es.onopen = () => !closed && setState('live');
       es.onerror = () => {
         if (closed) return;
         needsResyncRef.current = true;
-        if (navigator.onLine === false) {
-          closeSource();
-          setState('offline');
-        } else if (es.readyState === EventSource.CLOSED) {
+        if (navigator.onLine === false) return markOffline();
+        if (es.readyState === EventSource.CLOSED) {
           sourceRef.current = null;
           setState('disconnected');
         } else setState('reconnecting');
@@ -101,50 +110,41 @@ export function useOperatorOrderEvents({
     };
     connectRef.current = connect;
 
-    const onOffline = () => {
-      needsResyncRef.current = true;
-      closeSource();
-      setState('offline');
+    const resumeIfVisible = () => {
+      if (refs.current.active && document.visibilityState !== 'hidden') {
+        clearIdle();
+        connect();
+      }
     };
-    const onOnline = () => {
-      if (activeRef.current) connect();
-    };
+    const onVisibility = () =>
+      document.visibilityState === 'hidden' ? scheduleIdleClose() : resumeIfVisible();
 
-    if (activeRef.current) void Promise.resolve().then(() => connect());
-    window.addEventListener('offline', onOffline);
-    window.addEventListener('online', onOnline);
+    if (refs.current.active && document.visibilityState !== 'hidden')
+      void Promise.resolve().then(connect);
+    window.addEventListener('offline', markOffline);
+    window.addEventListener('online', resumeIfVisible);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       closed = true;
-      if (idleTimerRef.current !== null) globalThis.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
+      clearIdle();
       connectRef.current = null;
       closeSource();
       needsResyncRef.current = false;
-      window.removeEventListener('offline', onOffline);
-      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', markOffline);
+      window.removeEventListener('online', resumeIfVisible);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [enabled, shopId]);
+  }, [clearIdle, closeSource, enabled, scheduleIdleClose, shopId]);
 
   useEffect(() => {
-    activeRef.current = active;
+    refs.current.active = active;
     if (!enabled || !shopId) return undefined;
     if (active) {
-      if (idleTimerRef.current !== null) globalThis.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
-      if (!sourceRef.current) connectRef.current?.();
-      return undefined;
-    }
-    if (idleTimerRef.current === null && sourceRef.current) {
-      idleTimerRef.current = globalThis.setTimeout(() => {
-        idleTimerRef.current = null;
-        needsResyncRef.current = true;
-        sourceRef.current?.close();
-        sourceRef.current = null;
-        setState('disconnected');
-      }, SSE_IDLE_CLOSE_DELAY_MS);
-    }
+      clearIdle();
+      connectRef.current?.();
+    } else scheduleIdleClose();
     return undefined;
-  }, [active, enabled, shopId]);
+  }, [active, clearIdle, enabled, scheduleIdleClose, shopId]);
 
   return !enabled || !shopId ? 'disconnected' : state;
 }

@@ -13,6 +13,7 @@ export type UiErrorKind =
   | 'forbidden'
   | 'expired'
   | 'conflict'
+  | 'rate_limited'
   | 'service_unavailable'
   | 'server';
 
@@ -27,7 +28,7 @@ const ERROR_KIND_MAP: Record<string, UiErrorKind> = {
   EXPIRED: 'expired',
   CONFLICT: 'conflict',
   SERVICE_UNAVAILABLE: 'service_unavailable',
-  RATE_LIMITED: 'service_unavailable',
+  RATE_LIMITED: 'rate_limited',
 };
 
 const HTTP_STATUS_FALLBACKS: Record<number, { code: ApiClientErrorCode; message: string }> = {
@@ -35,9 +36,18 @@ const HTTP_STATUS_FALLBACKS: Record<number, { code: ApiClientErrorCode; message:
   403: { code: 'FORBIDDEN', message: 'Access to this request is restricted.' },
   404: { code: 'NOT_FOUND', message: 'Requested PrintDesk resource was not found.' },
   410: { code: 'EXPIRED', message: 'This link or upload session has expired.' },
+  429: { code: 'RATE_LIMITED', message: 'Too many requests. Please wait a moment and try again.' },
+  502: {
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'PrintDesk server is starting up or restarting. Please try again in a few seconds.',
+  },
   503: {
     code: 'SERVICE_UNAVAILABLE',
     message: 'PrintDesk service is temporarily unavailable. Please try again.',
+  },
+  504: {
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'PrintDesk server took too long to respond while waking up. Please try again.',
   },
 };
 
@@ -66,6 +76,20 @@ export function isRequestAbortedError(error: unknown): boolean {
 export function toUiErrorMessage(error: unknown, fallback = 'Unexpected error occurred.'): string {
   if (error instanceof ApiClientError || error instanceof Error) return error.message;
   return fallback;
+}
+
+const SESSION_ERROR_TITLES: Partial<Record<UiErrorKind, string>> = {
+  offline: 'You are offline',
+  timeout: 'Server startup or request timeout',
+  network: 'Unable to reach PrintDesk server',
+  rate_limited: 'Too many requests',
+};
+
+export function getUnavailableSessionTitle(
+  errorKind: UiErrorKind | null | undefined,
+  defaultTitle = 'Account service unavailable',
+): string {
+  return (errorKind ? SESSION_ERROR_TITLES[errorKind] : undefined) ?? defaultTitle;
 }
 
 export async function parseApiResponse<T>(response: Response): Promise<T> {

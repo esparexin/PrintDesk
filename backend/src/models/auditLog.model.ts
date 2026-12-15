@@ -30,5 +30,6 @@ const auditLogSchema = new Schema<AuditLogDocument>(
 
 auditLogSchema.index({ shopId: 1, createdAt: -1 });
 auditLogSchema.index({ actorUserId: 1, createdAt: -1 });
+auditLogSchema.index({ createdAt: -1, _id: -1 });
 
 export const AuditLogModel = getOrCreateModel<AuditLogDocument>('AuditLog', auditLogSchema);

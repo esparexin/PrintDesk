@@ -79,6 +79,7 @@ const uploadSessionSchema = new Schema<UploadSessionDocument>(
 );
 
 uploadSessionSchema.index({ shopId: 1, idempotencyKey: 1 }, { unique: true });
+uploadSessionSchema.index({ shopId: 1, status: 1, expiresAt: 1 });
 uploadSessionSchema.index({ status: 1, expiresAt: 1 });
 uploadSessionSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
 

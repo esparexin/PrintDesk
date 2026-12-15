@@ -1,10 +1,60 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ORDER_ROUTES, type UserRole } from '@printdesk/contracts';
 import { buildOrderAssetKey } from '@printdesk/server-core';
 import { executeAuthorizedOrderFileStream } from '../services/orderDownload.js';
 import { signInTestUser } from './authHarness.js';
 import { fillRouteParams, invokeApp } from './httpHelper.js';
 import { createDashboardHarness } from './operatorOrderHarness.js';
+
+async function seedValidatedJpegStreamFile(
+  h: ReturnType<typeof createDashboardHarness>,
+  input: {
+    shopId: string;
+    orderNumber: string;
+    customerName: string;
+    assetId: string;
+    filename: string;
+    payload: string;
+  },
+) {
+  const seeded = await h.seedOrder({
+    shopId: input.shopId,
+    orderNumber: input.orderNumber,
+    customerName: input.customerName,
+    files: [
+      {
+        assetId: input.assetId,
+        filename: input.filename,
+        ext: 'jpg',
+        mime: 'image/jpeg',
+        size: input.payload.length,
+      },
+    ],
+  });
+  const file = seeded.files[0]!;
+  const key = buildOrderAssetKey(
+    h.rootPrefix,
+    input.shopId,
+    seeded.order.id,
+    'originals',
+    file.assetId,
+  );
+  await h.orderStore.persistence.orders.updateFileScanOutcome({
+    fileId: file.id,
+    shopId: input.shopId,
+    scanStatus: 'VALIDATED',
+    stage: 'originals',
+    storageKey: key,
+    stagingKey: null,
+  });
+  h.storedBytes.set(key, { bytes: Buffer.from(input.payload), mime: 'image/jpeg' });
+  const streamUrl = fillRouteParams(ORDER_ROUTES.orderFileStream, {
+    shopId: input.shopId,
+    orderId: seeded.order.id,
+    fileId: file.id,
+  });
+  return { seeded, file, key, streamUrl };
+}
 
 describe('Order file stream direct-URL, membership, and cleanup security guards', () => {
   it('blocks direct browser tab navigation, removed-member stream access, and cleaned/deleted files on /stream', async () => {
@@ -30,36 +80,13 @@ describe('Order file stream direct-URL, membership, and cleanup security guards'
       role: 'OPERATOR',
     });
 
-    const seeded = await h.seedOrder({
+    const { seeded, file, key, streamUrl } = await seedValidatedJpegStreamFile(h, {
       shopId: shop.id,
       orderNumber: 'PD-2099',
       customerName: 'Raju',
-      files: [
-        { assetId: 'as_guard', filename: 'photo.jpg', ext: 'jpg', mime: 'image/jpeg', size: 12 },
-      ],
-    });
-    const file = seeded.files[0]!;
-    const key = buildOrderAssetKey(
-      h.rootPrefix,
-      shop.id,
-      seeded.order.id,
-      'originals',
-      file.assetId,
-    );
-    await h.orderStore.persistence.orders.updateFileScanOutcome({
-      fileId: file.id,
-      shopId: shop.id,
-      scanStatus: 'VALIDATED',
-      stage: 'originals',
-      storageKey: key,
-      stagingKey: null,
-    });
-    h.storedBytes.set(key, { bytes: Buffer.from('JPEG-OK'), mime: 'image/jpeg' });
-
-    const streamUrl = fillRouteParams(ORDER_ROUTES.orderFileStream, {
-      shopId: shop.id,
-      orderId: seeded.order.id,
-      fileId: file.id,
+      assetId: 'as_guard',
+      filename: 'photo.jpg',
+      payload: 'JPEG-OK',
     });
     const expectStreamStatus = async (headers: Record<string, string>, expected: number) =>
       expect((await invokeApp(h.app, 'GET', streamUrl, { headers })).status).toBe(expected);
@@ -113,5 +140,38 @@ describe('Order file stream direct-URL, membership, and cleanup security guards'
         now: new Date(),
       }),
     ).rejects.toThrow(/Active shop membership is required/i);
+  });
+
+  it('reuses request-scoped auth/membership context and avoids duplicate order reads on /stream', async () => {
+    const h = createDashboardHarness();
+    const owner = await signInTestUser(h.app, h.sentOtps, 'stream-spy@printdesk.test');
+    const ownerUser = Array.from(h.authStore.users.values()).find(
+      (u) => u.email === 'stream-spy@printdesk.test',
+    )!;
+    const shop = await h.shopRepos.createShopWithOwner({
+      name: 'Spy Shop',
+      slug: 'spy-shop',
+      ownerUserId: ownerUser.id,
+    });
+    const { streamUrl } = await seedValidatedJpegStreamFile(h, {
+      shopId: shop.id,
+      orderNumber: 'PD-2100',
+      customerName: 'Asha',
+      assetId: 'as_spy',
+      filename: 'p.jpg',
+      payload: 'JPEGDATA',
+    });
+
+    const findOrderSpy = vi.spyOn(h.orderStore.persistence.orders, 'findOrderByIdScoped');
+    const findUserSpy = vi.spyOn(h.authStore.authRepos, 'findUserById');
+    const findShopSpy = vi.spyOn(h.shopRepos, 'findShopById');
+    const findMembershipSpy = vi.spyOn(h.shopRepos, 'findMembership');
+
+    const res = await invokeApp(h.app, 'GET', streamUrl, { headers: { cookie: owner.cookie } });
+    expect(res.status).toBe(200);
+    expect(findOrderSpy).toHaveBeenCalledTimes(1);
+    expect(findUserSpy).toHaveBeenCalledTimes(1);
+    expect(findShopSpy).not.toHaveBeenCalled();
+    expect(findMembershipSpy).not.toHaveBeenCalled();
   });
 });

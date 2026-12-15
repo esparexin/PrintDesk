@@ -5,6 +5,7 @@ import {
   type OrderStorageAdapter,
 } from '@printdesk/server-core';
 import { createAuthService } from '../services/auth.service.js';
+import { createOrderEventsBroker } from '../services/orderEventsBroker.js';
 import { createShopService } from '../services/shop.service.js';
 import { createShopProfileController } from '../controllers/shopProfile.controller.js';
 import {
@@ -210,5 +211,21 @@ describe('Phase 04 backend hot-path query and S3 optimizations', () => {
     expect(unversionedHeaders['Cache-Control']).toBe(
       'public, max-age=300, stale-while-revalidate=600',
     );
+  });
+
+  it('skips OrderFile polling in SSE broker when pollFileUpdates is disabled', async () => {
+    const listOrders = vi.fn(async () => []);
+    const listFiles = vi.fn(async () => []);
+    const broker = createOrderEventsBroker({
+      orders: { listUpdatedOrdersSince: listOrders, listUpdatedOrderFilesSince: listFiles },
+      pollIntervalMs: 15,
+      pollFileUpdates: false,
+    });
+    const unsub = broker.subscribe('shop_sse', () => undefined);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(listOrders).toHaveBeenCalled();
+    expect(listFiles).not.toHaveBeenCalled();
+    unsub();
+    broker.closeAll();
   });
 });

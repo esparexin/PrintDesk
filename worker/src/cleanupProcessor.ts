@@ -19,6 +19,28 @@ export interface CleanupProcessorDeps {
 
 const DEFAULT_LEASE_MS = 60_000;
 const DEFAULT_BASE_RETRY_MS = 15_000;
+const STAGING_DELETE_CONCURRENCY = 2;
+
+async function deleteStagingKeysBounded(
+  storage: OrderStorageAdapter,
+  keys: readonly string[],
+): Promise<boolean> {
+  if (keys.length === 0) return true;
+  let nextIdx = 0;
+  let allEmpty = true;
+  const runWorker = async () => {
+    while (true) {
+      const key = keys[nextIdx++];
+      if (!key) return;
+      const res = await storage.deleteOrderAsset({ key });
+      if (!res.verifiedEmpty) allEmpty = false;
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(STAGING_DELETE_CONCURRENCY, keys.length) }, () => runWorker()),
+  );
+  return allEmpty;
+}
 
 function toSafeCleanupError(error: unknown): string {
   if (error instanceof AppError) return error.publicMessage.slice(0, 160);
@@ -89,11 +111,8 @@ export async function processNextDueCleanupJob(deps: CleanupProcessorDeps): Prom
       ? scoped.files.map((f) => f.stagingKey).filter((key): key is string => Boolean(key))
       : [];
 
-    for (const stagingKey of stagingKeys) {
-      const stagedDelete = await deps.storage.deleteOrderAsset({ key: stagingKey });
-      if (!stagedDelete.verifiedEmpty) {
-        throw new Error('Temporary staging asset deletion incomplete');
-      }
+    if (!(await deleteStagingKeysBounded(deps.storage, stagingKeys))) {
+      throw new Error('Temporary staging asset deletion incomplete');
     }
 
     const prefixDelete = await deps.storage.deleteOrderAssetsByPrefix({
@@ -136,13 +155,10 @@ export async function processExpiredUploadSessions(
 
   for (const session of expired) {
     try {
-      let allEmpty = true;
-      for (const file of session.expectedFiles) {
-        const res = await deps.storage.deleteOrderAsset({ key: file.stagingKey });
-        if (!res.verifiedEmpty) {
-          allEmpty = false;
-        }
-      }
+      const allEmpty = await deleteStagingKeysBounded(
+        deps.storage,
+        session.expectedFiles.map((f) => f.stagingKey),
+      );
       if (allEmpty) {
         await deps.persistence.uploads.markUploadSessionStatus(
           session.id,
