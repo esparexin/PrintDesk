@@ -1,3 +1,4 @@
+import { REDACTED_CUSTOMER_NAME } from '@printdesk/contracts';
 import { Types } from 'mongoose';
 import { createConflictError } from '../errors.js';
 import { UploadSessionModel, type UploadSessionDocument } from './models/index.js';
@@ -176,11 +177,19 @@ export function createMongoUploadSessionRepository(): UploadSessionRepository {
       return docs.map(mapUploadSession);
     },
 
-    async markUploadSessionStatus(sessionId, status) {
+    async markUploadSessionStatus(sessionId, status, completedAt) {
       if (!Types.ObjectId.isValid(sessionId)) return;
+      const updateFields: Record<string, unknown> = { status };
+      if (status === 'EXPIRED') {
+        updateFields['customerName'] = REDACTED_CUSTOMER_NAME;
+        updateFields['printInstructions'] = '';
+        updateFields['recoveryTokenCiphertext'] = null;
+        updateFields['expectedFiles'] = [];
+        updateFields['purgeAt'] = completedAt ?? new Date();
+      }
       await UploadSessionModel.updateOne(
         { _id: new Types.ObjectId(sessionId) },
-        { $set: { status } },
+        { $set: updateFields },
       );
     },
   };

@@ -51,6 +51,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   ORDER_STATUS_CHANGED: 'Updated print request status',
   ORDER_DOWNLOAD_CONSENT_GRANTED: 'Customer enabled file download permission',
   ORDER_DOWNLOAD_CONSENT_REVOKED: 'Customer revoked file download permission',
+  ORDER_FILES_DELETED_BY_CUSTOMER: 'Customer deleted uploaded files before expiry',
   ORDER_FILE_DOWNLOAD_AUTHORIZED: 'Authorized original file download stream',
   ORDER_FILE_DOWNLOAD_STREAM_COMPLETED: 'Completed file download stream response',
   ORDER_FILE_DOWNLOAD_STREAM_FAILED: 'File download stream failed or interrupted',
@@ -75,6 +76,7 @@ export const DOWNLOAD_AUDIT_ACTIONS = [
 export const ORDER_AUDIT_ACTIONS = [
   'ORDER_CREATED',
   'ORDER_STATUS_CHANGED',
+  'ORDER_FILES_DELETED_BY_CUSTOMER',
   'ORDER_FILE_STREAM_OPENED',
   'ORDER_FILE_STREAM_DENIED',
   'SAVED_LAYOUT_CREATED',

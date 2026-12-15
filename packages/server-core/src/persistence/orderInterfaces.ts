@@ -177,7 +177,7 @@ export interface UploadSessionRepository {
   ): Promise<UploadSessionRecord | null>;
   countActiveUploadSessionsForShop(shopId: string, now: Date): Promise<number>;
   listExpiredOpenUploadSessions(now: Date, limit: number): Promise<UploadSessionRecord[]>;
-  markUploadSessionStatus(sessionId: string, status: UploadSessionStatus): Promise<void>;
+  markUploadSessionStatus(sid: string, status: UploadSessionStatus, at?: Date): Promise<void>;
 }
 
 export type OrderWithFilesRecord = { order: OrderRecord; files: OrderFileRecord[] };
@@ -191,6 +191,7 @@ export interface OrderRepository {
     ok: boolean,
     now: Date,
   ): Promise<OrderRecord | null>;
+  expireOrderNowByTrackingTokenHash(hash: string, now: Date): Promise<OrderRecord | null>;
   findOrderByUploadSessionId(sid: string, usid: string): Promise<OrderWithFilesRecord | null>;
   findOrderByIdScoped(shopId: string, orderId: string): Promise<OrderWithFilesRecord | null>;
   findOrderFileScoped(sid: string, oid: string, fid: string): Promise<OrderFileRecord | null>;

@@ -29,6 +29,7 @@ export const AUTH_ROUTES = {
   sessions: '/api/v1/auth/sessions',
   sessionById: '/api/v1/auth/sessions/:sessionId',
   revokeOtherSessions: '/api/v1/auth/sessions/revoke-others',
+  deleteAccount: '/api/v1/auth/account',
 } as const;
 
 export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
@@ -137,3 +138,13 @@ export const RevokeSessionsResponseSchema = z.object({
   revokedCount: z.number().int().nonnegative(),
 });
 export type RevokeSessionsResponse = z.infer<typeof RevokeSessionsResponseSchema>;
+
+export const DeleteAccountSchema = z.object({
+  confirmEmail: EmailSchema,
+});
+export type DeleteAccountInput = z.infer<typeof DeleteAccountSchema>;
+
+export const DeleteAccountResponseSchema = z.object({
+  deleted: z.literal(true),
+});
+export type DeleteAccountResponse = z.infer<typeof DeleteAccountResponseSchema>;

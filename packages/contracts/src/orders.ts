@@ -19,6 +19,7 @@ export const ORDER_ROUTES = {
   createOrder: '/api/v1/public/shops/:shopSlug/orders',
   trackOrder: '/api/v1/public/orders/:trackingToken',
   updateTrackingDownloadConsent: '/api/v1/public/orders/:trackingToken/download-consent',
+  deleteTrackingOrderFiles: '/api/v1/public/orders/:trackingToken/files',
   listOrders: '/api/v1/shops/:shopId/orders',
   orderEventsSse: '/api/v1/shops/:shopId/orders/events',
   orderDetail: '/api/v1/shops/:shopId/orders/:orderId',

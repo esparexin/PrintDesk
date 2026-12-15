@@ -38,6 +38,7 @@ export interface UploadSessionDocument {
   recoveryTokenCiphertext: string | null;
   expiresAt: Date;
   completedAt: Date | null;
+  purgeAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -72,12 +73,14 @@ const uploadSessionSchema = new Schema<UploadSessionDocument>(
     recoveryTokenCiphertext: { type: String, default: null },
     expiresAt: { type: Date, required: true },
     completedAt: { type: Date, default: null },
+    purgeAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false },
 );
 
 uploadSessionSchema.index({ shopId: 1, idempotencyKey: 1 }, { unique: true });
 uploadSessionSchema.index({ status: 1, expiresAt: 1 });
+uploadSessionSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
 
 export const UploadSessionModel = registerSharedModel<UploadSessionDocument>(
   'UploadSession',

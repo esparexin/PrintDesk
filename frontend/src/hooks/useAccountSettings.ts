@@ -3,11 +3,17 @@
 import { useCallback, useState } from 'react';
 import {
   ConfirmEmailChangeSchema,
+  DeleteAccountSchema,
   RequestEmailChangeSchema,
   UpdateProfileSchema,
   type RequestEmailChangeResponse,
 } from '@printdesk/contracts';
-import { confirmEmailChange, requestEmailChange, updateAccountProfile } from '../lib/api/account';
+import {
+  confirmEmailChange,
+  deleteUserAccount,
+  requestEmailChange,
+  updateAccountProfile,
+} from '../lib/api/account';
 import { commitAuthSession, updateAuthUserInSession } from '../lib/sessionStore';
 import { validateWithSchema } from '../lib/validation';
 import { useActiveSessions } from './useActiveSessions';
@@ -88,6 +94,23 @@ export function useAccountSettings() {
           sessionState.refreshSessions();
         },
         'Unable to confirm email change.',
+      ),
+    deleteAccount: (confirmEmail: string) =>
+      submitSchema(
+        DeleteAccountSchema,
+        { confirmEmail },
+        async (data) => {
+          await deleteUserAccount(data);
+          commitAuthSession({
+            authenticated: false,
+            user: null,
+            activeShopId: null,
+            memberships: [],
+            csrfToken: null,
+            isSuperAdmin: false,
+          });
+        },
+        'Unable to delete account.',
       ),
   };
 }

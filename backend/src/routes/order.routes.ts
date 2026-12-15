@@ -69,6 +69,7 @@ export function createOrderRouter(
     trackLimiter,
     controller.updateDownloadConsent,
   );
+  router.delete(ORDER_ROUTES.deleteTrackingOrderFiles, trackLimiter, controller.deleteOrderFiles);
 
   if (options.authService && options.operatorOrderService) {
     const requireAuth = createRequireAuthMiddleware(options.authService);

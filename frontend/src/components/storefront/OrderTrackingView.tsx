@@ -15,6 +15,7 @@ import { FileMetaSummary } from '../ui/FileMetaSummary';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { DownloadConsentControl } from './DownloadConsentControl';
+import { TrackingDeleteFilesAction } from './TrackingDeleteFilesAction';
 
 export interface OrderTrackingViewProps {
   order: PublicOrderTrackingDto;
@@ -22,22 +23,20 @@ export interface OrderTrackingViewProps {
   refreshing: boolean;
   consentBusy?: boolean;
   consentError?: string | null;
+  deleteBusy?: boolean;
+  deleteError?: string | null;
   onRefresh: () => void;
   onToggleDownloadConsent?: (nextAuthorized: boolean) => void;
+  onDeleteFilesNow?: () => Promise<boolean> | void;
 }
 
 /**
  * Private customer order tracking view displaying pickup progress, file states, and expiry countdown.
  */
-export function OrderTrackingView({
-  order,
-  nowMs,
-  refreshing,
-  consentBusy = false,
-  consentError = null,
-  onRefresh,
-  onToggleDownloadConsent,
-}: OrderTrackingViewProps) {
+export function OrderTrackingView(props: OrderTrackingViewProps) {
+  const { order, nowMs, refreshing, consentBusy = false, consentError = null } = props;
+  const { deleteBusy = false, deleteError = null, onRefresh, onToggleDownloadConsent } = props;
+  const { onDeleteFilesNow } = props;
   const statusInfo = ORDER_STATUS_INFO[order.status];
   const currentStepIdx = ORDER_STATUSES.indexOf(order.status);
   const countdown = formatRemainingCountdown(order.expiresAt, nowMs);
@@ -132,10 +131,17 @@ export function OrderTrackingView({
         />
       )}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <LinkButton href={`/s/${encodeURIComponent(order.shopSlug)}`} variant="secondary">
           Send another request
         </LinkButton>
+        {!isExpired && onDeleteFilesNow && (
+          <TrackingDeleteFilesAction
+            busy={deleteBusy}
+            errorMessage={deleteError}
+            onDeleteFiles={onDeleteFilesNow}
+          />
+        )}
       </div>
     </Panel>
   );

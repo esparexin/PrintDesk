@@ -50,5 +50,13 @@ export function createOrderController(orderService: OrderService) {
       );
       sendValidatedJson(res, 200, PublicOrderTrackingDtoSchema, tracked);
     }),
+
+    deleteOrderFiles: asyncHandler(async (req: Request, res: Response) => {
+      applyPrivateOrderHeaders(res);
+      const tracked = await orderService.deleteCustomerOrderFiles(
+        readRouteParam(req, 'trackingToken'),
+      );
+      sendValidatedJson(res, 200, PublicOrderTrackingDtoSchema, tracked);
+    }),
   };
 }

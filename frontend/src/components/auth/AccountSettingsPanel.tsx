@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
+import { AccountDangerZone } from './AccountDangerZone';
 import { AccountEmailChangeCard } from './AccountEmailChangeCard';
 import { AccountSessionsSection } from './AccountSessionsSection';
 
@@ -90,6 +91,12 @@ export function AccountSettingsPanel({ user }: AccountSettingsPanelProps) {
         onRefresh={account.refreshSessions}
         onRevokeSession={account.revokeSession}
         onRevokeOthers={account.revokeOthers}
+      />
+
+      <AccountDangerZone
+        userEmail={user.email}
+        busy={account.busy}
+        onDeleteAccount={account.deleteAccount}
       />
     </div>
   );

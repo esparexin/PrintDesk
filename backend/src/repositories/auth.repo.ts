@@ -3,6 +3,8 @@ import { createConflictError, isMongoDuplicateKey } from '@printdesk/server-core
 import { consumeChallengeAtomically } from '../models/defineModel.js';
 import {
   AuditLogModel,
+  EmailChangeChallengeModel,
+  MembershipModel,
   OtpVerificationModel,
   SessionModel,
   UserModel,
@@ -47,6 +49,9 @@ function mapSession(doc: SessionDocument): SessionRecord {
     createdAt: doc.createdAt,
   };
 }
+
+const toObjId = (id?: string | null) =>
+  id && Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : null;
 
 export function createMongoAuthRepositories(): AuthRepositories {
   return {
@@ -95,6 +100,26 @@ export function createMongoAuthRepositories(): AuthRepositories {
         }
         throw err;
       }
+    },
+
+    async anonymizeAndDeleteUserAccount(userId, deletedEmail, previousEmail, now) {
+      if (!Types.ObjectId.isValid(userId)) return false;
+      const userObjId = new Types.ObjectId(userId);
+      const res = await UserModel.updateOne(
+        { _id: userObjId, isActive: true },
+        { $set: { isActive: false, name: null, email: deletedEmail, deletedAt: now } },
+      );
+      if (res.matchedCount === 0) return false;
+      await Promise.all([
+        MembershipModel.updateMany({ userId: userObjId }, { $set: { isActive: false } }),
+        SessionModel.updateMany(
+          { userId: userObjId, revokedAt: null },
+          { $set: { revokedAt: now } },
+        ),
+        OtpVerificationModel.deleteMany({ email: previousEmail.trim().toLowerCase() }),
+        EmailChangeChallengeModel.deleteMany({ userId: userObjId }),
+      ]);
+      return true;
     },
 
     async findLatestOtpByEmail(email) {
@@ -211,14 +236,8 @@ export function createMongoAuthRepositories(): AuthRepositories {
 
     async recordAudit(input) {
       await AuditLogModel.create({
-        shopId:
-          input.shopId && Types.ObjectId.isValid(input.shopId)
-            ? new Types.ObjectId(input.shopId)
-            : null,
-        actorUserId:
-          input.actorUserId && Types.ObjectId.isValid(input.actorUserId)
-            ? new Types.ObjectId(input.actorUserId)
-            : null,
+        shopId: toObjId(input.shopId),
+        actorUserId: toObjId(input.actorUserId),
         actorRole: input.actorRole ?? null,
         orderId: input.orderId ?? null,
         fileId: input.fileId ?? null,
