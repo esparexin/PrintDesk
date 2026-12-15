@@ -6,7 +6,6 @@ import type {
   AdminDashboardSummaryDto,
   AdminShopRowDto,
   OwnerSubscriptionDto,
-  PaginationMeta,
   SubscriptionPlanDto,
 } from '@printdesk/contracts';
 import {
@@ -17,40 +16,30 @@ import {
   listAdminSubscriptions,
 } from '../lib/api/admin';
 import { useAbortableLoad } from './useAsyncMutation';
+import { usePagedSearchList } from './useDebouncedValue';
 
 export type AdminTabKey = 'overview' | 'shops' | 'plans' | 'payments' | 'profile' | 'activity';
 export type AdminPlansSubView = 'catalog' | 'subscriptions';
 
-function usePagedList<T>() {
-  const [items, setItems] = useState<T[]>([]);
-  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
-  const [page, setPage] = useState(1);
-  const [search, setSearchState] = useState('');
-  const setSearch = useCallback((value: string) => {
-    setSearchState(value);
-    setPage(1);
-  }, []);
-  const applyPage = useCallback((res: { items: T[]; pagination: PaginationMeta }) => {
-    setItems(res.items);
-    setPagination(res.pagination);
-  }, []);
-  return { items, setItems, pagination, page, setPage, search, setSearch, applyPage };
-}
-
 /**
- * Coordinates Super Admin console tab state, search/pagination queries, and cancellable API reads.
+ * Coordinates Super Admin console tab state, debounced search/pagination, and cancellable API reads.
  */
 export function useAdminConsole(enabled: boolean) {
   const [tab, setTab] = useState<AdminTabKey>('overview');
   const [plansSubView, setPlansSubView] = useState<AdminPlansSubView>('catalog');
   const [dashboard, setDashboard] = useState<AdminDashboardSummaryDto | null>(null);
-  const shopsList = usePagedList<AdminShopRowDto>();
+  const shopsList = usePagedSearchList<AdminShopRowDto>();
   const [plans, setPlans] = useState<SubscriptionPlanDto[]>([]);
-  const subsList = usePagedList<OwnerSubscriptionDto>();
-  const activityList = usePagedList<AdminActivityItemDto>();
+  const [plansLoaded, setPlansLoaded] = useState(false);
+  const subsList = usePagedSearchList<OwnerSubscriptionDto>();
+  const activityList = usePagedSearchList<AdminActivityItemDto>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+
+  const { page: shopsPage, debouncedSearch: shopsSearch, applyPage: applyShops } = shopsList;
+  const { page: subsPage, debouncedSearch: subsSearch, applyPage: applySubs } = subsList;
+  const { page: actPage, debouncedSearch: actSearch, applyPage: applyActivity } = activityList;
 
   const refresh = useCallback(() => setReloadNonce((n) => n + 1), []);
   const onDone = useCallback(() => setLoading(false), []);
@@ -65,68 +54,72 @@ export function useAdminConsole(enabled: boolean) {
       setLoading(true);
       setLoadError(null);
       if (tab === 'overview') {
-        setDashboard(await getAdminDashboard({ signal }));
-        return;
-      }
-      if (tab === 'shops') {
-        shopsList.applyPage(
-          await listAdminShops(
-            { page: shopsList.page, limit: 15, search: shopsList.search },
-            { signal },
-          ),
-        );
-        return;
-      }
-      if (tab === 'plans') {
-        if (plansSubView === 'catalog') {
-          setPlans((await listAdminPlans({ signal })).items);
-          return;
-        }
-        const [subRes, planRes] = await Promise.all([
-          listAdminSubscriptions(
-            { page: subsList.page, limit: 15, search: subsList.search },
-            { signal },
-          ),
-          listAdminPlans({ signal }),
-        ]);
-        subsList.applyPage(subRes);
-        setPlans(planRes.items);
-        return;
-      }
-      if (tab === 'payments' || tab === 'profile') {
-        setLoading(false);
-        return;
-      }
-      activityList.applyPage(
-        await listAdminActivity(
-          { page: activityList.page, limit: 20, search: activityList.search },
+        const res = await getAdminDashboard({ signal });
+        if (!signal.aborted) setDashboard(res);
+      } else if (tab === 'shops') {
+        const res = await listAdminShops(
+          { page: shopsPage, limit: 15, search: shopsSearch },
           { signal },
-        ),
-      );
+        );
+        if (!signal.aborted) applyShops(res);
+      } else if (tab === 'plans') {
+        if (plansSubView === 'catalog') {
+          const res = await listAdminPlans({ signal });
+          if (!signal.aborted) {
+            setPlans(res.items);
+            setPlansLoaded(true);
+          }
+        } else {
+          const [subRes, planRes] = await Promise.all([
+            listAdminSubscriptions({ page: subsPage, limit: 15, search: subsSearch }, { signal }),
+            listAdminPlans({ signal }),
+          ]);
+          if (!signal.aborted) {
+            applySubs(subRes);
+            setPlans(planRes.items);
+            setPlansLoaded(true);
+          }
+        }
+      } else {
+        const res = await listAdminActivity(
+          { page: actPage, limit: 20, search: actSearch },
+          { signal },
+        );
+        if (!signal.aborted) applyActivity(res);
+      }
     },
     [
       tab,
       plansSubView,
-      shopsList.page,
-      shopsList.search,
-      shopsList.applyPage,
-      subsList.page,
-      subsList.search,
-      subsList.applyPage,
-      activityList.page,
-      activityList.search,
-      activityList.applyPage,
+      shopsPage,
+      shopsSearch,
+      applyShops,
+      subsPage,
+      subsSearch,
+      applySubs,
+      actPage,
+      actSearch,
+      applyActivity,
       reloadNonce,
     ],
   );
 
   useAbortableLoad({
-    enabled,
+    enabled: enabled && tab !== 'payments' && tab !== 'profile',
     fallbackError: 'Unable to load admin console data.',
     onError: setLoadError,
     onDone,
     load,
   });
+
+  const hasTabData =
+    (tab === 'overview' && dashboard !== null) ||
+    (tab === 'shops' && shopsList.pagination !== null) ||
+    (tab === 'plans' &&
+      (plansSubView === 'catalog' ? plansLoaded : subsList.pagination !== null)) ||
+    (tab === 'activity' && activityList.pagination !== null) ||
+    tab === 'payments' ||
+    tab === 'profile';
 
   return {
     tab,
@@ -141,6 +134,7 @@ export function useAdminConsole(enabled: boolean) {
     subsList,
     activityList,
     loading,
+    hasTabData,
     loadError,
     refresh,
   };

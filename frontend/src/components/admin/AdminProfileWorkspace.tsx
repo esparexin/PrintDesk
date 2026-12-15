@@ -1,10 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import type { AuthUserDto } from '@printdesk/contracts';
 import { AccountSettingsPanel } from '../auth/AccountSettingsPanel';
+import { LoadingState } from '../ui/LoadingState';
 import { TabList } from '../ui/TabList';
-import { AdminSiteLegalPanel } from './AdminSiteLegalPanel';
+
+const LazyAdminSiteLegalPanel = dynamic(
+  () => import('./AdminSiteLegalPanel').then((m) => m.AdminSiteLegalPanel),
+  { loading: () => <LoadingState message="Loading site & legal configuration…" /> },
+);
 
 type ProfileSubView = 'account' | 'siteLegal';
 
@@ -38,7 +44,7 @@ export function AdminProfileWorkspace({ user }: AdminProfileWorkspaceProps) {
         <p className="text-xs text-[var(--color-text-secondary)]">{PROFILE_HELP[subView]}</p>
       </div>
 
-      {subView === 'account' ? <AccountSettingsPanel user={user} /> : <AdminSiteLegalPanel />}
+      {subView === 'account' ? <AccountSettingsPanel user={user} /> : <LazyAdminSiteLegalPanel />}
     </div>
   );
 }

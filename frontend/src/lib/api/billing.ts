@@ -21,7 +21,6 @@ export function getBillingOverview(options?: {
 }): Promise<OwnerBillingOverviewResponse> {
   return apiRequest<OwnerBillingOverviewResponse>(BILLING_ROUTES.overview, {
     signal: options?.signal,
-    dedupe: false,
   });
 }
 
@@ -56,7 +55,7 @@ export function getBillingInvoice(
 ): Promise<BillingInvoiceDto> {
   return apiRequest<BillingInvoiceDto>(
     interpolateRoutePath(BILLING_ROUTES.invoiceDetail, { invoiceId }),
-    { signal: options?.signal, dedupe: false },
+    { signal: options?.signal },
   );
 }
 
@@ -66,7 +65,7 @@ export function listAdminPayments(
 ): Promise<BillingPaymentListResponse> {
   return apiRequest<BillingPaymentListResponse>(
     buildAdminListPath(BILLING_ROUTES.adminPayments, query),
-    { signal: options?.signal, dedupe: false },
+    { signal: options?.signal },
   );
 }
 
@@ -86,7 +85,7 @@ export function listAdminInvoices(
 ): Promise<BillingInvoiceListResponse> {
   return apiRequest<BillingInvoiceListResponse>(
     buildAdminListPath(BILLING_ROUTES.adminInvoices, query),
-    { signal: options?.signal, dedupe: false },
+    { signal: options?.signal },
   );
 }
 
@@ -95,6 +94,5 @@ export function getAdminBillingConfig(options?: {
 }): Promise<AdminBillingConfigDto> {
   return apiRequest<AdminBillingConfigDto>(BILLING_ROUTES.adminConfig, {
     signal: options?.signal,
-    dedupe: false,
   });
 }

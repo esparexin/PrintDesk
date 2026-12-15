@@ -18,6 +18,7 @@ import {
 } from '../lib/api/billing';
 import { validateWithSchema } from '../lib/validation';
 import { useAbortableLoad, useAsyncMutation } from './useAsyncMutation';
+import { useDebouncedValue } from './useDebouncedValue';
 
 export type AdminBillingSubView = 'payments' | 'invoices' | 'config';
 
@@ -33,6 +34,7 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
   const [invoicesPage, setInvoicesPage] = useState(1);
   const [config, setConfig] = useState<AdminBillingConfigDto | null>(null);
   const [search, setSearchState] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<BillingInvoiceDto | null>(null);
@@ -59,24 +61,28 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
           {
             page: paymentsPage,
             limit: 15,
-            search,
+            search: debouncedSearch,
             ...(statusFilter ? { status: statusFilter } : {}),
           },
           { signal },
         );
+        if (signal.aborted) return;
         setPayments(res.items);
         setPaymentsPagination(res.pagination);
-        return;
+      } else if (subView === 'config') {
+        const nextConfig = await getAdminBillingConfig({ signal });
+        if (!signal.aborted) setConfig(nextConfig);
+      } else {
+        const res = await listAdminInvoices(
+          { page: invoicesPage, limit: 15, search: debouncedSearch },
+          { signal },
+        );
+        if (signal.aborted) return;
+        setInvoices(res.items);
+        setInvoicesPagination(res.pagination);
       }
-      if (subView === 'config') {
-        setConfig(await getAdminBillingConfig({ signal }));
-        return;
-      }
-      const res = await listAdminInvoices({ page: invoicesPage, limit: 15, search }, { signal });
-      setInvoices(res.items);
-      setInvoicesPagination(res.pagination);
     },
-    [subView, paymentsPage, statusFilter, invoicesPage, search, externalReloadKey],
+    [subView, paymentsPage, statusFilter, invoicesPage, debouncedSearch, externalReloadKey],
   );
 
   useAbortableLoad({

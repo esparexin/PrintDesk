@@ -21,6 +21,10 @@ export function AdminBillingPanel() {
   const [approveTarget, setApproveTarget] = useState<BillingPaymentDto | null>(null);
   const [rejectTarget, setRejectTarget] = useState<BillingPaymentDto | null>(null);
   const bannerErr = billing.error ?? billing.loadError;
+  const hasSubViewData =
+    (billing.subView === 'payments' && billing.paymentsPagination !== null) ||
+    (billing.subView === 'invoices' && billing.invoicesPagination !== null) ||
+    (billing.subView === 'config' && billing.config !== null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -53,14 +57,14 @@ export function AdminBillingPanel() {
       </div>
       {bannerErr && <StatusBanner tone="error" message={bannerErr} />}
       {billing.notice && !bannerErr && <StatusBanner tone="success" message={billing.notice} />}
-      {billing.loading ? (
+      {billing.loading && !hasSubViewData ? (
         <LoadingState message="Loading billing records..." />
       ) : billing.subView === 'payments' ? (
         <AdminPaymentsCard
           payments={billing.payments}
           pagination={billing.paymentsPagination}
           search={billing.search}
-          busy={billing.busy}
+          busy={billing.busy || billing.loading}
           onSearchChange={billing.setSearch}
           onPageChange={billing.setPaymentsPage}
           onApprove={setApproveTarget}
@@ -72,7 +76,7 @@ export function AdminBillingPanel() {
           invoices={billing.invoices}
           pagination={billing.invoicesPagination}
           search={billing.search}
-          busy={billing.busy}
+          busy={billing.busy || billing.loading}
           onSearchChange={billing.setSearch}
           onPageChange={billing.setInvoicesPage}
           onViewInvoice={(id) => void billing.openInvoice(id)}
