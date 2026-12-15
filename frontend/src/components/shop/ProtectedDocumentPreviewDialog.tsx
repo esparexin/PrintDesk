@@ -118,6 +118,7 @@ export function ProtectedDocumentPreviewDialog({
             ) : file.mimeType === 'application/pdf' ? (
               <iframe
                 src={`${objectUrl}#toolbar=0&navpanes=0`}
+                referrerPolicy="no-referrer"
                 title={`Preview for ${file.originalFilename}`}
                 className="h-[64dvh] min-h-[360px] w-full rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)]"
               />
@@ -134,6 +135,13 @@ export function ProtectedDocumentPreviewDialog({
               />
             )}
           </div>
+          {canPreview && !expired && !cleanedUp && !errorMsg && (
+            <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
+              Confidential customer file for print fulfillment only. Browsers cannot block
+              screenshots, screen recording, external cameras, native viewer controls on all
+              engines, or virtual PDF printers; unauthorized copying or retention is prohibited.
+            </p>
+          )}
         </div>
       )}
     </dialog>

@@ -157,6 +157,18 @@ describe('Customer-authorized file download enforcement & audit trail', () => {
       await getStatus(path, cookie, expected);
     }
 
+    // Direct browser tab navigation to stream endpoint is blocked
+    const directNav = await invokeApp(h.app, 'GET', streamPath, {
+      headers: { cookie: owner.cookie, 'sec-fetch-mode': 'navigate' },
+    });
+    expect(directNav.status).toBe(403);
+
+    // Byte-range continuation serves 206 without spamming duplicate stream audit rows
+    const rangeCont = await invokeApp(h.app, 'GET', streamPath, {
+      headers: { cookie: owner.cookie, range: 'bytes=4-7' },
+    });
+    expect(rangeCont.status).toBe(206);
+
     // Revoke consent -> download 403 while preview stays 200; expire -> 403 & consent 409
     expect((await patchConsent(false)).status).toBe(200);
     await getStatus(dlPath(seeded.files[0]!.id), owner.cookie, 403);
@@ -164,6 +176,7 @@ describe('Customer-authorized file download enforcement & audit trail', () => {
     await patchConsent(true);
     h.advanceMs(25 * 3600_000);
     await getStatus(dlPath(seeded.files[0]!.id), owner.cookie, 403);
+    await getStatus(streamPath, owner.cookie, 403);
     expect((await patchConsent(false)).status).toBe(409);
 
     await new Promise((r) => setImmediate(r));
@@ -175,7 +188,14 @@ describe('Customer-authorized file download enforcement & audit trail', () => {
         'ORDER_FILE_DOWNLOAD_AUTHORIZED',
         'ORDER_FILE_DOWNLOAD_DENIED',
         'ORDER_FILE_DOWNLOAD_STREAM_COMPLETED',
+        'ORDER_FILE_STREAM_OPENED',
+        'ORDER_FILE_STREAM_DENIED',
       ]),
     );
+    expect(actions.filter((a) => a === 'ORDER_FILE_STREAM_OPENED')).toHaveLength(2);
+    const serializedAudits = JSON.stringify(h.authStore.audits);
+    expect(serializedAudits).not.toContain('application.pdf');
+    expect(serializedAudits).not.toContain(trackToken);
+    expect(serializedAudits).not.toContain('%PDF-original-ok');
   });
 });

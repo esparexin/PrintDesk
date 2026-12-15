@@ -55,6 +55,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   ORDER_FILE_DOWNLOAD_STREAM_COMPLETED: 'Completed file download stream response',
   ORDER_FILE_DOWNLOAD_STREAM_FAILED: 'File download stream failed or interrupted',
   ORDER_FILE_DOWNLOAD_DENIED: 'Blocked unauthorized file download attempt',
+  ORDER_FILE_STREAM_OPENED: 'Opened customer file stream for preview or print',
+  ORDER_FILE_STREAM_DENIED: 'Blocked unauthorized customer file stream attempt',
   SAVED_LAYOUT_CREATED: 'Saved photo sheet layout',
   SAVED_LAYOUT_UPDATED: 'Updated saved layout',
   SAVED_LAYOUT_DELETED: 'Deleted saved layout',
@@ -73,6 +75,8 @@ export const DOWNLOAD_AUDIT_ACTIONS = [
 export const ORDER_AUDIT_ACTIONS = [
   'ORDER_CREATED',
   'ORDER_STATUS_CHANGED',
+  'ORDER_FILE_STREAM_OPENED',
+  'ORDER_FILE_STREAM_DENIED',
   'SAVED_LAYOUT_CREATED',
   'SAVED_LAYOUT_UPDATED',
   'SAVED_LAYOUT_DELETED',
