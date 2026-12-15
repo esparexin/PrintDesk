@@ -6,6 +6,7 @@ export * from './cleanupRepo.js';
 export * from './layoutInterfaces.js';
 export * from './layoutRepo.js';
 export * from './models/index.js';
+export * from './mongoQueryHelpers.js';
 export * from './orderInterfaces.js';
 export * from './orderRepo.js';
 export * from './ownerSubscriptionRepo.js';

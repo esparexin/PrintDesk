@@ -1,3 +1,4 @@
+import { escapeMongoRegex } from '@printdesk/server-core';
 import { Types } from 'mongoose';
 import {
   AuditLogModel,
@@ -8,8 +9,8 @@ import {
   type AuditLogDocument,
   type MembershipDocument,
   type ShopDocument,
-  type UserDocument,
 } from '../models/index.js';
+import { loadAdminUsersById, queryAdminShops, toObjectIds } from './adminQueries.js';
 
 export interface AdminShopAggregate {
   shopId: string;
@@ -82,73 +83,16 @@ export function filterAndPaginate<T>(
   return { items: filtered.slice(start, start + query.limit), total: filtered.length };
 }
 
-const toObjectIds = (ids: string[]) => ids.map((id) => new Types.ObjectId(id));
-
-async function loadUsersById(
-  ids: string[],
-): Promise<Map<string, Pick<UserDocument, '_id' | 'email' | 'name' | 'isActive'>>> {
-  if (ids.length === 0) return new Map();
-  const users = await UserModel.find({ _id: { $in: toObjectIds(ids) } })
-    .select('email name isActive')
-    .lean<Array<Pick<UserDocument, '_id' | 'email' | 'name' | 'isActive'>>>();
-  return new Map(users.map((u) => [u._id.toString(), u]));
-}
-
-async function buildShopAggregates(shops: ShopDocument[]): Promise<AdminShopAggregate[]> {
-  if (shops.length === 0) return [];
-  const memberships = await MembershipModel.find({
-    shopId: { $in: shops.map((s) => s._id) },
-    role: { $in: ['OWNER', 'OPERATOR'] },
-  })
-    .select('shopId userId role isActive')
-    .lean<Array<Pick<MembershipDocument, 'shopId' | 'userId' | 'role' | 'isActive'>>>();
-
-  const ownerByShop = new Map<string, string>();
-  const staffCountByShop = new Map<string, number>();
-  for (const m of memberships) {
-    const shopId = m.shopId.toString();
-    if (m.role === 'OWNER') {
-      if (m.isActive || !ownerByShop.has(shopId)) ownerByShop.set(shopId, m.userId.toString());
-    } else if (m.role === 'OPERATOR' && m.isActive) {
-      staffCountByShop.set(shopId, (staffCountByShop.get(shopId) ?? 0) + 1);
-    }
-  }
-  const userById = await loadUsersById([...new Set(ownerByShop.values())]);
-
-  return shops.flatMap((shop) => {
-    const shopId = shop._id.toString();
-    const ownerUserId = ownerByShop.get(shopId);
-    const owner = ownerUserId ? userById.get(ownerUserId) : undefined;
-    return !ownerUserId || !owner
-      ? []
-      : [
-          {
-            shopId,
-            shopName: shop.name,
-            shopSlug: shop.slug,
-            isActive: shop.isActive,
-            archivedAt: shop.archivedAt ?? null,
-            ownerUserId,
-            ownerEmail: owner.email,
-            ownerName: owner.name ?? null,
-            ownerActive: owner.isActive,
-            staffCount: staffCountByShop.get(shopId) ?? 0,
-            createdAt: shop.createdAt,
-          },
-        ];
-  });
-}
-
 /** MongoDB repository for Super Admin platform visibility, shop governance, and audit logs. */
 export function createMongoAdminRepository(): AdminRepository {
   async function findShopWithOwner(shopId: string): Promise<AdminShopAggregate | null> {
-    const shop = Types.ObjectId.isValid(shopId)
-      ? await ShopModel.findOne({
-          _id: new Types.ObjectId(shopId),
-          deletedAt: null,
-        }).lean<ShopDocument | null>()
-      : null;
-    return shop ? ((await buildShopAggregates([shop]))[0] ?? null) : null;
+    if (!Types.ObjectId.isValid(shopId)) return null;
+    const { items } = await queryAdminShops({
+      matchFilter: { _id: new Types.ObjectId(shopId), deletedAt: null },
+      page: 1,
+      limit: 1,
+    });
+    return items[0] ?? null;
   }
 
   return {
@@ -183,17 +127,13 @@ export function createMongoAdminRepository(): AdminRepository {
       return { totalShops, activeShops, totalStaff, owners };
     },
 
-    async listShops(query) {
-      const rows = await buildShopAggregates(
-        await ShopModel.find({ deletedAt: null }).sort({ createdAt: -1 }).lean<ShopDocument[]>(),
-      );
-      return filterAndPaginate(rows, query, (r) => [
-        r.shopName,
-        r.shopSlug,
-        r.ownerEmail,
-        r.ownerName,
-      ]);
-    },
+    listShops: (query) =>
+      queryAdminShops({
+        matchFilter: { deletedAt: null },
+        search: query.search,
+        page: query.page,
+        limit: query.limit,
+      }),
 
     findShopWithOwner,
 
@@ -220,28 +160,47 @@ export function createMongoAdminRepository(): AdminRepository {
     },
 
     async listActivity(query) {
-      const audits = await AuditLogModel.find(ADMIN_AUDIT_FILTER)
-        .sort({ createdAt: -1 })
-        .limit(500)
-        .lean<AuditLogDocument[]>();
+      const term = query.search?.trim() ?? '';
+      let auditFilter: Record<string, unknown> = ADMIN_AUDIT_FILTER;
+      if (term) {
+        const regex = { $regex: escapeMongoRegex(term), $options: 'i' };
+        const matchedUsers = await UserModel.find({ email: regex }).select('_id').limit(500).lean();
+        const actorOr = matchedUsers.length
+          ? [{ actorUserId: { $in: matchedUsers.map((u) => u._id) } }]
+          : [];
+        auditFilter = {
+          $and: [
+            ADMIN_AUDIT_FILTER,
+            { $or: [{ action: regex }, { targetType: regex }, { targetId: regex }, ...actorOr] },
+          ],
+        };
+      }
+      const skip = (query.page - 1) * query.limit;
+      const [total, audits] = await Promise.all([
+        AuditLogModel.countDocuments(auditFilter),
+        AuditLogModel.find(auditFilter)
+          .sort({ createdAt: -1, _id: -1 })
+          .skip(skip)
+          .limit(query.limit)
+          .lean<AuditLogDocument[]>(),
+      ]);
       const actorIds = [
         ...new Set(audits.map((a) => a.actorUserId?.toString()).filter((v): v is string => !!v)),
       ];
-      const userById = await loadUsersById(actorIds);
-      const mapped = audits.map((a) => ({
-        id: a._id.toString(),
-        action: a.action,
-        targetType: a.targetType,
-        targetId: a.targetId ?? null,
-        actorEmail: a.actorUserId ? (userById.get(a.actorUserId.toString())?.email ?? null) : null,
-        createdAt: a.createdAt,
-      }));
-      return filterAndPaginate(mapped, query, (i) => [
-        i.action,
-        i.targetType,
-        i.targetId,
-        i.actorEmail,
-      ]);
+      const userById = await loadAdminUsersById(actorIds);
+      return {
+        total,
+        items: audits.map((a) => ({
+          id: a._id.toString(),
+          action: a.action,
+          targetType: a.targetType,
+          targetId: a.targetId ?? null,
+          actorEmail: a.actorUserId
+            ? (userById.get(a.actorUserId.toString())?.email ?? null)
+            : null,
+          createdAt: a.createdAt,
+        })),
+      };
     },
   };
 }
