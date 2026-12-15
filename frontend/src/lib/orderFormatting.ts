@@ -74,8 +74,14 @@ const PREVIEWABLE_IMAGE_MIMES = new Set<SupportedUploadMimeType>([
   'image/gif',
 ]);
 
-export function canPreviewFileThumbnail(mimeType: SupportedUploadMimeType): boolean {
-  return PREVIEWABLE_IMAGE_MIMES.has(mimeType);
+export const AUTO_THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024;
+
+export function canPreviewFileThumbnail(
+  mimeType: SupportedUploadMimeType,
+  sizeBytes?: number,
+): boolean {
+  if (!PREVIEWABLE_IMAGE_MIMES.has(mimeType)) return false;
+  return sizeBytes === undefined || (sizeBytes > 0 && sizeBytes <= AUTO_THUMBNAIL_MAX_BYTES);
 }
 
 /** Returns ready (VALIDATED or CLEAN) browser-editable customer image files matching optional selectedFileIds. */

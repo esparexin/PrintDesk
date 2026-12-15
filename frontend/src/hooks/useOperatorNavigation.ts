@@ -38,7 +38,9 @@ export interface OperatorNavigationState {
 /** Coordinates role-authorized horizontal top navigation, account menu, and URL section state. */
 export function useOperatorNavigation(
   session: AuthSessionResponse | null | undefined,
+  options?: { listenPopState?: boolean },
 ): OperatorNavigationState {
+  const listenPopState = options?.listenPopState ?? true;
   const memberships = useMemo(() => session?.memberships ?? [], [session?.memberships]);
   const activeMembership = useMemo(
     () =>
@@ -61,10 +63,11 @@ export function useOperatorNavigation(
   const [requestedKey, setRequestedKey] = useState<string | null>(() => readSectionFromUrl());
 
   useEffect(() => {
+    if (!listenPopState) return undefined;
     const onPopState = () => setRequestedKey(readSectionFromUrl());
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [listenPopState]);
 
   const activeMenu = useMemo(
     () => resolveOperatorMenuKey(requestedKey, visibleMenus),
