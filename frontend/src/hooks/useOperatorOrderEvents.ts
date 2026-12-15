@@ -17,7 +17,7 @@ export interface UseOperatorOrderEventsOptions {
   onReconnect: () => void;
 }
 
-const SSE_IDLE_CLOSE_DELAY_MS = 30_000;
+export const SSE_IDLE_CLOSE_DELAY_MS = 30_000;
 
 /**
  * Maintains one credentialed EventSource subscription per active shop, closing after idle tab switches.

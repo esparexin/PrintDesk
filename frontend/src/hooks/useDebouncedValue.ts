@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PaginationMeta } from '@printdesk/contracts';
 
+export const DEFAULT_SEARCH_DEBOUNCE_MS = 250;
+
 /** Returns a debounced copy of value, flushing immediately on the next tick when cleared to empty. */
-export function useDebouncedValue<T>(value: T, delayMs = 250): T {
+export function useDebouncedValue<T>(value: T, delayMs = DEFAULT_SEARCH_DEBOUNCE_MS): T {
   const [debounced, setDebounced] = useState(value);
 
   useEffect(() => {
@@ -22,7 +24,7 @@ export function usePagedSearchList<T>() {
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearchState] = useState('');
-  const debouncedSearch = useDebouncedValue(search, 250);
+  const debouncedSearch = useDebouncedValue(search);
 
   const setSearch = useCallback((value: string) => {
     setSearchState(value);
