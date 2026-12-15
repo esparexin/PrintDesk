@@ -18,6 +18,7 @@ import type { AuthRepositories, ShopRepositories } from '../repositories/interfa
 import {
   assertOrderFileReadyAndUnexpired,
   resolveActiveShopMembership,
+  type VerifiedShopActor,
 } from './orderVerification.js';
 
 export interface OpenOrderFileDownloadInput {
@@ -26,6 +27,7 @@ export interface OpenOrderFileDownloadInput {
   fileId: string;
   actorUserId: string;
   fallbackRole?: UserRole;
+  verifiedActor?: VerifiedShopActor;
   orders: MongoOrderPersistence['orders'];
   storage: OrderStorageAdapter | null;
   authRepos?: Pick<AuthRepositories, 'findUserById' | 'recordAudit'>;
@@ -80,6 +82,50 @@ function createFileAuditRecorder(input: {
   };
 }
 
+async function authorizeShopFileAccess(input: {
+  shopId: string;
+  orderId: string;
+  fileId: string;
+  actorUserId?: string | undefined;
+  fallbackRole?: UserRole | undefined;
+  verifiedActor?: VerifiedShopActor | undefined;
+  authRepos?: Pick<AuthRepositories, 'findUserById' | 'recordAudit'> | undefined;
+  shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
+  deniedAction: string;
+  deniedMessage: string;
+}) {
+  const actor = input.actorUserId
+    ? await resolveActiveShopMembership({
+        shopId: input.shopId,
+        actorUserId: input.actorUserId,
+        fallbackRole: input.fallbackRole,
+        verifiedActor: input.verifiedActor,
+        authRepos: input.authRepos,
+        shopRepos: input.shopRepos,
+      })
+    : { isActiveUser: false, hasActiveMembership: false, role: null };
+
+  const audit = createFileAuditRecorder({
+    authRepos: input.authRepos,
+    shopId: input.shopId,
+    actorUserId: input.actorUserId,
+    actorRole: actor.role,
+    orderId: input.orderId,
+    fileId: input.fileId,
+    deniedAction: input.deniedAction,
+  });
+
+  if (
+    !input.actorUserId ||
+    !actor.isActiveUser ||
+    !actor.hasActiveMembership ||
+    !canRolePerform(actor.role, 'canOperateOrders')
+  ) {
+    return audit.deny(createForbiddenError(input.deniedMessage));
+  }
+  return { actor, audit };
+}
+
 function isInitialStreamRead(rangeHeader?: string): boolean {
   if (!rangeHeader) return true;
   return /^bytes=0-/i.test(rangeHeader.trim());
@@ -92,31 +138,12 @@ function isInitialStreamRead(rangeHeader?: string): boolean {
 export async function executeAuthorizedOrderFileDownload(
   input: OpenOrderFileDownloadInput,
 ): Promise<OrderFileDownloadStreamResult> {
-  const {
-    isActiveUser,
-    hasActiveMembership,
-    role: resolvedRole,
-  } = await resolveActiveShopMembership({
-    shopId: input.shopId,
-    actorUserId: input.actorUserId,
-    fallbackRole: input.fallbackRole,
-    authRepos: input.authRepos,
-    shopRepos: input.shopRepos,
-  });
-
-  const audit = createFileAuditRecorder({
-    authRepos: input.authRepos,
-    shopId: input.shopId,
-    actorUserId: input.actorUserId,
-    actorRole: resolvedRole,
-    orderId: input.orderId,
-    fileId: input.fileId,
+  const { actor, audit } = await authorizeShopFileAccess({
+    ...input,
     deniedAction: 'ORDER_FILE_DOWNLOAD_DENIED',
+    deniedMessage: 'Active shop membership is required for file download',
   });
-
-  if (!isActiveUser || !hasActiveMembership || !canRolePerform(resolvedRole, 'canOperateOrders')) {
-    return audit.deny(createForbiddenError('Active shop membership is required for file download'));
-  }
+  const { isActiveUser, hasActiveMembership, role: resolvedRole } = actor;
 
   const scopedOrder = await input.orders.findOrderByIdScoped(input.shopId, input.orderId);
   if (!scopedOrder) return audit.deny(createNotFoundError('Print request not found'));
@@ -169,40 +196,18 @@ export async function executeAuthorizedOrderFileStream(input: {
   rangeHeader?: string | undefined;
   actorUserId?: string | undefined;
   fallbackRole?: UserRole | undefined;
+  verifiedActor?: VerifiedShopActor | undefined;
   orders: MongoOrderPersistence['orders'];
   storage: OrderStorageAdapter | null;
   authRepos?: Pick<AuthRepositories, 'findUserById' | 'recordAudit'> | undefined;
   shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
   now: Date;
 }): Promise<{ file: OrderFileRecord; stream: S3AssetStreamResult }> {
-  const actor = input.actorUserId
-    ? await resolveActiveShopMembership({
-        shopId: input.shopId,
-        actorUserId: input.actorUserId,
-        fallbackRole: input.fallbackRole,
-        authRepos: input.authRepos,
-        shopRepos: input.shopRepos,
-      })
-    : { isActiveUser: false, hasActiveMembership: false, role: null };
-
-  const audit = createFileAuditRecorder({
-    authRepos: input.authRepos,
-    shopId: input.shopId,
-    actorUserId: input.actorUserId,
-    actorRole: actor.role,
-    orderId: input.orderId,
-    fileId: input.fileId,
+  const { audit } = await authorizeShopFileAccess({
+    ...input,
     deniedAction: 'ORDER_FILE_STREAM_DENIED',
+    deniedMessage: 'Active shop membership is required for file access',
   });
-
-  if (
-    !input.actorUserId ||
-    !actor.isActiveUser ||
-    !actor.hasActiveMembership ||
-    !canRolePerform(actor.role, 'canOperateOrders')
-  ) {
-    return audit.deny(createForbiddenError('Active shop membership is required for file access'));
-  }
 
   const foundOrder = await input.orders.findOrderByIdScoped(input.shopId, input.orderId);
   if (!foundOrder) {
@@ -217,6 +222,7 @@ export async function executeAuthorizedOrderFileStream(input: {
       input.orderId,
       input.fileId,
       input.now,
+      foundOrder,
     );
   } catch (error) {
     return audit.deny(error);

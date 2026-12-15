@@ -6,6 +6,7 @@ import { useOperatorOrderView } from '../../hooks/useOperatorOrderView';
 import { useOperatorOrders } from '../../hooks/useOperatorOrders';
 import { LazyPhotoEditorWorkspace } from '../editor/LazyPhotoEditor';
 import { AgreementGatePanel } from '../legal/AgreementGatePanel';
+import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderDetailPanel } from './OrderDetailPanel';
 import { OrderQueueFilters } from './OrderQueueFilters';
@@ -21,20 +22,22 @@ export function OperatorOrdersWorkspace({
   isActiveTab?: boolean;
 }) {
   const agreements = useLegalAgreements({ shopId, enabled: Boolean(shopId) });
-  const vm = useOperatorOrders(shopId, isActiveTab);
+  const vm = useOperatorOrders(
+    shopId,
+    isActiveTab,
+    Boolean(agreements.status && !agreements.status.requiresAcceptance),
+  );
   const activeOrder = vm.selectedOrder;
-  const view = useOperatorOrderView({
-    activeOrder,
-    selectedOrderId: vm.selectedOrderId,
-    selectedFileIds: vm.selectedFileIds,
-    downloadActor: vm.downloadActor,
-    nowMs: vm.nowMs,
-    selectOrder: vm.selectOrder,
-    clearSelection: vm.clearSelection,
-  });
+  const view = useOperatorOrderView({ ...vm, activeOrder });
   const directPrint = useDirectOrderPrint(shopId, activeOrder, vm.selectedFileIds, view.expired);
 
-  if (agreements.status?.requiresAcceptance) {
+  if (!agreements.status)
+    return agreements.loadError ? (
+      <StatusBanner tone="error" message={agreements.loadError} />
+    ) : (
+      <LoadingState message="Loading print requests…" />
+    );
+  if (agreements.status.requiresAcceptance) {
     return (
       <AgreementGatePanel
         status={agreements.status}

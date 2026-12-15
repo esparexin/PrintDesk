@@ -210,13 +210,11 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
     expect(activeDetailHtml).toContain('Start Preparing');
     expect(activeDetailHtml).toContain('Print Selected (1)');
     expect(activeDetailHtml).toContain('Clear selection');
-    expect(activeDetailHtml).toContain('/files/f1/stream');
-    expect(activeDetailHtml).toContain('draggable="false"');
+    expect(activeDetailHtml).not.toContain('/files/f1/stream');
     expect(activeDetailHtml).toContain('>Open<');
     expect(activeDetailHtml).not.toContain(
       'href="/api/v1/shops/shop_1/orders/ord_1/files/f1/stream"',
     );
-    expect(activeDetailHtml).toContain('crossorigin="use-credentials"');
     expect(activeDetailHtml).not.toContain('/files/f2/stream');
     expect(activeDetailHtml).not.toContain('/files/f3/stream');
     expect(activeDetailHtml).toContain('Pending scan');

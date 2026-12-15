@@ -78,11 +78,26 @@ describe('backend infrastructure', () => {
     );
 
     expect(running.server.listening).toBe(true);
+    expect(running.server.keepAliveTimeout).toBe(65_000);
     expect(connectSpy).toHaveBeenCalledWith(
       expect.objectContaining({ dbName: 'printdesk_backend_test', nodeEnv: 'test' }),
     );
     await running.shutdown('SIGTERM');
     expect(running.server.listening).toBe(false);
     expect(disconnectSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed with CORS-preserving 503 on API routes when database dependency is not ready', async () => {
+    const app = createApp({
+      allowedOrigins: ['https://shop.printdesk.example'],
+      isDependencyReady: () => false,
+    });
+    expect((await invokeApp(app, 'GET', '/health')).status).toBe(200);
+    const apiRes = await invokeApp(app, 'GET', '/api/v1/auth/me', {
+      headers: { origin: 'https://shop.printdesk.example' },
+    });
+    expect(apiRes.status).toBe(503);
+    expect(apiRes.headers['access-control-allow-origin']).toBe('https://shop.printdesk.example');
+    expect(apiRes.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
   });
 });

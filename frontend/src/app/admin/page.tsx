@@ -8,6 +8,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { Panel } from '../../components/ui/Panel';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import { useAuthSession } from '../../hooks/useAuthSession';
+import { getUnavailableSessionTitle } from '../../lib/apiErrors';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 
 export default function AdminConsolePage() {
@@ -26,7 +27,7 @@ export default function AdminConsolePage() {
       <AppShell>
         <div className="mx-auto max-w-md">
           <ErrorStatePanel
-            title="Admin service unavailable"
+            title={getUnavailableSessionTitle(auth.errorKind, 'Admin service unavailable')}
             message={auth.error ?? 'Service is temporarily unavailable. Please try again shortly.'}
             onRetry={() => void auth.refreshSession()}
           />

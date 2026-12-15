@@ -8,6 +8,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { Panel } from '../../components/ui/Panel';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { useOperatorNavigation } from '../../hooks/useOperatorNavigation';
+import { getUnavailableSessionTitle } from '../../lib/apiErrors';
 
 export default function DashboardPage() {
   const auth = useAuthSession();
@@ -26,7 +27,7 @@ export default function DashboardPage() {
       <AppShell>
         <Panel className="mx-auto flex max-w-md flex-col gap-4">
           <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
-            Account service unavailable
+            {getUnavailableSessionTitle(auth.errorKind)}
           </h1>
           <p className="text-sm text-[var(--color-text-secondary)]">
             {auth.error ?? 'Account service is temporarily unavailable. Please try again shortly.'}

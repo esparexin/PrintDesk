@@ -1,14 +1,11 @@
 'use client';
 
-import Image from 'next/image';
 import {
-  resolveOrderFileCapabilities,
   type DownloadAuthorizationActor,
   type OperatorOrderDetailDto,
   type OperatorOrderFileDto,
 } from '@printdesk/contracts';
 import * as os from '../../lib/operatorOrderState';
-import { canPreviewFileThumbnail } from '../../lib/orderFormatting';
 import { CheckboxField } from '../ui/CheckboxField';
 import { FileMetaSummary } from '../ui/FileMetaSummary';
 import { OrderFileActions } from './OrderFileActions';
@@ -23,7 +20,7 @@ export interface OrderDetailFileListProps {
   nowMs?: number | undefined;
   downloadActor?: DownloadAuthorizationActor | undefined;
   printingFileId?: string | null | undefined;
-  getFileStreamUrl: (fileId: string) => string;
+  getFileStreamUrl?: ((fileId: string) => string) | undefined;
   getFileDownloadUrl?: ((fileId: string) => string) | undefined;
   onEditFile?: ((file: OperatorOrderFileDto) => void) | undefined;
   onPrintFile?: ((file: OperatorOrderFileDto) => void) | undefined;
@@ -32,7 +29,7 @@ export interface OrderDetailFileListProps {
   onToggleAllFiles: () => void;
 }
 
-/** Displays order files with duplicate-safe asset keys, scan gating, and SSOT file actions. */
+/** Displays order files with duplicate-safe asset keys, scan gating, and on-demand SSOT file actions. */
 export function OrderDetailFileList({
   order,
   files,
@@ -41,7 +38,6 @@ export function OrderDetailFileList({
   nowMs,
   downloadActor,
   printingFileId,
-  getFileStreamUrl,
   getFileDownloadUrl,
   onEditFile,
   onPrintFile,
@@ -73,10 +69,6 @@ export function OrderDetailFileList({
       <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
         {files.map((file) => {
           const clean = os.isFileEligibleForSelection(file, expired);
-          const canStreamThumb = order
-            ? resolveOrderFileCapabilities({ order, file, actor: downloadActor, nowMs }).canOpen
-            : clean;
-          const streamUrl = canStreamThumb ? getFileStreamUrl(file.id) : null;
           const scanTone = os.getOperatorFileScanTone(file, expired);
 
           return (
@@ -92,29 +84,12 @@ export function OrderDetailFileList({
                   disabled={!clean}
                   onChange={() => onToggleFile(file.id)}
                 />
-                {streamUrl && canPreviewFileThumbnail(file.mimeType, file.sizeBytes) ? (
-                  <Image
-                    src={streamUrl}
-                    alt=""
-                    width={40}
-                    height={40}
-                    unoptimized
-                    loading="lazy"
-                    decoding="async"
-                    fetchPriority="low"
-                    crossOrigin="use-credentials"
-                    draggable={false}
-                    onContextMenu={(e) => e.preventDefault()}
-                    className="h-10 w-10 shrink-0 select-none rounded border border-[var(--color-border-subtle)] object-cover"
-                  />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[11px] font-semibold text-[var(--color-text-secondary)]"
-                  >
-                    {file.extension.toUpperCase()}
-                  </span>
-                )}
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[11px] font-semibold text-[var(--color-text-secondary)]"
+                >
+                  {file.extension.toUpperCase()}
+                </span>
                 <FileMetaSummary
                   filename={file.originalFilename}
                   sizeBytes={file.sizeBytes}

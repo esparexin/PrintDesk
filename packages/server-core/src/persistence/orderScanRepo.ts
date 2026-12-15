@@ -93,11 +93,14 @@ export const mongoOrderEventAndScanMethods: Pick<
       updateFilter['status'] = { $in: [...input.allowedFromStatuses] };
     }
 
-    const current = await OrderModel.findOne(updateFilter).lean<OrderDocument | null>();
-    if (!current) return null;
+    const fromStatus =
+      input.allowedFromStatuses?.length === 1
+        ? input.allowedFromStatuses[0]!
+        : (await OrderModel.findOne(updateFilter).lean<OrderDocument | null>())?.status;
+    if (!fromStatus) return null;
 
     const updated = await OrderModel.findOneAndUpdate(
-      { _id: orderObjectId, shopId: shopObjectId, status: current.status },
+      { _id: orderObjectId, shopId: shopObjectId, status: fromStatus },
       { $set: { status: input.toStatus } },
       { returnDocument: 'after' },
     ).lean<OrderDocument | null>();
@@ -108,7 +111,7 @@ export const mongoOrderEventAndScanMethods: Pick<
       orderId: orderObjectId,
       actorType: input.actorType,
       actorUserId: input.actorUserId ? new Types.ObjectId(input.actorUserId) : null,
-      fromStatus: current.status,
+      fromStatus,
       toStatus: input.toStatus,
     });
 
@@ -120,7 +123,7 @@ export const mongoOrderEventAndScanMethods: Pick<
     if (docs.length === 0) return [];
     const orderIds = docs.map((d) => d._id);
     const countRows = await OrderFileModel.aggregate<{ _id: Types.ObjectId; count: number }>([
-      { $match: { orderId: { $in: orderIds } } },
+      { $match: { shopId: new Types.ObjectId(shopId), orderId: { $in: orderIds } } },
       { $group: { _id: '$orderId', count: { $sum: 1 } } },
     ]);
     const counts = new Map(countRows.map((row) => [row._id.toString(), row.count]));

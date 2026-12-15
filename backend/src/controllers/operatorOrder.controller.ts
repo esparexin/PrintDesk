@@ -12,7 +12,7 @@ import type { OrderFileRecord, S3AssetStreamResult } from '@printdesk/server-cor
 import { buildOrderContentDisposition } from '../services/orderDownload.js';
 import type { OperatorOrderService } from '../services/operatorOrder.service.js';
 import type { OrderEventsBroker } from '../services/orderEventsBroker.js';
-import { getAuthenticatedState } from '../middleware/auth.js';
+import { getAuthenticatedState, getVerifiedShopActor } from '../middleware/auth.js';
 import {
   applyPrivateNoStoreHeaders,
   assertNotDirectDocumentNavigation,
@@ -120,17 +120,16 @@ export function createOperatorOrderController(
     streamOrderFile: asyncHandler(async (req: Request, res: Response) => {
       applyPrivateNoStoreHeaders(res);
       assertNotDirectDocumentNavigation(req);
-      const shopId = readRouteParam(req, 'shopId');
-      const { user, context } = getAuthenticatedState(res);
-      const fallbackRole = context.memberships.find((m) => m.shopId === shopId)?.role;
+      const actor = getVerifiedShopActor(res);
       const rawRange = typeof req.headers.range === 'string' ? req.headers.range : undefined;
       const { file, stream } = await operatorService.openShopOrderFileStream(
-        shopId,
+        readRouteParam(req, 'shopId'),
         readRouteParam(req, 'orderId'),
         readRouteParam(req, 'fileId'),
         rawRange,
-        user.id,
-        fallbackRole,
+        actor.userId,
+        actor.fallbackRole,
+        actor.verifiedActor,
       );
       pipeOrderAssetStream(res, file, stream, 'inline');
     }),
@@ -140,14 +139,14 @@ export function createOperatorOrderController(
       const shopId = readRouteParam(req, 'shopId');
       const orderId = readRouteParam(req, 'orderId');
       const fileId = readRouteParam(req, 'fileId');
-      const { user, context } = getAuthenticatedState(res);
-      const fallbackRole = context.memberships.find((m) => m.shopId === shopId)?.role;
+      const actor = getVerifiedShopActor(res);
       const result = await operatorService.openShopOrderFileDownload({
         shopId,
         orderId,
         fileId,
-        actorUserId: user.id,
-        ...(fallbackRole ? { fallbackRole } : {}),
+        actorUserId: actor.userId,
+        ...(actor.fallbackRole ? { fallbackRole: actor.fallbackRole } : {}),
+        verifiedActor: actor.verifiedActor,
       });
       pipeOrderAssetStream(res, result.file, result.stream, 'attachment', (completed) => {
         void operatorService.recordDownloadStreamOutcome({

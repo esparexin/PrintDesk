@@ -149,7 +149,10 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       const existingSession = await uploads.findUploadSessionById(shop.id, parsed.uploadSessionId);
       if (!existingSession) throw createNotFoundError('Upload session not found');
 
-      const existingOrder = await orders.findOrderByUploadSessionId(shop.id, existingSession.id);
+      const existingOrder =
+        existingSession.status === 'COMPLETED'
+          ? await orders.findOrderByUploadSessionId(shop.id, existingSession.id)
+          : null;
       const recovered = tryRecoverCompletedOrderResponse(
         existingSession,
         parsed.idempotencyKey,
@@ -224,26 +227,21 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       }
     },
 
-    async trackCustomerOrder(rawToken): Promise<PublicOrderTrackingDto> {
-      return executeTrackCustomerOrder(rawToken, orders, deps.shopRepos);
-    },
+    trackCustomerOrder: (rawToken) => executeTrackCustomerOrder(rawToken, orders, deps.shopRepos),
 
-    async updateCustomerDownloadConsent(rawToken, rawInput): Promise<PublicOrderTrackingDto> {
-      return executeCustomerDownloadConsentUpdate({ rawToken, rawInput, ...trackingBaseDeps() });
-    },
+    updateCustomerDownloadConsent: (rawToken, rawInput) =>
+      executeCustomerDownloadConsentUpdate({ rawToken, rawInput, ...trackingBaseDeps() }),
 
-    async deleteCustomerOrderFiles(rawToken): Promise<PublicOrderTrackingDto> {
-      return executeCustomerOrderFilePurge({
+    deleteCustomerOrderFiles: (rawToken) =>
+      executeCustomerOrderFilePurge({
         rawToken,
         cleanup,
         layouts,
         storage: deps.storage,
         ...trackingBaseDeps(),
-      });
-    },
+      }),
 
-    async assertOrderFileAccessibleForOperator(shopId, orderId, fileId): Promise<OrderFileRecord> {
-      return assertOrderFileReadyAndUnexpired(orders, shopId, orderId, fileId, getNow());
-    },
+    assertOrderFileAccessibleForOperator: (shopId, orderId, fileId) =>
+      assertOrderFileReadyAndUnexpired(orders, shopId, orderId, fileId, getNow()),
   };
 }

@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BillingInvoiceModel,
   BillingPaymentModel,
+  OrderFileModel,
+  OrderModel,
   OwnerSubscriptionModel,
   createMongoBillingInvoiceRepository,
   createMongoBillingPaymentRepository,
+  createMongoOrderPersistence,
   createMongoOwnerSubscriptionRepository,
 } from '@printdesk/server-core';
 import { AuditLogModel, MembershipModel, ShopModel, UserModel } from '../models/index.js';
@@ -212,5 +215,36 @@ describe('Phase 05 database-level admin and billing pagination', () => {
     expect(customPagedRepo.listPaged).toHaveBeenCalledTimes(1);
     expect(listAllSpy).not.toHaveBeenCalled();
     expect(dtoPage.pagination.total).toBe(7);
+  });
+
+  it('includes shopId in OrderFile aggregates and declares admin Membership/AuditLog indexes', async () => {
+    const [shopId, orderId, now] = [new Types.ObjectId(), new Types.ObjectId(), new Date()];
+    const row = {
+      _id: orderId,
+      shopId,
+      orderNumber: 'PD-1',
+      customerName: 'A',
+      status: 'RECEIVED',
+      downloadAuthorized: false,
+      downloadConsentUpdatedAt: null,
+      retentionHours: 24,
+      uploadCompletedAt: now,
+      expiresAt: now,
+      storageCleanupStatus: 'NONE',
+      createdAt: now,
+      updatedAt: now,
+    };
+    vi.spyOn(OrderModel, 'find').mockReturnValueOnce(createChain([row]) as never);
+    vi.spyOn(OrderModel, 'countDocuments').mockResolvedValueOnce(1);
+    const fileAggSpy = vi.spyOn(OrderFileModel, 'aggregate').mockResolvedValueOnce([]);
+    await createMongoOrderPersistence().orders.listOrdersByShop(shopId.toString(), {
+      page: 1,
+      limit: 10,
+    });
+    expect(fileAggSpy.mock.calls[0]?.[0]?.[0]).toMatchObject({ $match: { shopId } });
+    expect(MembershipModel.schema.indexes().some(([f]) => 'isActive' in f && 'role' in f)).toBe(
+      true,
+    );
+    expect(AuditLogModel.schema.indexes().some(([f]) => 'createdAt' in f && '_id' in f)).toBe(true);
   });
 });

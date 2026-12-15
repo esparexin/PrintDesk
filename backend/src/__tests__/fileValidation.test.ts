@@ -1,6 +1,8 @@
 import type { InitUploadSessionResponse } from '@printdesk/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { buildTemporaryUploadKey, type OrderStorageAdapter } from '@printdesk/server-core';
 import { verifyUploadedFileStructure } from '../services/fileStructure.js';
+import { verifyStagingFilesForOrder } from '../services/orderVerification.js';
 import {
   createOrderTestHarness,
   invokeApp,
@@ -190,5 +192,57 @@ describe('V1 file signature and structural validation policy', () => {
       expect(h.s3Objects.has(stagingKey)).toBe(false);
       expect(h.orderStore.orders).toHaveLength(0);
     }
+  });
+
+  it('skips redundant tail range read for header-only formats while reading tail on disguised PNGs', async () => {
+    const webp20kHead = Uint8Array.from(MAGIC_HEADERS.webp);
+    Buffer.from(webp20kHead.buffer).writeUInt32LE(20_000 - 8, 4);
+    const readRange = vi.fn(async ({ key }: { key: string }) =>
+      key.endsWith('up_webp') ? webp20kHead : MAGIC_HEADERS.png,
+    );
+    const storage = {
+      rootPrefix: 'printdesk/test',
+      headOrderAsset: vi.fn(async () => ({
+        exists: true,
+        size: 20_000,
+        eTag: 'e1',
+        versionId: 'v1',
+      })),
+      readStagingByteRange: readRange,
+      deleteOrderAsset: vi.fn(async () => ({ verifiedEmpty: true })),
+    } as unknown as OrderStorageAdapter;
+    const mkSession = (upId: string) => ({
+      id: `s_${upId}`,
+      shopId: 'shop_1',
+      customerName: 'T',
+      printInstructions: '',
+      expiryHours: 24 as const,
+      downloadAuthorized: false,
+      status: 'INITIATED' as const,
+      initIdempotencyKey: 'i1',
+      commitIdempotencyKey: null,
+      recoveryTokenCiphertext: null,
+      orderId: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      expectedFiles: [
+        {
+          assetId: `as_${upId}`,
+          clientFileId: 'c1',
+          uploadId: upId,
+          originalFilename: 'photo.webp',
+          extension: 'webp' as const,
+          mimeType: 'image/webp' as const,
+          declaredSizeBytes: 20_000,
+          stagingKey: buildTemporaryUploadKey('printdesk/test', 'shop_1', 'stg_1', upId),
+        },
+      ],
+    });
+    await verifyStagingFilesForOrder(storage, mkSession('up_webp'));
+    expect(readRange).toHaveBeenCalledTimes(1);
+    readRange.mockClear();
+    await verifyStagingFilesForOrder(storage, mkSession('up_disguised'));
+    expect(readRange).toHaveBeenCalledTimes(2);
   });
 });

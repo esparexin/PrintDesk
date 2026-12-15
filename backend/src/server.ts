@@ -89,6 +89,7 @@ export async function startBackendServer(
     allowedOrigins: env.frontendOrigins,
     trustProxy: env.trustProxy,
     logger,
+    isDependencyReady: mongoLifecycle.isReady,
     ...services,
   });
 
@@ -97,6 +98,8 @@ export async function startBackendServer(
       logger.info('Backend HTTP server listening', { port: env.port, nodeEnv: env.nodeEnv });
       resolve(httpServer);
     });
+    httpServer.keepAliveTimeout = 65_000;
+    httpServer.headersTimeout = 66_000;
     httpServer.once('error', reject);
   });
 

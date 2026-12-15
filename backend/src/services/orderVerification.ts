@@ -14,11 +14,15 @@ import {
   type ExpectedUploadFileInput,
   type MongoOrderPersistence,
   type OrderFileRecord,
+  type OrderRecord,
   type OrderStorageAdapter,
   type UploadSessionRecord,
 } from '@printdesk/server-core';
 import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
+import { detectImageExtensionFromBytes } from './fileSignature.js';
 import { verifyUploadedFileStructure } from './fileStructure.js';
+
+const TAIL_VALIDATED_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'jfif', 'png', 'gif']);
 
 export interface VerifiedStagingFile {
   expected: ExpectedUploadFileInput;
@@ -65,7 +69,7 @@ async function verifySingleStagingFile(
       end: head.size - 1,
     });
     tailBytes = headBytes;
-  } else {
+  } else if (TAIL_VALIDATED_EXTENSIONS.has(expected.extension)) {
     [headBytes, tailBytes] = await Promise.all([
       storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 }),
       storage.readStagingByteRange({
@@ -74,6 +78,17 @@ async function verifySingleStagingFile(
         end: head.size - 1,
       }),
     ]);
+  } else {
+    headBytes = await storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 });
+    const detected = detectImageExtensionFromBytes(headBytes);
+    tailBytes =
+      detected && TAIL_VALIDATED_EXTENSIONS.has(detected)
+        ? await storage.readStagingByteRange({
+            ...rangeBinding,
+            start: head.size - 2048,
+            end: head.size - 1,
+          })
+        : headBytes;
   }
   const sig = verifyUploadedFileStructure({
     headBytes,
@@ -170,8 +185,9 @@ export async function assertOrderFileReadyAndUnexpired(
   orderId: string,
   fileId: string,
   now: Date,
+  preloadedOrder?: { order: OrderRecord; files: OrderFileRecord[] } | null,
 ): Promise<OrderFileRecord> {
-  const scopedOrder = await orders.findOrderByIdScoped(shopId, orderId);
+  const scopedOrder = preloadedOrder ?? (await orders.findOrderByIdScoped(shopId, orderId));
   if (!scopedOrder) {
     throw createNotFoundError('Order not found');
   }
@@ -188,14 +204,24 @@ export async function assertOrderFileReadyAndUnexpired(
   return file;
 }
 
+export interface VerifiedShopActor {
+  isActiveUser: boolean;
+  hasActiveMembership: boolean;
+  role: UserRole | null;
+}
+
 /** Resolves live user, shop, and membership state for shop-scoped file access or download. */
 export async function resolveActiveShopMembership(input: {
   shopId: string;
   actorUserId: string;
   fallbackRole?: UserRole | undefined;
+  verifiedActor?: VerifiedShopActor | undefined;
   authRepos?: Pick<AuthRepositories, 'findUserById'> | undefined;
   shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
-}): Promise<{ isActiveUser: boolean; hasActiveMembership: boolean; role: UserRole | null }> {
+}): Promise<VerifiedShopActor> {
+  if (input.verifiedActor) {
+    return input.verifiedActor;
+  }
   if (!input.authRepos || !input.shopRepos) {
     return {
       isActiveUser: true,

@@ -1,5 +1,5 @@
 import express, { type Express } from 'express';
-import type { Logger } from '@printdesk/server-core';
+import { createServiceUnavailableError, type Logger } from '@printdesk/server-core';
 import { createCorsMiddleware } from './middleware/cors.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createSecurityMiddleware } from './middleware/security.js';
@@ -41,6 +41,7 @@ export interface CreateAppOptions {
   savedLayoutService?: SavedLayoutService | undefined;
   orderEventsBroker?: OrderEventsBroker | undefined;
   orderRateLimits?: OrderRateLimitOptions;
+  isDependencyReady?: (() => boolean) | undefined;
 }
 
 /**
@@ -56,6 +57,22 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createSecurityMiddleware());
   app.use(createCorsMiddleware(options.allowedOrigins ?? []));
   app.use(createHealthRouter());
+
+  if (options.isDependencyReady) {
+    const checkReady = options.isDependencyReady;
+    app.use((_req, _res, next) => {
+      if (!checkReady()) {
+        next(
+          createServiceUnavailableError(
+            'Database dependency not ready',
+            'Database service temporarily unavailable',
+          ),
+        );
+        return;
+      }
+      next();
+    });
+  }
 
   if (options.authService) {
     app.use(createAuthRouter(options.authService, options.accountService));

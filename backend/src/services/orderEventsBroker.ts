@@ -10,6 +10,7 @@ export interface OrderEventsBrokerOptions {
     'listUpdatedOrdersSince' | 'listUpdatedOrderFilesSince'
   >;
   pollIntervalMs?: number;
+  pollFileUpdates?: boolean;
   now?: () => Date;
 }
 
@@ -22,7 +23,7 @@ interface ShopChannel {
   polling: boolean;
 }
 
-const DEFAULT_POLL_INTERVAL_MS = 4_000;
+const DEFAULT_POLL_INTERVAL_MS = 10_000;
 const CHANGE_BATCH_LIMIT = 25;
 const RECENT_KEY_TTL_MS = 10_000;
 
@@ -59,17 +60,20 @@ export function createOrderEventsBroker(options: OrderEventsBrokerOptions = {}) 
     channel.polling = true;
     try {
       const scanStartMs = getNow().getTime();
+      const pollFiles = options.pollFileUpdates ?? true;
       const [updatedOrders, updatedFiles] = await Promise.all([
         options.orders.listUpdatedOrdersSince(
           shopId,
           new Date(channel.lastOrderCursorMs),
           CHANGE_BATCH_LIMIT,
         ),
-        options.orders.listUpdatedOrderFilesSince(
-          shopId,
-          new Date(channel.lastFileCursorMs),
-          CHANGE_BATCH_LIMIT,
-        ),
+        pollFiles
+          ? options.orders.listUpdatedOrderFilesSince(
+              shopId,
+              new Date(channel.lastFileCursorMs),
+              CHANGE_BATCH_LIMIT,
+            )
+          : Promise.resolve([]),
       ]);
 
       for (const order of updatedOrders) {
