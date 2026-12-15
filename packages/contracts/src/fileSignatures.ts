@@ -100,8 +100,12 @@ function isPdfHeader(bytes: Uint8Array): boolean {
 
 function isJpegHeader(bytes: Uint8Array): boolean {
   if (!startsWithBytes(bytes, JPEG_PREFIX)) return false;
-  const marker = bytes[3];
-  return marker !== undefined && marker >= 0xc0 && marker <= 0xfe;
+  let idx = 3;
+  while (idx < bytes.length && bytes[idx] === 0xff) {
+    idx += 1;
+  }
+  const marker = bytes[idx];
+  return marker !== undefined && ((marker >= 0xc0 && marker <= 0xfe) || marker === 0x01);
 }
 
 function isTiffHeader(bytes: Uint8Array): boolean {

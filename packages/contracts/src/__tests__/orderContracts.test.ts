@@ -20,6 +20,7 @@ import {
   getNextOrderStatusTransitions,
   isExtensionMatchingMimeType,
   isValidOrderStatusTransition,
+  verifyFileMagicHeader,
 } from '../index.js';
 
 function makeFile(index: number, overrides: Record<string, unknown> = {}) {
@@ -181,6 +182,14 @@ describe('Phase 06B order, upload, and tracking contracts', () => {
 
     expect(isExtensionMatchingMimeType('jpg', 'image/jpeg')).toBe(true);
     expect(isExtensionMatchingMimeType('pdf', 'image/jpeg')).toBe(false);
+    expect(
+      verifyFileMagicHeader(Uint8Array.from([0xff, 0xd8, 0xff, 0xff, 0xe0, 0x00]), 'jpg'),
+    ).toEqual({
+      valid: true,
+    });
+    expect(
+      verifyFileMagicHeader(Uint8Array.from([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]), 'jpg').valid,
+    ).toBe(false);
     expect(UPLOAD_SESSION_STATUSES).toContain('COMMITTING');
     expect(
       InitUploadSessionSchema.safeParse({

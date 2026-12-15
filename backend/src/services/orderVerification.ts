@@ -9,6 +9,7 @@ import {
   buildTemporaryUploadKey,
   createForbiddenError,
   createNotFoundError,
+  createServiceUnavailableError,
   createValidationError,
   extractTemporaryUploadOrderId,
   type ExpectedUploadFileInput,
@@ -18,7 +19,7 @@ import {
   type UploadSessionRecord,
 } from '@printdesk/server-core';
 import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
-import { verifyUploadedFileStructure } from './fileStructure.js';
+import { verifyStagingFileStructure } from './fileStructure.js';
 
 export interface VerifiedStagingFile {
   expected: ExpectedUploadFileInput;
@@ -51,36 +52,40 @@ async function verifySingleStagingFile(
 
   trackTotalBytes(head.size);
 
-  const rangeBinding = {
-    key: expected.stagingKey,
-    expectedETag: head.eTag,
-    expectedVersionId: head.versionId,
-  };
+  const readRange = (start: number, end: number) =>
+    storage.readStagingByteRange({
+      key: expected.stagingKey,
+      expectedETag: head.eTag,
+      expectedVersionId: head.versionId,
+      start,
+      end,
+    });
   let headBytes: Uint8Array;
   let tailBytes: Uint8Array;
   if (head.size <= 8192) {
-    headBytes = await storage.readStagingByteRange({
-      ...rangeBinding,
-      start: 0,
-      end: head.size - 1,
-    });
+    headBytes = await readRange(0, head.size - 1);
     tailBytes = headBytes;
   } else {
     [headBytes, tailBytes] = await Promise.all([
-      storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 }),
-      storage.readStagingByteRange({
-        ...rangeBinding,
-        start: head.size - 2048,
-        end: head.size - 1,
-      }),
+      readRange(0, 8191),
+      readRange(head.size - 8192, head.size - 1),
     ]);
   }
-  const sig = verifyUploadedFileStructure({
-    headBytes,
-    tailBytes,
-    totalSizeBytes: head.size,
-    extension: expected.extension,
-  });
+  if (headBytes.length === 0 || tailBytes.length === 0) {
+    throw createServiceUnavailableError(
+      'Staging object byte-range inspection returned empty payload',
+      'Storage service temporarily unavailable',
+    );
+  }
+  const sig = await verifyStagingFileStructure(
+    {
+      headBytes,
+      tailBytes,
+      totalSizeBytes: head.size,
+      extension: expected.extension,
+    },
+    readRange,
+  );
   if (!sig.valid) {
     await storage.deleteOrderAsset({ key: expected.stagingKey }).catch(() => undefined);
     throw createValidationError(sig.reason ?? 'Unsupported or corrupted file structure');

@@ -20,7 +20,7 @@ const PNG_COLOR_TYPES = new Set([0, 2, 3, 4, 6]);
 const BMP_DIB_SIZES = new Set([12, 40, 52, 56, 64, 108, 124]);
 const WEBP_CHUNKS = new Set(['VP8 ', 'VP8L', 'VP8X']);
 
-function containsByteSequence(
+export function containsByteSequence(
   haystack: Uint8Array,
   needle: readonly number[],
   tailWindow = 64,
@@ -66,33 +66,53 @@ export function validateJpegStructure(
   if (input.totalSizeBytes < 16 || input.headBytes.length < 4) {
     return { valid: false, reason: 'Malformed or truncated JPEG image' };
   }
-  if (!containsByteSequence(input.tailBytes, [0xff, 0xd9], 64)) {
-    return { valid: false, reason: 'Malformed JPEG: missing EOI end marker' };
-  }
   let pos = 2;
   let markersSeen = 0;
+  let headerEndPos = 2;
+  let sawEoiInHead = false;
   while (pos + 1 < input.headBytes.length) {
     if (input.headBytes[pos] !== 0xff) break;
     while (pos < input.headBytes.length && input.headBytes[pos] === 0xff) pos += 1;
     if (pos >= input.headBytes.length) break;
     const marker = input.headBytes[pos]!;
     pos += 1;
-    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+    if (marker === 0x00) break;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
       markersSeen += 1;
-      if (marker === 0xd9) break;
+      headerEndPos = pos;
+      if (marker === 0xd9) {
+        sawEoiInHead = true;
+        break;
+      }
       continue;
     }
     if (pos + 1 >= input.headBytes.length) break;
     const segLen = (input.headBytes[pos]! << 8) | input.headBytes[pos + 1]!;
-    if (segLen < 2)
+    if (segLen < 2) {
       return { valid: false, reason: 'Malformed JPEG: invalid marker segment length' };
+    }
+    if (pos + segLen > input.totalSizeBytes) {
+      return { valid: false, reason: 'Malformed or truncated JPEG image' };
+    }
     markersSeen += 1;
-    if (marker === 0xda) break;
     pos += segLen;
+    headerEndPos = pos;
+    if (marker === 0xda) break;
   }
-  return markersSeen > 0
-    ? { valid: true }
-    : { valid: false, reason: 'Malformed JPEG: no valid segment markers found' };
+  if (markersSeen === 0) {
+    return { valid: false, reason: 'Malformed JPEG: no valid segment markers found' };
+  }
+  if (sawEoiInHead) {
+    return { valid: true };
+  }
+  const tailStartOffset =
+    input.tailBytes === input.headBytes ? Math.min(headerEndPos, input.tailBytes.length) : 0;
+  const eoiWindow =
+    tailStartOffset > 0 ? input.tailBytes.subarray(tailStartOffset) : input.tailBytes;
+  if (!containsByteSequence(eoiWindow, [0xff, 0xd9], eoiWindow.length)) {
+    return { valid: false, reason: 'Malformed JPEG: missing EOI end marker' };
+  }
+  return { valid: true };
 }
 
 export function validateWebpStructure(
