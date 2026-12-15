@@ -20,6 +20,8 @@ import {
   type UploadSessionRecord,
 } from '@printdesk/server-core';
 import type { AuthRepositories, ShopRepositories } from '../repositories/interfaces.js';
+import { detectImageExtensionFromBytes } from './fileSignature.js';
+import { verifyStagingFileStructure } from './fileStructure.js';
 
 const TAIL_VALIDATED_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'jfif', 'png', 'gif']);
 
@@ -73,15 +75,11 @@ async function verifySingleStagingFile(
       readRange(head.size - 8192, head.size - 1),
     ]);
   } else {
-    headBytes = await storage.readStagingByteRange({ ...rangeBinding, start: 0, end: 4095 });
+    headBytes = await readRange(0, 8191);
     const detected = detectImageExtensionFromBytes(headBytes);
     tailBytes =
       detected && TAIL_VALIDATED_EXTENSIONS.has(detected)
-        ? await storage.readStagingByteRange({
-            ...rangeBinding,
-            start: head.size - 2048,
-            end: head.size - 1,
-          })
+        ? await readRange(head.size - 8192, head.size - 1)
         : headBytes;
   }
   if (headBytes.length === 0 || tailBytes.length === 0) {
