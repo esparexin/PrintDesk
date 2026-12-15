@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ORDER_ROUTES, type UserRole } from '@printdesk/contracts';
 import { buildOrderAssetKey } from '@printdesk/server-core';
 import { executeAuthorizedOrderFileStream } from '../services/orderDownload.js';
@@ -113,5 +113,52 @@ describe('Order file stream direct-URL, membership, and cleanup security guards'
         now: new Date(),
       }),
     ).rejects.toThrow(/Active shop membership is required/i);
+  });
+
+  it('reuses request-scoped auth/membership context and avoids duplicate order reads on /stream', async () => {
+    const h = createDashboardHarness();
+    const owner = await signInTestUser(h.app, h.sentOtps, 'stream-spy@printdesk.test');
+    const ownerUser = Array.from(h.authStore.users.values()).find(
+      (u) => u.email === 'stream-spy@printdesk.test',
+    )!;
+    const shop = await h.shopRepos.createShopWithOwner({
+      name: 'Spy Shop',
+      slug: 'spy-shop',
+      ownerUserId: ownerUser.id,
+    });
+    const seeded = await h.seedOrder({
+      shopId: shop.id,
+      orderNumber: 'PD-2100',
+      customerName: 'Asha',
+      files: [{ assetId: 'as_spy', filename: 'p.jpg', ext: 'jpg', mime: 'image/jpeg', size: 8 }],
+    });
+    const file = seeded.files[0]!;
+    const key = buildOrderAssetKey(h.rootPrefix, shop.id, seeded.order.id, 'originals', file.assetId);
+    await h.orderStore.persistence.orders.updateFileScanOutcome({
+      fileId: file.id,
+      shopId: shop.id,
+      scanStatus: 'VALIDATED',
+      stage: 'originals',
+      storageKey: key,
+      stagingKey: null,
+    });
+    h.storedBytes.set(key, { bytes: Buffer.from('JPEGDATA'), mime: 'image/jpeg' });
+
+    const findOrderSpy = vi.spyOn(h.orderStore.persistence.orders, 'findOrderByIdScoped');
+    const findUserSpy = vi.spyOn(h.authStore.authRepos, 'findUserById');
+    const findShopSpy = vi.spyOn(h.shopRepos, 'findShopById');
+    const findMembershipSpy = vi.spyOn(h.shopRepos, 'findMembership');
+
+    const streamUrl = fillRouteParams(ORDER_ROUTES.orderFileStream, {
+      shopId: shop.id,
+      orderId: seeded.order.id,
+      fileId: file.id,
+    });
+    const res = await invokeApp(h.app, 'GET', streamUrl, { headers: { cookie: owner.cookie } });
+    expect(res.status).toBe(200);
+    expect(findOrderSpy).toHaveBeenCalledTimes(1);
+    expect(findUserSpy).toHaveBeenCalledTimes(1);
+    expect(findShopSpy).not.toHaveBeenCalled();
+    expect(findMembershipSpy).not.toHaveBeenCalled();
   });
 });

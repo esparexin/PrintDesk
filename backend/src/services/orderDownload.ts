@@ -18,6 +18,7 @@ import type { AuthRepositories, ShopRepositories } from '../repositories/interfa
 import {
   assertOrderFileReadyAndUnexpired,
   resolveActiveShopMembership,
+  type VerifiedShopActor,
 } from './orderVerification.js';
 
 export interface OpenOrderFileDownloadInput {
@@ -26,6 +27,7 @@ export interface OpenOrderFileDownloadInput {
   fileId: string;
   actorUserId: string;
   fallbackRole?: UserRole;
+  verifiedActor?: VerifiedShopActor;
   orders: MongoOrderPersistence['orders'];
   storage: OrderStorageAdapter | null;
   authRepos?: Pick<AuthRepositories, 'findUserById' | 'recordAudit'>;
@@ -100,6 +102,7 @@ export async function executeAuthorizedOrderFileDownload(
     shopId: input.shopId,
     actorUserId: input.actorUserId,
     fallbackRole: input.fallbackRole,
+    verifiedActor: input.verifiedActor,
     authRepos: input.authRepos,
     shopRepos: input.shopRepos,
   });
@@ -169,6 +172,7 @@ export async function executeAuthorizedOrderFileStream(input: {
   rangeHeader?: string | undefined;
   actorUserId?: string | undefined;
   fallbackRole?: UserRole | undefined;
+  verifiedActor?: VerifiedShopActor | undefined;
   orders: MongoOrderPersistence['orders'];
   storage: OrderStorageAdapter | null;
   authRepos?: Pick<AuthRepositories, 'findUserById' | 'recordAudit'> | undefined;
@@ -180,6 +184,7 @@ export async function executeAuthorizedOrderFileStream(input: {
         shopId: input.shopId,
         actorUserId: input.actorUserId,
         fallbackRole: input.fallbackRole,
+        verifiedActor: input.verifiedActor,
         authRepos: input.authRepos,
         shopRepos: input.shopRepos,
       })
@@ -217,6 +222,7 @@ export async function executeAuthorizedOrderFileStream(input: {
       input.orderId,
       input.fileId,
       input.now,
+      foundOrder,
     );
   } catch (error) {
     return audit.deny(error);

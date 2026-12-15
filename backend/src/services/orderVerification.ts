@@ -14,6 +14,7 @@ import {
   type ExpectedUploadFileInput,
   type MongoOrderPersistence,
   type OrderFileRecord,
+  type OrderRecord,
   type OrderStorageAdapter,
   type UploadSessionRecord,
 } from '@printdesk/server-core';
@@ -170,8 +171,9 @@ export async function assertOrderFileReadyAndUnexpired(
   orderId: string,
   fileId: string,
   now: Date,
+  preloadedOrder?: { order: OrderRecord; files: OrderFileRecord[] } | null,
 ): Promise<OrderFileRecord> {
-  const scopedOrder = await orders.findOrderByIdScoped(shopId, orderId);
+  const scopedOrder = preloadedOrder ?? (await orders.findOrderByIdScoped(shopId, orderId));
   if (!scopedOrder) {
     throw createNotFoundError('Order not found');
   }
@@ -188,14 +190,24 @@ export async function assertOrderFileReadyAndUnexpired(
   return file;
 }
 
+export interface VerifiedShopActor {
+  isActiveUser: boolean;
+  hasActiveMembership: boolean;
+  role: UserRole | null;
+}
+
 /** Resolves live user, shop, and membership state for shop-scoped file access or download. */
 export async function resolveActiveShopMembership(input: {
   shopId: string;
   actorUserId: string;
   fallbackRole?: UserRole | undefined;
+  verifiedActor?: VerifiedShopActor | undefined;
   authRepos?: Pick<AuthRepositories, 'findUserById'> | undefined;
   shopRepos?: Pick<ShopRepositories, 'findShopById' | 'findMembership'> | undefined;
-}): Promise<{ isActiveUser: boolean; hasActiveMembership: boolean; role: UserRole | null }> {
+}): Promise<VerifiedShopActor> {
+  if (input.verifiedActor) {
+    return input.verifiedActor;
+  }
   if (!input.authRepos || !input.shopRepos) {
     return {
       isActiveUser: true,

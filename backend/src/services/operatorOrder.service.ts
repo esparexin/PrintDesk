@@ -25,6 +25,7 @@ import {
   executeAuthorizedOrderFileStream,
   type OrderFileDownloadStreamResult,
 } from './orderDownload.js';
+import type { VerifiedShopActor } from './orderVerification.js';
 
 export function toOperatorOrderSummaryDto(
   order: OrderRecord,
@@ -94,6 +95,7 @@ export interface OperatorOrderService {
     rangeHeader?: string,
     actorUserId?: string,
     fallbackRole?: UserRole,
+    verifiedActor?: VerifiedShopActor,
   ): Promise<OperatorOrderFileStreamResult>;
   openShopOrderFileDownload(input: {
     shopId: string;
@@ -101,6 +103,7 @@ export interface OperatorOrderService {
     fileId: string;
     actorUserId: string;
     fallbackRole?: UserRole;
+    verifiedActor?: VerifiedShopActor;
   }): Promise<OperatorOrderFileDownloadResult>;
   recordDownloadStreamOutcome(input: {
     shopId: string;
@@ -188,6 +191,7 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
       rangeHeader,
       actorUserId,
       fallbackRole,
+      verifiedActor,
     ): Promise<OperatorOrderFileStreamResult> {
       return executeAuthorizedOrderFileStream({
         shopId,
@@ -196,6 +200,7 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
         rangeHeader,
         actorUserId,
         fallbackRole,
+        verifiedActor,
         orders: deps.orders,
         storage: deps.storage,
         authRepos: deps.authRepos,
@@ -211,6 +216,7 @@ export function createOperatorOrderService(deps: OperatorOrderServiceDeps): Oper
         fileId: input.fileId,
         actorUserId: input.actorUserId,
         ...(input.fallbackRole ? { fallbackRole: input.fallbackRole } : {}),
+        ...(input.verifiedActor ? { verifiedActor: input.verifiedActor } : {}),
         orders: deps.orders,
         storage: deps.storage,
         ...(deps.authRepos ? { authRepos: deps.authRepos } : {}),
