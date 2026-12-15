@@ -27,7 +27,7 @@ export function ShopWorkspaceView({
   navigation,
   onRefreshSession,
 }: ShopWorkspaceViewProps) {
-  const fallbackNav = useOperatorNavigation(session);
+  const fallbackNav = useOperatorNavigation(session, { listenPopState: !navigation });
   const nav = navigation ?? fallbackNav;
   const activeShopId = session.activeShopId ?? nav.activeMembership?.shopId ?? null;
   const workspace = useShopWorkspace(activeShopId, nav.activeMenu === 'staff');
@@ -38,23 +38,6 @@ export function ShopWorkspaceView({
     activeShopId,
     nav.activeMenu === 'activity' && detail?.myRole === 'OWNER',
   );
-
-  const registerAndRefresh: typeof workspace.registerShop = async (input) => {
-    const ok = await workspace.registerShop(input);
-    if (ok) onRefreshSession?.();
-    return ok;
-  };
-
-  const saveProfileAndRefresh: typeof workspace.saveShopProfile = async (input) => {
-    const ok = await workspace.saveShopProfile(input);
-    if (ok) onRefreshSession?.();
-    return ok;
-  };
-
-  const saveSettingsAndRefresh: typeof workspace.saveShopSettings = async (input) => {
-    await workspace.saveShopSettings(input);
-    onRefreshSession?.();
-  };
 
   const deleteAndRefresh: typeof workspace.deleteActiveShop = async (confirmText) => {
     const ok = await workspace.deleteActiveShop(confirmText);
@@ -90,9 +73,6 @@ export function ShopWorkspaceView({
         canCreateOwnedShop={canCreateOwnedShop}
         workspace={{
           ...workspace,
-          registerShop: registerAndRefresh,
-          saveShopSettings: saveSettingsAndRefresh,
-          saveShopProfile: saveProfileAndRefresh,
           deleteActiveShop: deleteAndRefresh,
         }}
         activity={activity}

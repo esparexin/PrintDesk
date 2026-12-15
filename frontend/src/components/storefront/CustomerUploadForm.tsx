@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useRef, type FormEvent } from 'react';
 import type { PublicShopDto } from '@printdesk/contracts';
 import { EXPIRY_SELECT_OPTIONS, parseExpiryHoursValue } from '../../lib/orderFormatting';
@@ -19,8 +20,11 @@ import { TransferProgressBar } from '../ui/TransferProgressBar';
 import { CustomerUploadNotice } from './CustomerUploadNotice';
 import { DownloadConsentControl } from './DownloadConsentControl';
 import { FileDropzone } from './FileDropzone';
-import { OrderConfirmationView } from './OrderConfirmationView';
 import { SelectedFileList } from './SelectedFileList';
+
+const OrderConfirmationView = dynamic(() =>
+  import('./OrderConfirmationView').then((mod) => mod.OrderConfirmationView),
+);
 
 export interface CustomerUploadFormProps {
   shop: PublicShopDto;
@@ -31,12 +35,13 @@ export interface CustomerUploadFormProps {
 export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const state = useCustomerUploadOrder(shop.slug, transport);
+  const { createdOrder, phase, bannerTone, bannerMessage, transferSummary: summary } = state;
 
-  if (state.createdOrder) {
+  if (createdOrder) {
     return (
       <OrderConfirmationView
         shopName={shop.name}
-        order={state.createdOrder}
+        order={createdOrder}
         onSendMore={state.resetOrder}
       />
     );
@@ -47,10 +52,6 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
     const res = await state.submitOrder();
     if (!res.valid) uiState.focusFormFieldByError(formRef.current, res.firstErrorField);
   }
-
-  const summary = state.transferSummary;
-  const bannerTone =
-    state.phase === 'error' || state.phase === 'partial_failure' ? 'error' : 'info';
 
   return (
     <Panel className="flex flex-col gap-4">
@@ -123,10 +124,10 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
             onChange={(checked) => state.updateField('downloadAuthorized', checked)}
           />
           <CustomerUploadNotice />
-          {state.bannerMessage && <StatusBanner tone={bannerTone} message={state.bannerMessage} />}
+          {bannerMessage && <StatusBanner tone={bannerTone} message={bannerMessage} />}
           <StickyActionFooter
             header={
-              state.phase === 'uploading' ? (
+              phase === 'uploading' ? (
                 <TransferProgressBar
                   label="Overall upload progress"
                   detailText={`Uploading ${summary.activeStep} of ${summary.totalFiles}`}
@@ -136,10 +137,10 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
               ) : undefined
             }
             summary={uiState.formatFooterSelectionSummary(summary)}
-            liveAnnouncement={uiState.getPhaseAnnouncement(state.phase, summary)}
+            liveAnnouncement={uiState.getPhaseAnnouncement(phase, summary)}
           >
             <Button type="submit" variant="primary" disabled={state.isBusy} className="w-full">
-              {uiState.getCustomerUploadCtaLabel(state.phase, summary)}
+              {uiState.getCustomerUploadCtaLabel(phase, summary)}
             </Button>
           </StickyActionFooter>
         </form>

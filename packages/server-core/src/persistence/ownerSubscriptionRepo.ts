@@ -1,5 +1,6 @@
 import { computeTrialWindow, SUBSCRIPTION_POLICY } from '@printdesk/contracts';
 import { Types } from 'mongoose';
+import { escapeMongoRegex } from './mongoQueryHelpers.js';
 import { OwnerSubscriptionModel, type OwnerSubscriptionDocument } from './models/index.js';
 import type {
   OwnerSubscriptionRecord,
@@ -56,6 +57,76 @@ export function createMongoOwnerSubscriptionRepository(): OwnerSubscriptionRepos
         .sort({ updatedAt: -1, _id: -1 })
         .lean<OwnerSubscriptionDocument[]>();
       return docs.map(mapOwnerSubscriptionRecord);
+    },
+
+    async listPaged(query) {
+      const skip = (query.page - 1) * query.limit;
+      const term = query.search?.trim() ?? '';
+      if (!term) {
+        const [total, docs] = await Promise.all([
+          OwnerSubscriptionModel.countDocuments({}),
+          OwnerSubscriptionModel.find({})
+            .sort({ updatedAt: -1, _id: -1 })
+            .skip(skip)
+            .limit(query.limit)
+            .lean<OwnerSubscriptionDocument[]>(),
+        ]);
+        return { items: docs.map(mapOwnerSubscriptionRecord), total };
+      }
+
+      const regex = { $regex: escapeMongoRegex(term), $options: 'i' };
+      const [aggregated] = await OwnerSubscriptionModel.aggregate<{
+        items: OwnerSubscriptionDocument[];
+        meta: Array<{ total: number }>;
+      }>([
+        {
+          $addFields: {
+            ownerUserIdStr: { $toString: '$ownerUserId' },
+            effectiveStatus: {
+              $cond: [
+                {
+                  $or: [
+                    { $eq: ['$status', 'EXPIRED'] },
+                    {
+                      $and: [{ $eq: ['$status', 'TRIAL'] }, { $lte: ['$trialEndsAt', query.now] }],
+                    },
+                    {
+                      $and: [
+                        { $eq: ['$status', 'ACTIVE'] },
+                        { $ne: ['$currentPeriodEnd', null] },
+                        { $lte: ['$currentPeriodEnd', query.now] },
+                      ],
+                    },
+                  ],
+                },
+                'EXPIRED',
+                '$status',
+              ],
+            },
+          },
+        },
+        {
+          $match: {
+            $or: [
+              { planName: regex },
+              { planCode: regex },
+              { effectiveStatus: regex },
+              { ownerUserIdStr: regex },
+            ],
+          },
+        },
+        { $sort: { updatedAt: -1, _id: -1 } },
+        {
+          $facet: {
+            items: [{ $skip: skip }, { $limit: query.limit }],
+            meta: [{ $count: 'total' }],
+          },
+        },
+      ]);
+
+      const docs = aggregated?.items ?? [];
+      const total = aggregated?.meta[0]?.total ?? 0;
+      return { items: docs.map(mapOwnerSubscriptionRecord), total };
     },
 
     async ensureTrialForOwner(ownerUserId, now = new Date()) {

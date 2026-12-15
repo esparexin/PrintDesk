@@ -13,7 +13,7 @@ import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 export default function AdminConsolePage() {
   const auth = useAuthSession();
 
-  if (auth.loading) {
+  if (auth.loading && !auth.session) {
     return (
       <AppShell>
         <LoadingState message="Checking Super Admin session..." />

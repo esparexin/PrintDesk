@@ -13,9 +13,15 @@ import { OrderQueueList } from './OrderQueueList';
 import { ProtectedDocumentPreviewDialog } from './ProtectedDocumentPreviewDialog';
 
 /** Primary operational Print Requests workspace combining live SSE queue, direct print, and lazy editor. */
-export function OperatorOrdersWorkspace({ shopId }: { shopId: string }) {
+export function OperatorOrdersWorkspace({
+  shopId,
+  isActiveTab = true,
+}: {
+  shopId: string;
+  isActiveTab?: boolean;
+}) {
   const agreements = useLegalAgreements({ shopId, enabled: Boolean(shopId) });
-  const vm = useOperatorOrders(shopId);
+  const vm = useOperatorOrders(shopId, isActiveTab);
   const activeOrder = vm.selectedOrder;
   const view = useOperatorOrderView({
     activeOrder,

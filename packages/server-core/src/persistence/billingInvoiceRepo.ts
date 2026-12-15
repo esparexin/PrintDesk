@@ -1,7 +1,8 @@
 import { SUBSCRIPTION_POLICY } from '@printdesk/contracts';
 import { Types } from 'mongoose';
 import type { BillingInvoiceRecord, BillingInvoiceRepository } from './billingInterfaces.js';
-import { filterAndSliceBilling, mapSharedBillingCharge } from './billingPaymentRepo.js';
+import { mapSharedBillingCharge } from './billingPaymentRepo.js';
+import { queryPagedMongoDocs } from './mongoQueryHelpers.js';
 import {
   BillingCounterModel,
   BillingInvoiceModel,
@@ -83,17 +84,20 @@ export function createMongoBillingInvoiceRepository(): BillingInvoiceRepository 
     },
 
     async listAll(filter) {
-      const docs = await BillingInvoiceModel.find({})
-        .sort({ issuedAt: -1, _id: -1 })
-        .limit(500)
-        .lean<BillingInvoiceDocument[]>();
-      return filterAndSliceBilling(
-        docs.map(mapInvoice),
-        filter.page,
-        filter.limit,
-        filter.search,
-        (i) => [i.invoiceNumber, i.receiptNumber, i.ownerEmail, i.shopName, i.planName],
-      );
+      const result = await queryPagedMongoDocs<BillingInvoiceDocument>({
+        countDocuments: (q) => BillingInvoiceModel.countDocuments(q),
+        findPaged: (q, skip, limit) =>
+          BillingInvoiceModel.find(q)
+            .sort({ issuedAt: -1, _id: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean<BillingInvoiceDocument[]>(),
+        search: filter.search,
+        searchFields: ['invoiceNumber', 'receiptNumber', 'ownerEmail', 'shopName', 'planName'],
+        page: filter.page,
+        limit: filter.limit,
+      });
+      return { items: result.items.map(mapInvoice), total: result.total };
     },
 
     async markPaidAtomically(input) {

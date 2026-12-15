@@ -92,13 +92,16 @@ export function OrderDetailFileList({
                   disabled={!clean}
                   onChange={() => onToggleFile(file.id)}
                 />
-                {streamUrl && canPreviewFileThumbnail(file.mimeType) ? (
+                {streamUrl && canPreviewFileThumbnail(file.mimeType, file.sizeBytes) ? (
                   <Image
                     src={streamUrl}
                     alt=""
                     width={40}
                     height={40}
                     unoptimized
+                    loading="lazy"
+                    decoding="async"
+                    fetchPriority="low"
                     crossOrigin="use-credentials"
                     draggable={false}
                     onContextMenu={(e) => e.preventDefault()}

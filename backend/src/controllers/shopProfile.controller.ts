@@ -54,10 +54,12 @@ export function createShopProfileController(shopService: ShopService) {
     }),
 
     getPublicLogo: asyncHandler(async (req: Request, res: Response) => {
-      const { stream, mimeType } = await shopService.openPublicShopLogoStream(
+      const requestedVersion = typeof req.query.v === 'string' ? req.query.v : undefined;
+      const { stream, mimeType, versionMatched } = await shopService.openPublicShopLogoStream(
         readRouteParam(req, 'shopSlug'),
+        requestedVersion,
       );
-      sendPublicBrandingStream(res, stream, mimeType);
+      sendPublicBrandingStream(res, stream, mimeType, versionMatched);
     }),
   };
 }

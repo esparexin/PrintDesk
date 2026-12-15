@@ -4,6 +4,7 @@ import { createConflictError } from '../errors.js';
 import type { BillingPaymentRecord, BillingPaymentRepository } from './billingInterfaces.js';
 import { BillingPaymentModel, type BillingPaymentDocument } from './models/index.js';
 import { isMongoDuplicateKey } from './models/sharedModel.js';
+import { queryPagedMongoDocs } from './mongoQueryHelpers.js';
 
 export function mapSharedBillingCharge(
   doc: Pick<
@@ -46,21 +47,6 @@ function mapPayment(doc: BillingPaymentDocument): BillingPaymentRecord {
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
-}
-
-export function filterAndSliceBilling<T>(
-  items: T[],
-  page: number,
-  limit: number,
-  search: string | undefined,
-  fields: (item: T) => Array<string | null | undefined>,
-): { items: T[]; total: number } {
-  const term = search?.trim().toLowerCase() ?? '';
-  const filtered = term
-    ? items.filter((item) => fields(item).some((v) => (v ?? '').toLowerCase().includes(term)))
-    : items;
-  const start = (page - 1) * limit;
-  return { items: filtered.slice(start, start + limit), total: filtered.length };
 }
 
 export function createMongoBillingPaymentRepository(): BillingPaymentRepository {
@@ -148,26 +134,29 @@ export function createMongoBillingPaymentRepository(): BillingPaymentRepository 
     },
 
     async listAll(filter) {
-      const mongoFilter = filter.status ? { status: filter.status } : {};
-      const docs = await BillingPaymentModel.find(mongoFilter)
-        .sort({ createdAt: -1, _id: -1 })
-        .limit(500)
-        .lean<BillingPaymentDocument[]>();
-      return filterAndSliceBilling(
-        docs.map(mapPayment),
-        filter.page,
-        filter.limit,
-        filter.search,
-        (p) => [
-          p.ownerEmail,
-          p.planName,
-          p.referenceNumber,
-          p.invoiceNumber,
-          p.receiptNumber,
-          p.razorpayOrderId,
-          p.razorpayPaymentId,
+      const result = await queryPagedMongoDocs<BillingPaymentDocument>({
+        countDocuments: (q) => BillingPaymentModel.countDocuments(q),
+        findPaged: (q, skip, limit) =>
+          BillingPaymentModel.find(q)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean<BillingPaymentDocument[]>(),
+        ...(filter.status ? { baseFilter: { status: filter.status } } : {}),
+        search: filter.search,
+        searchFields: [
+          'ownerEmail',
+          'planName',
+          'referenceNumber',
+          'invoiceNumber',
+          'receiptNumber',
+          'razorpayOrderId',
+          'razorpayPaymentId',
         ],
-      );
+        page: filter.page,
+        limit: filter.limit,
+      });
+      return { items: result.items.map(mapPayment), total: result.total };
     },
 
     async markSucceededAtomically(input) {

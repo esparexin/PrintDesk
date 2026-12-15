@@ -8,6 +8,7 @@ export * from './layoutRepo.js';
 export * from './legalAgreementInterfaces.js';
 export * from './legalAgreementRepo.js';
 export * from './models/index.js';
+export * from './mongoQueryHelpers.js';
 export * from './orderInterfaces.js';
 export * from './orderRepo.js';
 export * from './ownerSubscriptionRepo.js';

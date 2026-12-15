@@ -131,6 +131,10 @@ export function useCustomerUploadOrder(shopSlug: string, transport?: PresignedUp
     form,
     files,
     ...ui,
+    bannerTone:
+      ui.phase === 'error' || ui.phase === 'partial_failure'
+        ? ('error' as const)
+        : ('info' as const),
     isBusy: uiState.isBusyUploadPhase(ui.phase),
     transferSummary: useMemo(() => uiState.computeOverallTransferProgress(files), [files]),
     updateField,

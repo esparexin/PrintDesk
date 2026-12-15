@@ -10,7 +10,7 @@ import {
   StaffInvitationDtoSchema,
   StaffInvitationListResponseSchema,
 } from '@printdesk/contracts';
-import { getAuthenticatedState } from '../middleware/auth.js';
+import { getAuthenticatedState, getAuthorizedShopRole } from '../middleware/auth.js';
 import type { ShopService } from '../services/shop.service.js';
 import type { StaffInvitationService } from '../services/staffInvitation.service.js';
 import {
@@ -53,7 +53,11 @@ export function createShopController(
     getShopDetail: asyncHandler(async (req: Request, res: Response) => {
       const { user } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
-      const shop = await shopService.getShopDetail(readRouteParam(req, 'shopId'), user.id);
+      const shop = await shopService.getShopDetail(
+        readRouteParam(req, 'shopId'),
+        user.id,
+        getAuthorizedShopRole(res),
+      );
       sendValidatedJson(res, 200, ShopDetailDtoSchema, shop);
     }),
 

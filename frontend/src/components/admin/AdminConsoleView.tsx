@@ -1,5 +1,7 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import type { ComponentType } from 'react';
 import type { AuthSessionResponse } from '@printdesk/contracts';
 import { useAdminConsole, type AdminTabKey } from '../../hooks/useAdminConsole';
 import { useAdminMutations } from '../../hooks/useAdminPlanMutations';
@@ -8,12 +10,20 @@ import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList, type TabOption } from '../ui/TabList';
-import { AdminActivityPanel } from './AdminActivityPanel';
-import { AdminBillingPanel } from './AdminBillingPanel';
 import { AdminOverviewPanel } from './AdminOverviewPanel';
-import { AdminPlansWorkspace } from './AdminPlansWorkspace';
-import { AdminProfileWorkspace } from './AdminProfileWorkspace';
-import { AdminShopsPanel } from './AdminShopsPanel';
+
+const tabLoading = () => <LoadingState message="Loading Super Admin data..." />;
+const lazyTab = <P extends object>(loader: () => Promise<ComponentType<P>>) =>
+  dynamic(loader, { loading: tabLoading });
+const LazyShops = lazyTab(() => import('./AdminShopsPanel').then((m) => m.AdminShopsPanel));
+const LazyPlans = lazyTab(() => import('./AdminPlansWorkspace').then((m) => m.AdminPlansWorkspace));
+const LazyBilling = lazyTab(() => import('./AdminBillingPanel').then((m) => m.AdminBillingPanel));
+const LazyProfile = lazyTab(() =>
+  import('./AdminProfileWorkspace').then((m) => m.AdminProfileWorkspace),
+);
+const LazyActivity = lazyTab(() =>
+  import('./AdminActivityPanel').then((m) => m.AdminActivityPanel),
+);
 
 export interface AdminConsoleViewProps {
   session: AuthSessionResponse;
@@ -59,16 +69,14 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
               Platform governance, shop oversight, dynamic plans, and subscription limits.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={admin.loading || mutations.busy}
-              onClick={admin.refresh}
-            >
-              Refresh
-            </Button>
-          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={admin.loading || mutations.busy}
+            onClick={admin.refresh}
+          >
+            {admin.loading && admin.hasTabData ? 'Refreshing...' : 'Refresh'}
+          </Button>
         </div>
         <TabList
           label="Super Admin sections"
@@ -81,7 +89,7 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
         {mutations.notice && !bannerError && (
           <StatusBanner tone="success" message={mutations.notice} />
         )}
-        {admin.loading ? (
+        {admin.loading && !admin.hasTabData ? (
           <LoadingState message="Loading Super Admin data..." />
         ) : (
           <div role="tabpanel" aria-label={admin.tab}>
@@ -93,11 +101,11 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
               />
             )}
             {admin.tab === 'shops' && (
-              <AdminShopsPanel
+              <LazyShops
                 shops={admin.shopsList.items}
                 pagination={admin.shopsList.pagination}
                 search={admin.shopsList.search}
-                busy={mutations.busy}
+                busy={mutations.busy || admin.loading}
                 onSearchChange={admin.shopsList.setSearch}
                 onPageChange={admin.shopsList.setPage}
                 onToggleShop={(s) => mutations.toggleShopStatus(s, 'isActive')}
@@ -105,7 +113,7 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
               />
             )}
             {admin.tab === 'plans' && (
-              <AdminPlansWorkspace
+              <LazyPlans
                 subView={admin.plansSubView}
                 onChangeSubView={admin.setPlansSubView}
                 plans={admin.plans}
@@ -117,12 +125,10 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
                 onSubsPageChange={admin.subsList.setPage}
               />
             )}
-            {admin.tab === 'payments' && <AdminBillingPanel />}
-            {admin.tab === 'profile' && session.user && (
-              <AdminProfileWorkspace user={session.user} />
-            )}
+            {admin.tab === 'payments' && <LazyBilling />}
+            {admin.tab === 'profile' && session.user && <LazyProfile user={session.user} />}
             {admin.tab === 'activity' && (
-              <AdminActivityPanel
+              <LazyActivity
                 items={admin.activityList.items}
                 pagination={admin.activityList.pagination}
                 search={admin.activityList.search}

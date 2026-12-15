@@ -147,6 +147,10 @@ function requireShopAccess(
   };
 }
 
+export function getAuthorizedShopRole(res: Response): UserRole | undefined {
+  return res.locals.shopRole as UserRole | undefined;
+}
+
 /** Enforces active shop membership and optional role authorization on shop-scoped routes. */
 export function createRequireShopMembershipMiddleware(requiredRole?: UserRole): RequestHandler {
   return requireShopAccess(

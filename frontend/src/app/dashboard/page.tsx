@@ -13,7 +13,7 @@ export default function DashboardPage() {
   const auth = useAuthSession();
   const navigation = useOperatorNavigation(auth.session);
 
-  if (auth.loading) {
+  if (auth.loading && !auth.session) {
     return (
       <AppShell>
         <LoadingState message="Loading operator workspace..." />

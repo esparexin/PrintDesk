@@ -33,7 +33,7 @@ import {
   resolveNewShopSlug,
 } from './shopAuthz.js';
 import { executeDeleteShop } from './shopDelete.js';
-import { buildShopDetailDto, toPublicShopDto } from './shopDtoMappers.js';
+import { buildShopDetailDto, buildShopUpdateMutation, toPublicShopDto } from './shopDtoMappers.js';
 import { executeAddShopMember, executeRemoveShopMember } from './shopMembership.js';
 import {
   executeCommitShopLogo,
@@ -64,7 +64,11 @@ export interface ShopServiceDeps {
 export interface ShopService {
   createShop(actorUserId: string, rawInput: unknown, sessionId?: string): Promise<ShopDetailDto>;
   listMyShops(actorUserId: string): Promise<MembershipSummaryDto[]>;
-  getShopDetail(shopId: string, actorUserId: string): Promise<ShopDetailDto>;
+  getShopDetail(
+    shopId: string,
+    actorUserId: string,
+    preauthorizedRole?: UserRole,
+  ): Promise<ShopDetailDto>;
   updateShop(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
   deleteShop(shopId: string, actorUserId: string, rawInput: unknown): Promise<DeleteShopResponse>;
   updateShopProfile(shopId: string, actorUserId: string, rawInput: unknown): Promise<ShopDetailDto>;
@@ -85,7 +89,8 @@ export interface ShopService {
   getPublicShopBySlug(rawSlug: string): Promise<PublicShopDto>;
   openPublicShopLogoStream(
     rawSlug: string,
-  ): Promise<{ stream: S3AssetStreamResult; mimeType: string }>;
+    requestedVersion?: string,
+  ): Promise<{ stream: S3AssetStreamResult; mimeType: string; versionMatched: boolean }>;
 }
 
 /**
@@ -145,8 +150,9 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
 
     listMyShops: (actorUserId) => deps.shopRepos.listMembershipsForUser(actorUserId),
 
-    async getShopDetail(shopId, actorUserId) {
-      const role = await requireShopMembershipRole(deps.shopRepos, shopId, actorUserId);
+    async getShopDetail(shopId, actorUserId, preauthorizedRole) {
+      const role =
+        preauthorizedRole ?? (await requireShopMembershipRole(deps.shopRepos, shopId, actorUserId));
       return buildShopDetail(shopId, role);
     },
 
@@ -156,25 +162,9 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       if (current.archivedAt && patch.archived !== false) {
         throw createConflictError('Restore the archived shop before modifying settings');
       }
-      const sanitizedPatch: { name?: string; isActive?: boolean; archivedAt?: Date | null } = {};
-      if (patch.name !== undefined) sanitizedPatch.name = patch.name;
-      if (patch.archived === true) {
-        sanitizedPatch.archivedAt = now();
-        sanitizedPatch.isActive = false;
-      } else if (patch.archived === false) {
-        sanitizedPatch.archivedAt = null;
-        sanitizedPatch.isActive = patch.isActive ?? true;
-      } else if (patch.isActive !== undefined) {
-        sanitizedPatch.isActive = patch.isActive;
-      }
+      const { sanitizedPatch, action } = buildShopUpdateMutation(patch, now());
       const updated = await deps.shopRepos.updateShopById(shopId, sanitizedPatch);
       if (!updated) throw createNotFoundError('Shop not found');
-      const action =
-        patch.archived === true
-          ? 'SHOP_ARCHIVED'
-          : patch.archived === false
-            ? 'SHOP_RESTORED'
-            : 'SHOP_UPDATED';
       await audit(shopId, actorUserId, action, 'SHOP', shopId);
       return buildShopDetail(shopId, 'OWNER');
     },
@@ -241,7 +231,7 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       return toPublicShopDto(shop, acceptingOrders);
     },
 
-    openPublicShopLogoStream: (rawSlug) =>
-      executeOpenPublicLogo(deps.shopRepos, deps.storage, rawSlug),
+    openPublicShopLogoStream: (rawSlug, requestedVersion) =>
+      executeOpenPublicLogo(deps.shopRepos, deps.storage, rawSlug, requestedVersion),
   };
 }

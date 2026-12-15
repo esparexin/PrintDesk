@@ -119,6 +119,18 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
       const currentTime = deps.now();
       const counts = await deps.adminRepos.getPlatformCounts();
       await ensureOwnerSubsByIds(deps.subscriptionRepos, counts.owners);
+      if (deps.subscriptionRepos.listPaged) {
+        const paged = await deps.subscriptionRepos.listPaged({
+          page: query.page,
+          limit: query.limit,
+          ...(query.search ? { search: query.search } : {}),
+          now: currentTime,
+        });
+        return {
+          items: paged.items.map((sub) => toOwnerSubscriptionDto(sub, currentTime.getTime())),
+          pagination: createPaginationMeta(query.page, query.limit, paged.total),
+        };
+      }
       const all = await deps.subscriptionRepos.listAll();
       const mapped = all.map((sub) => toOwnerSubscriptionDto(sub, currentTime.getTime()));
       const paged = filterAndPaginate(mapped, query, (item) => [

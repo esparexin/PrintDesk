@@ -91,6 +91,12 @@ export interface OwnerSubscriptionRepository {
   findByOwnerUserId(ownerUserId: string): Promise<OwnerSubscriptionRecord | null>;
   listByOwnerUserIds(ownerUserIds: readonly string[]): Promise<OwnerSubscriptionRecord[]>;
   listAll(): Promise<OwnerSubscriptionRecord[]>;
+  listPaged?(query: {
+    page: number;
+    limit: number;
+    search?: string | undefined;
+    now: Date;
+  }): Promise<{ items: OwnerSubscriptionRecord[]; total: number }>;
   ensureTrialForOwner(ownerUserId: string, now?: Date): Promise<OwnerSubscriptionRecord>;
   updateForOwner(
     ownerUserId: string,

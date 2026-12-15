@@ -39,7 +39,6 @@ export function getAdminDashboard(options?: {
 }): Promise<AdminDashboardSummaryDto> {
   return apiRequest<AdminDashboardSummaryDto>(ADMIN_ROUTES.dashboard, {
     signal: options?.signal,
-    dedupe: false,
   });
 }
 
@@ -49,7 +48,6 @@ export function listAdminShops(
 ): Promise<AdminShopListResponse> {
   return apiRequest<AdminShopListResponse>(buildAdminListPath(ADMIN_ROUTES.shops, query), {
     signal: options?.signal,
-    dedupe: false,
   });
 }
 
@@ -68,7 +66,6 @@ export function listAdminPlans(options?: {
 }): Promise<SubscriptionPlanListResponse> {
   return apiRequest<SubscriptionPlanListResponse>(ADMIN_ROUTES.plans, {
     signal: options?.signal,
-    dedupe: false,
   });
 }
 
@@ -106,7 +103,7 @@ export function listAdminSubscriptions(
 ): Promise<OwnerSubscriptionListResponse> {
   return apiRequest<OwnerSubscriptionListResponse>(
     buildAdminListPath(ADMIN_ROUTES.subscriptions, query),
-    { signal: options?.signal, dedupe: false },
+    { signal: options?.signal },
   );
 }
 
@@ -126,6 +123,5 @@ export function listAdminActivity(
 ): Promise<AdminActivityResponse> {
   return apiRequest<AdminActivityResponse>(buildAdminListPath(ADMIN_ROUTES.activity, query), {
     signal: options?.signal,
-    dedupe: false,
   });
 }

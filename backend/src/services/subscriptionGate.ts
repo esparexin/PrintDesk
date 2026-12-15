@@ -14,7 +14,7 @@ import {
 import type { ShopRepositories, StaffInvitationRepositories } from '../repositories/interfaces.js';
 
 export type SubscriptionGateShopRepos = Pick<ShopRepositories, 'listMembershipsForUser'> &
-  Partial<Pick<ShopRepositories, 'listMembersByShopId'>>;
+  Partial<Pick<ShopRepositories, 'listMembersByShopId' | 'findActiveOwnerUserIdByShopId'>>;
 
 export type SubscriptionGateRepo = Pick<
   OwnerSubscriptionRepository,
@@ -28,12 +28,17 @@ export interface EffectiveOwnerSubscription {
 }
 
 /**
- * Finds the active (or primary) OWNER user ID for a shop when member listing is available.
+ * Finds the active (or primary) OWNER user ID for a shop without full user population when available.
  */
 export async function resolveShopOwnerUserId(
-  shopRepos: Partial<Pick<ShopRepositories, 'listMembersByShopId'>>,
+  shopRepos: Partial<
+    Pick<ShopRepositories, 'listMembersByShopId' | 'findActiveOwnerUserIdByShopId'>
+  >,
   shopId: string,
 ): Promise<string | null> {
+  if (shopRepos.findActiveOwnerUserIdByShopId) {
+    return shopRepos.findActiveOwnerUserIdByShopId(shopId);
+  }
   if (!shopRepos.listMembersByShopId) {
     return null;
   }
@@ -46,16 +51,20 @@ export async function resolveShopOwnerUserId(
  * Loads the shop owner's subscription, backfilling a 30-day trial from shop creation if missing.
  */
 export async function ensureEffectiveOwnerSubscription(input: {
-  shopRepos: Partial<Pick<ShopRepositories, 'listMembersByShopId'>>;
+  shopRepos: Partial<
+    Pick<ShopRepositories, 'listMembersByShopId' | 'findActiveOwnerUserIdByShopId'>
+  >;
   subscriptionRepos?: SubscriptionGateRepo;
   shopId: string;
   shopCreatedAt?: Date;
+  ownerUserId?: string;
   now: Date;
 }): Promise<EffectiveOwnerSubscription | null> {
   if (!input.subscriptionRepos) {
     return null;
   }
-  const ownerUserId = await resolveShopOwnerUserId(input.shopRepos, input.shopId);
+  const ownerUserId =
+    input.ownerUserId ?? (await resolveShopOwnerUserId(input.shopRepos, input.shopId));
   if (!ownerUserId) {
     return null;
   }
@@ -74,7 +83,9 @@ export async function ensureEffectiveOwnerSubscription(input: {
 }
 
 export interface SubscriptionGateOrderDeps {
-  shopRepos: Partial<Pick<ShopRepositories, 'listMembersByShopId'>>;
+  shopRepos: Partial<
+    Pick<ShopRepositories, 'listMembersByShopId' | 'findActiveOwnerUserIdByShopId'>
+  >;
   subscriptionRepos?: SubscriptionGateRepo;
 }
 
@@ -82,12 +93,14 @@ async function resolveGateStatus(
   deps: SubscriptionGateOrderDeps,
   shop: { id: string; createdAt?: Date },
   now: Date,
+  preloadedOwnerUserId?: string,
 ): Promise<EffectiveOwnerSubscription | null> {
   return ensureEffectiveOwnerSubscription({
     shopRepos: deps.shopRepos,
     ...(deps.subscriptionRepos ? { subscriptionRepos: deps.subscriptionRepos } : {}),
     shopId: shop.id,
     ...(shop.createdAt ? { shopCreatedAt: shop.createdAt } : {}),
+    ...(preloadedOwnerUserId ? { ownerUserId: preloadedOwnerUserId } : {}),
     now,
   });
 }
@@ -154,8 +167,9 @@ export async function resolveShopSubscriptionSummary(
   deps: SubscriptionGateOrderDeps,
   shop: { id: string; createdAt?: Date },
   now: Date,
+  preloadedOwnerUserId?: string,
 ): Promise<ShopSubscriptionSummaryDto | null> {
-  const effective = await resolveGateStatus(deps, shop, now);
+  const effective = await resolveGateStatus(deps, shop, now, preloadedOwnerUserId);
   if (!effective) return null;
   const { subscription, effectiveStatus } = effective;
   return {
