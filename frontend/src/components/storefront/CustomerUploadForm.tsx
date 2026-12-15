@@ -35,7 +35,7 @@ export interface CustomerUploadFormProps {
 export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const state = useCustomerUploadOrder(shop.slug, transport);
-  const { createdOrder, phase, bannerMessage, transferSummary: summary } = state;
+  const { createdOrder, phase, bannerTone, bannerMessage, transferSummary: summary } = state;
 
   if (createdOrder) {
     return (
@@ -52,8 +52,6 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
     const res = await state.submitOrder();
     if (!res.valid) uiState.focusFormFieldByError(formRef.current, res.firstErrorField);
   }
-
-  const bannerTone = phase === 'error' || phase === 'partial_failure' ? 'error' : 'info';
 
   return (
     <Panel className="flex flex-col gap-4">
@@ -125,9 +123,11 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
             disabled={state.isBusy}
             onChange={(checked) => state.updateField('downloadAuthorized', checked)}
           />
+          <CustomerUploadNotice />
+          {bannerMessage && <StatusBanner tone={bannerTone} message={bannerMessage} />}
           <StickyActionFooter
             header={
-              state.phase === 'uploading' ? (
+              phase === 'uploading' ? (
                 <TransferProgressBar
                   label="Overall upload progress"
                   detailText={`Uploading ${summary.activeStep} of ${summary.totalFiles}`}
@@ -137,10 +137,10 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
               ) : undefined
             }
             summary={uiState.formatFooterSelectionSummary(summary)}
-            liveAnnouncement={uiState.getPhaseAnnouncement(state.phase, summary)}
+            liveAnnouncement={uiState.getPhaseAnnouncement(phase, summary)}
           >
             <Button type="submit" variant="primary" disabled={state.isBusy} className="w-full">
-              {uiState.getCustomerUploadCtaLabel(state.phase, summary)}
+              {uiState.getCustomerUploadCtaLabel(phase, summary)}
             </Button>
           </StickyActionFooter>
         </form>

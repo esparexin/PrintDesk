@@ -33,7 +33,7 @@ import {
   resolveNewShopSlug,
 } from './shopAuthz.js';
 import { executeDeleteShop } from './shopDelete.js';
-import { buildShopDetailDto, toPublicShopDto } from './shopDtoMappers.js';
+import { buildShopDetailDto, buildShopUpdateMutation, toPublicShopDto } from './shopDtoMappers.js';
 import { executeAddShopMember, executeRemoveShopMember } from './shopMembership.js';
 import {
   executeCommitShopLogo,
@@ -162,25 +162,9 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
       if (current.archivedAt && patch.archived !== false) {
         throw createConflictError('Restore the archived shop before modifying settings');
       }
-      const sanitizedPatch: { name?: string; isActive?: boolean; archivedAt?: Date | null } = {};
-      if (patch.name !== undefined) sanitizedPatch.name = patch.name;
-      if (patch.archived === true) {
-        sanitizedPatch.archivedAt = now();
-        sanitizedPatch.isActive = false;
-      } else if (patch.archived === false) {
-        sanitizedPatch.archivedAt = null;
-        sanitizedPatch.isActive = patch.isActive ?? true;
-      } else if (patch.isActive !== undefined) {
-        sanitizedPatch.isActive = patch.isActive;
-      }
+      const { sanitizedPatch, action } = buildShopUpdateMutation(patch, now());
       const updated = await deps.shopRepos.updateShopById(shopId, sanitizedPatch);
       if (!updated) throw createNotFoundError('Shop not found');
-      const action =
-        patch.archived === true
-          ? 'SHOP_ARCHIVED'
-          : patch.archived === false
-            ? 'SHOP_RESTORED'
-            : 'SHOP_UPDATED';
       await audit(shopId, actorUserId, action, 'SHOP', shopId);
       return buildShopDetail(shopId, 'OWNER');
     },

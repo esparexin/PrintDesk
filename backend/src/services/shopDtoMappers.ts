@@ -64,6 +64,38 @@ export async function buildShopDetailDto(
   };
 }
 
+/** Builds the sanitized update payload and audit action for shop settings/archive updates. */
+export function buildShopUpdateMutation(
+  patch: {
+    name?: string | undefined;
+    isActive?: boolean | undefined;
+    archived?: boolean | undefined;
+  },
+  currentTime: Date,
+): {
+  sanitizedPatch: { name?: string; isActive?: boolean; archivedAt?: Date | null };
+  action: 'SHOP_ARCHIVED' | 'SHOP_RESTORED' | 'SHOP_UPDATED';
+} {
+  const sanitizedPatch: { name?: string; isActive?: boolean; archivedAt?: Date | null } = {};
+  if (patch.name !== undefined) sanitizedPatch.name = patch.name;
+  if (patch.archived === true) {
+    sanitizedPatch.archivedAt = currentTime;
+    sanitizedPatch.isActive = false;
+  } else if (patch.archived === false) {
+    sanitizedPatch.archivedAt = null;
+    sanitizedPatch.isActive = patch.isActive ?? true;
+  } else if (patch.isActive !== undefined) {
+    sanitizedPatch.isActive = patch.isActive;
+  }
+  const action =
+    patch.archived === true
+      ? 'SHOP_ARCHIVED'
+      : patch.archived === false
+        ? 'SHOP_RESTORED'
+        : 'SHOP_UPDATED';
+  return { sanitizedPatch, action };
+}
+
 /** Maps a shop into public-safe storefront metadata (omits owner names and internal fields). */
 export function toPublicShopDto(shop: ShopRecord, acceptingOrders: boolean): PublicShopDto {
   const logo = toShopLogoDto(shop.logo);
