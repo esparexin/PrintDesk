@@ -1,5 +1,6 @@
 import {
   SelectShopSchema,
+  type AdminRole,
   type AuthSessionResponse,
   type AuthUserDto,
   type MembershipSummaryDto,
@@ -8,9 +9,7 @@ import {
 import {
   createForbiddenError,
   createUnauthorizedError,
-  generateOpaqueToken,
   hashOpaqueToken,
-  hashWithSecret,
   parseWithSchema,
 } from '@printdesk/server-core';
 import type {
@@ -19,19 +18,14 @@ import type {
   ShopRepositories,
 } from '../repositories/interfaces.js';
 import {
-  issueEmailOtp,
-  verifyAndConsumeOtp,
-  type OtpPolicyConfig,
-  type SendOtpEmailFn,
-} from './otp.service.js';
+  deriveCsrfToken,
+  issueAuthenticatedSession,
+  resolveEffectiveAdminRole,
+  type AuthServiceConfig,
+} from './authSessionHelpers.js';
+import { issueEmailOtp, verifyAndConsumeOtp, type SendOtpEmailFn } from './otp.service.js';
 
-export type { SendOtpEmailFn };
-
-export interface AuthServiceConfig extends OtpPolicyConfig {
-  sessionTtlDays: number;
-  cookieSecure: boolean;
-  cookieSameSite: 'lax' | 'strict' | 'none';
-}
+export { issueAuthenticatedSession, type AuthServiceConfig, type SendOtpEmailFn };
 
 export interface AuthServiceDeps {
   repos: AuthRepositories;
@@ -50,6 +44,7 @@ export interface SessionContext {
   memberships: MembershipSummaryDto[];
   csrfToken: string | null;
   isSuperAdmin?: boolean | undefined;
+  adminRole?: AdminRole | undefined;
 }
 
 export interface AuthService {
@@ -72,54 +67,6 @@ const UNAUTHENTICATED_CONTEXT: SessionContext = {
   isSuperAdmin: false,
 };
 
-function deriveCsrfToken(sessionTokenHash: string, secret: string): string {
-  return hashWithSecret(sessionTokenHash, secret);
-}
-
-/** Issues a new server-managed session + CSRF token pair and builds the AuthSessionResponse. */
-export async function issueAuthenticatedSession(input: {
-  repos: AuthRepositories;
-  shopRepos: Pick<ShopRepositories, 'listMembershipsForUser'>;
-  config: AuthServiceConfig;
-  now: Date;
-  user: { id: string; email: string; name: string | null };
-  preferredShopId?: string | null;
-  isSuperAdminEmail?: (email: string) => boolean;
-}): Promise<{ session: SessionRecord; sessionToken: string; response: AuthSessionResponse }> {
-  const memberships = await input.shopRepos.listMembershipsForUser(input.user.id);
-  const hasPreferred = input.preferredShopId
-    ? memberships.some((m) => m.shopId === input.preferredShopId)
-    : false;
-  const activeShopId = hasPreferred
-    ? (input.preferredShopId ?? null)
-    : (memberships[0]?.shopId ?? null);
-  const sessionToken = generateOpaqueToken(32);
-  const tokenHash = hashOpaqueToken(sessionToken);
-  const csrfToken = deriveCsrfToken(tokenHash, input.config.sessionSecret);
-  const expiresAt = new Date(input.now.getTime() + input.config.sessionTtlDays * 86_400_000);
-
-  const session = await input.repos.createSession({
-    userId: input.user.id,
-    tokenHash,
-    csrfTokenHash: hashOpaqueToken(csrfToken),
-    activeShopId,
-    expiresAt,
-  });
-
-  return {
-    session,
-    sessionToken,
-    response: {
-      authenticated: true,
-      user: { id: input.user.id, email: input.user.email, name: input.user.name },
-      activeShopId,
-      memberships,
-      csrfToken,
-      isSuperAdmin: input.isSuperAdminEmail?.(input.user.email) ?? false,
-    },
-  };
-}
-
 /**
  * Creates the centralized session, CSRF, and shop-selection lifecycle service.
  */
@@ -130,19 +77,26 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
   async function buildSessionResponse(
     session: SessionRecord,
     user: AuthUserDto,
+    dbAdminRole: AdminRole | undefined,
     preloadedMemberships?: Awaited<ReturnType<typeof deps.shopRepos.listMembershipsForUser>>,
   ): Promise<AuthSessionResponse> {
     const memberships =
       preloadedMemberships ?? (await deps.shopRepos.listMembershipsForUser(user.id));
     const hasActive = memberships.some((m) => m.shopId === session.activeShopId);
     const activeShopId = hasActive ? session.activeShopId : (memberships[0]?.shopId ?? null);
+    const effectiveAdminRole = resolveEffectiveAdminRole(
+      user.email,
+      dbAdminRole,
+      isSuperAdminEmail,
+    );
     return {
       authenticated: true,
       user,
       activeShopId,
       memberships,
       csrfToken: deriveCsrfToken(session.tokenHash, deps.config.sessionSecret),
-      isSuperAdmin: isSuperAdminEmail(user.email),
+      isSuperAdmin: effectiveAdminRole === 'SUPER_ADMIN',
+      ...(effectiveAdminRole ? { adminRole: effectiveAdminRole } : {}),
     };
   }
 
@@ -194,7 +148,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       ]);
       if (!user || !user.isActive) return UNAUTHENTICATED_CONTEXT;
       const authUser: AuthUserDto = { id: user.id, email: user.email, name: user.name };
-      const summary = await buildSessionResponse(session, authUser, memberships);
+      const summary = await buildSessionResponse(session, authUser, user.adminRole, memberships);
       return { ...summary, session };
     },
 
@@ -228,6 +182,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       return buildSessionResponse(
         { ...session, activeShopId: shopId },
         { id: user.id, email: user.email, name: user.name },
+        user.adminRole,
       );
     },
 

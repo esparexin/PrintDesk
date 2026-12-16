@@ -1,10 +1,16 @@
-import type { AdminDashboardSummaryDto } from '@printdesk/contracts';
-import type { AdminPlansSubView, AdminTabKey } from '../../hooks/useAdminConsole';
+import {
+  canAdminPerform,
+  type AdminDashboardSummaryDto,
+  type AdminRole,
+  type AdminTabKey,
+} from '@printdesk/contracts';
+import type { AdminPlansSubView } from '../../hooks/useAdminConsole';
 import { Button } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 
 export interface AdminOverviewPanelProps {
   summary: AdminDashboardSummaryDto | null;
+  adminRole?: AdminRole | undefined;
   onNavigateTab: (tab: AdminTabKey) => void;
   onOpenPlans: (subView: AdminPlansSubView) => void;
 }
@@ -40,6 +46,7 @@ const STAT_CELLS = (summary: AdminDashboardSummaryDto) => [
  */
 export function AdminOverviewPanel({
   summary,
+  adminRole,
   onNavigateTab,
   onOpenPlans,
 }: AdminOverviewPanelProps) {
@@ -58,15 +65,26 @@ export function AdminOverviewPanel({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => onNavigateTab('shops')}>
-              Manage shops
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => onOpenPlans('catalog')}>
-              Plan catalog
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => onOpenPlans('subscriptions')}>
-              Owner subscriptions
-            </Button>
+            {canAdminPerform(adminRole, 'canManageShops') && (
+              <Button variant="secondary" size="sm" onClick={() => onNavigateTab('shops')}>
+                Manage shops
+              </Button>
+            )}
+            {canAdminPerform(adminRole, 'canManageUsers') && (
+              <Button variant="secondary" size="sm" onClick={() => onNavigateTab('users')}>
+                Manage users
+              </Button>
+            )}
+            {canAdminPerform(adminRole, 'canManagePlans') && (
+              <Button variant="secondary" size="sm" onClick={() => onOpenPlans('catalog')}>
+                Plan catalog
+              </Button>
+            )}
+            {canAdminPerform(adminRole, 'canManageSubscriptions') && (
+              <Button variant="secondary" size="sm" onClick={() => onOpenPlans('subscriptions')}>
+                Owner subscriptions
+              </Button>
+            )}
           </div>
         </div>
 

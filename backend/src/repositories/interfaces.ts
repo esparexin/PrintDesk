@@ -1,4 +1,5 @@
 import type {
+  AdminRole,
   MembershipSummaryDto,
   ShopActivityItemDto,
   ShopActivityQuery,
@@ -13,6 +14,7 @@ export interface UserRecord {
   email: string;
   name: string | null;
   isActive: boolean;
+  adminRole?: AdminRole | undefined;
 }
 
 export interface OtpRecord {

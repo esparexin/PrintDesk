@@ -140,6 +140,7 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     planRepos: subscriptionPersistence.plans,
     subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos,
+    envSuperAdminEmails: adminEnv.superAdminEmails,
   });
   const billingService = createBillingService({
     paymentRepos: billingPersistence.payments,

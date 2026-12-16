@@ -1,7 +1,10 @@
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import {
+  canAdminPerform,
   canRolePerform,
   SESSION_POLICY,
+  type AdminCapability,
+  type AdminRole,
   type AuthUserDto,
   type OperatorCapability,
   type UserRole,
@@ -21,22 +24,17 @@ export interface ResolvedAuth {
  */
 export function readSessionCookie(req: Request): string | null {
   const rawHeader = req.headers.cookie;
-  if (!rawHeader) {
-    return null;
-  }
+  if (!rawHeader) return null;
   const prefix = `${SESSION_POLICY.cookieName}=`;
   for (const segment of rawHeader.split(';')) {
     const trimmed = segment.trim();
-    if (trimmed.startsWith(prefix)) {
-      const rawValue = trimmed.slice(prefix.length);
-      if (!rawValue) {
-        return null;
-      }
-      try {
-        return decodeURIComponent(rawValue);
-      } catch {
-        return null;
-      }
+    if (!trimmed.startsWith(prefix)) continue;
+    const rawValue = trimmed.slice(prefix.length);
+    if (!rawValue) return null;
+    try {
+      return decodeURIComponent(rawValue);
+    } catch {
+      return null;
     }
   }
   return null;
@@ -73,9 +71,7 @@ export function clearSessionCookie(res: Response, config: AuthServiceConfig): vo
  */
 export function getAuthenticatedState(res: Response): ResolvedAuth {
   const state = res.locals.authState as ResolvedAuth | undefined;
-  if (!state) {
-    throw createUnauthorizedError('Authentication required');
-  }
+  if (!state) throw createUnauthorizedError('Authentication required');
   return state;
 }
 
@@ -88,14 +84,9 @@ export function createRequireAuthMiddleware(authService: AuthService): RequestHa
       const token = readSessionCookie(req);
       const context = await authService.resolveSession(token);
       if (!context.authenticated || !context.session || !context.user) {
-        next(createUnauthorizedError('Authentication required'));
-        return;
+        return next(createUnauthorizedError('Authentication required'));
       }
-      res.locals.authState = {
-        session: context.session,
-        user: context.user,
-        context,
-      } satisfies ResolvedAuth;
+      res.locals.authState = { session: context.session, user: context.user, context };
       next();
     } catch (error) {
       next(error);
@@ -110,10 +101,8 @@ export function createRequireCsrfMiddleware(authService: AuthService): RequestHa
   return (req, res, next) => {
     try {
       const { session } = getAuthenticatedState(res);
-      const headerValue = req.header(SESSION_POLICY.csrfHeaderName);
-      if (!authService.verifyCsrfToken(session, headerValue)) {
-        next(createForbiddenError('Invalid or missing CSRF token'));
-        return;
+      if (!authService.verifyCsrfToken(session, req.header(SESSION_POLICY.csrfHeaderName))) {
+        return next(createForbiddenError('Invalid or missing CSRF token'));
       }
       next();
     } catch (error) {
@@ -178,12 +167,21 @@ export function createRequireShopCapabilityMiddleware(
   return requireShopAccess((role) => canRolePerform(role, capability), 'Owner permission required');
 }
 
-export function createRequireSuperAdminMiddleware(): RequestHandler {
+export function resolveContextAdminRole(context: SessionContext): AdminRole | undefined {
+  if (context.adminRole) return context.adminRole;
+  return context.isSuperAdmin ? 'SUPER_ADMIN' : undefined;
+}
+
+/** Enforces an authorized platform admin role + capability from shared contracts. */
+export function createRequireAdminCapabilityMiddleware(
+  capability: AdminCapability,
+): RequestHandler {
   return (_req, res, next) => {
     try {
       const { context } = getAuthenticatedState(res);
-      if (!context.isSuperAdmin) {
-        next(createForbiddenError('Super Admin access required'));
+      const adminRole = resolveContextAdminRole(context);
+      if (!canAdminPerform(adminRole, capability)) {
+        next(createForbiddenError('Admin permission required'));
         return;
       }
       next();

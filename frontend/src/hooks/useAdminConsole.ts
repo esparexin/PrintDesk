@@ -5,6 +5,7 @@ import type {
   AdminActivityItemDto,
   AdminDashboardSummaryDto,
   AdminShopRowDto,
+  AdminTabKey,
   OwnerSubscriptionDto,
   SubscriptionPlanDto,
 } from '@printdesk/contracts';
@@ -18,7 +19,6 @@ import {
 import { useAbortableLoad } from './useAsyncMutation';
 import { usePagedSearchList } from './useDebouncedValue';
 
-export type AdminTabKey = 'overview' | 'shops' | 'plans' | 'payments' | 'profile' | 'activity';
 export type AdminPlansSubView = 'catalog' | 'subscriptions';
 
 /**
@@ -105,7 +105,7 @@ export function useAdminConsole(enabled: boolean) {
   );
 
   useAbortableLoad({
-    enabled: enabled && tab !== 'payments' && tab !== 'profile',
+    enabled: enabled && tab !== 'users' && tab !== 'payments' && tab !== 'profile',
     fallbackError: 'Unable to load admin console data.',
     onError: setLoadError,
     onDone,
@@ -118,6 +118,7 @@ export function useAdminConsole(enabled: boolean) {
     (tab === 'plans' &&
       (plansSubView === 'catalog' ? plansLoaded : subsList.pagination !== null)) ||
     (tab === 'activity' && activityList.pagination !== null) ||
+    tab === 'users' ||
     tab === 'payments' ||
     tab === 'profile';
 
@@ -136,6 +137,7 @@ export function useAdminConsole(enabled: boolean) {
     loading,
     hasTabData,
     loadError,
+    reloadNonce,
     refresh,
   };
 }

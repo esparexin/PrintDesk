@@ -1,3 +1,4 @@
+import { ADMIN_ROLES, type AdminRole } from '@printdesk/contracts';
 import { escapeMongoRegex } from '@printdesk/server-core';
 import { Types } from 'mongoose';
 import {
@@ -11,6 +12,17 @@ import {
   type ShopDocument,
 } from '../models/index.js';
 import { loadAdminUsersById, queryAdminShops, toObjectIds } from './adminQueries.js';
+import {
+  countMongoActiveSuperAdmins,
+  findMongoAdminUser,
+  queryAdminUsers,
+  updateMongoUserAdminRole,
+  updateMongoUserStatus,
+  type AdminUserAggregate,
+  type AdminUsersRepoQuery,
+} from './adminUsers.repo.js';
+
+export type { AdminUserAggregate, AdminUsersRepoQuery };
 
 export interface AdminShopAggregate {
   shopId: string;
@@ -54,18 +66,39 @@ export interface AdminRepository {
     ownerActive?: boolean;
     now: Date;
   }): Promise<AdminShopAggregate | null>;
+  listUsers(query: AdminUsersRepoQuery): Promise<{ items: AdminUserAggregate[]; total: number }>;
+  findUserForAdmin(userId: string): Promise<AdminUserAggregate | null>;
+  countActiveSuperAdmins(envEmails: readonly string[], excludeId?: string): Promise<number>;
+  updateUserStatus(input: {
+    userId: string;
+    isActive: boolean;
+    now: Date;
+  }): Promise<AdminUserAggregate | null>;
+  updateUserAdminRole(input: {
+    userId: string;
+    adminRole: AdminRole | null;
+  }): Promise<AdminUserAggregate | null>;
   listActivity(query: AdminRepoQuery): Promise<{ items: AdminAuditRecord[]; total: number }>;
 }
 
+const ADMIN_AUDIT_TARGET_TYPES = [
+  'SUBSCRIPTION_PLAN',
+  'OWNER_SUBSCRIPTION',
+  'BILLING_PAYMENT',
+  'SITE_LEGAL_SETTINGS',
+  'USER',
+];
+const ADMIN_AUDIT_ACTIONS = [
+  'ADMIN_SHOP_STATUS_UPDATED',
+  'ADMIN_USER_STATUS_UPDATED',
+  'ADMIN_USER_ROLE_UPDATED',
+  'OWNER_TRIAL_STARTED',
+];
 const ADMIN_AUDIT_FILTER = {
   $or: [
-    { actorRole: 'SUPER_ADMIN' },
-    {
-      targetType: {
-        $in: ['SUBSCRIPTION_PLAN', 'OWNER_SUBSCRIPTION', 'BILLING_PAYMENT', 'SITE_LEGAL_SETTINGS'],
-      },
-    },
-    { action: { $in: ['ADMIN_SHOP_STATUS_UPDATED', 'OWNER_TRIAL_STARTED'] } },
+    { actorRole: { $in: [...ADMIN_ROLES] } },
+    { targetType: { $in: ADMIN_AUDIT_TARGET_TYPES } },
+    { action: { $in: ADMIN_AUDIT_ACTIONS } },
   ],
 };
 
@@ -158,6 +191,12 @@ export function createMongoAdminRepository(): AdminRepository {
       }
       return findShopWithOwner(input.shopId);
     },
+
+    listUsers: queryAdminUsers,
+    findUserForAdmin: findMongoAdminUser,
+    countActiveSuperAdmins: countMongoActiveSuperAdmins,
+    updateUserStatus: updateMongoUserStatus,
+    updateUserAdminRole: updateMongoUserAdminRole,
 
     async listActivity(query) {
       const term = query.search?.trim() ?? '';

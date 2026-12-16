@@ -2,11 +2,12 @@ import type { Request, Response } from 'express';
 import {
   BillingInvoiceDtoSchema,
   BillingPaymentDtoSchema,
+  canAdminPerform,
   CreateRazorpayOrderResponseSchema,
   OwnerBillingOverviewResponseSchema,
 } from '@printdesk/contracts';
 import { createValidationError } from '@printdesk/server-core';
-import { getAuthenticatedState } from '../middleware/auth.js';
+import { getAuthenticatedState, resolveContextAdminRole } from '../middleware/auth.js';
 import type { BillingService } from '../services/billing.service.js';
 import {
   applyPrivateNoStoreHeaders,
@@ -52,7 +53,7 @@ export function createBillingController(billingService: BillingService) {
       const payload = await billingService.getOwnerInvoice(
         readRouteParam(req, 'invoiceId'),
         user.id,
-        Boolean(context.isSuperAdmin),
+        canAdminPerform(resolveContextAdminRole(context), 'canManageBilling'),
       );
       sendValidatedJson(res, 200, BillingInvoiceDtoSchema, payload);
     }),

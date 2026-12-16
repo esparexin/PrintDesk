@@ -77,12 +77,10 @@ export function createTestHarness(
   const sentOtps: Array<{ email: string; code: string }> = [];
   const sentInvites: SentInviteRecord[] = [];
   const loggedErrors: unknown[] = [];
+  const now = () => new Date(nowMs);
   const invitationRepos = createInMemoryInvitationRepo(store, shopRepos, () => nowMs);
   const activityRepos = createInMemoryActivityRepo(store);
-  const subscriptionPersistence = createInMemorySubscriptionPersistence(
-    store.nextId,
-    () => new Date(nowMs),
-  );
+  const subscriptionPersistence = createInMemorySubscriptionPersistence(store.nextId, now);
   const adminRepos = createInMemoryAdminRepo(store, shopRepos.getInternalState);
   const superAdminSet = new Set(
     (cookieOverrides?.superAdminEmails ?? []).map((email) => email.trim().toLowerCase()),
@@ -104,7 +102,7 @@ export function createTestHarness(
     async (input: TInput) => {
       const rec = await createFn(input);
       const target = findTarget(rec.id);
-      const stamped = new Date(nowMs);
+      const stamped = now();
       if (target) target.createdAt = stamped;
       rec.createdAt = stamped;
       return rec;
@@ -124,7 +122,6 @@ export function createTestHarness(
   const config = harnessAuthConfig(normalizedCookies);
   const sendOtpEmail = async ({ email, code }: { email: string; code: string }) =>
     void sentOtps.push({ email, code });
-  const now = () => new Date(nowMs);
 
   const authService = createHarnessAuthService({
     repos: store.authRepos,
@@ -171,6 +168,7 @@ export function createTestHarness(
     planRepos: subscriptionPersistence.plans,
     subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos: store.authRepos,
+    envSuperAdminEmails: cookieOverrides?.superAdminEmails ?? [],
     now,
   });
   const noop = () => undefined;

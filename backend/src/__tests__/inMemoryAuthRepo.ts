@@ -99,6 +99,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
       const target = users.get(userId);
       if (!target || !target.isActive) return false;
       Object.assign(target, { isActive: false, name: null, email: deletedEmail });
+      delete target.adminRole;
       revokeSessionsWhere((s) => s.userId === userId, now);
       const norm = previousEmail.trim().toLowerCase();
       for (let i = otps.length - 1; i >= 0; i -= 1) if (otps[i]!.email === norm) otps.splice(i, 1);
