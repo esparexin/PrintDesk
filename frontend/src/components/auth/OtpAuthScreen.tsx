@@ -1,9 +1,11 @@
 'use client';
 
+import { canAccessAdminConsole } from '@printdesk/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { useOtpLogin } from '../../hooks/useOtpLogin';
+import { resolveSessionAdminRole } from '../../lib/adminUserFormatting';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { AppShell } from '../ui/AppShell';
 import { Button, LinkButton } from '../ui/Button';
@@ -32,20 +34,21 @@ export function OtpAuthScreen({
 }: OtpAuthScreenProps) {
   const router = useRouter();
   const { session, loading, error: sessionError, logout } = useAuthSession();
+  const hasAdminAccess = canAccessAdminConsole(resolveSessionAdminRole(session));
   const otp = useOtpLogin((nextSession) => {
-    if (!requireSuperAdmin || nextSession.isSuperAdmin) {
+    if (!requireSuperAdmin || canAccessAdminConsole(resolveSessionAdminRole(nextSession))) {
       router.push(redirectTo);
     }
   });
 
   useEffect(() => {
-    if (!loading && session?.authenticated && (!requireSuperAdmin || session.isSuperAdmin)) {
+    if (!loading && session?.authenticated && (!requireSuperAdmin || hasAdminAccess)) {
       router.replace(redirectTo);
     }
-  }, [loading, session, redirectTo, requireSuperAdmin, router]);
+  }, [loading, session, redirectTo, requireSuperAdmin, hasAdminAccess, router]);
 
   const unauthorizedAdminSession = Boolean(
-    !loading && requireSuperAdmin && session?.authenticated && !session.isSuperAdmin,
+    !loading && requireSuperAdmin && session?.authenticated && !hasAdminAccess,
   );
 
   return (

@@ -1,8 +1,10 @@
+import { ADMIN_ROLES, type AdminRole, type AdminUserMembershipDto } from '@printdesk/contracts';
 import {
   filterAndPaginate,
   type AdminAuditRecord,
   type AdminRepository,
   type AdminShopAggregate,
+  type AdminUserAggregate,
 } from '../repositories/admin.repo.js';
 import type { InMemoryAuthStore } from './inMemoryAuthRepo.js';
 import type { InMemoryShopState } from './inMemoryShopRepo.js';
@@ -40,6 +42,36 @@ export function createInMemoryAdminRepo(
       });
     }
     return rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  };
+
+  const buildUserRows = (): AdminUserAggregate[] => {
+    const { shops, memberships } = getShopState();
+    const byUser = new Map<string, AdminUserMembershipDto[]>();
+    for (const m of memberships.values()) {
+      const shop = shops.get(m.shopId);
+      if (!shop || shop.deletedAt) continue;
+      const list = byUser.get(m.userId) ?? [];
+      list.push({
+        shopId: shop.id,
+        shopName: shop.name,
+        shopSlug: shop.slug,
+        role: m.role,
+        isActive: m.isActive,
+      });
+      byUser.set(m.userId, list);
+    }
+    return [...store.users.values()]
+      .map((u) => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        isActive: u.isActive,
+        ...(u.adminRole ? { adminRole: u.adminRole } : {}),
+        memberships: byUser.get(u.id) ?? [],
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      }))
+      .sort((a, b) => b.id.localeCompare(a.id));
   };
 
   return {
@@ -95,16 +127,76 @@ export function createInMemoryAdminRepo(
       return buildShopRows().find((r) => r.shopId === input.shopId) ?? null;
     },
 
+    async listUsers(query) {
+      const envSet = new Set((query.envSuperAdminEmails ?? []).map((e) => e.trim().toLowerCase()));
+      let rows = buildUserRows();
+      if (query.status === 'ACTIVE') rows = rows.filter((u) => u.isActive);
+      else if (query.status === 'SUSPENDED') rows = rows.filter((u) => !u.isActive);
+      if (query.role === 'ADMIN_ONLY') {
+        rows = rows.filter((u) => Boolean(u.adminRole) || envSet.has(u.email.toLowerCase()));
+      } else if (query.role === 'OWNER' || query.role === 'OPERATOR') {
+        rows = rows.filter((u) => u.memberships.some((m) => m.isActive && m.role === query.role));
+      } else if (query.role === 'NO_SHOP') {
+        rows = rows.filter(
+          (u) =>
+            !u.adminRole &&
+            !envSet.has(u.email.toLowerCase()) &&
+            !u.memberships.some((m) => m.isActive),
+        );
+      }
+      return filterAndPaginate(rows, query, (u) => [
+        u.email,
+        u.name,
+        ...u.memberships.flatMap((m) => [m.shopName, m.shopSlug]),
+      ]);
+    },
+
+    findUserForAdmin: async (userId) => buildUserRows().find((u) => u.id === userId) ?? null,
+
+    async countActiveSuperAdmins(envSuperAdminEmails, excludeUserId) {
+      const envSet = new Set(envSuperAdminEmails.map((e) => e.trim().toLowerCase()));
+      return buildUserRows().filter(
+        (u) =>
+          u.isActive &&
+          u.id !== excludeUserId &&
+          (u.adminRole === 'SUPER_ADMIN' || envSet.has(u.email.toLowerCase())),
+      ).length;
+    },
+
+    async updateUserStatus(input) {
+      const user = store.users.get(input.userId);
+      if (!user) return null;
+      user.isActive = input.isActive;
+      if (!input.isActive) {
+        for (const s of store.sessions.values()) {
+          if (s.userId === user.id && !s.revokedAt) s.revokedAt = input.now;
+        }
+      }
+      return buildUserRows().find((u) => u.id === input.userId) ?? null;
+    },
+
+    async updateUserAdminRole(input: { userId: string; adminRole: AdminRole | null }) {
+      const user = store.users.get(input.userId);
+      if (!user) return null;
+      if (input.adminRole === null) delete user.adminRole;
+      else user.adminRole = input.adminRole;
+      return buildUserRows().find((u) => u.id === input.userId) ?? null;
+    },
+
     async listActivity(query) {
+      const adminRoleSet = new Set<string>(ADMIN_ROLES);
       const audits: AdminAuditRecord[] = store.audits
         .filter(
           (a) =>
-            a.actorRole === 'SUPER_ADMIN' ||
+            (a.actorRole ? adminRoleSet.has(a.actorRole) : false) ||
             a.targetType === 'SUBSCRIPTION_PLAN' ||
             a.targetType === 'OWNER_SUBSCRIPTION' ||
             a.targetType === 'BILLING_PAYMENT' ||
             a.targetType === 'SITE_LEGAL_SETTINGS' ||
+            a.targetType === 'USER' ||
             a.action === 'ADMIN_SHOP_STATUS_UPDATED' ||
+            a.action === 'ADMIN_USER_STATUS_UPDATED' ||
+            a.action === 'ADMIN_USER_ROLE_UPDATED' ||
             a.action === 'OWNER_TRIAL_STARTED',
         )
         .map((a) => ({

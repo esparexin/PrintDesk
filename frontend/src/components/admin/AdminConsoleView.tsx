@@ -1,48 +1,38 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import type { ComponentType } from 'react';
-import type { AuthSessionResponse } from '@printdesk/contracts';
-import { useAdminConsole, type AdminTabKey } from '../../hooks/useAdminConsole';
+import {
+  getVisibleAdminTabs,
+  type AdminTabKey,
+  type AuthSessionResponse,
+} from '@printdesk/contracts';
+import { useAdminConsole } from '../../hooks/useAdminConsole';
 import { useAdminMutations } from '../../hooks/useAdminPlanMutations';
+import {
+  getAdminRoleLabel,
+  getAdminRoleTone,
+  resolveSessionAdminRole,
+} from '../../lib/adminUserFormatting';
 import { AppShell } from '../ui/AppShell';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/LoadingState';
+import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList, type TabOption } from '../ui/TabList';
-import { AdminOverviewPanel } from './AdminOverviewPanel';
-
-const tabLoading = () => <LoadingState message="Loading Super Admin data..." />;
-const lazyTab = <P extends object>(loader: () => Promise<ComponentType<P>>) =>
-  dynamic(loader, { loading: tabLoading });
-const LazyShops = lazyTab(() => import('./AdminShopsPanel').then((m) => m.AdminShopsPanel));
-const LazyPlans = lazyTab(() => import('./AdminPlansWorkspace').then((m) => m.AdminPlansWorkspace));
-const LazyBilling = lazyTab(() => import('./AdminBillingPanel').then((m) => m.AdminBillingPanel));
-const LazyProfile = lazyTab(() =>
-  import('./AdminProfileWorkspace').then((m) => m.AdminProfileWorkspace),
-);
-const LazyActivity = lazyTab(() =>
-  import('./AdminActivityPanel').then((m) => m.AdminActivityPanel),
-);
+import { AdminTabPanels } from './AdminTabPanels';
 
 export interface AdminConsoleViewProps {
   session: AuthSessionResponse;
   onLogout: () => Promise<void>;
 }
 
-const ADMIN_TABS: readonly TabOption<AdminTabKey>[] = [
-  { value: 'overview', label: 'Overview' },
-  { value: 'shops', label: 'Shops' },
-  { value: 'plans', label: 'Plans' },
-  { value: 'payments', label: 'Payments' },
-  { value: 'profile', label: 'Profile' },
-  { value: 'activity', label: 'Activity' },
-];
-
 /**
- * Top-level authenticated Super Admin workspace orchestrating overview, shops, plans, and audits.
+ * Top-level authenticated Platform Admin workspace orchestrating role-gated console tabs.
  */
 export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
+  const adminRole = resolveSessionAdminRole(session);
+  const visibleTabs: readonly TabOption<AdminTabKey>[] = getVisibleAdminTabs(adminRole).map(
+    (item) => ({ value: item.key, label: item.label }),
+  );
   const admin = useAdminConsole(true);
   const mutations = useAdminMutations({
     setShops: admin.shopsList.setItems,
@@ -50,6 +40,7 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
     setSubscriptions: admin.subsList.setItems,
   });
 
+  const activeTab = visibleTabs.some((t) => t.value === admin.tab) ? admin.tab : 'overview';
   const bannerError = mutations.error ?? admin.loadError;
 
   return (
@@ -62,11 +53,18 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-              Super Admin Console
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+                Platform Admin Console
+              </h1>
+              {adminRole && (
+                <StatusBadge tone={getAdminRoleTone(adminRole)}>
+                  {getAdminRoleLabel(adminRole)}
+                </StatusBadge>
+              )}
+            </div>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Platform governance, shop oversight, dynamic plans, and subscription limits.
+              Platform governance, shop oversight, RBAC users, dynamic plans, and audit logs.
             </p>
           </div>
           <Button
@@ -79,9 +77,9 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
           </Button>
         </div>
         <TabList
-          label="Super Admin sections"
-          items={ADMIN_TABS}
-          value={admin.tab}
+          label="Admin Console sections"
+          items={visibleTabs}
+          value={activeTab}
           onChange={admin.setTab}
           scrollable
         />
@@ -90,53 +88,15 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
           <StatusBanner tone="success" message={mutations.notice} />
         )}
         {admin.loading && !admin.hasTabData ? (
-          <LoadingState message="Loading Super Admin data..." />
+          <LoadingState message="Loading Admin Console data..." />
         ) : (
-          <div role="tabpanel" aria-label={admin.tab}>
-            {admin.tab === 'overview' && (
-              <AdminOverviewPanel
-                summary={admin.dashboard}
-                onNavigateTab={admin.setTab}
-                onOpenPlans={admin.openPlansTab}
-              />
-            )}
-            {admin.tab === 'shops' && (
-              <LazyShops
-                shops={admin.shopsList.items}
-                pagination={admin.shopsList.pagination}
-                search={admin.shopsList.search}
-                busy={mutations.busy || admin.loading}
-                onSearchChange={admin.shopsList.setSearch}
-                onPageChange={admin.shopsList.setPage}
-                onToggleShop={(s) => mutations.toggleShopStatus(s, 'isActive')}
-                onToggleOwner={(s) => mutations.toggleShopStatus(s, 'ownerActive')}
-              />
-            )}
-            {admin.tab === 'plans' && (
-              <LazyPlans
-                subView={admin.plansSubView}
-                onChangeSubView={admin.setPlansSubView}
-                plans={admin.plans}
-                subscriptions={admin.subsList.items}
-                subsPagination={admin.subsList.pagination}
-                subsSearch={admin.subsList.search}
-                mutations={mutations}
-                onSubsSearchChange={admin.subsList.setSearch}
-                onSubsPageChange={admin.subsList.setPage}
-              />
-            )}
-            {admin.tab === 'payments' && <LazyBilling />}
-            {admin.tab === 'profile' && session.user && <LazyProfile user={session.user} />}
-            {admin.tab === 'activity' && (
-              <LazyActivity
-                items={admin.activityList.items}
-                pagination={admin.activityList.pagination}
-                search={admin.activityList.search}
-                onSearchChange={admin.activityList.setSearch}
-                onPageChange={admin.activityList.setPage}
-              />
-            )}
-          </div>
+          <AdminTabPanels
+            activeTab={activeTab}
+            adminRole={adminRole}
+            session={session}
+            admin={admin}
+            mutations={mutations}
+          />
         )}
       </div>
     </AppShell>

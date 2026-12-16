@@ -12,46 +12,14 @@ import {
   type SessionDocument,
   type UserDocument,
 } from '../models/index.js';
+import {
+  mapOtpDocument,
+  mapSessionDocument,
+  mapUserDocument,
+  toOptionalObjectId,
+} from './authMappers.js';
 import { mongoEmailChangeMethods } from './emailChange.repo.js';
-import type { AuthRepositories, OtpRecord, SessionRecord, UserRecord } from './interfaces.js';
-
-function mapUser(doc: UserDocument): UserRecord {
-  return {
-    id: doc._id.toString(),
-    email: doc.email,
-    name: doc.name,
-    isActive: doc.isActive,
-  };
-}
-
-function mapOtp(doc: OtpVerificationDocument): OtpRecord {
-  return {
-    id: doc._id.toString(),
-    email: doc.email,
-    codeHash: doc.codeHash,
-    attempts: doc.attempts,
-    maxAttempts: doc.maxAttempts,
-    expiresAt: doc.expiresAt,
-    consumedAt: doc.consumedAt,
-    createdAt: doc.createdAt,
-  };
-}
-
-function mapSession(doc: SessionDocument): SessionRecord {
-  return {
-    id: doc._id.toString(),
-    userId: doc.userId.toString(),
-    tokenHash: doc.tokenHash,
-    csrfTokenHash: doc.csrfTokenHash,
-    activeShopId: doc.activeShopId ? doc.activeShopId.toString() : null,
-    expiresAt: doc.expiresAt,
-    revokedAt: doc.revokedAt,
-    createdAt: doc.createdAt,
-  };
-}
-
-const toObjId = (id?: string | null) =>
-  id && Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : null;
+import type { AuthRepositories } from './interfaces.js';
 
 export function createMongoAuthRepositories(): AuthRepositories {
   return {
@@ -61,18 +29,18 @@ export function createMongoAuthRepositories(): AuthRepositories {
         { $setOnInsert: { email, name: null, isActive: true } },
         { upsert: true, new: true },
       ).lean<UserDocument>();
-      return mapUser(doc);
+      return mapUserDocument(doc);
     },
 
     async findUserById(userId) {
       if (!Types.ObjectId.isValid(userId)) return null;
       const doc = await UserModel.findById(userId).lean<UserDocument | null>();
-      return doc ? mapUser(doc) : null;
+      return doc ? mapUserDocument(doc) : null;
     },
 
     async findUserByEmail(email) {
       const doc = await UserModel.findOne({ email }).lean<UserDocument | null>();
-      return doc ? mapUser(doc) : null;
+      return doc ? mapUserDocument(doc) : null;
     },
 
     async updateUserName(userId, name) {
@@ -82,7 +50,7 @@ export function createMongoAuthRepositories(): AuthRepositories {
         { $set: { name } },
         { returnDocument: 'after' },
       ).lean<UserDocument | null>();
-      return doc ? mapUser(doc) : null;
+      return doc ? mapUserDocument(doc) : null;
     },
 
     async updateUserEmail(userId, email) {
@@ -93,7 +61,7 @@ export function createMongoAuthRepositories(): AuthRepositories {
           { $set: { email } },
           { returnDocument: 'after' },
         ).lean<UserDocument | null>();
-        return doc ? mapUser(doc) : null;
+        return doc ? mapUserDocument(doc) : null;
       } catch (err) {
         if (isMongoDuplicateKey(err)) {
           throw createConflictError('An account with this email already exists');
@@ -107,7 +75,10 @@ export function createMongoAuthRepositories(): AuthRepositories {
       const userObjId = new Types.ObjectId(userId);
       const res = await UserModel.updateOne(
         { _id: userObjId, isActive: true },
-        { $set: { isActive: false, name: null, email: deletedEmail, deletedAt: now } },
+        {
+          $set: { isActive: false, name: null, email: deletedEmail, deletedAt: now },
+          $unset: { adminRole: 1 },
+        },
       );
       if (res.matchedCount === 0) return false;
       await Promise.all([
@@ -126,7 +97,7 @@ export function createMongoAuthRepositories(): AuthRepositories {
       const doc = await OtpVerificationModel.findOne({ email })
         .sort({ createdAt: -1 })
         .lean<OtpVerificationDocument | null>();
-      return doc ? mapOtp(doc) : null;
+      return doc ? mapOtpDocument(doc) : null;
     },
 
     async createOtp(input) {
@@ -138,7 +109,7 @@ export function createMongoAuthRepositories(): AuthRepositories {
         expiresAt: input.expiresAt,
         consumedAt: null,
       });
-      return mapOtp(doc);
+      return mapOtpDocument(doc);
     },
 
     consumeOtpAtomically: (id, now) => consumeChallengeAtomically(OtpVerificationModel, id, now),
@@ -164,7 +135,7 @@ export function createMongoAuthRepositories(): AuthRepositories {
         expiresAt: input.expiresAt,
         revokedAt: null,
       });
-      return mapSession(doc);
+      return mapSessionDocument(doc);
     },
 
     async findActiveSessionByTokenHash(tokenHash, now) {
@@ -173,7 +144,7 @@ export function createMongoAuthRepositories(): AuthRepositories {
         revokedAt: null,
         expiresAt: { $gt: now },
       }).lean<SessionDocument | null>();
-      return doc ? mapSession(doc) : null;
+      return doc ? mapSessionDocument(doc) : null;
     },
 
     async updateSessionActiveShop(sessionId, shopId) {
@@ -197,17 +168,13 @@ export function createMongoAuthRepositories(): AuthRepositories {
       })
         .sort({ createdAt: -1 })
         .lean<SessionDocument[]>();
-      return docs.map(mapSession);
+      return docs.map(mapSessionDocument);
     },
 
     async revokeSessionByIdForUser(userId, sessionId, now) {
       if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(sessionId)) return false;
       const res = await SessionModel.updateOne(
-        {
-          _id: new Types.ObjectId(sessionId),
-          userId: new Types.ObjectId(userId),
-          revokedAt: null,
-        },
+        { _id: new Types.ObjectId(sessionId), userId: new Types.ObjectId(userId), revokedAt: null },
         { $set: { revokedAt: now } },
       );
       return res.modifiedCount > 0;
@@ -236,8 +203,8 @@ export function createMongoAuthRepositories(): AuthRepositories {
 
     async recordAudit(input) {
       await AuditLogModel.create({
-        shopId: toObjId(input.shopId),
-        actorUserId: toObjId(input.actorUserId),
+        shopId: toOptionalObjectId(input.shopId),
+        actorUserId: toOptionalObjectId(input.actorUserId),
         actorRole: input.actorRole ?? null,
         orderId: input.orderId ?? null,
         fileId: input.fileId ?? null,

@@ -91,6 +91,7 @@ export function createBillingTestHarness(options: { razorpayConfigured?: boolean
     planRepos: subscriptionPersistence.plans,
     subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos: store.authRepos,
+    envSuperAdminEmails: [...superAdminSet],
     now,
   });
   const billingService = createBillingService({

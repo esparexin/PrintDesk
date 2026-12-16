@@ -1,3 +1,4 @@
+export * from './adminRbac.js';
 export * from './adminSubscriptions.js';
 export * from './api.js';
 export * from './auth.js';

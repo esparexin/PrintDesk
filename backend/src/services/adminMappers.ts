@@ -1,6 +1,8 @@
 import {
   resolveEffectiveOwnerSubscriptionStatus,
+  type AdminRole,
   type AdminShopRowDto,
+  type AdminUserRowDto,
   type OwnerSubscriptionDto,
   type SubscriptionPlanDto,
 } from '@printdesk/contracts';
@@ -9,7 +11,7 @@ import type {
   OwnerSubscriptionRepository,
   SubscriptionPlanRecord,
 } from '@printdesk/server-core';
-import type { AdminShopAggregate } from '../repositories/admin.repo.js';
+import type { AdminShopAggregate, AdminUserAggregate } from '../repositories/admin.repo.js';
 import type { AuthRepositories } from '../repositories/interfaces.js';
 
 export const DAY_MS = 86_400_000;
@@ -81,6 +83,24 @@ export function toAdminShopRow(
   };
 }
 
+export function toAdminUserRow(
+  user: AdminUserAggregate,
+  isEnvSuperAdmin: boolean,
+): AdminUserRowDto {
+  const effectiveAdminRole = isEnvSuperAdmin ? 'SUPER_ADMIN' : user.adminRole;
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    isActive: user.isActive,
+    ...(effectiveAdminRole ? { adminRole: effectiveAdminRole } : {}),
+    isEnvSuperAdmin,
+    memberships: user.memberships,
+    createdAt: user.createdAt.toISOString(),
+    updatedAt: user.updatedAt.toISOString(),
+  };
+}
+
 export async function ensureOwnerSubsByIds(
   subscriptionRepos: Pick<
     OwnerSubscriptionRepository,
@@ -110,10 +130,11 @@ export function recordSuperAdminAudit(
   targetType: string,
   targetId: string,
   shopId?: string | null,
+  actorRole: AdminRole = 'SUPER_ADMIN',
 ): Promise<void> {
   return authRepos.recordAudit({
     actorUserId,
-    actorRole: 'SUPER_ADMIN',
+    actorRole,
     action,
     targetType,
     targetId,

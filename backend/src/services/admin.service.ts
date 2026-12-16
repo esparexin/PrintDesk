@@ -5,8 +5,11 @@ import {
   resolveEffectiveOwnerSubscriptionStatus,
   type AdminActivityResponse,
   type AdminDashboardSummaryDto,
+  type AdminRole,
   type AdminShopListResponse,
   type AdminShopRowDto,
+  type AdminUserListResponse,
+  type AdminUserRowDto,
   type OwnerSubscriptionDto,
   type SubscriptionPlanDto,
   type SubscriptionPlanListResponse,
@@ -22,12 +25,14 @@ import type { AdminRepository } from '../repositories/admin.repo.js';
 import type { AuthRepositories } from '../repositories/interfaces.js';
 import { ensureOwnerSubsByIds, recordSuperAdminAudit, toAdminShopRow } from './adminMappers.js';
 import { createAdminPlanAndSubscriptionActions } from './adminSubscriptionActions.js';
+import { createAdminUsersActions } from './adminUsersActions.js';
 
 export interface AdminServiceDeps {
   adminRepos: AdminRepository;
   planRepos: SubscriptionPlanRepository;
   subscriptionRepos: OwnerSubscriptionRepository;
   authRepos: Pick<AuthRepositories, 'findUserById' | 'recordAudit'>;
+  envSuperAdminEmails?: readonly string[];
   now?: () => Date;
 }
 
@@ -39,6 +44,19 @@ export interface AdminService {
     actorUserId: string,
     rawInput: unknown,
   ): Promise<AdminShopRowDto>;
+  listUsers(rawQuery: unknown): Promise<AdminUserListResponse>;
+  updateUserStatus(
+    userId: string,
+    actorUserId: string,
+    rawInput: unknown,
+    actorRole?: AdminRole,
+  ): Promise<AdminUserRowDto>;
+  updateUserAdminRole(
+    userId: string,
+    actorUserId: string,
+    rawInput: unknown,
+    actorRole?: AdminRole,
+  ): Promise<AdminUserRowDto>;
   listPlans(): Promise<SubscriptionPlanListResponse>;
   createPlan(actorUserId: string, rawInput: unknown): Promise<SubscriptionPlanDto>;
   updatePlan(planId: string, actorUserId: string, rawInput: unknown): Promise<SubscriptionPlanDto>;
@@ -66,6 +84,12 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     planRepos: deps.planRepos,
     subscriptionRepos: deps.subscriptionRepos,
     authRepos: deps.authRepos,
+    now,
+  });
+  const userActions = createAdminUsersActions({
+    adminRepos: deps.adminRepos,
+    authRepos: deps.authRepos,
+    envSuperAdminEmails: deps.envSuperAdminEmails ?? [],
     now,
   });
 
@@ -153,6 +177,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
       return toAdminShopRow(updated, sub, currentTime.getTime());
     },
 
+    ...userActions,
     ...planActions,
 
     async listActivity(rawQuery) {

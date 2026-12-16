@@ -4,6 +4,10 @@ export const USER_ROLES = ['OWNER', 'OPERATOR'] as const;
 export const UserRoleSchema = z.enum(USER_ROLES);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
+export const ADMIN_ROLES = ['SUPER_ADMIN', 'SUPPORT_ADMIN', 'BILLING_ADMIN', 'AUDITOR'] as const;
+export const AdminRoleSchema = z.enum(ADMIN_ROLES);
+export type AdminRole = z.infer<typeof AdminRoleSchema>;
+
 export const OTP_POLICY = {
   length: 6,
   expiryMinutes: 10,
@@ -77,6 +81,7 @@ export const AuthSessionResponseSchema = z.object({
   authenticated: z.boolean(),
   user: AuthUserDtoSchema.nullable(),
   isSuperAdmin: z.boolean().optional(),
+  adminRole: AdminRoleSchema.optional(),
   activeShopId: z.string().min(1).nullable(),
   memberships: z.array(MembershipSummaryDtoSchema),
   csrfToken: z.string().min(1).nullable(),

@@ -1,5 +1,6 @@
 'use client';
 
+import { canAccessAdminConsole } from '@printdesk/contracts';
 import { AdminConsoleView } from '../../components/admin/AdminConsoleView';
 import { AppShell } from '../../components/ui/AppShell';
 import { Button, LinkButton } from '../../components/ui/Button';
@@ -8,6 +9,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { Panel } from '../../components/ui/Panel';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import { useAuthSession } from '../../hooks/useAuthSession';
+import { resolveSessionAdminRole } from '../../lib/adminUserFormatting';
 import { getUnavailableSessionTitle } from '../../lib/apiErrors';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 
@@ -37,7 +39,8 @@ export default function AdminConsolePage() {
   }
 
   const user = auth.session?.authenticated ? auth.session.user : null;
-  if (!user || !auth.session?.isSuperAdmin) {
+  const hasAdminAccess = canAccessAdminConsole(resolveSessionAdminRole(auth.session));
+  if (!auth.session || !user || !hasAdminAccess) {
     return (
       <AppShell
         userEmail={user?.email ?? null}
@@ -45,14 +48,14 @@ export default function AdminConsolePage() {
       >
         <Panel className="mx-auto flex max-w-md flex-col gap-4">
           <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
-            {user ? 'Super Admin access required' : 'Super Admin sign in required'}
+            {user ? 'Admin access required' : 'Admin sign in required'}
           </h1>
           <StatusBanner
             tone={user ? 'error' : 'info'}
             message={
               user
-                ? `Account ${user.email} does not have Super Admin access.`
-                : 'Authenticate with an authorized Super Admin email to open the platform console.'
+                ? `Account ${user.email} does not have Platform Admin access.`
+                : 'Authenticate with an authorized admin email to open the platform console.'
             }
           />
           <div className="flex flex-wrap gap-2">
