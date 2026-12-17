@@ -121,6 +121,7 @@ export function OwnerBillingSection({ enabled, onSubscriptionUpdated }: OwnerBil
               plans={billing.overview.plans ?? []}
               razorpayEnabled={Boolean(billing.overview.razorpayEnabled)}
               busy={billing.busy}
+              serverFieldErrors={billing.fieldErrors}
               onPayRazorpay={billing.payWithRazorpay}
               onSubmitOffline={billing.submitOffline}
             />

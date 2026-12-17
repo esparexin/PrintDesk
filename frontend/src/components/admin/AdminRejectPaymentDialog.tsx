@@ -1,14 +1,18 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import type { BillingPaymentDto } from '@printdesk/contracts';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { AdminOfflinePaymentDecisionSchema, type BillingPaymentDto } from '@printdesk/contracts';
+import { useNativeModalDialog } from '../../hooks/useNativeModalDialog';
 import { formatInrFromMinor } from '../../lib/formatting';
+import { validateWithSchema } from '../../lib/validation';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
+import { StatusBanner } from '../ui/StatusBanner';
 
 export interface AdminRejectPaymentDialogProps {
   payment: BillingPaymentDto | null;
   busy: boolean;
+  error?: string | null | undefined;
   onConfirm: (paymentId: string, reason: string) => Promise<boolean>;
   onClose: () => void;
 }
@@ -17,31 +21,37 @@ export interface AdminRejectPaymentDialogProps {
 export function AdminRejectPaymentDialog({
   payment,
   busy,
+  error = null,
   onConfirm,
   onClose,
 }: AdminRejectPaymentDialogProps) {
   const [reason, setReason] = useState('');
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const dialogRef = useNativeModalDialog(Boolean(payment));
+  const reasonRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (payment) {
-      if (!dialog.open) dialog.showModal();
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [payment]);
+  const handleClose = () => {
+    setReason('');
+    setReasonError(null);
+    onClose();
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!payment) return;
-    const ok = await onConfirm(payment.id, reason);
-    if (ok) {
-      setReason('');
-      onClose();
+    const checked = validateWithSchema(AdminOfflinePaymentDecisionSchema, {
+      decision: 'REJECT',
+      rejectionReason: reason,
+    });
+    if (!checked.success) {
+      setReasonError(checked.fieldErrors['rejectionReason'] ?? checked.message);
+      reasonRef.current?.focus();
+      return;
     }
+    setReasonError(null);
+    const ok = await onConfirm(payment.id, checked.data.rejectionReason ?? reason.trim());
+    if (ok) handleClose();
   };
 
   return (
@@ -50,21 +60,15 @@ export function AdminRejectPaymentDialog({
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) {
-          setReason('');
-          onClose();
-        }
+        if (!busy) handleClose();
       }}
       onClick={(e) => {
-        if (!busy && e.target === dialogRef.current) {
-          setReason('');
-          onClose();
-        }
+        if (!busy && e.target === dialogRef.current) handleClose();
       }}
       className="m-auto w-[min(100%-2rem,28rem)] rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 text-[var(--color-text-primary)] shadow-[var(--shadow-md)]"
     >
       {payment && (
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
           <h3 id={titleId} className="text-base font-semibold">
             Reject offline payment?
           </h3>
@@ -72,13 +76,18 @@ export function AdminRejectPaymentDialog({
             {payment.ownerEmail} · {formatInrFromMinor(payment.amountMinor)} · Ref:{' '}
             {payment.referenceNumber ?? '—'}
           </p>
+          {error && <StatusBanner tone="error" message={error} />}
           <FormField
+            ref={reasonRef}
             id="reject-payment-reason"
             label="Rejection reason"
             placeholder="e.g. UTR reference could not be verified"
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            minLength={3}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setReasonError(null);
+            }}
+            error={reasonError}
             maxLength={240}
             required
             autoFocus
@@ -89,10 +98,7 @@ export function AdminRejectPaymentDialog({
               variant="secondary"
               size="sm"
               disabled={busy}
-              onClick={() => {
-                setReason('');
-                onClose();
-              }}
+              onClick={handleClose}
             >
               Cancel
             </Button>

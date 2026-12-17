@@ -27,7 +27,8 @@ import { useShopInvitations } from './useShopInvitations';
  * Coordinates shop registration, settings/lifecycle updates, invitations, and team management.
  */
 export function useShopWorkspace(activeShopId: string | null, loadInvitations = true) {
-  const { busy, error, notice, setError, setNotice, runMutation } = useAsyncMutation();
+  const { busy, error, notice, fieldErrors, setError, setNotice, setFieldErrors, runMutation } =
+    useAsyncMutation();
   const detailState = useShopDetail(activeShopId, setError, setNotice);
   const { shopDetail, loadingDetail, refreshDetail, commitDetail, commitMembers } = detailState;
 
@@ -60,14 +61,14 @@ export function useShopWorkspace(activeShopId: string | null, loadInvitations = 
           const created = await createShop(input);
           commitDetail(created, `Registered shop "${created.name}".`);
         }, 'Unable to create shop.'),
-      saveShopSettings: async (input: UpdateShopInput) => {
+      saveShopSettings: async (input: UpdateShopInput): Promise<boolean> => {
         const msg =
           input.archived === true
             ? 'Shop archived.'
             : input.archived === false
               ? 'Shop restored.'
               : 'Shop settings updated.';
-        await runDetail((id) => updateShop(id, input), msg, 'Unable to update shop settings.');
+        return runDetail((id) => updateShop(id, input), msg, 'Unable to update shop settings.');
       },
       saveShopProfile: (input: UpdateShopProfileInput) =>
         runDetail(
@@ -97,13 +98,12 @@ export function useShopWorkspace(activeShopId: string | null, loadInvitations = 
             ),
           'Unable to update member role.',
         ),
-      removeMember: async (memberId: string) => {
-        await runWithShopId(
+      removeMember: (memberId: string): Promise<boolean> =>
+        runWithShopId(
           async (id) =>
             commitMembers(await removeShopMember(id, memberId), 'Member access removed.'),
           'Unable to remove member.',
-        );
-      },
+        ),
     }),
     [commitDetail, commitMembers, runDetail, runMutation, runWithShopId, setNotice],
   );
@@ -114,6 +114,9 @@ export function useShopWorkspace(activeShopId: string | null, loadInvitations = 
     busy,
     error,
     notice,
+    fieldErrors,
+    clearError: () => setError(null),
+    clearFieldErrors: () => setFieldErrors({}),
     refreshDetail,
     invitations: inviteState.invitations,
     ...actions,

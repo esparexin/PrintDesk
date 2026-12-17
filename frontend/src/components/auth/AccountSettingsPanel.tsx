@@ -40,6 +40,7 @@ export function AccountSettingsPanel({ user }: AccountSettingsPanelProps) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel>
           <form
+            noValidate
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
@@ -60,7 +61,10 @@ export function AccountSettingsPanel({ user }: AccountSettingsPanelProps) {
               id="account-display-name"
               label="Display name"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                account.clearFieldError('name');
+              }}
               maxLength={80}
               error={account.fieldErrors.name}
               placeholder="Your name"
@@ -78,6 +82,7 @@ export function AccountSettingsPanel({ user }: AccountSettingsPanelProps) {
           busy={account.busy}
           pendingChange={account.pendingChange}
           fieldErrors={account.fieldErrors}
+          onClearFieldError={account.clearFieldError}
           onStart={account.startEmailChange}
           onConfirm={account.finishEmailChange}
           onCancel={account.cancelEmailChange}
@@ -96,6 +101,8 @@ export function AccountSettingsPanel({ user }: AccountSettingsPanelProps) {
       <AccountDangerZone
         userEmail={user.email}
         busy={account.busy}
+        error={account.error}
+        onClearError={account.clearError}
         onDeleteAccount={account.deleteAccount}
       />
     </div>

@@ -84,8 +84,8 @@ export function AdminUsersPanel({ actorUserId, actorRole, reloadKey = 0 }: Admin
             actorRole,
             busy,
             onSuspendOrReactivate: (t) =>
-              t.isActive ? setStatusTarget(t) : void vm.toggleUserStatus(t),
-            onEditRole: setRoleTarget,
+              t.isActive ? (vm.clearError(), setStatusTarget(t)) : void vm.toggleUserStatus(t),
+            onEditRole: (t) => (vm.clearError(), setRoleTarget(t)),
           })}
         />
       ),
@@ -129,16 +129,19 @@ export function AdminUsersPanel({ actorUserId, actorRole, reloadKey = 0 }: Admin
         description={`Suspending ${statusTarget?.email ?? 'this user'} revokes active sessions until reactivated.`}
         confirmLabel="Suspend user"
         busy={vm.busy}
+        error={statusTarget ? vm.error : null}
         onClose={() => setStatusTarget(null)}
         onConfirm={() => {
-          if (statusTarget)
-            void vm.toggleUserStatus(statusTarget).then(() => setStatusTarget(null));
+          if (statusTarget) {
+            void vm.toggleUserStatus(statusTarget).then((ok) => ok && setStatusTarget(null));
+          }
         }}
       />
       <AdminUserRoleDialog
         key={roleTarget?.id ?? 'closed'}
         user={roleTarget}
         busy={vm.busy}
+        error={roleTarget ? vm.error : null}
         onConfirm={vm.setUserAdminRole}
         onClose={() => setRoleTarget(null)}
       />

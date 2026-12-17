@@ -12,8 +12,13 @@ export interface MarketingShellProps {
 export function MarketingShell({ children }: MarketingShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <MarketingHeader />
-      <main className="flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        {children}
+      </main>
       <MarketingFooter />
     </div>
   );

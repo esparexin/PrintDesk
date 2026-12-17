@@ -40,17 +40,6 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
   const [selectedInvoice, setSelectedInvoice] = useState<BillingInvoiceDto | null>(null);
   const mutation = useAsyncMutation();
 
-  const onDone = useCallback(() => setLoading(false), []);
-  const setSearch = useCallback((value: string) => {
-    setSearchState(value);
-    setPaymentsPage(1);
-    setInvoicesPage(1);
-  }, []);
-  const setStatusFilter = useCallback((value: PaymentStatus | '') => {
-    setStatusFilterState(value);
-    setPaymentsPage(1);
-  }, []);
-
   const load = useCallback(
     async (signal: AbortSignal) => {
       void externalReloadKey;
@@ -89,9 +78,19 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
     enabled,
     fallbackError: 'Unable to load billing records.',
     onError: setLoadError,
-    onDone,
+    onDone: useCallback(() => setLoading(false), []),
     load,
   });
+
+  const setSearch = useCallback((value: string) => {
+    setSearchState(value);
+    setPaymentsPage(1);
+    setInvoicesPage(1);
+  }, []);
+  const setStatusFilter = useCallback((value: PaymentStatus | '') => {
+    setStatusFilterState(value);
+    setPaymentsPage(1);
+  }, []);
 
   const decidePayment = useCallback(
     (paymentId: string, input: { decision: 'APPROVE' | 'REJECT'; rejectionReason?: string }) => {
@@ -142,6 +141,7 @@ export function useAdminBilling(enabled: boolean, externalReloadKey = 0) {
     busy: mutation.busy,
     error: mutation.error,
     notice: mutation.notice,
+    clearError: () => mutation.setError(null),
     selectedInvoice,
     closeInvoice: () => setSelectedInvoice(null),
     decidePayment,

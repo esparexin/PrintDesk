@@ -106,6 +106,7 @@ export function useAdminUsers(enabled: boolean, externalReloadKey = 0) {
     busy: mutation.busy,
     error: mutation.error ?? loadError,
     notice: mutation.notice,
+    clearError: () => mutation.setError(null),
     toggleUserStatus,
     setUserAdminRole,
   };

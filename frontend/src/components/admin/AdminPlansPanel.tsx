@@ -19,6 +19,8 @@ import { AdminTableCard } from './AdminTableCard';
 export interface AdminPlansPanelProps {
   plans: readonly SubscriptionPlanDto[];
   busy: boolean;
+  error?: string | null | undefined;
+  onClearError?: (() => void) | undefined;
   onCreatePlan: (input: CreateSubscriptionPlanInput) => Promise<boolean>;
   onUpdatePlan: (planId: string, input: UpdateSubscriptionPlanInput) => Promise<boolean>;
   onPublishPlan: (planId: string) => Promise<boolean>;
@@ -26,14 +28,8 @@ export interface AdminPlansPanelProps {
 }
 
 /** Super Admin dynamic subscription plan lifecycle management panel. */
-export function AdminPlansPanel({
-  plans,
-  busy,
-  onCreatePlan,
-  onUpdatePlan,
-  onPublishPlan,
-  onArchivePlan,
-}: AdminPlansPanelProps) {
+export function AdminPlansPanel(props: AdminPlansPanelProps) {
+  const { plans, busy, error, onClearError } = props;
   const [formTarget, setFormTarget] = useState<'closed' | 'new' | SubscriptionPlanDto>('closed');
   const [archiveTarget, setArchiveTarget] = useState<SubscriptionPlanDto | null>(null);
 
@@ -82,8 +78,8 @@ export function AdminPlansPanel({
             status: row.status,
             busy,
             onEdit: () => setFormTarget(row),
-            onPublish: onPublishPlan,
-            onArchive: () => setArchiveTarget(row),
+            onPublish: props.onPublishPlan,
+            onArchive: () => (onClearError?.(), setArchiveTarget(row)),
           })}
         />
       ),
@@ -113,8 +109,8 @@ export function AdminPlansPanel({
           key={formTarget === 'new' ? 'new' : formTarget.id}
           initialPlan={formTarget === 'new' ? null : formTarget}
           busy={busy}
-          onCreate={onCreatePlan}
-          onUpdate={onUpdatePlan}
+          onCreate={props.onCreatePlan}
+          onUpdate={props.onUpdatePlan}
           onCancel={() => setFormTarget('closed')}
         />
       )}
@@ -133,10 +129,12 @@ export function AdminPlansPanel({
         description={`Archived plan "${archiveTarget?.name ?? ''}" cannot be edited or assigned.`}
         confirmLabel="Archive plan"
         busy={busy}
+        error={archiveTarget ? error : null}
         onClose={() => setArchiveTarget(null)}
         onConfirm={() => {
-          if (archiveTarget)
-            void onArchivePlan(archiveTarget.id).then(() => setArchiveTarget(null));
+          if (archiveTarget) {
+            void props.onArchivePlan(archiveTarget.id).then((ok) => ok && setArchiveTarget(null));
+          }
         }}
       />
     </div>

@@ -14,6 +14,8 @@ export interface AdminShopsPanelProps {
   pagination: PaginationMeta | null;
   search: string;
   busy: boolean;
+  error?: string | null | undefined;
+  onClearError?: (() => void) | undefined;
   onSearchChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onToggleShop: (shop: AdminShopRowDto) => Promise<boolean>;
@@ -21,16 +23,9 @@ export interface AdminShopsPanelProps {
 }
 
 /** Super Admin registered shops and owner account management table with search and status controls. */
-export function AdminShopsPanel({
-  shops,
-  pagination,
-  search,
-  busy,
-  onSearchChange,
-  onPageChange,
-  onToggleShop,
-  onToggleOwner,
-}: AdminShopsPanelProps) {
+export function AdminShopsPanel(props: AdminShopsPanelProps) {
+  const { shops, pagination, search, busy, error, onClearError } = props;
+  const { onSearchChange, onPageChange, onToggleShop, onToggleOwner } = props;
   const [confirmTarget, setConfirmTarget] = useState<AdminShopRowDto | null>(null);
 
   const columns: readonly DataTableColumn<AdminShopRowDto>[] = [
@@ -102,7 +97,10 @@ export function AdminShopsPanel({
               label: row.ownerActive ? 'Suspend owner' : 'Activate owner',
               variant: row.ownerActive ? 'danger' : 'secondary',
               disabled: busy,
-              onClick: () => (row.ownerActive ? setConfirmTarget(row) : void onToggleOwner(row)),
+              onClick: () =>
+                row.ownerActive
+                  ? (onClearError?.(), setConfirmTarget(row))
+                  : void onToggleOwner(row),
             },
           ]}
         />
@@ -135,9 +133,12 @@ export function AdminShopsPanel({
         description={`Suspending ${confirmTarget?.ownerEmail ?? 'this owner'} revokes active sessions until re-enabled.`}
         confirmLabel="Suspend owner"
         busy={busy}
+        error={confirmTarget ? error : null}
         onClose={() => setConfirmTarget(null)}
         onConfirm={() => {
-          if (confirmTarget) void onToggleOwner(confirmTarget).then(() => setConfirmTarget(null));
+          if (confirmTarget) {
+            void onToggleOwner(confirmTarget).then((ok) => ok && setConfirmTarget(null));
+          }
         }}
       />
     </>

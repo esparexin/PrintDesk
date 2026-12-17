@@ -61,9 +61,11 @@ export function useAdminSiteLegal(enabled: boolean) {
     async (rawInput: UpdateSiteLegalSettingsInput) => {
       const checked = validateWithSchema(UpdateSiteLegalSettingsSchema, rawInput);
       if (!checked.success) {
+        mutation.setFieldErrors(checked.fieldErrors);
         mutation.setError(checked.message);
         return false;
       }
+      mutation.setFieldErrors({});
       return mutation.runMutation(async () => {
         const updated = await updateAdminSiteLegal(checked.data);
         setSettings(updated);
@@ -84,6 +86,8 @@ export function useAdminSiteLegal(enabled: boolean) {
     busy: mutation.busy,
     error: mutation.error,
     notice: mutation.notice,
+    fieldErrors: mutation.fieldErrors,
+    clearFieldError: mutation.clearFieldError,
     saveSettings,
   };
 }

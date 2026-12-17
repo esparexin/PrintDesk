@@ -7,11 +7,18 @@ import { ShopOnboardingForm } from './ShopOnboardingForm';
 
 export interface ShopRegisterPromptProps {
   busy: boolean;
+  error?: string | null | undefined;
+  serverFieldErrors?: Record<string, string> | undefined;
   onCreateShop: (input: CreateShopInput) => Promise<boolean>;
 }
 
 /** Optional shop registration prompt shown to non-owner operators eligible to open their first shop. */
-export function ShopRegisterPrompt({ busy, onCreateShop }: ShopRegisterPromptProps) {
+export function ShopRegisterPrompt({
+  busy,
+  error,
+  serverFieldErrors,
+  onCreateShop,
+}: ShopRegisterPromptProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -28,6 +35,8 @@ export function ShopRegisterPrompt({ busy, onCreateShop }: ShopRegisterPromptPro
         <ShopOnboardingForm
           title="Set up your print shop"
           busy={busy}
+          error={error}
+          serverFieldErrors={serverFieldErrors}
           onSubmit={async (input) => {
             const ok = await onCreateShop(input);
             if (ok) setOpen(false);

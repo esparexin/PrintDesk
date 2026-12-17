@@ -9,11 +9,19 @@ import { Panel } from '../ui/Panel';
 export interface AccountDangerZoneProps {
   userEmail: string;
   busy: boolean;
+  error?: string | null | undefined;
+  onClearError?: (() => void) | undefined;
   onDeleteAccount: (confirmEmail: string) => Promise<boolean>;
 }
 
 /** Provides DPDP erasure / self-service account deletion with explicit email confirmation. */
-export function AccountDangerZone({ userEmail, busy, onDeleteAccount }: AccountDangerZoneProps) {
+export function AccountDangerZone({
+  userEmail,
+  busy,
+  error,
+  onClearError,
+  onDeleteAccount,
+}: AccountDangerZoneProps) {
   const [open, setOpen] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState('');
   const normalizedTarget = userEmail.trim().toLowerCase();
@@ -35,6 +43,7 @@ export function AccountDangerZone({ userEmail, busy, onDeleteAccount }: AccountD
           size="sm"
           disabled={busy}
           onClick={() => {
+            onClearError?.();
             setConfirmEmail('');
             setOpen(true);
           }}
@@ -51,6 +60,7 @@ export function AccountDangerZone({ userEmail, busy, onDeleteAccount }: AccountD
         confirmTone="danger"
         busy={busy}
         confirmDisabled={!matches}
+        error={open ? error : null}
         onConfirm={() => {
           if (matches && !busy) {
             void onDeleteAccount(confirmEmail.trim().toLowerCase()).then((ok) => {

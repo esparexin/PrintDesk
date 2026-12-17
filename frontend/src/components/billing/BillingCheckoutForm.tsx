@@ -1,25 +1,23 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
   resolvePlanCyclePriceMinor,
-  type OfflinePaymentMode,
   type PaidBillingCycle,
   type SubmitOfflinePaymentInput,
   type SubscriptionPlanDto,
 } from '@printdesk/contracts';
-import { OFFLINE_PAYMENT_MODE_OPTIONS, BILLING_CYCLE_OPTIONS } from '../../lib/billingFormatting';
+import { BILLING_CYCLE_OPTIONS } from '../../lib/billingFormatting';
 import { formatInrFromMinor } from '../../lib/formatting';
 import { Button } from '../ui/Button';
-import { DisclosureSection } from '../ui/DisclosureSection';
-import { FormField } from '../ui/FormField';
 import { RadioGroupField } from '../ui/RadioGroupField';
-import { SelectField } from '../ui/SelectField';
+import { BillingOfflinePaymentForm } from './BillingOfflinePaymentForm';
 
 export interface BillingCheckoutFormProps {
   plans: SubscriptionPlanDto[];
   razorpayEnabled: boolean;
   busy: boolean;
+  serverFieldErrors?: Record<string, string> | undefined;
   onPayRazorpay: (planId: string, cycle: PaidBillingCycle) => Promise<boolean>;
   onSubmitOffline: (input: SubmitOfflinePaymentInput) => Promise<boolean>;
 }
@@ -29,14 +27,12 @@ export function BillingCheckoutForm({
   plans,
   razorpayEnabled,
   busy,
+  serverFieldErrors,
   onPayRazorpay,
   onSubmitOffline,
 }: BillingCheckoutFormProps) {
   const [selectedPlanId, setSelectedPlanId] = useState(plans[0]?.id ?? '');
   const [cycle, setCycle] = useState<PaidBillingCycle>('MONTHLY');
-  const [offlineMode, setOfflineMode] = useState<OfflinePaymentMode>('UPI');
-  const [referenceNumber, setReferenceNumber] = useState('');
-  const [notes, setNotes] = useState('');
 
   const activePlan = plans.find((p) => p.id === selectedPlanId) ?? plans[0] ?? null;
   if (!activePlan) {
@@ -48,20 +44,6 @@ export function BillingCheckoutForm({
   }
 
   const priceLabel = formatInrFromMinor(resolvePlanCyclePriceMinor(activePlan, cycle));
-  const handleOfflineSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const ok = await onSubmitOffline({
-      planId: activePlan.id,
-      billingCycle: cycle,
-      offlineMode,
-      referenceNumber,
-      ...(notes.trim() ? { notes: notes.trim() } : {}),
-    });
-    if (ok) {
-      setReferenceNumber('');
-      setNotes('');
-    }
-  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,45 +85,14 @@ export function BillingCheckoutForm({
           </span>
         )}
       </div>
-      <DisclosureSection
-        title="Submit manual offline payment (UPI / Bank Transfer / Cash)"
-        variant="nested"
-      >
-        <form onSubmit={(e) => void handleOfflineSubmit(e)} className="flex flex-col gap-3 p-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <SelectField
-              id="offline-payment-mode"
-              label="Payment method"
-              value={offlineMode}
-              onChange={(e) => setOfflineMode(e.target.value as OfflinePaymentMode)}
-              options={OFFLINE_PAYMENT_MODE_OPTIONS}
-            />
-            <FormField
-              id="offline-reference-number"
-              label="Transaction / UTR / Receipt reference"
-              placeholder="e.g. UTR412890123456"
-              value={referenceNumber}
-              onChange={(e) => setReferenceNumber(e.target.value)}
-              minLength={3}
-              maxLength={80}
-              required
-            />
-          </div>
-          <FormField
-            id="offline-notes"
-            label="Payment notes (optional)"
-            placeholder="Bank name, sender name, or transfer date"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={240}
-          />
-          <div>
-            <Button type="submit" variant="secondary" size="sm" disabled={busy}>
-              Submit {priceLabel} for verification
-            </Button>
-          </div>
-        </form>
-      </DisclosureSection>
+      <BillingOfflinePaymentForm
+        planId={activePlan.id}
+        cycle={cycle}
+        priceLabel={priceLabel}
+        busy={busy}
+        serverFieldErrors={serverFieldErrors}
+        onSubmitOffline={onSubmitOffline}
+      />
     </div>
   );
 }

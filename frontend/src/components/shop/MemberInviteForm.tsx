@@ -9,13 +9,19 @@ import { FormField } from '../ui/FormField';
 export interface MemberInviteFormProps {
   busy: boolean;
   disabled?: boolean;
+  serverFieldError?: string | null | undefined;
   onAddMember: (input: AddShopMemberInput) => Promise<boolean>;
 }
 
 /**
  * Owner-only inline form to email a 24-hour staff invitation for OPERATOR access.
  */
-export function MemberInviteForm({ busy, disabled = false, onAddMember }: MemberInviteFormProps) {
+export function MemberInviteForm({
+  busy,
+  disabled = false,
+  serverFieldError,
+  onAddMember,
+}: MemberInviteFormProps) {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -55,7 +61,7 @@ export function MemberInviteForm({ busy, disabled = false, onAddMember }: Member
             setEmail(e.target.value);
             setEmailError(null);
           }}
-          error={emailError}
+          error={emailError || serverFieldError || null}
           required
         />
       </div>
