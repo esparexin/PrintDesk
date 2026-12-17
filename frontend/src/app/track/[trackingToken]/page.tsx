@@ -15,6 +15,7 @@ export default function CustomerOrderTrackingPage() {
     loading,
     refreshing,
     error,
+    errorDetail,
     nowMs,
     refresh,
     consentBusy,
@@ -30,7 +31,12 @@ export default function CustomerOrderTrackingPage() {
       <div className="mx-auto w-full max-w-lg">
         {loading && <LoadingState message="Loading your print order status..." />}
         {!loading && error && (
-          <ErrorStatePanel title="Order tracking unavailable" message={error} onRetry={refresh} />
+          <ErrorStatePanel
+            title="Order tracking unavailable"
+            message={error}
+            error={errorDetail}
+            onRetry={refresh}
+          />
         )}
         {!loading && order && (
           <OrderTrackingView

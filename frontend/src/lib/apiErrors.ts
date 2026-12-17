@@ -101,6 +101,93 @@ const SESSION_ERROR_TITLES: Partial<Record<UiErrorKind, string>> = {
   rate_limited: 'Too many requests',
 };
 
+const ERROR_TITLES: Readonly<Record<string, string>> = {
+  OFFLINE: 'You are offline',
+  TIMEOUT: 'Server startup or request timeout',
+  NETWORK_ERROR: 'Unable to reach PrintDesk server',
+  VALIDATION_ERROR: 'Invalid request input',
+  UNAUTHORIZED: 'Sign in required',
+  FORBIDDEN: 'Access restricted',
+  NOT_FOUND: 'Resource not found',
+  METHOD_NOT_ALLOWED: 'Action not supported',
+  CONFLICT: 'Request conflict',
+  EXPIRED: 'Link or session expired',
+  PAYLOAD_TOO_LARGE: 'Upload limit exceeded',
+  UNPROCESSABLE_ENTITY: 'Unable to process request',
+  RATE_LIMITED: 'Too many requests',
+  INTERNAL_ERROR: 'Something went wrong',
+  BAD_GATEWAY: 'Server starting up',
+  SERVICE_UNAVAILABLE: 'Service temporarily unavailable',
+  GATEWAY_TIMEOUT: 'Server response timed out',
+};
+
+const RETRYABLE_ERROR_CODES = new Set<string>([
+  'NETWORK_ERROR',
+  'TIMEOUT',
+  'OFFLINE',
+  'RATE_LIMITED',
+  'INTERNAL_ERROR',
+  'BAD_GATEWAY',
+  'SERVICE_UNAVAILABLE',
+  'GATEWAY_TIMEOUT',
+]);
+
+const AUTO_TRANSIENT_CODES = new Set<string>([
+  'NETWORK_ERROR',
+  'BAD_GATEWAY',
+  'SERVICE_UNAVAILABLE',
+  'GATEWAY_TIMEOUT',
+]);
+
+export interface HttpErrorPresentation {
+  title: string;
+  message: string;
+  statusCode?: number | undefined;
+  code?: ApiClientErrorCode | undefined;
+  retryable: boolean;
+  requiresAuth: boolean;
+  retryAfterSeconds?: number | undefined;
+  requestId?: string | undefined;
+}
+
+export function isRetryableTransientError(error: unknown): boolean {
+  return error instanceof ApiClientError && AUTO_TRANSIENT_CODES.has(error.code);
+}
+
+/** Resolves a sanitized, contract-backed UI presentation for any HTTP or network error. */
+export function resolveHttpErrorPresentation(
+  error: unknown,
+  fallbackTitle = 'Unable to complete request',
+  fallbackMessage = 'Unexpected error occurred. Please try again.',
+): HttpErrorPresentation {
+  if (error instanceof ApiClientError) {
+    return {
+      title: ERROR_TITLES[error.code] ?? fallbackTitle,
+      message: toUiErrorMessage(error, fallbackMessage),
+      ...(error.statusCode > 0 ? { statusCode: error.statusCode } : {}),
+      code: error.code,
+      retryable: RETRYABLE_ERROR_CODES.has(error.code),
+      requiresAuth: error.code === 'UNAUTHORIZED' || error.statusCode === 401,
+      retryAfterSeconds: error.retryAfterSeconds,
+      requestId: error.requestId,
+    };
+  }
+  const digest =
+    typeof error === 'object' &&
+    error !== null &&
+    'digest' in error &&
+    typeof error.digest === 'string'
+      ? error.digest
+      : undefined;
+  return {
+    title: fallbackTitle,
+    message: fallbackMessage,
+    retryable: true,
+    requiresAuth: false,
+    ...(digest ? { requestId: digest } : {}),
+  };
+}
+
 export function getUnavailableSessionTitle(
   errorKind: UiErrorKind | null | undefined,
   defaultTitle = 'Account service unavailable',

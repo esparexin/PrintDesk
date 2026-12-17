@@ -3,44 +3,21 @@
 import { ShopSwitcher } from '../../components/shop/ShopSwitcher';
 import { ShopWorkspaceView } from '../../components/shop/ShopWorkspaceView';
 import { AppShell } from '../../components/ui/AppShell';
-import { Button, LinkButton } from '../../components/ui/Button';
-import { LoadingState } from '../../components/ui/LoadingState';
+import { LinkButton } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/Panel';
+import { renderSessionPendingOrUnavailable } from '../../components/ui/RouteErrorFallback';
+import { StatusBanner } from '../../components/ui/StatusBanner';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { useOperatorNavigation } from '../../hooks/useOperatorNavigation';
-import { getUnavailableSessionTitle } from '../../lib/apiErrors';
+import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 
 export default function DashboardPage() {
   const auth = useAuthSession();
   const navigation = useOperatorNavigation(auth.session);
-
-  if (auth.loading && !auth.session) {
-    return (
-      <AppShell>
-        <LoadingState message="Loading operator workspace..." />
-      </AppShell>
-    );
-  }
-
-  if (auth.backendUnavailable && !auth.session) {
-    return (
-      <AppShell>
-        <Panel className="mx-auto flex max-w-md flex-col gap-4">
-          <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
-            {getUnavailableSessionTitle(auth.errorKind)}
-          </h1>
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            {auth.error ?? 'Account service is temporarily unavailable. Please try again shortly.'}
-          </p>
-          <div>
-            <Button onClick={() => void auth.refreshSession()} variant="secondary">
-              Try again
-            </Button>
-          </div>
-        </Panel>
-      </AppShell>
-    );
-  }
+  const pendingOrError = renderSessionPendingOrUnavailable(auth, {
+    loadingMessage: 'Loading operator workspace...',
+  });
+  if (pendingOrError) return pendingOrError;
 
   if (!auth.session?.authenticated || !auth.session.user) {
     return (
@@ -49,11 +26,12 @@ export default function DashboardPage() {
           <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
             Sign in required
           </h1>
+          {auth.error && <StatusBanner tone="warning" message={auth.error} />}
           <p className="text-sm text-[var(--color-text-secondary)]">
             Authenticate with your operator email to access your PrintDesk shop dashboard.
           </p>
           <div>
-            <LinkButton href="/login" variant="primary">
+            <LinkButton href={AUTH_NAV_ROUTES.login} variant="primary">
               Go to sign in
             </LinkButton>
           </div>

@@ -12,6 +12,12 @@ export function usePublicShop(shopSlug: string) {
     (signal: AbortSignal) => getPublicShop(shopSlug, { signal }),
     [shopSlug],
   );
-  const { data: shop, loading, error, retry } = useCancelableRead(loader, 'Shop not found.');
-  return { shop, loading, error, retry };
+  const {
+    data: shop,
+    loading,
+    error,
+    errorDetail,
+    retry,
+  } = useCancelableRead(loader, 'Shop not found.');
+  return { shop, loading, error, errorDetail, retry };
 }
