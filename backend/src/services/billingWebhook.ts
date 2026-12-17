@@ -1,3 +1,4 @@
+import type { RazorpayWebhookResponse } from '@printdesk/contracts';
 import {
   createServiceUnavailableError,
   createUnauthorizedError,
@@ -47,7 +48,7 @@ export async function processRazorpayWebhook(
   deps: BillingWebhookDeps,
   rawBody: Buffer,
   signatureHeader: string | undefined,
-): Promise<{ received: true; ignored?: boolean; paymentId?: string }> {
+): Promise<RazorpayWebhookResponse> {
   if (!deps.razorpay.isWebhookConfigured()) {
     throw createServiceUnavailableError(
       'Razorpay webhook secret is not configured',

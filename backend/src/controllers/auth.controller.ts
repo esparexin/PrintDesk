@@ -3,6 +3,7 @@ import {
   AuthSessionResponseSchema,
   AuthUserDtoSchema,
   DeleteAccountResponseSchema,
+  LogoutResponseSchema,
   RequestEmailChangeResponseSchema,
   RequestOtpResponseSchema,
   RevokeSessionsResponseSchema,
@@ -81,8 +82,7 @@ export function createAuthController(authService: AuthService, accountService?: 
       const { user } = getAuthenticatedState(res);
       await authService.logout(token, user.id);
       clearSessionCookie(res, authService.config);
-      applyPrivateNoStoreHeaders(res);
-      res.status(200).json({ ok: true });
+      sendNoStoreJson(res, 200, LogoutResponseSchema, { ok: true });
     }),
 
     updateProfile: asyncHandler(async (req: Request, res: Response) => {

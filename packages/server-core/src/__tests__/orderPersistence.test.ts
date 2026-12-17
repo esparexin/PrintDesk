@@ -147,10 +147,8 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
     expect('background' in normalized).toBe(false);
     expect(normalized.background).toBeUndefined();
 
-    const shopId = new Types.ObjectId();
-    const orderId = new Types.ObjectId();
-    const layoutId = new Types.ObjectId();
-    const userId = new Types.ObjectId();
+    const oid = () => new Types.ObjectId();
+    const [shopId, orderId, layoutId, userId] = [oid(), oid(), oid(), oid()];
     const now = new Date('2026-12-13T00:00:00.000Z');
     const findOneSpy = vi.spyOn(SavedLayoutModel, 'findOne').mockReturnValue({
       lean: async () => ({
@@ -174,6 +172,8 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
             transform: DEFAULT_IMAGE_TRANSFORM,
             adjustments: DEFAULT_IMAGE_ADJUSTMENTS,
             background: null,
+            imageFit: null,
+            resizeAspectLocked: null,
           },
         ],
         createdByUserId: userId,
@@ -193,7 +193,9 @@ describe('Phase 06B shared Mongoose models, indexes, and token privacy', () => {
       );
       expect(loaded).not.toBeNull();
       const firstItem = loaded!.items[0]!;
-      expect('background' in firstItem).toBe(false);
+      expect(
+        'background' in firstItem || 'imageFit' in firstItem || 'resizeAspectLocked' in firstItem,
+      ).toBe(false);
       expect(() => LayoutPlacementSchema.parse(firstItem)).not.toThrow();
     } finally {
       findOneSpy.mockRestore();

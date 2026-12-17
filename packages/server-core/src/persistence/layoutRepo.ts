@@ -4,8 +4,14 @@ import type { SavedLayoutRecord, SavedLayoutRepository } from './layoutInterface
 import { SavedLayoutModel, type SavedLayoutDocument } from './models/index.js';
 import { isMongoDuplicateKey, normalizeOptionalFields } from './models/sharedModel.js';
 
-function sanitizeLayoutItems(items: SavedLayoutRecord['items']): SavedLayoutRecord['items'] {
-  return items.map((item) => normalizeOptionalFields(item, ['background']));
+export const LAYOUT_PLACEMENT_OPTIONAL_KEYS = [
+  'background',
+  'imageFit',
+  'resizeAspectLocked',
+] as const;
+
+export function sanitizeLayoutItems(items: SavedLayoutRecord['items']): SavedLayoutRecord['items'] {
+  return items.map((item) => normalizeOptionalFields(item, LAYOUT_PLACEMENT_OPTIONAL_KEYS));
 }
 
 function mapSavedLayoutRecord(doc: SavedLayoutDocument): SavedLayoutRecord {

@@ -23,6 +23,7 @@ import {
   HTTP_ERROR_STATUS_MAP,
   LAYOUT_PRINT_STATUSES,
   LayoutPrintStatusSchema,
+  LogoutResponseSchema,
   ORDER_ASSET_STAGES,
   OrderAssetStageSchema,
   ORDER_STATUSES,
@@ -31,6 +32,7 @@ import {
   OtpCodeSchema,
   PaginationQuerySchema,
   PublicShopDtoSchema,
+  RazorpayWebhookResponseSchema,
   READINESS_ROUTE_PATH,
   ReadinessResponseSchema,
   RequestOtpSchema,
@@ -195,6 +197,14 @@ describe('PrintDesk shared contracts', () => {
         csrfToken: null,
       }).authenticated,
     ).toBe(false);
+    expect(LogoutResponseSchema.parse({ ok: true })).toEqual({ ok: true });
+    expect(RazorpayWebhookResponseSchema.parse({ received: true, ignored: true })).toEqual({
+      received: true,
+      ignored: true,
+    });
+    expect(() =>
+      RazorpayWebhookResponseSchema.parse({ received: true, ignored: null, paymentId: null }),
+    ).toThrow();
 
     expect(canRegisterOwnedShop([])).toBe(true);
     expect(canRegisterOwnedShop([{ role: 'OPERATOR' }, { role: 'OPERATOR' }])).toBe(true);

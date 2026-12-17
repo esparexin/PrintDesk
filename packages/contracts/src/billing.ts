@@ -182,6 +182,13 @@ export const AdminBillingConfigDtoSchema = z.object({
 });
 export type AdminBillingConfigDto = z.infer<typeof AdminBillingConfigDtoSchema>;
 
+export const RazorpayWebhookResponseSchema = z.object({
+  received: z.literal(true),
+  ignored: z.boolean().optional(),
+  paymentId: z.string().min(1).optional(),
+});
+export type RazorpayWebhookResponse = z.infer<typeof RazorpayWebhookResponseSchema>;
+
 export const BILLING_CYCLE_DAYS: Record<PaidBillingCycle, number> = {
   MONTHLY: 30,
   YEARLY: 365,

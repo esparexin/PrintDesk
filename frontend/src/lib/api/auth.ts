@@ -1,6 +1,7 @@
 import {
   AUTH_ROUTES,
   type AuthSessionResponse,
+  type LogoutResponse,
   type RequestOtpInput,
   type RequestOtpResponse,
   type SelectShopInput,
@@ -56,7 +57,7 @@ export async function selectActiveShop(
 }
 
 export async function logoutSession(): Promise<void> {
-  await apiRequest<{ ok: true }>(AUTH_ROUTES.logout, {
+  await apiRequest<LogoutResponse>(AUTH_ROUTES.logout, {
     method: 'POST',
     body: {},
   });

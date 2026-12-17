@@ -1,6 +1,8 @@
 import express from 'express';
+import { LogoutResponseSchema } from '@printdesk/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
+import { sendValidatedJson } from '../controllers/http.js';
 import { createErrorHandler } from '../middleware/errorHandler.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { createSecurityMiddleware } from '../middleware/security.js';
@@ -103,5 +105,28 @@ describe('Phase 10.6 production security, rate-limit Retry-After, and error sani
     });
     expect(oversized.status).toBe(413);
     expect(oversized.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
+  });
+
+  it('enforces backend response schema validation through sendValidatedJson', async () => {
+    const app = express();
+    app.get('/ok', (_req, res) => {
+      sendValidatedJson(res, 200, LogoutResponseSchema, { ok: true, extra: 'stripped' });
+    });
+    app.get('/bad', (_req, res, next) => {
+      try {
+        sendValidatedJson(res, 200, LogoutResponseSchema, { ok: false });
+      } catch (err) {
+        next(err);
+      }
+    });
+    app.use(createErrorHandler());
+
+    const okRes = await invokeApp(app, 'GET', '/ok');
+    expect(okRes.status).toBe(200);
+    expect(okRes.json()).toEqual({ ok: true });
+
+    const badRes = await invokeApp(app, 'GET', '/bad');
+    expect(badRes.status).toBe(500);
+    expect(badRes.json()).toMatchObject({ code: 'INTERNAL_ERROR' });
   });
 });
