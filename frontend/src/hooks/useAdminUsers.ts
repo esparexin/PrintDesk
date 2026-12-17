@@ -101,6 +101,12 @@ export function useAdminUsers(enabled: boolean, externalReloadKey = 0) {
     setStatusFilter,
     roleFilter,
     setRoleFilter,
+    resetFilters: () => {
+      list.setSearch('');
+      setStatusState('ALL');
+      setRoleState('ALL');
+      setPage(1);
+    },
     loading,
     hasData: list.pagination !== null,
     busy: mutation.busy,

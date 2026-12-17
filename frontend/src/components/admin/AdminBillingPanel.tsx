@@ -6,8 +6,8 @@ import { useAdminBilling } from '../../hooks/useAdminBilling';
 import { formatInrFromMinor } from '../../lib/formatting';
 import { BillingInvoiceDialog } from '../billing/BillingInvoiceDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { LoadingState } from '../ui/LoadingState';
 import { SelectField } from '../ui/SelectField';
+import { SkeletonList } from '../ui/Skeleton';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList } from '../ui/TabList';
 import { AdminInvoicesCard } from './AdminInvoicesCard';
@@ -58,12 +58,14 @@ export function AdminBillingPanel() {
       {bannerErr && <StatusBanner tone="error" message={bannerErr} />}
       {billing.notice && !bannerErr && <StatusBanner tone="success" message={billing.notice} />}
       {billing.loading && !hasSubViewData ? (
-        <LoadingState message="Loading billing records..." />
+        <SkeletonList label="Loading billing records..." rows={5} />
       ) : billing.subView === 'payments' ? (
         <AdminPaymentsCard
           payments={billing.payments}
           pagination={billing.paymentsPagination}
           search={billing.search}
+          hasActiveFilters={billing.statusFilter !== ''}
+          onClearFilters={() => billing.setStatusFilter('')}
           busy={billing.busy || billing.loading}
           onSearchChange={billing.setSearch}
           onPageChange={billing.setPaymentsPage}

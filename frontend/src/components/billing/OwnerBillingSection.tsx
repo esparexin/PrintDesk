@@ -7,8 +7,8 @@ import { formatDisplayTimestamp, formatInrFromMinor } from '../../lib/formatting
 import { Button } from '../ui/Button';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { EmptyState } from '../ui/EmptyState';
-import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
+import { SkeletonCard } from '../ui/Skeleton';
 import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 import { BillingCheckoutForm } from './BillingCheckoutForm';
@@ -114,7 +114,7 @@ export function OwnerBillingSection({ enabled, onSubscriptionUpdated }: OwnerBil
         )}
 
         {billing.loading && !billing.overview ? (
-          <LoadingState message="Loading subscription plans and payment history..." />
+          <SkeletonCard label="Loading subscription plans and payment history..." rows={4} />
         ) : billing.overview ? (
           <>
             <BillingCheckoutForm

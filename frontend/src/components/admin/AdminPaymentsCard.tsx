@@ -12,6 +12,8 @@ export interface AdminPaymentsCardProps {
   payments: BillingPaymentDto[];
   pagination: PaginationMeta | null;
   search: string;
+  hasActiveFilters?: boolean | undefined;
+  onClearFilters?: (() => void) | undefined;
   busy: boolean;
   onSearchChange: (value: string) => void;
   onPageChange: (page: number) => void;
@@ -25,6 +27,8 @@ export function AdminPaymentsCard({
   payments,
   pagination,
   search,
+  hasActiveFilters = false,
+  onClearFilters,
   busy,
   onSearchChange,
   onPageChange,
@@ -94,6 +98,8 @@ export function AdminPaymentsCard({
       getRowKey={(r) => r.id}
       emptyTitle="No payments found"
       emptyDescription="Razorpay transactions and manual offline payment submissions appear here."
+      hasActiveFilters={hasActiveFilters}
+      onClearFilters={onClearFilters}
       search={{
         label: 'Search payments',
         placeholder: 'Search owner email, UTR reference, order or receipt...',

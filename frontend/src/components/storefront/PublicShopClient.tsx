@@ -8,6 +8,7 @@ import { AppShell } from '../ui/AppShell';
 import { ErrorStatePanel } from '../ui/ErrorStatePanel';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
+import { SkeletonCard } from '../ui/Skeleton';
 import { StatusBanner } from '../ui/StatusBanner';
 import { ShopStorefrontHeader } from '../shop/ShopStorefrontHeader';
 
@@ -30,8 +31,8 @@ export function PublicShopClient() {
   return (
     <AppShell footerVariant="customer">
       <div className="mx-auto w-full max-w-lg">
-        {loading && <LoadingState message="Loading print shop counter..." />}
-        {!loading && error && (
+        {loading && !shop && <SkeletonCard label="Loading print shop counter..." rows={4} />}
+        {!loading && error && !shop && (
           <ErrorStatePanel
             title="Shop storefront unavailable"
             message={error}
