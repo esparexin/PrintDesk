@@ -10,6 +10,7 @@ import {
   type BillingPaymentListResponse,
   type CreateRazorpayOrderResponse,
   type OwnerBillingOverviewResponse,
+  type RazorpayWebhookResponse,
 } from '@printdesk/contracts';
 import {
   createConflictError,
@@ -56,7 +57,7 @@ export interface BillingService {
   handleRazorpayWebhook(
     rawBody: Buffer,
     signatureHeader: string | undefined,
-  ): Promise<{ received: true; ignored?: boolean; paymentId?: string }>;
+  ): Promise<RazorpayWebhookResponse>;
   listAdminPayments(rawQuery: unknown): Promise<BillingPaymentListResponse>;
   decideOfflinePayment(
     paymentId: string,

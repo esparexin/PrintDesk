@@ -5,6 +5,7 @@ import {
   canAdminPerform,
   CreateRazorpayOrderResponseSchema,
   OwnerBillingOverviewResponseSchema,
+  RazorpayWebhookResponseSchema,
 } from '@printdesk/contracts';
 import { createValidationError } from '@printdesk/server-core';
 import { getAuthenticatedState, resolveContextAdminRole } from '../middleware/auth.js';
@@ -70,7 +71,7 @@ export function createBillingController(billingService: BillingService) {
       }
       const signature = req.header('x-razorpay-signature');
       const result = await billingService.handleRazorpayWebhook(rawBody, signature);
-      res.status(200).json(result);
+      sendValidatedJson(res, 200, RazorpayWebhookResponseSchema, result);
     }),
   };
 }

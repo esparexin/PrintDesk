@@ -144,6 +144,11 @@ export const RevokeSessionsResponseSchema = z.object({
 });
 export type RevokeSessionsResponse = z.infer<typeof RevokeSessionsResponseSchema>;
 
+export const LogoutResponseSchema = z.object({
+  ok: z.literal(true),
+});
+export type LogoutResponse = z.infer<typeof LogoutResponseSchema>;
+
 export const DeleteAccountSchema = z.object({
   confirmEmail: EmailSchema,
 });
