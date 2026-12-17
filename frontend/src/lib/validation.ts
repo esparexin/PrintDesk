@@ -1,4 +1,5 @@
 import type { ZodType } from 'zod';
+import { extractZodFieldErrors } from '@printdesk/contracts';
 
 export type ValidationResult<T> =
   | { success: true; data: T }
@@ -17,13 +18,7 @@ export function validateWithSchema<T>(
     return { success: true, data: parsed.data };
   }
 
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of parsed.error.issues) {
-    const field = typeof issue.path[0] === 'string' ? issue.path[0] : 'form';
-    if (!fieldErrors[field]) {
-      fieldErrors[field] = issue.message;
-    }
-  }
+  const fieldErrors = extractZodFieldErrors(parsed.error.issues);
 
   return {
     success: false,

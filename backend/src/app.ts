@@ -1,7 +1,7 @@
 import express, { type Express } from 'express';
 import { createServiceUnavailableError, type Logger } from '@printdesk/server-core';
 import { createCorsMiddleware } from './middleware/cors.js';
-import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createErrorHandler, createRouteFallbackHandler } from './middleware/errorHandler.js';
 import { createSecurityMiddleware } from './middleware/security.js';
 import { createAdminRouter } from './routes/admin.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
@@ -105,7 +105,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     );
   }
 
-  app.use(notFoundHandler);
+  app.use(createRouteFallbackHandler(app));
   app.use(createErrorHandler(options.logger));
 
   return app;

@@ -17,8 +17,10 @@ import {
   DEFAULT_FILE_EXPIRY_HOURS,
   DEFERRED_FILE_FORMAT_GROUPS,
   EmailSchema,
+  extractZodFieldErrors,
   FILE_UPLOAD_POLICY,
   HealthResponseSchema,
+  HTTP_ERROR_STATUS_MAP,
   LAYOUT_PRINT_STATUSES,
   LayoutPrintStatusSchema,
   ORDER_ASSET_STAGES,
@@ -124,6 +126,36 @@ describe('PrintDesk shared contracts', () => {
         message: 'Database unavailable',
       }),
     ).not.toThrow();
+
+    expect(
+      ApiErrorSchema.parse({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid profile details',
+        requestId: 'req-42',
+        fieldErrors: { 'address.pinCode': 'Enter a valid 6-digit PIN code' },
+        retryAfterSeconds: 30,
+      }),
+    ).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      fieldErrors: { 'address.pinCode': 'Enter a valid 6-digit PIN code' },
+      retryAfterSeconds: 30,
+    });
+
+    for (const status of [400, 401, 403, 404, 405, 409, 410, 413, 422, 429, 500, 502, 503, 504]) {
+      expect(HTTP_ERROR_STATUS_MAP[status]).toMatchObject({ status });
+    }
+
+    expect(
+      extractZodFieldErrors([
+        { path: ['address', 'pinCode'], message: 'Bad PIN' },
+        { path: ['files', 0, 'sizeBytes'], message: 'File too large' },
+        { path: [], message: 'Missing fields' },
+      ]),
+    ).toEqual({
+      'address.pinCode': 'Bad PIN',
+      files: 'File too large',
+      form: 'Missing fields',
+    });
   });
 
   it('validates auth, OTP, session, and shop contracts', () => {

@@ -55,6 +55,8 @@ export function createRateLimiter(options: RateLimiterOptions): RequestHandler {
         createRateLimitedError(
           `Rate limit exceeded for ${options.keyPrefix}`,
           'Too many requests; please try again shortly',
+          undefined,
+          retryAfterSec,
         ),
       );
       return;

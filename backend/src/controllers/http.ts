@@ -1,7 +1,12 @@
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { createForbiddenError, type S3AssetStreamResult } from '@printdesk/server-core';
+import {
+  createBadGatewayError,
+  createForbiddenError,
+  toPublicErrorResponse,
+  type S3AssetStreamResult,
+} from '@printdesk/server-core';
 
 /**
  * Wraps an async Express handler so rejected promises consistently forward to error middleware.
@@ -57,6 +62,21 @@ export function sendValidatedJson<T>(
   res.status(status).json(schema.parse(payload));
 }
 
+/** Sends a sanitized 502 Bad Gateway ApiError JSON response when an upstream stream fails before headers flush. */
+export function sendBadGatewayError(
+  res: Response,
+  message = 'Upstream asset transfer failed',
+): void {
+  if (res.headersSent) {
+    if (!res.writableEnded) res.end();
+    return;
+  }
+  const requestId =
+    typeof res.locals['requestId'] === 'string' ? res.locals['requestId'] : undefined;
+  const { statusCode, body } = toPublicErrorResponse(createBadGatewayError(message), requestId);
+  res.status(statusCode).json(body);
+}
+
 /** Streams a validated branding asset with safe content-sniffing and cache headers. */
 export function sendPublicBrandingStream(
   res: Response,
@@ -82,8 +102,7 @@ export function sendPublicBrandingStream(
         ? Readable.fromWeb(body as NodeWebReadableStream<Uint8Array>)
         : Readable.from(body as AsyncIterable<Uint8Array>);
   nodeStream.once('error', () => {
-    if (!res.headersSent) res.status(502).end();
-    else if (!res.writableEnded) res.end();
+    sendBadGatewayError(res);
   });
   nodeStream.pipe(res);
 }
