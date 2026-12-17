@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { useNativeModalDialog } from '../../hooks/useNativeModalDialog';
 import { Button } from './Button';
 
 export interface WorkspaceNavItem<K extends string> {
@@ -23,21 +24,14 @@ export function WorkspaceTopNav<K extends string>({
   onSelect,
 }: WorkspaceTopNavProps<K>) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useNativeModalDialog(drawerOpen, triggerRef);
   const drawerId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (drawerOpen && !dialog.open) dialog.showModal();
-    else if (!drawerOpen && dialog.open) dialog.close();
-  }, [drawerOpen]);
 
   if (items.length === 0) return null;
 
   const activeItem = items.find((item) => item.key === activeKey) ?? items[0];
-  const closeDrawer = () => (setDrawerOpen(false), triggerRef.current?.focus());
+  const closeDrawer = () => setDrawerOpen(false);
 
   return (
     <div className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-2 py-1 md:px-3">

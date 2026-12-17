@@ -37,6 +37,9 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <header className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)] print:hidden">
         <div
           className={`mx-auto flex w-full ${maxWidthClass} items-center justify-between gap-2 px-3 py-1 sm:px-5`}
@@ -69,7 +72,11 @@ export function AppShell({
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full ${maxWidthClass} flex-1 ${mainPaddingClass}`}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`mx-auto w-full ${maxWidthClass} flex-1 ${mainPaddingClass} focus:outline-none`}
+      >
         {children}
       </main>
       <BrandAttributionFooter variant={footerVariant} contentWidth={contentWidth} />

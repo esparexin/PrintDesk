@@ -68,12 +68,23 @@ export function DataTable<T>({
             return (
               <tr
                 key={key}
+                tabIndex={clickable ? 0 : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          onRowClick(row);
+                        }
+                      }
+                    : undefined
+                }
                 className={`transition-colors ${
                   selected
                     ? 'bg-[var(--color-accent-subtle)]'
                     : clickable
-                      ? 'cursor-pointer hover:bg-[var(--color-surface-subtle)]'
+                      ? 'cursor-pointer hover:bg-[var(--color-surface-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]'
                       : ''
                 }`}
               >

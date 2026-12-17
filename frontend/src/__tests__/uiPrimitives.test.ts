@@ -1,11 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { MarketingShell } from '../components/marketing/MarketingShell';
 import { AboutComparisonTable } from '../components/marketing/AboutComparisonTable';
 import { OrderQueueFilters } from '../components/shop/OrderQueueFilters';
+import { AppShell } from '../components/ui/AppShell';
 import { CheckboxField } from '../components/ui/CheckboxField';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { DataTable } from '../components/ui/DataTable';
 import { EmptyState } from '../components/ui/EmptyState';
+import { FormField } from '../components/ui/FormField';
 import { PaginationBar } from '../components/ui/PaginationBar';
 import { RangeField } from '../components/ui/RangeField';
 import { RowActions } from '../components/ui/RowActions';
@@ -142,5 +146,44 @@ describe('PR 2 centralized UI primitives', () => {
     expect(rowActionsHtml).toContain('Approve');
     expect(rowActionsHtml).toContain('Remove');
     expect(rowActionsHtml).toContain('disabled=""');
+
+    const appShellHtml = renderToStaticMarkup(createElement(AppShell, null, 'Main'));
+    expect(appShellHtml).toContain('href="#main-content"');
+    expect(appShellHtml).toContain('Skip to main content');
+    expect(appShellHtml).toContain('id="main-content"');
+
+    const mktHtml = renderToStaticMarkup(createElement(MarketingShell, null, 'Hero'));
+    expect(mktHtml).toContain('href="#main-content"');
+    expect(mktHtml).toContain('id="main-content"');
+
+    const dialogErrHtml = renderToStaticMarkup(
+      createElement(ConfirmDialog, {
+        open: true,
+        title: 'Confirm',
+        description: 'Desc',
+        confirmLabel: 'OK',
+        error: 'Action blocked by active requests',
+        onConfirm: noop,
+        onClose: noop,
+      }),
+    );
+    expect(dialogErrHtml).toContain('role="alert"');
+    expect(dialogErrHtml).toContain('Action blocked by active requests');
+
+    const clickableTableHtml = renderToStaticMarkup(
+      createElement(DataTable<{ id: string }>, {
+        caption: 'Clickable',
+        columns: [{ key: 'id', header: 'ID', renderCell: (r) => r.id }],
+        rows: [{ id: 'row-1' }],
+        getRowKey: (r) => r.id,
+        onRowClick: noop,
+      }),
+    );
+    expect(clickableTableHtml).toContain('tabindex="0"');
+
+    const validFieldHtml = renderToStaticMarkup(
+      createElement(FormField, { id: 'ok-input', label: 'Name', required: true }),
+    );
+    expect(validFieldHtml).toContain('aria-invalid="false"');
   });
 });

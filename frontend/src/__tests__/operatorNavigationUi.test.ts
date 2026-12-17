@@ -12,6 +12,7 @@ import { WorkspaceTopNav } from '../components/ui/WorkspaceTopNav';
 import { DEFAULT_ACTIVITY_FILTERS } from '../lib/shopActivityState';
 
 const noop = () => undefined;
+const okAsync = async () => true;
 
 function makeSession(role: 'OWNER' | 'OPERATOR' | null): AuthSessionResponse {
   if (!role) {
@@ -169,17 +170,20 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
         busy: false,
         error: null,
         notice: null,
+        fieldErrors: {},
+        clearError: noop,
+        clearFieldErrors: noop,
         refreshDetail: noop,
-        registerShop: async () => true,
-        saveShopSettings: async () => undefined,
-        saveShopProfile: async () => true,
-        uploadShopLogo: async () => true,
-        removeShopLogo: async () => true,
-        deleteActiveShop: async () => true,
-        sendInvitation: async () => true,
-        revokeInvitation: async () => true,
-        updateMemberRole: async () => true,
-        removeMember: async () => undefined,
+        registerShop: okAsync,
+        saveShopSettings: okAsync,
+        saveShopProfile: okAsync,
+        uploadShopLogo: okAsync,
+        removeShopLogo: okAsync,
+        deleteActiveShop: okAsync,
+        sendInvitation: okAsync,
+        revokeInvitation: okAsync,
+        updateMemberRole: okAsync,
+        removeMember: okAsync,
       },
       activity: {
         items: [],
@@ -196,9 +200,15 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
       onSelectMenu: noop,
     };
 
-    const settingsHtml = renderToStaticMarkup(
-      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'shop-settings' }),
-    );
+    const renderSection = (
+      activeMenu: Parameters<typeof OperatorSectionContent>[0]['activeMenu'],
+      extra = {},
+    ) =>
+      renderToStaticMarkup(
+        createElement(OperatorSectionContent, { ...baseSectionProps, ...extra, activeMenu }),
+      );
+
+    const settingsHtml = renderSection('shop-settings');
     expect(settingsHtml).toContain('Shop settings');
     expect(settingsHtml).toContain('Storefront link active');
     expect(settingsHtml).toContain('Danger zone');
@@ -207,27 +217,16 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
     expect(settingsHtml).not.toContain('Shop display name');
     expect(settingsHtml).not.toContain('Activity history');
 
-    const activityHtml = renderToStaticMarkup(
-      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'activity' }),
-    );
+    const activityHtml = renderSection('activity');
     expect(activityHtml).toContain('Activity history');
     expect(activityHtml).toContain('Apply filters');
     expect(activityHtml).toContain('All categories');
     expect(activityHtml).toContain('Request ref');
     expect(activityHtml).not.toContain('Shop settings');
 
-    const opAccountHtml = renderToStaticMarkup(
-      createElement(OperatorSectionContent, {
-        ...baseSectionProps,
-        canCreateOwnedShop: true,
-        activeMenu: 'account',
-      }),
-    );
-    expect(opAccountHtml).toContain('Register your shop');
+    expect(renderSection('account', { canCreateOwnedShop: true })).toContain('Register your shop');
 
-    const profileHtml = renderToStaticMarkup(
-      createElement(OperatorSectionContent, { ...baseSectionProps, activeMenu: 'shop-profile' }),
-    );
+    const profileHtml = renderSection('shop-profile');
     expect(profileHtml).toContain('Shop Logo');
     expect(profileHtml).toContain('Business Identity &amp; Address');
     expect(profileHtml).toContain('Save shop profile');
