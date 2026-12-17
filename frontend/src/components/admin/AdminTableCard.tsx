@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PaginationMeta } from '@printdesk/contracts';
+import { Button } from '../ui/Button';
 import { DataTable, type DataTableProps } from '../ui/DataTable';
 import { EmptyState } from '../ui/EmptyState';
 import { PaginationBar } from '../ui/PaginationBar';
@@ -12,6 +13,10 @@ export interface AdminTableCardProps<T> extends Pick<
 > {
   emptyTitle: string;
   emptyDescription: string;
+  filteredEmptyTitle?: string | undefined;
+  filteredEmptyDescription?: string | undefined;
+  hasActiveFilters?: boolean | undefined;
+  onClearFilters?: (() => void) | undefined;
   search?: {
     label: string;
     placeholder: string;
@@ -33,12 +38,22 @@ export function AdminTableCard<T>({
   selectedKey,
   emptyTitle,
   emptyDescription,
+  filteredEmptyTitle = 'No matching results',
+  filteredEmptyDescription = 'Adjust your search or filters to view matching records.',
+  hasActiveFilters = false,
+  onClearFilters,
   search,
   pagination,
   onPageChange,
   busy = false,
   header,
 }: AdminTableCardProps<T>) {
+  const isFiltered = Boolean(search?.value.trim() || hasActiveFilters);
+  const handleClear = () => {
+    if (search?.value) search.onChange('');
+    onClearFilters?.();
+  };
+
   return (
     <Panel padding="none">
       {header && <div className="border-b border-[var(--color-border-subtle)] p-4">{header}</div>}
@@ -57,7 +72,17 @@ export function AdminTableCard<T>({
       )}
       {rows.length === 0 ? (
         <div className="p-4">
-          <EmptyState title={emptyTitle} description={emptyDescription} />
+          <EmptyState
+            title={isFiltered ? filteredEmptyTitle : emptyTitle}
+            description={isFiltered ? filteredEmptyDescription : emptyDescription}
+            action={
+              isFiltered && (search?.value || onClearFilters) ? (
+                <Button variant="secondary" onClick={handleClear}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       ) : (
         <DataTable

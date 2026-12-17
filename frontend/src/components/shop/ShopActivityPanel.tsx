@@ -10,8 +10,8 @@ import {
 } from '../../lib/shopActivityState';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
-import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
+import { SkeletonList } from '../ui/Skeleton';
 import { StatusBanner } from '../ui/StatusBanner';
 import { ShopActivityFilterBar } from './ShopActivityFilterBar';
 
@@ -69,17 +69,26 @@ export function ShopActivityPanel({
 
       {error && <StatusBanner tone="error" message={error} />}
 
-      {loading ? (
-        <LoadingState message="Loading activity history..." />
+      {loading && items.length === 0 ? (
+        <SkeletonList label="Loading activity history..." rows={4} />
       ) : items.length === 0 ? (
         <EmptyState
           bordered={false}
           description={
             filtered ? 'No activity matches the selected filters.' : 'No recorded activity yet.'
           }
+          action={
+            filtered && onResetFilters ? (
+              <Button variant="secondary" onClick={onResetFilters}>
+                Clear filters
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
-        <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
+        <ul
+          className={`divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] transition-opacity ${loading ? 'opacity-75' : ''}`}
+        >
           {items.map((item) => (
             <li
               key={item.id}
