@@ -4,6 +4,7 @@ import {
   CreateShopSchema,
   RequestOtpSchema,
   SESSION_POLICY,
+  UpdateShopProfileSchema,
   buildPublicShopUrl,
   type AuthSessionResponse,
 } from '@printdesk/contracts';
@@ -97,6 +98,14 @@ describe('frontend api client and local QR generation', () => {
     if (!shopCheck.success) {
       expect(shopCheck.fieldErrors['name']).toBeTruthy();
       expect(shopCheck.fieldErrors['slug']).toBeTruthy();
+    }
+
+    const nestedCheck = validateWithSchema(UpdateShopProfileSchema, {
+      address: { pinCode: 'abc' },
+    });
+    expect(nestedCheck.success).toBe(false);
+    if (!nestedCheck.success) {
+      expect(nestedCheck.fieldErrors['address.pinCode']).toBe('Enter a valid 6-digit PIN code');
     }
   });
 });

@@ -1,5 +1,6 @@
 import express from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../app.js';
 import { createErrorHandler } from '../middleware/errorHandler.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { createSecurityMiddleware } from '../middleware/security.js';
@@ -39,6 +40,10 @@ describe('Phase 10.6 production security, rate-limit Retry-After, and error sani
       expect(r2.status).toBe(200);
       expect(blocked.status).toBe(429);
       expect(Number(blocked.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+      expect(blocked.json<{ code: string; retryAfterSeconds?: number }>()).toMatchObject({
+        code: 'RATE_LIMITED',
+        retryAfterSeconds: expect.any(Number),
+      });
 
       // Unique IP churn triggers oldest-key eviction cleanly without exceeding maxBuckets
       await invokeApp(app, 'GET', '/limited', { headers: { 'x-forwarded-for': '203.0.113.11' } });
@@ -70,5 +75,33 @@ describe('Phase 10.6 production security, rate-limit Retry-After, and error sani
     expect(JSON.stringify(body)).not.toContain('cluster-primary');
     expect(JSON.stringify(body)).not.toContain('staging/key');
     expect(body.requestId).toBeTruthy();
+  });
+
+  it('returns 405 Method Not Allowed with Allow header, 400 on malformed JSON, and 413 on oversized body', async () => {
+    const app = createApp({ allowedOrigins: ['https://shop.printdesk.example'] });
+
+    const wrongMethod = await invokeApp(app, 'POST', '/health');
+    expect(wrongMethod.status).toBe(405);
+    expect(wrongMethod.headers['allow']).toBe('GET, HEAD');
+    expect(wrongMethod.json()).toMatchObject({ code: 'METHOD_NOT_ALLOWED' });
+
+    const unknownRoute = await invokeApp(app, 'POST', '/does-not-exist');
+    expect(unknownRoute.status).toBe(404);
+    expect(unknownRoute.json()).toMatchObject({ code: 'NOT_FOUND' });
+
+    const malformedJson = await invokeApp(app, 'POST', '/health', {
+      body: '{"bad":',
+    });
+    expect(malformedJson.status).toBe(400);
+    expect(malformedJson.json()).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid JSON request body',
+    });
+
+    const oversized = await invokeApp(app, 'POST', '/health', {
+      body: JSON.stringify({ pad: 'a'.repeat(70_000) }),
+    });
+    expect(oversized.status).toBe(413);
+    expect(oversized.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
   });
 });

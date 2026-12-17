@@ -18,6 +18,7 @@ import {
   assertNotDirectDocumentNavigation,
   asyncHandler,
   readRouteParam,
+  sendBadGatewayError,
   sendValidatedJson,
 } from './http.js';
 
@@ -60,8 +61,7 @@ function pipeOrderAssetStream(
   });
   nodeStream.once('error', () => {
     finish(false);
-    if (!res.headersSent) res.status(502).end();
-    else if (!res.writableEnded) res.end();
+    sendBadGatewayError(res);
   });
   nodeStream.pipe(res);
 }
