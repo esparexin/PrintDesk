@@ -62,6 +62,8 @@ export function AdminPlansWorkspace({
         <AdminPlansPanel
           plans={plans}
           busy={mutations.busy}
+          error={mutations.error}
+          onClearError={() => mutations.setError(null)}
           onCreatePlan={mutations.createPlan}
           onUpdatePlan={mutations.updatePlan}
           onPublishPlan={mutations.publishPlan}

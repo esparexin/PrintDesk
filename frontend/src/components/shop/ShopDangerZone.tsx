@@ -10,12 +10,21 @@ import { Panel } from '../ui/Panel';
 export interface ShopDangerZoneProps {
   shop: ShopDetailDto;
   busy: boolean;
-  onArchiveToggle: (input: UpdateShopInput) => Promise<void>;
+  error?: string | null | undefined;
+  onClearError?: (() => void) | undefined;
+  onArchiveToggle: (input: UpdateShopInput) => Promise<boolean | void>;
   onDeleteShop: (confirmText: string) => Promise<boolean>;
 }
 
 /** Separated owner-only Danger Zone for pausing/archiving or permanently deleting a shop. */
-export function ShopDangerZone({ shop, busy, onArchiveToggle, onDeleteShop }: ShopDangerZoneProps) {
+export function ShopDangerZone({
+  shop,
+  busy,
+  error,
+  onClearError,
+  onArchiveToggle,
+  onDeleteShop,
+}: ShopDangerZoneProps) {
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
@@ -59,7 +68,10 @@ export function ShopDangerZone({ shop, busy, onArchiveToggle, onDeleteShop }: Sh
           variant={isArchived ? 'secondary' : 'danger'}
           size="sm"
           disabled={busy}
-          onClick={() => setArchiveConfirmOpen(true)}
+          onClick={() => {
+            onClearError?.();
+            setArchiveConfirmOpen(true);
+          }}
         >
           {isArchived ? 'Restore shop' : 'Archive shop'}
         </Button>
@@ -79,6 +91,7 @@ export function ShopDangerZone({ shop, busy, onArchiveToggle, onDeleteShop }: Sh
           size="sm"
           disabled={busy}
           onClick={() => {
+            onClearError?.();
             setConfirmText('');
             setDeleteDialogOpen(true);
           }}
@@ -98,9 +111,12 @@ export function ShopDangerZone({ shop, busy, onArchiveToggle, onDeleteShop }: Sh
         confirmLabel={isArchived ? 'Restore shop' : 'Archive shop'}
         confirmTone={isArchived ? 'primary' : 'danger'}
         busy={busy}
+        error={archiveConfirmOpen ? error : null}
         onClose={() => setArchiveConfirmOpen(false)}
         onConfirm={() => {
-          void onArchiveToggle({ archived: !isArchived }).then(() => setArchiveConfirmOpen(false));
+          void Promise.resolve(onArchiveToggle({ archived: !isArchived })).then((ok) => {
+            if (ok !== false) setArchiveConfirmOpen(false);
+          });
         }}
       />
 
@@ -112,6 +128,7 @@ export function ShopDangerZone({ shop, busy, onArchiveToggle, onDeleteShop }: Sh
         confirmTone="danger"
         busy={busy}
         confirmDisabled={!matchesShop}
+        error={deleteDialogOpen ? error : null}
         onClose={() => setDeleteDialogOpen(false)}
         onConfirm={() => void handleConfirmDelete()}
       >

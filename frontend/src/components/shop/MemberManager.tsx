@@ -23,35 +23,30 @@ export interface MemberManagerProps {
   subscription?: ShopSubscriptionSummaryDto | undefined;
   archived?: boolean;
   busy: boolean;
+  error?: string | null | undefined;
+  serverInviteError?: string | null | undefined;
+  onClearError?: (() => void) | undefined;
   onSendInvite: (input: AddShopMemberInput) => Promise<boolean>;
   onRevokeInvite: (invitationId: string) => Promise<boolean>;
   onUpdateRole?: (input: AddShopMemberInput) => Promise<boolean>;
-  onRemoveMember: (memberId: string) => Promise<void>;
+  onRemoveMember: (memberId: string) => Promise<boolean | void>;
 }
 
 /**
  * Displays shop team access, pending 24h email invitations, and owner role/removal actions.
  */
-export function MemberManager({
-  members,
-  invitations,
-  myRole,
-  subscription,
-  archived = false,
-  busy,
-  onSendInvite,
-  onRevokeInvite,
-  onUpdateRole,
-  onRemoveMember,
-}: MemberManagerProps) {
+export function MemberManager(props: MemberManagerProps) {
+  const { members, invitations, myRole, subscription, archived = false, busy } = props;
+  const { error, serverInviteError, onClearError, onSendInvite, onRevokeInvite } = props;
+  const { onUpdateRole, onRemoveMember } = props;
   const [pendingRemoval, setPendingRemoval] = useState<ShopMemberDto | null>(null);
   const isOwner = myRole === 'OWNER';
   const { activeOperators, quotaReached } = getShopStaffQuota(members, invitations, subscription);
 
   async function handleConfirmRemoval() {
     if (!pendingRemoval) return;
-    await onRemoveMember(pendingRemoval.memberId);
-    setPendingRemoval(null);
+    const ok = await onRemoveMember(pendingRemoval.memberId);
+    if (ok !== false) setPendingRemoval(null);
   }
 
   const columns: readonly DataTableColumn<ShopMemberDto>[] = [
@@ -79,7 +74,10 @@ export function MemberManager({
                   member,
                   disabled: busy || archived,
                   onUpdateRole,
-                  onRemove: () => setPendingRemoval(member),
+                  onRemove: () => {
+                    onClearError?.();
+                    setPendingRemoval(member);
+                  },
                 })}
               />
             ),
@@ -118,6 +116,7 @@ export function MemberManager({
           <MemberInviteForm
             busy={busy}
             disabled={archived || quotaReached}
+            serverFieldError={serverInviteError}
             onAddMember={onSendInvite}
           />
           <PendingInvitationsList invitations={invitations} busy={busy} onRevoke={onRevokeInvite} />
@@ -134,6 +133,7 @@ export function MemberManager({
         }
         confirmLabel="Remove access"
         busy={busy}
+        error={pendingRemoval ? error : null}
         onConfirm={() => void handleConfirmRemoval()}
         onClose={() => setPendingRemoval(null)}
       />

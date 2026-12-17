@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import type { BillingInvoiceDto } from '@printdesk/contracts';
+import { useNativeModalDialog } from '../../hooks/useNativeModalDialog';
 import {
   formatBillingCycleLabel,
   formatInvoiceValidityWindow,
@@ -18,23 +19,8 @@ export interface BillingInvoiceDialogProps {
 
 /** Accessible native modal dialog displaying subscription invoice and payment receipt details. */
 export function BillingInvoiceDialog({ invoice, onClose }: BillingInvoiceDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useNativeModalDialog(Boolean(invoice));
   const titleId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (invoice) {
-      openerRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      if (!dialog.open) dialog.showModal();
-      return;
-    }
-    if (dialog.open) dialog.close();
-    openerRef.current?.focus();
-    openerRef.current = null;
-  }, [invoice]);
 
   const rows: Array<[string, string]> = invoice
     ? [

@@ -54,6 +54,8 @@ export function AdminTabPanels({
           pagination={admin.shopsList.pagination}
           search={admin.shopsList.search}
           busy={mutations.busy || admin.loading}
+          error={mutations.error}
+          onClearError={() => mutations.setError(null)}
           onSearchChange={admin.shopsList.setSearch}
           onPageChange={admin.shopsList.setPage}
           onToggleShop={(s) => mutations.toggleShopStatus(s, 'isActive')}

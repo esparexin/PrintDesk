@@ -9,12 +9,19 @@ import { SelectField } from '../ui/SelectField';
 export interface AdminUserRoleDialogProps {
   user: AdminUserRowDto | null;
   busy: boolean;
+  error?: string | null | undefined;
   onConfirm: (user: AdminUserRowDto, adminRole: AdminRole | null) => Promise<boolean>;
   onClose: () => void;
 }
 
 /** Accessible modal dialog for assigning or revoking a user's platform admin role. */
-export function AdminUserRoleDialog({ user, busy, onConfirm, onClose }: AdminUserRoleDialogProps) {
+export function AdminUserRoleDialog({
+  user,
+  busy,
+  error = null,
+  onConfirm,
+  onClose,
+}: AdminUserRoleDialogProps) {
   const [selectedRole, setSelectedRole] = useState<string>(user?.adminRole ?? '');
 
   return (
@@ -25,6 +32,7 @@ export function AdminUserRoleDialog({ user, busy, onConfirm, onClose }: AdminUse
       confirmLabel="Save role"
       confirmTone="primary"
       busy={busy}
+      error={error}
       onClose={onClose}
       onConfirm={() => {
         if (!user) return;

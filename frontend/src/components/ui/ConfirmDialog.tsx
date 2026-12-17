@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { useNativeModalDialog } from '../../hooks/useNativeModalDialog';
 import { Button } from './Button';
+import { StatusBanner } from './StatusBanner';
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -12,6 +14,7 @@ export interface ConfirmDialogProps {
   confirmTone?: 'danger' | 'primary';
   busy?: boolean;
   confirmDisabled?: boolean;
+  error?: string | null | undefined;
   children?: ReactNode;
   onConfirm: () => void;
   onClose: () => void;
@@ -29,34 +32,14 @@ export function ConfirmDialog({
   confirmTone = 'danger',
   busy = false,
   confirmDisabled = false,
+  error = null,
   children,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useNativeModalDialog(open);
   const titleId = useId();
   const descriptionId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (open) {
-      openerRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-      return;
-    }
-    if (dialog.open) {
-      dialog.close();
-    }
-    openerRef.current?.focus();
-    openerRef.current = null;
-  }, [open]);
 
   return (
     <dialog
@@ -82,6 +65,11 @@ export function ConfirmDialog({
       <p id={descriptionId} className="mt-2 text-sm text-[var(--color-text-secondary)]">
         {description}
       </p>
+      {error && (
+        <div className="mt-3">
+          <StatusBanner tone="error" message={error} />
+        </div>
+      )}
       {children && <div className="mt-4">{children}</div>}
       <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end sm:gap-3">
         <Button variant="secondary" disabled={busy} onClick={onClose} className="w-full sm:w-auto">

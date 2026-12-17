@@ -12,14 +12,23 @@ import { ShopDangerZone } from './ShopDangerZone';
 export interface ShopSettingsPanelProps {
   shop: ShopDetailDto;
   busy: boolean;
-  onSave: (input: UpdateShopInput) => Promise<void>;
+  error?: string | null | undefined;
+  onClearError?: (() => void) | undefined;
+  onSave: (input: UpdateShopInput) => Promise<boolean | void>;
   onDeleteShop?: ((confirmText: string) => Promise<boolean>) | undefined;
 }
 
 /**
  * Owner-only operational shop controls and separated Danger Zone (Archive, Restore, Delete).
  */
-export function ShopSettingsPanel({ shop, busy, onSave, onDeleteShop }: ShopSettingsPanelProps) {
+export function ShopSettingsPanel({
+  shop,
+  busy,
+  error,
+  onClearError,
+  onSave,
+  onDeleteShop,
+}: ShopSettingsPanelProps) {
   const [isActive, setIsActive] = useState(shop.isActive);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -83,6 +92,8 @@ export function ShopSettingsPanel({ shop, busy, onSave, onDeleteShop }: ShopSett
         <ShopDangerZone
           shop={shop}
           busy={busy}
+          error={error}
+          onClearError={onClearError}
           onArchiveToggle={onSave}
           onDeleteShop={onDeleteShop ?? (async () => false)}
         />

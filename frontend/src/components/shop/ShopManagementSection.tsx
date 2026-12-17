@@ -46,6 +46,7 @@ export function ShopManagementSection({
         key={detail.id}
         shop={detail}
         busy={busy}
+        serverFieldErrors={workspace.fieldErrors}
         onSaveProfile={workspace.saveShopProfile}
         onUploadLogo={workspace.uploadShopLogo}
         onRemoveLogo={workspace.removeShopLogo}
@@ -63,6 +64,9 @@ export function ShopManagementSection({
           subscription={detail.subscription}
           archived={detail.archivedAt !== null}
           busy={busy}
+          error={workspace.error}
+          serverInviteError={workspace.fieldErrors['email'] ?? null}
+          onClearError={workspace.clearError}
           onSendInvite={workspace.sendInvitation}
           onRevokeInvite={workspace.revokeInvitation}
           onUpdateRole={workspace.updateMemberRole}
@@ -94,6 +98,8 @@ export function ShopManagementSection({
       key={`${detail.id}:${String(detail.isActive)}:${detail.archivedAt ?? ''}`}
       shop={detail}
       busy={busy}
+      error={workspace.error}
+      onClearError={workspace.clearError}
       onSave={workspace.saveShopSettings}
       onDeleteShop={workspace.deleteActiveShop}
     />

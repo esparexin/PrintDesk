@@ -67,8 +67,8 @@ export function AdminBillingPanel() {
           busy={billing.busy || billing.loading}
           onSearchChange={billing.setSearch}
           onPageChange={billing.setPaymentsPage}
-          onApprove={setApproveTarget}
-          onReject={setRejectTarget}
+          onApprove={(p) => (billing.clearError(), setApproveTarget(p))}
+          onReject={(p) => (billing.clearError(), setRejectTarget(p))}
           onViewInvoice={(id) => void billing.openInvoice(id)}
         />
       ) : billing.subView === 'invoices' ? (
@@ -95,6 +95,7 @@ export function AdminBillingPanel() {
         confirmLabel="Approve & Activate"
         confirmTone="primary"
         busy={billing.busy}
+        error={approveTarget ? billing.error : null}
         onConfirm={() => {
           if (!approveTarget) return;
           void billing
@@ -106,6 +107,7 @@ export function AdminBillingPanel() {
       <AdminRejectPaymentDialog
         payment={rejectTarget}
         busy={billing.busy}
+        error={rejectTarget ? billing.error : null}
         onConfirm={(id, reason) =>
           billing.decidePayment(id, { decision: 'REJECT', rejectionReason: reason })
         }
