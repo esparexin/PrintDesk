@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BRANDING_ASSETS, BRANDING_METRICS } from '../../lib/branding';
 import { BrandAttributionFooter } from './BrandAttributionFooter';
+import { NetworkStatusBanner } from './NetworkStatusBanner';
 import { ProfileMenu } from './ProfileMenu';
 
 export interface AppShellProps {
@@ -77,6 +78,7 @@ export function AppShell({
         tabIndex={-1}
         className={`mx-auto w-full ${maxWidthClass} flex-1 ${mainPaddingClass} focus:outline-none`}
       >
+        <NetworkStatusBanner />
         {children}
       </main>
       <BrandAttributionFooter variant={footerVariant} contentWidth={contentWidth} />

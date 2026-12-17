@@ -3,11 +3,13 @@ import {
   ApiClientError,
   classifyApiErrorKind,
   isRequestAbortedError,
+  isRetryableTransientError,
   parseApiResponse,
   toUiErrorMessage,
   type UiErrorKind,
 } from './apiErrors';
 import { getPublicFrontendEnv } from './env';
+import { reportOfflineFromRequest, runWithTransientRetry } from './networkStore';
 import { createInFlightTracker } from './requestDedupe';
 
 export {
@@ -58,6 +60,7 @@ export interface ApiRequestOptions {
   timeoutMs?: number | undefined;
   dedupe?: boolean | undefined;
   dedupeContext?: string | undefined;
+  retryAttempts?: number | undefined;
 }
 
 async function executeRawFetch(
@@ -115,6 +118,7 @@ async function executeRawFetch(
       throw new ApiClientError(0, 'ABORTED', 'Request cancelled');
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      reportOfflineFromRequest();
       throw new ApiClientError(
         0,
         'OFFLINE',
@@ -138,9 +142,20 @@ async function executeRawRequest<T>(
   fetchFn: typeof fetch,
   signal: AbortSignal | undefined,
   timeoutMs: number,
+  retryAttempts = 0,
 ): Promise<T> {
-  const response = await executeRawFetch(url, requestInit, fetchFn, signal, timeoutMs);
-  return await parseApiResponse<T>(response);
+  return runWithTransientRetry(
+    async () =>
+      parseApiResponse<T>(await executeRawFetch(url, requestInit, fetchFn, signal, timeoutMs)),
+    {
+      retryAttempts,
+      signal,
+      shouldRetry: isRetryableTransientError,
+      getRetryAfterSeconds: (err) =>
+        err instanceof ApiClientError ? err.retryAfterSeconds : undefined,
+      createAbortedError: () => new ApiClientError(0, 'ABORTED', 'Request cancelled'),
+    },
+  );
 }
 
 /** Fetches an authenticated private binary stream (PDF/image) without persisting across sessions. */
@@ -172,6 +187,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const fetchFn = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   const url = buildApiUrl(path);
+  const getRetryAttempts = method === 'GET' ? (options.retryAttempts ?? 0) : 0;
 
   if (method === 'GET' && options.dedupe !== false) {
     const key = `${url}|csrf=${activeCsrfToken ?? ''}|ctx=${options.dedupeContext ?? ''}|f=${getFetchImplId(fetchFn)}`;
@@ -186,6 +202,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
           fetchFn,
           sharedSignal,
           timeoutMs,
+          getRetryAttempts,
         ),
     );
   }
@@ -195,7 +212,14 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (activeCsrfToken) headers[SESSION_POLICY.csrfHeaderName] = activeCsrfToken;
   const requestInit: RequestInit = { method, credentials: 'include', headers };
   if (options.body !== undefined) requestInit.body = JSON.stringify(options.body);
-  return executeRawRequest<T>(url, requestInit, fetchFn, options.signal, timeoutMs);
+  return executeRawRequest<T>(
+    url,
+    requestInit,
+    fetchFn,
+    options.signal,
+    timeoutMs,
+    getRetryAttempts,
+  );
 }
 
 /** Fetches a same-origin static text asset within the calling worker task’s deadline. */

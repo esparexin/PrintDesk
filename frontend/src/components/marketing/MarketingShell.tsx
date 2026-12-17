@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NetworkStatusBanner } from '../ui/NetworkStatusBanner';
 import { MarketingFooter } from './MarketingFooter';
 import { MarketingHeader } from './MarketingHeader';
 
@@ -17,6 +18,7 @@ export function MarketingShell({ children }: MarketingShellProps) {
       </a>
       <MarketingHeader />
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        <NetworkStatusBanner />
         {children}
       </main>
       <MarketingFooter />

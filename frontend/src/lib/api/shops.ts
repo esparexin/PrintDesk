@@ -205,10 +205,11 @@ export function listShopActivity(
 
 export function getPublicShop(
   shopSlug: string,
-  options?: { signal?: AbortSignal },
+  options?: { signal?: AbortSignal; retryAttempts?: number },
 ): Promise<PublicShopDto> {
   return apiRequest<PublicShopDto>(interpolateRoutePath(SHOP_ROUTES.publicBySlug, { shopSlug }), {
     signal: options?.signal,
     dedupeContext: `public-shop:${shopSlug}`,
+    retryAttempts: options?.retryAttempts ?? 1,
   });
 }
