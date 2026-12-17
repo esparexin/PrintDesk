@@ -236,3 +236,13 @@ export function buildGrievanceOfficerRows(settings: PublicSiteLegalDto): PublicC
     ['Grievance phone', settings.grievanceOfficerPhone],
   ]);
 }
+
+/** Finds the DOM id of the first invalid site-legal field in visual order. */
+export function findFirstInvalidSiteLegalFieldId(
+  fieldErrors: Record<string, string>,
+): string | null {
+  for (const field of [...SITE_LEGAL_SHORT_FIELDS, ...SITE_LEGAL_TEXTAREA_FIELDS]) {
+    if (fieldErrors[field.key]) return field.id;
+  }
+  return null;
+}

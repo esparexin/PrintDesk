@@ -1,144 +1,56 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import type { AdminSiteLegalDto, UpdateSiteLegalSettingsInput } from '@printdesk/contracts';
 import { useAdminSiteLegal } from '../../hooks/useSiteLegal';
 import { formatDisplayTimestamp } from '../../lib/formatting';
-import {
-  EMPTY_SITE_LEGAL_FORM,
-  mergeSiteLegalStarterDraft,
-  SITE_LEGAL_SHORT_FIELDS,
-  SITE_LEGAL_TEXTAREA_FIELDS,
-  toSiteLegalFormState,
-  type SiteLegalStringFieldKey,
-} from '../../lib/site/siteLegalFields';
-import { Button } from '../ui/Button';
-import { CheckboxField } from '../ui/CheckboxField';
-import { FormField } from '../ui/FormField';
 import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
-import { TextareaField } from '../ui/TextareaField';
-
-function SiteLegalFormBody({
-  initial,
-  busy,
-  onSave,
-}: {
-  initial: AdminSiteLegalDto;
-  busy: boolean;
-  onSave: (input: UpdateSiteLegalSettingsInput) => Promise<boolean>;
-}) {
-  const [form, setForm] = useState<UpdateSiteLegalSettingsInput>(() =>
-    initial ? toSiteLegalFormState(initial) : EMPTY_SITE_LEGAL_FORM,
-  );
-  const setField = (key: SiteLegalStringFieldKey, value: string) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    await onSave(form);
-  };
-
-  return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {SITE_LEGAL_SHORT_FIELDS.map((field) => (
-          <FormField
-            key={field.id}
-            id={field.id}
-            label={`${field.label}${field.requiredWhenPublished && form.published ? ' *' : ''}`}
-            placeholder={field.placeholder}
-            value={form[field.key] ?? ''}
-            onChange={(e) => setField(field.key, e.target.value)}
-            type={field.key === 'supportEmail' ? 'email' : 'text'}
-          />
-        ))}
-      </div>
-      {SITE_LEGAL_TEXTAREA_FIELDS.map((field) => (
-        <TextareaField
-          key={field.id}
-          id={field.id}
-          label={`${field.label}${field.requiredWhenPublished && form.published ? ' *' : ''}`}
-          placeholder={field.placeholder}
-          rows={field.key === 'refundPolicy' ? 3 : 6}
-          value={form[field.key] ?? ''}
-          onChange={(e) => setField(field.key, e.target.value)}
-        />
-      ))}
-      <div>
-        <CheckboxField
-          id="site-legal-published"
-          label="Publish Support Contact, Privacy Policy, and Terms & Conditions publicly"
-          checked={form.published}
-          onChange={(checked) => setForm((prev) => ({ ...prev, published: checked }))}
-        />
-        <p className="text-xs text-[var(--color-text-secondary)]">
-          Drafts stay hidden from public visitors until enabled and saved.
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? 'Saving...' : form.published ? 'Save & Publish' : 'Save Draft'}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy}
-          onClick={() => setForm((prev) => mergeSiteLegalStarterDraft(prev))}
-        >
-          Fill Starter Draft
-        </Button>
-      </div>
-    </form>
-  );
-}
+import { AdminSiteLegalForm } from './AdminSiteLegalForm';
 
 /** Super Admin console tab for authoring and publishing public contact and legal pages. */
 export function AdminSiteLegalPanel() {
-  const { settings, loading, loadError, busy, error, notice, saveSettings } =
-    useAdminSiteLegal(true);
-  const bannerErr = error ?? loadError;
+  const vm = useAdminSiteLegal(true);
+  const bannerErr = vm.error ?? vm.loadError;
 
   return (
-    <Panel>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
-              Support Contact & Legal Pages
-            </h2>
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              Configure /contact, /privacy, and /terms content directly without code deploys.
-            </p>
-          </div>
-          {settings && (
-            <div className="flex items-center gap-2">
-              <StatusBadge tone={settings.published ? 'success' : 'neutral'}>
-                {settings.published ? 'Published' : 'Draft'}
-              </StatusBadge>
-              {settings.updatedAt && (
-                <span className="text-xs text-[var(--color-text-secondary)]">
-                  Updated {formatDisplayTimestamp(settings.updatedAt)}
-                </span>
-              )}
-            </div>
-          )}
+    <Panel className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
+            Support Contact & Legal Pages
+          </h2>
+          <p className="text-xs text-[var(--color-text-secondary)]">
+            Configure /contact, /privacy, and /terms content directly without code deploys.
+          </p>
         </div>
-        {bannerErr && <StatusBanner tone="error" message={bannerErr} />}
-        {notice && !bannerErr && <StatusBanner tone="success" message={notice} />}
-        {loading && !settings ? (
-          <LoadingState message="Loading site & legal configuration..." />
-        ) : settings ? (
-          <SiteLegalFormBody
-            key={settings.updatedAt ?? 'initial'}
-            initial={settings}
-            busy={busy}
-            onSave={saveSettings}
-          />
-        ) : null}
+        {vm.settings && (
+          <div className="flex items-center gap-2">
+            <StatusBadge tone={vm.settings.published ? 'success' : 'neutral'}>
+              {vm.settings.published ? 'Published' : 'Draft'}
+            </StatusBadge>
+            {vm.settings.updatedAt && (
+              <span className="text-xs text-[var(--color-text-secondary)]">
+                Updated {formatDisplayTimestamp(vm.settings.updatedAt)}
+              </span>
+            )}
+          </div>
+        )}
       </div>
+      {bannerErr && <StatusBanner tone="error" message={bannerErr} />}
+      {vm.notice && !bannerErr && <StatusBanner tone="success" message={vm.notice} />}
+      {vm.loading && !vm.settings ? (
+        <LoadingState message="Loading site & legal configuration..." />
+      ) : vm.settings ? (
+        <AdminSiteLegalForm
+          key={vm.settings.updatedAt ?? 'initial'}
+          initial={vm.settings}
+          busy={vm.busy}
+          serverFieldErrors={vm.fieldErrors}
+          onClearFieldError={vm.clearFieldError}
+          onSave={vm.saveSettings}
+        />
+      ) : null}
     </Panel>
   );
 }

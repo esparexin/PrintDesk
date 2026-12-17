@@ -113,6 +113,7 @@ export function useOwnerBilling({ enabled, onActivated }: UseOwnerBillingOptions
     busy: mutation.busy,
     error: mutation.error,
     notice: mutation.notice,
+    fieldErrors: mutation.fieldErrors,
     selectedInvoice,
     closeInvoice: () => setSelectedInvoice(null),
     refresh,

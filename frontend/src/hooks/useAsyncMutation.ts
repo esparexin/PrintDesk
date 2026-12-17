@@ -1,16 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isRequestAbortedError } from '../lib/apiClient';
+import { ApiClientError, isRequestAbortedError } from '../lib/apiClient';
 import { resolveAuthOrUiError } from '../lib/sessionStore';
 
 /**
- * Coordinates busy/error/notice state with single-flight duplicate-submission prevention.
+ * Coordinates busy/error/notice/fieldErrors state with single-flight duplicate-submission prevention.
  */
 export function useAsyncMutation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const mutatingRef = useRef(false);
 
   const runMutation = useCallback(async (action: () => Promise<void>, fallback: string) => {
@@ -19,6 +20,7 @@ export function useAsyncMutation() {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setFieldErrors({});
     try {
       await action();
       return true;
@@ -26,6 +28,9 @@ export function useAsyncMutation() {
       if (!isRequestAbortedError(err)) {
         const msg = resolveAuthOrUiError(err, fallback);
         if (msg) setError(msg);
+        if (err instanceof ApiClientError && err.fieldErrors) {
+          setFieldErrors({ ...err.fieldErrors });
+        }
       }
       return false;
     } finally {
@@ -34,7 +39,26 @@ export function useAsyncMutation() {
     }
   }, []);
 
-  return { busy, error, notice, setError, setNotice, runMutation };
+  const clearFieldError = useCallback((field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }, []);
+
+  return {
+    busy,
+    error,
+    notice,
+    fieldErrors,
+    setError,
+    setNotice,
+    setFieldErrors,
+    clearFieldError,
+    runMutation,
+  };
 }
 
 /**

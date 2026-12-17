@@ -8,10 +8,13 @@ import { AgreementAcceptanceControl } from '../legal/AgreementAcceptanceControl'
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
 import { Panel } from '../ui/Panel';
+import { StatusBanner } from '../ui/StatusBanner';
 
 export interface ShopOnboardingFormProps {
   title: string;
   busy: boolean;
+  error?: string | null | undefined;
+  serverFieldErrors?: Record<string, string> | undefined;
   onSubmit: (input: CreateShopInput) => Promise<boolean>;
   onCancel?: () => void;
 }
@@ -19,11 +22,19 @@ export interface ShopOnboardingFormProps {
 /**
  * Self-service shop registration form validating shop name and optional permanent slug.
  */
-export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnboardingFormProps) {
+export function ShopOnboardingForm({
+  title,
+  busy,
+  error,
+  serverFieldErrors,
+  onSubmit,
+  onCancel,
+}: ShopOnboardingFormProps) {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const fieldErrors = { ...serverFieldErrors, ...localErrors };
   const agreements = useLegalAgreements({ role: 'OWNER', enabled: true });
   const nameRef = useRef<HTMLInputElement>(null);
   const slugRef = useRef<HTMLInputElement>(null);
@@ -33,7 +44,7 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
     const payload = slug.trim().length > 0 ? { name, slug } : { name };
     const validated = validateWithSchema(CreateShopSchema, payload);
     if (!validated.success) {
-      setFieldErrors(validated.fieldErrors);
+      setLocalErrors(validated.fieldErrors);
       if (validated.fieldErrors['name']) {
         nameRef.current?.focus();
       } else if (validated.fieldErrors['slug']) {
@@ -42,14 +53,14 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
       return;
     }
     if (!acceptedTerms) {
-      setFieldErrors({
+      setLocalErrors({
         acceptedAgreements:
           'Please confirm acceptance of the Terms, Privacy, and Shop Owner Agreement.',
       });
       return;
     }
 
-    setFieldErrors({});
+    setLocalErrors({});
     const created = await onSubmit({
       ...validated.data,
       ...(agreements.acceptedInput ? { acceptedAgreements: agreements.acceptedInput } : {}),
@@ -70,6 +81,7 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
         Your shop slug forms the permanent QR storefront URL and cannot be changed later.
       </p>
       <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 flex flex-col gap-4" noValidate>
+        {error && <StatusBanner tone="error" message={error} />}
         <FormField
           ref={nameRef}
           id="shop-create-name"
@@ -78,7 +90,7 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
           value={name}
           onChange={(e) => {
             setName(e.target.value);
-            setFieldErrors((prev) => ({ ...prev, name: '' }));
+            setLocalErrors((prev) => ({ ...prev, name: '' }));
           }}
           error={fieldErrors['name'] || null}
           required
@@ -96,7 +108,7 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
           value={slug}
           onChange={(e) => {
             setSlug(e.target.value);
-            setFieldErrors((prev) => ({ ...prev, slug: '' }));
+            setLocalErrors((prev) => ({ ...prev, slug: '' }));
           }}
           error={fieldErrors['slug'] || null}
         />
@@ -109,7 +121,7 @@ export function ShopOnboardingForm({ title, busy, onSubmit, onCancel }: ShopOnbo
           label="I agree to the PrintDesk Terms & Conditions, Privacy Policy, and Shop Owner Customer File Confidentiality Agreement."
           onChange={(checked) => {
             setAcceptedTerms(checked);
-            if (checked) setFieldErrors((prev) => ({ ...prev, acceptedAgreements: '' }));
+            if (checked) setLocalErrors((prev) => ({ ...prev, acceptedAgreements: '' }));
           }}
         />
         <div className="flex flex-wrap gap-3">

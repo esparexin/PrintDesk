@@ -59,6 +59,8 @@ export function OperatorSectionContent({
         <ShopOnboardingForm
           title="Set up your print shop"
           busy={busy}
+          error={workspace.error}
+          serverFieldErrors={workspace.fieldErrors}
           onSubmit={workspace.registerShop}
         />
         {activeMenu === 'account' && session.user && <AccountSettingsPanel user={session.user} />}
@@ -74,7 +76,12 @@ export function OperatorSectionContent({
       return (
         <div className="flex flex-col gap-4">
           {canCreateOwnedShop && (
-            <ShopRegisterPrompt busy={busy} onCreateShop={workspace.registerShop} />
+            <ShopRegisterPrompt
+              busy={busy}
+              error={workspace.error}
+              serverFieldErrors={workspace.fieldErrors}
+              onCreateShop={workspace.registerShop}
+            />
           )}
           <AccountSettingsPanel user={session.user} />
         </div>

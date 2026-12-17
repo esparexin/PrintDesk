@@ -23,6 +23,7 @@ import { ShopLogoPanel } from './ShopLogoPanel';
 export interface ShopProfileSectionProps {
   shop: ShopDetailDto;
   busy: boolean;
+  serverFieldErrors?: Record<string, string> | undefined;
   onSaveProfile: (input: UpdateShopProfileInput) => Promise<boolean>;
   onUploadLogo: (file: File, mimeType: ShopLogoMimeType) => Promise<boolean>;
   onRemoveLogo: () => Promise<boolean>;
@@ -32,32 +33,34 @@ export interface ShopProfileSectionProps {
 export function ShopProfileSection({
   shop,
   busy,
+  serverFieldErrors,
   onSaveProfile,
   onUploadLogo,
   onRemoveLogo,
 }: ShopProfileSectionProps) {
   const [form, setForm] = useState(() => toShopProfileFormState(shop));
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const fieldErrors = { ...serverFieldErrors, ...localErrors };
   const isOwner = shop.myRole === 'OWNER';
   const locked = !isOwner || busy || shop.archivedAt !== null;
 
   function setField(key: ShopProfileFieldKey, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
-    setFieldErrors((prev) => ({ ...prev, [key]: '', [`address.${key}`]: '' }));
+    setLocalErrors((prev) => ({ ...prev, [key]: '', [`address.${key}`]: '' }));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const res = validateWithSchema(UpdateShopProfileSchema, toUpdateShopProfileInput(form));
     if (!res.success) {
-      setFieldErrors(res.fieldErrors);
+      setLocalErrors(res.fieldErrors);
       const firstKey = Object.keys(res.fieldErrors)[0];
       if (firstKey) {
         document.getElementById(`shop-prof-${firstKey.replace('.', '-')}`)?.focus();
       }
       return;
     }
-    setFieldErrors({});
+    setLocalErrors({});
     await onSaveProfile(res.data);
   }
 
@@ -77,7 +80,7 @@ export function ShopProfileSection({
         placeholder={f.placeholder}
         value={form[f.key]}
         onChange={(e) => setField(f.key, e.target.value)}
-        error={fieldErrors[`${errPrefix}${f.key}`] ?? null}
+        error={fieldErrors[`${errPrefix}${f.key}`] || null}
         disabled={locked}
         required={f.key === 'name'}
       />

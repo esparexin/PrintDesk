@@ -11,6 +11,7 @@ export interface AccountEmailChangeCardProps {
   busy: boolean;
   pendingChange: RequestEmailChangeResponse | null;
   fieldErrors: Record<string, string>;
+  onClearFieldError?: ((field: string) => void) | undefined;
   onStart: (newEmail: string) => Promise<boolean>;
   onConfirm: (input: {
     newEmail: string;
@@ -23,15 +24,9 @@ export interface AccountEmailChangeCardProps {
 /**
  * Guides an authenticated user through dual-OTP current + new email verification.
  */
-export function AccountEmailChangeCard({
-  currentEmail,
-  busy,
-  pendingChange,
-  fieldErrors,
-  onStart,
-  onConfirm,
-  onCancel,
-}: AccountEmailChangeCardProps) {
+export function AccountEmailChangeCard(props: AccountEmailChangeCardProps) {
+  const { currentEmail, busy, pendingChange, fieldErrors, onClearFieldError } = props;
+  const { onStart, onConfirm, onCancel } = props;
   const [newEmail, setNewEmail] = useState('');
   const [currentCode, setCurrentCode] = useState('');
   const [newCode, setNewCode] = useState('');
@@ -39,19 +34,23 @@ export function AccountEmailChangeCard({
   const currentCodeRef = useRef<HTMLInputElement>(null);
   const newCodeRef = useRef<HTMLInputElement>(null);
 
+  const onInput = (setter: (v: string) => void, field: string) => (value: string) => {
+    setter(value);
+    onClearFieldError?.(field);
+  };
+
   return (
     <Panel>
       {!pendingChange ? (
         <form
+          noValidate
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             void onStart(newEmail).then((ok) => {
-              if (!ok) newEmailRef.current?.focus();
-              else {
-                setCurrentCode('');
-                setNewCode('');
-              }
+              if (!ok) return newEmailRef.current?.focus();
+              setCurrentCode('');
+              setNewCode('');
             });
           }}
         >
@@ -69,7 +68,7 @@ export function AccountEmailChangeCard({
             label="New email address"
             type="email"
             value={newEmail}
-            onChange={(event) => setNewEmail(event.target.value)}
+            onChange={(e) => onInput(setNewEmail, 'newEmail')(e.target.value)}
             error={fieldErrors.newEmail}
             placeholder="new@example.com"
           />
@@ -81,6 +80,7 @@ export function AccountEmailChangeCard({
         </form>
       ) : (
         <form
+          noValidate
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -89,12 +89,14 @@ export function AccountEmailChangeCard({
               currentEmailCode: currentCode,
               newEmailCode: newCode,
             }).then((ok) => {
-              if (!ok) (!currentCode.trim() ? currentCodeRef : newCodeRef).current?.focus();
-              else {
-                setNewEmail('');
-                setCurrentCode('');
-                setNewCode('');
+              if (!ok) {
+                const ref =
+                  fieldErrors.currentEmailCode || !currentCode.trim() ? currentCodeRef : newCodeRef;
+                return ref.current?.focus();
               }
+              setNewEmail('');
+              setCurrentCode('');
+              setNewCode('');
             });
           }}
         >
@@ -113,7 +115,7 @@ export function AccountEmailChangeCard({
             inputMode="numeric"
             maxLength={6}
             value={currentCode}
-            onChange={(event) => setCurrentCode(event.target.value)}
+            onChange={(e) => onInput(setCurrentCode, 'currentEmailCode')(e.target.value)}
             error={fieldErrors.currentEmailCode}
             placeholder="6-digit code"
           />
@@ -124,7 +126,7 @@ export function AccountEmailChangeCard({
             inputMode="numeric"
             maxLength={6}
             value={newCode}
-            onChange={(event) => setNewCode(event.target.value)}
+            onChange={(e) => onInput(setNewCode, 'newEmailCode')(e.target.value)}
             error={fieldErrors.newEmailCode}
             placeholder="6-digit code"
           />

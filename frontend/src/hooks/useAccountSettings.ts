@@ -23,8 +23,17 @@ import { useAsyncMutation } from './useAsyncMutation';
  * Coordinates profile updates, dual-OTP email changes, and multi-device session controls.
  */
 export function useAccountSettings() {
-  const { busy, error, notice, setError, setNotice, runMutation } = useAsyncMutation();
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const {
+    busy,
+    error,
+    notice,
+    fieldErrors,
+    setError,
+    setNotice,
+    setFieldErrors,
+    clearFieldError,
+    runMutation,
+  } = useAsyncMutation();
   const [pendingChange, setPendingChange] = useState<RequestEmailChangeResponse | null>(null);
   const sessionState = useActiveSessions({ runMutation, onError: setError, onNotice: setNotice });
 
@@ -43,7 +52,7 @@ export function useAccountSettings() {
       setFieldErrors({});
       return runMutation(() => run(check.data), err);
     },
-    [runMutation],
+    [runMutation, setFieldErrors],
   );
 
   return {
@@ -53,6 +62,8 @@ export function useAccountSettings() {
     notice,
     fieldErrors,
     pendingChange,
+    clearError: () => setError(null),
+    clearFieldError,
     cancelEmailChange: () => {
       setPendingChange(null);
       setFieldErrors({});
