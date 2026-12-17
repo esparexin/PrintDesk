@@ -6,7 +6,7 @@ import { useOperatorOrderView } from '../../hooks/useOperatorOrderView';
 import { useOperatorOrders } from '../../hooks/useOperatorOrders';
 import { LazyPhotoEditorWorkspace } from '../editor/LazyPhotoEditor';
 import { AgreementGatePanel } from '../legal/AgreementGatePanel';
-import { LoadingState } from '../ui/LoadingState';
+import { SkeletonList } from '../ui/Skeleton';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderDetailPanel } from './OrderDetailPanel';
 import { OrderQueueFilters } from './OrderQueueFilters';
@@ -35,7 +35,7 @@ export function OperatorOrdersWorkspace({
     return agreements.loadError ? (
       <StatusBanner tone="error" message={agreements.loadError} />
     ) : (
-      <LoadingState message="Loading print requests…" />
+      <SkeletonList label="Loading print requests…" rows={4} />
     );
   if (agreements.status.requiresAcceptance) {
     return (

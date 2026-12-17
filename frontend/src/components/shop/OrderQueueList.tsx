@@ -13,9 +13,9 @@ import {
 } from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
-import { LoadingState } from '../ui/LoadingState';
 import { PaginationBar } from '../ui/PaginationBar';
 import { Panel } from '../ui/Panel';
+import { SkeletonList } from '../ui/Skeleton';
 import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 import { OrderQueueDesktopTable } from './OrderQueueDesktopTable';
@@ -48,7 +48,8 @@ export function OrderQueueList({
   onRetry,
   onResetFilters,
 }: OrderQueueListProps) {
-  if (loading && items.length === 0) return <LoadingState message="Loading print requests…" />;
+  if (loading && items.length === 0)
+    return <SkeletonList label="Loading print requests…" rows={4} />;
 
   if (error && items.length === 0) {
     return (

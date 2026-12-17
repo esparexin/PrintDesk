@@ -14,7 +14,7 @@ import {
 } from '../../lib/adminUserFormatting';
 import { AppShell } from '../ui/AppShell';
 import { Button } from '../ui/Button';
-import { LoadingState } from '../ui/LoadingState';
+import { SkeletonList } from '../ui/Skeleton';
 import { StatusBadge } from '../ui/StatusBadge';
 import { StatusBanner } from '../ui/StatusBanner';
 import { TabList, type TabOption } from '../ui/TabList';
@@ -88,7 +88,7 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
           <StatusBanner tone="success" message={mutations.notice} />
         )}
         {admin.loading && !admin.hasTabData ? (
-          <LoadingState message="Loading Admin Console data..." />
+          <SkeletonList label="Loading Admin Console data..." rows={5} />
         ) : (
           <AdminTabPanels
             activeTab={activeTab}
