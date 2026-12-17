@@ -35,6 +35,7 @@ export function useOrderTracking(trackingToken: string) {
     loading,
     refreshing,
     error,
+    errorDetail,
     retry: refresh,
   } = useCancelableRead(loader, 'Unable to load order tracking details.');
 
@@ -106,6 +107,7 @@ export function useOrderTracking(trackingToken: string) {
     loading,
     refreshing,
     error,
+    errorDetail,
     nowMs,
     refresh,
     consentBusy,

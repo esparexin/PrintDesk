@@ -79,11 +79,11 @@ export function updateOrderDownloadConsent(
  */
 export function getTrackedOrder(
   trackingToken: string,
-  options?: { signal?: AbortSignal },
+  options?: { signal?: AbortSignal; retryAttempts?: number },
 ): Promise<PublicOrderTrackingDto> {
   return apiRequest<PublicOrderTrackingDto>(
     interpolateRoutePath(ORDER_ROUTES.trackOrder, { trackingToken }),
-    { signal: options?.signal, dedupe: false },
+    { signal: options?.signal, dedupe: false, retryAttempts: options?.retryAttempts ?? 1 },
   );
 }
 

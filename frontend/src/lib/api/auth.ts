@@ -35,9 +35,11 @@ export async function verifyOtp(
 
 export async function getAuthSession(options?: {
   signal?: AbortSignal;
+  retryAttempts?: number;
 }): Promise<AuthSessionResponse> {
   const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.me, {
     signal: options?.signal,
+    retryAttempts: options?.retryAttempts,
   });
   setClientCsrfToken(session.csrfToken);
   return session;

@@ -4,39 +4,21 @@ import { canAccessAdminConsole } from '@printdesk/contracts';
 import { AdminConsoleView } from '../../components/admin/AdminConsoleView';
 import { AppShell } from '../../components/ui/AppShell';
 import { Button, LinkButton } from '../../components/ui/Button';
-import { ErrorStatePanel } from '../../components/ui/ErrorStatePanel';
-import { LoadingState } from '../../components/ui/LoadingState';
 import { Panel } from '../../components/ui/Panel';
+import { renderSessionPendingOrUnavailable } from '../../components/ui/RouteErrorFallback';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { resolveSessionAdminRole } from '../../lib/adminUserFormatting';
-import { getUnavailableSessionTitle } from '../../lib/apiErrors';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 
 export default function AdminConsolePage() {
   const auth = useAuthSession();
-
-  if (auth.loading && !auth.session) {
-    return (
-      <AppShell>
-        <LoadingState message="Checking Super Admin session..." />
-      </AppShell>
-    );
-  }
-
-  if (auth.backendUnavailable && !auth.session) {
-    return (
-      <AppShell>
-        <div className="mx-auto max-w-md">
-          <ErrorStatePanel
-            title={getUnavailableSessionTitle(auth.errorKind, 'Admin service unavailable')}
-            message={auth.error ?? 'Service is temporarily unavailable. Please try again shortly.'}
-            onRetry={() => void auth.refreshSession()}
-          />
-        </div>
-      </AppShell>
-    );
-  }
+  const pendingOrError = renderSessionPendingOrUnavailable(auth, {
+    loadingMessage: 'Checking Super Admin session...',
+    defaultTitle: 'Admin service unavailable',
+    loginHref: AUTH_NAV_ROUTES.adminLogin,
+  });
+  if (pendingOrError) return pendingOrError;
 
   const user = auth.session?.authenticated ? auth.session.user : null;
   const hasAdminAccess = canAccessAdminConsole(resolveSessionAdminRole(auth.session));
@@ -51,11 +33,12 @@ export default function AdminConsolePage() {
             {user ? 'Admin access required' : 'Admin sign in required'}
           </h1>
           <StatusBanner
-            tone={user ? 'error' : 'info'}
+            tone={user ? 'error' : auth.error ? 'warning' : 'info'}
             message={
               user
                 ? `Account ${user.email} does not have Platform Admin access.`
-                : 'Authenticate with an authorized admin email to open the platform console.'
+                : (auth.error ??
+                  'Authenticate with an authorized admin email to open the platform console.')
             }
           />
           <div className="flex flex-wrap gap-2">

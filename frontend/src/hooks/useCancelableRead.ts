@@ -14,6 +14,7 @@ export function useCancelableRead<T>(
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorDetail, setErrorDetail] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
 
   const retry = useCallback(() => setAttempt((prev) => prev + 1), []);
@@ -24,6 +25,7 @@ export function useCancelableRead<T>(
       if (attempt === 0) setLoading(true);
       else setRefreshing(true);
       setError(null);
+      setErrorDetail(null);
       try {
         const result = await loader(controller.signal);
         if (!controller.signal.aborted) setData(result);
@@ -31,6 +33,7 @@ export function useCancelableRead<T>(
         if (isRequestAbortedError(err) || controller.signal.aborted) return;
         setData(null);
         setError(toUiErrorMessage(err, fallbackError));
+        setErrorDetail(err);
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -42,5 +45,5 @@ export function useCancelableRead<T>(
     return () => controller.abort();
   }, [attempt, fallbackError, loader]);
 
-  return { data, setData, loading, refreshing, error, retry };
+  return { data, setData, loading, refreshing, error, errorDetail, retry };
 }

@@ -20,7 +20,7 @@ const CustomerUploadForm = dynamic(() => loadUploadForm().then((mod) => mod.Cust
 export function PublicShopClient() {
   const params = useParams<{ shopSlug: string }>();
   const shopSlug = typeof params.shopSlug === 'string' ? params.shopSlug : '';
-  const { shop, loading, error, retry } = usePublicShop(shopSlug);
+  const { shop, loading, error, errorDetail, retry } = usePublicShop(shopSlug);
   const storePaused = Boolean(shop && (!shop.isActive || shop.acceptingOrders === false));
 
   useEffect(() => {
@@ -32,7 +32,12 @@ export function PublicShopClient() {
       <div className="mx-auto w-full max-w-lg">
         {loading && <LoadingState message="Loading print shop counter..." />}
         {!loading && error && (
-          <ErrorStatePanel title="Shop storefront unavailable" message={error} onRetry={retry} />
+          <ErrorStatePanel
+            title="Shop storefront unavailable"
+            message={error}
+            error={errorDetail}
+            onRetry={retry}
+          />
         )}
         {!loading && shop && storePaused && (
           <Panel className="flex flex-col gap-3">
