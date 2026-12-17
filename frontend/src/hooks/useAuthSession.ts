@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { logoutSession, selectActiveShop } from '../lib/api/auth';
 import { ApiClientError, isRequestAbortedError, toUiErrorMessage } from '../lib/apiClient';
+import { retainAuthSyncObserver } from '../lib/authSync';
 import {
   clearAuthSessionState,
   commitAuthSession,
   ensureAuthSession,
   getAuthSessionSnapshot,
+  revalidateAuthSessionIfStale,
   setAuthSessionError,
   subscribeAuthSession,
 } from '../lib/sessionStore';
@@ -31,9 +33,22 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
   const optional = options.optional ?? false;
 
   useEffect(() => {
-    if (!optional) {
-      void ensureAuthSession();
-    }
+    if (optional) return undefined;
+    void ensureAuthSession();
+    return retainAuthSyncObserver({
+      onRemoteEvent: (kind) => {
+        if (kind === 'SIGNED_OUT') {
+          clearAuthSessionState('Signed out in another tab. Please sign in again.', {
+            broadcast: false,
+            errorKind: 'unauthorized',
+          });
+          return;
+        }
+        void ensureAuthSession({ force: true });
+      },
+      onFocusOrVisible: () => revalidateAuthSessionIfStale(),
+      onOnline: () => revalidateAuthSessionIfStale(0),
+    });
   }, [optional]);
 
   useEffect(
@@ -55,7 +70,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     try {
       const updated = await selectActiveShop({ shopId }, { signal: controller.signal });
       if (!controller.signal.aborted) {
-        commitAuthSession(updated);
+        commitAuthSession(updated, { broadcast: 'SHOP_SWITCHED' });
       }
     } catch (err) {
       if (isRequestAbortedError(err)) return;
@@ -94,6 +109,7 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
     loading: optional ? false : snapshot.loading,
     error: optional ? null : snapshot.error,
     errorKind: optional ? null : snapshot.errorKind,
+    errorDetail: optional ? null : snapshot.errorDetail,
     backendUnavailable: optional ? false : snapshot.backendUnavailable,
     refreshSession,
     switchShop,
