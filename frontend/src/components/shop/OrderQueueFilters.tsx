@@ -86,7 +86,7 @@ export function OrderQueueFilters({
             variant="secondary"
             size="sm"
             disabled={loading}
-            aria-label={`Refresh requests (${STREAM_STATUS_TEXT[sseState]})`}
+            aria-label={`${loading ? 'Syncing…' : 'Refresh'} requests (${STREAM_STATUS_TEXT[sseState]})`}
             onClick={onRefresh}
             className="shrink-0"
           >
