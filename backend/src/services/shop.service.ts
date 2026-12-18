@@ -15,6 +15,7 @@ import {
 } from '@printdesk/contracts';
 import {
   createConflictError,
+  createForbiddenError,
   createNotFoundError,
   parseWithSchema,
   type MongoOrderPersistence,
@@ -23,9 +24,10 @@ import {
 } from '@printdesk/server-core';
 import type {
   AuthRepositories,
+  PlatformRbacRepository,
   ShopActivityRepositories,
   ShopRepositories,
-} from '../repositories/interfaces.js';
+} from '../repositories/index.js';
 import {
   requireOwnedShop,
   requireShopCapability,
@@ -51,6 +53,8 @@ export interface ShopServiceDeps {
   activityRepos?: ShopActivityRepositories;
   subscriptionRepos?: SubscriptionGateRepo;
   legalAgreementService?: LegalAgreementService;
+  platformRbacRepos?: Pick<PlatformRbacRepository, 'hasAnyPlatformAccess'>;
+  isSuperAdminEmail?: (email: string) => boolean;
   orderPersistence?: Pick<MongoOrderPersistence, 'orders' | 'cleanup'>;
   storage?: OrderStorageAdapter | null;
   onAfterDeleteShop?: (shopId: string, now: Date) => Promise<void>;
@@ -111,6 +115,14 @@ export function createShopService(deps: ShopServiceDeps): ShopService {
   return {
     async createShop(actorUserId, rawInput, sessionId) {
       const input = parseWithSchema(CreateShopSchema, rawInput);
+      if (
+        deps.platformRbacRepos &&
+        (await deps.platformRbacRepos.hasAnyPlatformAccess(actorUserId, deps.isSuperAdminEmail))
+      ) {
+        throw createForbiddenError(
+          'Internal platform administrators cannot register or own print shops. Use a separate business account.',
+        );
+      }
       const memberships = await deps.shopRepos.listMembershipsForUser(actorUserId);
       if (!canRegisterOwnedShop(memberships)) {
         throw createConflictError(

@@ -9,11 +9,15 @@ import type { MongoOrderPersistence, OrderStorageAdapter } from '@printdesk/serv
 import { createApp } from '../app.js';
 import {
   createAccountService,
-  createAdminService,
   createAuthService,
   createShopService,
   createStaffInvitationService,
 } from '../services/index.js';
+import {
+  createHarnessAdminWiring,
+  harnessAuthConfig,
+  type CookieOverrides,
+} from './authHarnessAdmin.js';
 import { invokeApp } from './httpHelper.js';
 import { createInMemoryAdminRepo } from './inMemoryAdminRepo.js';
 import { createInMemoryPlatformRbacRepo } from './inMemoryPlatformRbacRepo.js';
@@ -31,20 +35,6 @@ export interface SentInviteRecord {
   role: UserRole;
   inviteUrl: string;
   expiresInHours: number;
-}
-
-type CookieOverrides = { cookieSecure: boolean; cookieSameSite: 'lax' | 'strict' | 'none' };
-
-function harnessAuthConfig(cookieOverrides?: CookieOverrides) {
-  return {
-    sessionSecret: 'test_secret_with_more_than_thirty_two_characters',
-    sessionTtlDays: 7,
-    otpExpiryMinutes: 10,
-    otpMaxAttempts: 5,
-    otpResendCooldownSeconds: 60,
-    cookieSecure: cookieOverrides?.cookieSecure ?? false,
-    cookieSameSite: cookieOverrides?.cookieSameSite ?? 'lax',
-  };
 }
 
 export function createHarnessAuthService(input: {
@@ -145,6 +135,8 @@ export function createTestHarness(
     shopRepos,
     activityRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
+    platformRbacRepos,
+    isSuperAdminEmail,
     ...(cookieOverrides?.orderPersistence
       ? { orderPersistence: cookieOverrides.orderPersistence }
       : {}),
@@ -157,24 +149,27 @@ export function createTestHarness(
     shopRepos,
     invitationRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
+    platformRbacRepos,
+    isSuperAdminEmail,
     authRepos: store.authRepos,
     sendInvitationEmail: async (payload) => void sentInvites.push(payload),
     tokenSecret: config.sessionSecret,
     appBaseUrl: 'https://printdesk.test',
     now,
   });
-  const adminService = createAdminService({
+  const adminWiring = createHarnessAdminWiring({
+    store,
     adminRepos,
-    planRepos: subscriptionPersistence.plans,
-    subscriptionRepos: subscriptionPersistence.subscriptions,
-    authRepos: store.authRepos,
-    envSuperAdminEmails: cookieOverrides?.superAdminEmails ?? [],
+    platformRbacRepos,
+    subscriptionPersistence,
+    superAdminEmails: cookieOverrides?.superAdminEmails ?? [],
+    isSuperAdminEmail,
     now,
   });
   const app = createApp({
     authService,
     accountService,
-    adminService,
+    ...adminWiring,
     shopService,
     invitationService,
     logger: {

@@ -6,6 +6,8 @@ export * from './legalAgreement.service.js';
 export * from './operatorOrder.service.js';
 export * from './order.service.js';
 export * from './orderEventsBroker.js';
+export * from './platformOwners.service.js';
+export * from './platformRbac.service.js';
 export * from './savedLayout.service.js';
 export * from './shop.service.js';
 export * from './siteLegal.service.js';

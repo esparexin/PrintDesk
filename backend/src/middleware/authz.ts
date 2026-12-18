@@ -1,10 +1,7 @@
 import type { RequestHandler, Response } from 'express';
 import {
-  canAdminPerform,
   canRolePerform,
-  hasLegacyAdminCapability,
-  hasPlatformPermission,
-  type AdminCapability,
+  hasAnyPlatformPermission,
   type AdminRole,
   type OperatorCapability,
   type PlatformPermission,
@@ -79,37 +76,17 @@ export function resolveContextAdminRole(context: SessionContext): AdminRole | un
 export function createRequirePlatformPermissionMiddleware(
   permission: PlatformPermission,
 ): RequestHandler {
-  return (_req, res, next) => {
-    try {
-      const { context } = getAuthenticatedState(res);
-      if (!hasPlatformPermission(context.platformAccess, permission)) {
-        next(createForbiddenError('Admin permission required'));
-        return;
-      }
-      next();
-    } catch (error) {
-      next(error);
-    }
-  };
+  return createRequireAnyPlatformPermissionMiddleware([permission]);
 }
 
-/** Enforces an authorized platform admin role + capability from shared contracts. */
-export function createRequireAdminCapabilityMiddleware(
-  capability: AdminCapability,
+/** Enforces at least one granular platform permission from resolved DB-backed platform access. */
+export function createRequireAnyPlatformPermissionMiddleware(
+  permissions: readonly PlatformPermission[],
 ): RequestHandler {
   return (_req, res, next) => {
     try {
       const { context } = getAuthenticatedState(res);
-      if (context.platformAccess) {
-        if (!hasLegacyAdminCapability(context.platformAccess, capability)) {
-          next(createForbiddenError('Admin permission required'));
-          return;
-        }
-        next();
-        return;
-      }
-      const adminRole = resolveContextAdminRole(context);
-      if (!canAdminPerform(adminRole, capability)) {
+      if (!hasAnyPlatformPermission(context.platformAccess, permissions)) {
         next(createForbiddenError('Admin permission required'));
         return;
       }

@@ -1,7 +1,6 @@
 import {
   AdminListQuerySchema,
   AdminUpdateOwnerSubscriptionSchema,
-  computeTrialWindow,
   createPaginationMeta,
   CreateSubscriptionPlanSchema,
   UpdateSubscriptionPlanSchema,
@@ -21,9 +20,10 @@ import {
 import { filterAndPaginate, type AdminRepository } from '../repositories/admin.repo.js';
 import type { AuthRepositories } from '../repositories/interfaces.js';
 import {
+  applyOwnerSubscriptionDates,
   DAY_MS,
   ensureOwnerSubsByIds,
-  recordSuperAdminAudit,
+  recordPlatformAudit,
   toOwnerSubscriptionDto,
   toPlanDto,
 } from './adminMappers.js';
@@ -49,13 +49,28 @@ function isDuplicateKeyError(err: unknown): boolean {
  * Creates Super Admin plan lifecycle and owner subscription management actions.
  */
 export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps) {
-  const audit = (actorId: string, action: string, targetType: string, targetId: string) =>
-    recordSuperAdminAudit(deps.authRepos, actorId, action, targetType, targetId);
+  const audit = (
+    actorId: string,
+    action: string,
+    targetType: string,
+    targetId: string,
+    actorRoleKey?: string,
+  ) =>
+    recordPlatformAudit(
+      deps.authRepos,
+      actorId,
+      action,
+      targetType,
+      targetId,
+      undefined,
+      actorRoleKey,
+    );
 
   async function transitionPlanStatus(
     planId: string,
     actorUserId: string,
     nextStatus: Extract<PlanStatus, 'PUBLISHED' | 'ARCHIVED'>,
+    actorRoleKey?: string,
   ): Promise<SubscriptionPlanDto> {
     const existing = await deps.planRepos.findById(planId);
     if (!existing) throw createNotFoundError('Subscription plan not found');
@@ -69,6 +84,7 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
       nextStatus === 'PUBLISHED' ? 'ADMIN_PLAN_PUBLISHED' : 'ADMIN_PLAN_ARCHIVED',
       'SUBSCRIPTION_PLAN',
       updated.id,
+      actorRoleKey,
     );
     return toPlanDto(updated);
   }
@@ -78,11 +94,21 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
       return { items: (await deps.planRepos.listAll()).map(toPlanDto) };
     },
 
-    async createPlan(actorUserId: string, rawInput: unknown): Promise<SubscriptionPlanDto> {
+    async createPlan(
+      actorUserId: string,
+      rawInput: unknown,
+      actorRoleKey?: string,
+    ): Promise<SubscriptionPlanDto> {
       const input = parseWithSchema(CreateSubscriptionPlanSchema, rawInput);
       try {
         const created = await deps.planRepos.create({ ...input, actorUserId });
-        await audit(actorUserId, 'ADMIN_PLAN_CREATED', 'SUBSCRIPTION_PLAN', created.id);
+        await audit(
+          actorUserId,
+          'ADMIN_PLAN_CREATED',
+          'SUBSCRIPTION_PLAN',
+          created.id,
+          actorRoleKey,
+        );
         return toPlanDto(created);
       } catch (err) {
         if (isDuplicateKeyError(err)) {
@@ -96,6 +122,7 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
       planId: string,
       actorUserId: string,
       rawInput: unknown,
+      actorRoleKey?: string,
     ): Promise<SubscriptionPlanDto> {
       const input = parseWithSchema(UpdateSubscriptionPlanSchema, rawInput);
       const existing = await deps.planRepos.findById(planId);
@@ -105,14 +132,14 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
       }
       const updated = await deps.planRepos.update(planId, { ...input, actorUserId });
       if (!updated) throw createNotFoundError('Subscription plan not found');
-      await audit(actorUserId, 'ADMIN_PLAN_UPDATED', 'SUBSCRIPTION_PLAN', updated.id);
+      await audit(actorUserId, 'ADMIN_PLAN_UPDATED', 'SUBSCRIPTION_PLAN', updated.id, actorRoleKey);
       return toPlanDto(updated);
     },
 
-    publishPlan: (planId: string, actorUserId: string) =>
-      transitionPlanStatus(planId, actorUserId, 'PUBLISHED'),
-    archivePlan: (planId: string, actorUserId: string) =>
-      transitionPlanStatus(planId, actorUserId, 'ARCHIVED'),
+    publishPlan: (planId: string, actorUserId: string, actorRoleKey?: string) =>
+      transitionPlanStatus(planId, actorUserId, 'PUBLISHED', actorRoleKey),
+    archivePlan: (planId: string, actorUserId: string, actorRoleKey?: string) =>
+      transitionPlanStatus(planId, actorUserId, 'ARCHIVED', actorRoleKey),
 
     async listSubscriptions(rawQuery: unknown) {
       const query = parseWithSchema(AdminListQuerySchema, rawQuery);
@@ -149,6 +176,7 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
       ownerUserId: string,
       actorUserId: string,
       rawInput: unknown,
+      actorRoleKey?: string,
     ): Promise<OwnerSubscriptionDto> {
       const input = parseWithSchema(AdminUpdateOwnerSubscriptionSchema, rawInput);
       const owner = await deps.authRepos.findUserById(ownerUserId);
@@ -196,34 +224,14 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
         if (input.status !== undefined) patch.status = input.status;
       }
 
-      const nextStatus = patch.status ?? current.status;
-      if (input.extendDays !== undefined) {
-        const addMs = input.extendDays * DAY_MS;
-        if (nextStatus === 'TRIAL' || (nextStatus === 'EXPIRED' && !current.currentPeriodEnd)) {
-          patch.trialEndsAt = new Date(
-            Math.max(current.trialEndsAt.getTime(), currentTime.getTime()) + addMs,
-          );
-          patch.status = 'TRIAL';
-        } else {
-          const baseEnd = patch.currentPeriodEnd ?? current.currentPeriodEnd;
-          patch.currentPeriodStart =
-            patch.currentPeriodStart ?? current.currentPeriodStart ?? currentTime;
-          patch.currentPeriodEnd = new Date(
-            Math.max(baseEnd ? baseEnd.getTime() : 0, currentTime.getTime()) + addMs,
-          );
-          patch.status = 'ACTIVE';
-        }
-      } else if (!input.planId && input.status === 'ACTIVE') {
-        if (!current.currentPeriodEnd || current.currentPeriodEnd <= currentTime) {
-          const cycle = patch.billingCycle ?? current.billingCycle;
-          patch.currentPeriodStart = currentTime;
-          patch.currentPeriodEnd = new Date(
-            currentTime.getTime() + (cycle === 'YEARLY' ? 365 : 30) * DAY_MS,
-          );
-        }
-      } else if (!input.planId && input.status === 'TRIAL' && current.trialEndsAt <= currentTime) {
-        patch.trialEndsAt = computeTrialWindow(currentTime).trialEndsAt;
-      }
+      applyOwnerSubscriptionDates({
+        extendDays: input.extendDays,
+        planId: input.planId,
+        requestedStatus: input.status,
+        current,
+        patch,
+        currentTime,
+      });
 
       const updated = await deps.subscriptionRepos.updateForOwner(ownerUserId, patch);
       if (!updated) throw createNotFoundError('Owner subscription not found');
@@ -232,6 +240,7 @@ export function createAdminPlanAndSubscriptionActions(deps: AdminPlanActionsDeps
         'ADMIN_OWNER_SUBSCRIPTION_UPDATED',
         'OWNER_SUBSCRIPTION',
         ownerUserId,
+        actorRoleKey,
       );
       return toOwnerSubscriptionDto(updated, currentTime.getTime());
     },

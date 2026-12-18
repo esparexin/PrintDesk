@@ -138,7 +138,7 @@ export async function loadOwnedPendingInvite(
   invitationRepos: Pick<StaffInvitationRepositories, 'findByTokenHash' | 'findById'>,
   tokenSecret: string,
   userId: string,
-  lookup: { token?: string; invitationId?: string },
+  lookup: { token?: string | undefined; invitationId?: string | undefined },
 ) {
   const user = await requireActiveShopUser(authRepos, userId);
   const inv = lookup.token
@@ -150,4 +150,83 @@ export async function loadOwnedPendingInvite(
   }
   if (inv.status !== 'PENDING') throw createConflictError('Invitation has already been resolved');
   return { user, inv };
+}
+
+export async function assertNotPlatformAdminAccount(
+  platformRbacRepos:
+    | { hasAnyPlatformAccess(userId: string, fn?: (e: string) => boolean): Promise<boolean> }
+    | undefined,
+  userId: string,
+  isSuperAdminEmail: ((email: string) => boolean) | undefined,
+  message: string,
+  asConflict = false,
+) {
+  if (
+    platformRbacRepos &&
+    (await platformRbacRepos.hasAnyPlatformAccess(userId, isSuperAdminEmail))
+  ) {
+    throw asConflict ? createConflictError(message) : createForbiddenError(message);
+  }
+}
+
+export async function assertInviteTargetEligible(input: {
+  authRepos: Pick<AuthRepositories, 'findUserByEmail'>;
+  shopRepos: Pick<ShopRepositories, 'findMembership'>;
+  platformRbacRepos?:
+    | Pick<
+        { hasAnyPlatformAccess(id: string, fn?: (e: string) => boolean): Promise<boolean> },
+        'hasAnyPlatformAccess'
+      >
+    | undefined;
+  isSuperAdminEmail?: ((email: string) => boolean) | undefined;
+  shopId: string;
+  email: string;
+}) {
+  const existingUser = await input.authRepos.findUserByEmail(input.email);
+  if (!existingUser) return;
+  await assertNotPlatformAdminAccount(
+    input.platformRbacRepos,
+    existingUser.id,
+    input.isSuperAdminEmail,
+    'Internal platform administrators cannot be invited as shop staff',
+    true,
+  );
+  const member = await input.shopRepos.findMembership(input.shopId, existingUser.id);
+  if (member?.isActive) {
+    throw createConflictError('User is already an active member of this shop');
+  }
+}
+
+export function buildAcceptInvitationResponse(
+  shop: Pick<ShopRecord, 'id' | 'name' | 'slug' | 'isActive'>,
+  role: UserRole,
+) {
+  return {
+    membership: {
+      shopId: shop.id,
+      shopName: shop.name,
+      shopSlug: shop.slug,
+      role,
+      shopActive: shop.isActive,
+    },
+    activeShopId: shop.id,
+  };
+}
+
+export async function resolveAcceptInvitationShop(
+  shopRepos: Pick<ShopRepositories, 'findShopById' | 'findMembership'>,
+  inv: { shopId: string; role: UserRole; expiresAt: Date },
+  userId: string,
+  currentTime: Date,
+) {
+  if (inv.expiresAt.getTime() <= currentTime.getTime()) {
+    throw createConflictError('Invitation has expired; ask the shop owner for a new invite');
+  }
+  const shop = await shopRepos.findShopById(inv.shopId);
+  if (!shop || shop.archivedAt || !shop.isActive) {
+    throw createConflictError('Shop is inactive or archived');
+  }
+  const existing = await shopRepos.findMembership(shop.id, userId);
+  const finalRole = existing?.isActive && existing.role === 'OWNER' ? 'OWNER' : inv.role;
+  return { shop, existing, finalRole };
 }

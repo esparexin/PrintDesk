@@ -29,6 +29,8 @@ import { createLegalAgreementService } from './legalAgreement.service.js';
 import { createOperatorOrderService } from './operatorOrder.service.js';
 import { createOrderService } from './order.service.js';
 import { createOrderEventsBroker } from './orderEventsBroker.js';
+import { createPlatformOwnersService } from './platformOwners.service.js';
+import { createPlatformRbacService } from './platformRbac.service.js';
 import { createSavedLayoutService } from './savedLayout.service.js';
 import { createShopService } from './shop.service.js';
 import { createSiteLegalService } from './siteLegal.service.js';
@@ -98,6 +100,8 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     activityRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
     legalAgreementService,
+    platformRbacRepos,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
     orderPersistence,
     storage,
     authRepos,
@@ -107,6 +111,8 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     invitationRepos,
     subscriptionRepos: subscriptionPersistence.subscriptions,
     legalAgreementService,
+    platformRbacRepos,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
     authRepos,
     sendInvitationEmail: async ({ email, shopName, role, inviteUrl, expiresInHours }) => {
       await msg91Client.sendTemplateEmail({
@@ -144,7 +150,20 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     planRepos: subscriptionPersistence.plans,
     subscriptionRepos: subscriptionPersistence.subscriptions,
     authRepos,
+    platformRbacRepos,
     envSuperAdminEmails: adminEnv.superAdminEmails,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
+  });
+  const platformRbacService = createPlatformRbacService({
+    platformRbacRepos,
+    authRepos,
+    envSuperAdminEmails: adminEnv.superAdminEmails,
+  });
+  const platformOwnersService = createPlatformOwnersService({
+    platformRbacRepos,
+    subscriptionRepos: subscriptionPersistence.subscriptions,
+    authRepos,
+    isSuperAdminEmail: adminEnv.isSuperAdminEmail,
   });
   const billingService = createBillingService({
     paymentRepos: billingPersistence.payments,
@@ -164,6 +183,8 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
     authService,
     accountService,
     adminService,
+    platformRbacService,
+    platformOwnersService,
     billingService,
     siteLegalService,
     legalAgreementService,

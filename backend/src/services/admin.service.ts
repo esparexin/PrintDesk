@@ -2,6 +2,7 @@ import {
   AdminListQuerySchema,
   AdminUpdateShopStatusSchema,
   createPaginationMeta,
+  hasPlatformPermission,
   resolveEffectiveOwnerSubscriptionStatus,
   type AdminActivityResponse,
   type AdminDashboardSummaryDto,
@@ -11,11 +12,13 @@ import {
   type AdminUserListResponse,
   type AdminUserRowDto,
   type OwnerSubscriptionDto,
+  type PlatformAccessDto,
   type SubscriptionPlanDto,
   type SubscriptionPlanListResponse,
 } from '@printdesk/contracts';
 import {
   createConflictError,
+  createForbiddenError,
   createNotFoundError,
   parseWithSchema,
   type OwnerSubscriptionRepository,
@@ -23,16 +26,24 @@ import {
 } from '@printdesk/server-core';
 import type { AdminRepository } from '../repositories/admin.repo.js';
 import type { AuthRepositories } from '../repositories/interfaces.js';
-import { ensureOwnerSubsByIds, recordSuperAdminAudit, toAdminShopRow } from './adminMappers.js';
+import {
+  ensureOwnerSubsByIds,
+  recordPlatformAudit,
+  toAdminActivityItem,
+  toAdminShopRow,
+} from './adminMappers.js';
 import { createAdminPlanAndSubscriptionActions } from './adminSubscriptionActions.js';
-import { createAdminUsersActions } from './adminUsersActions.js';
+import { createAdminUsersActions, type AdminUsersRbacDeps } from './adminUsersActions.js';
+import { assertNotPlatformAdminAccount } from './shopAuthz.js';
 
 export interface AdminServiceDeps {
   adminRepos: AdminRepository;
   planRepos: SubscriptionPlanRepository;
   subscriptionRepos: OwnerSubscriptionRepository;
   authRepos: Pick<AuthRepositories, 'findUserById' | 'recordAudit'>;
+  platformRbacRepos?: AdminUsersRbacDeps;
   envSuperAdminEmails?: readonly string[];
+  isSuperAdminEmail?: (email: string) => boolean;
   now?: () => Date;
 }
 
@@ -43,6 +54,7 @@ export interface AdminService {
     shopId: string,
     actorUserId: string,
     rawInput: unknown,
+    actorAccess?: PlatformAccessDto,
   ): Promise<AdminShopRowDto>;
   listUsers(rawQuery: unknown): Promise<AdminUserListResponse>;
   updateUserStatus(
@@ -50,18 +62,37 @@ export interface AdminService {
     actorUserId: string,
     rawInput: unknown,
     actorRole?: AdminRole,
+    actorAccess?: PlatformAccessDto,
   ): Promise<AdminUserRowDto>;
   updateUserAdminRole(
     userId: string,
     actorUserId: string,
     rawInput: unknown,
     actorRole?: AdminRole,
+    actorAccess?: PlatformAccessDto,
   ): Promise<AdminUserRowDto>;
   listPlans(): Promise<SubscriptionPlanListResponse>;
-  createPlan(actorUserId: string, rawInput: unknown): Promise<SubscriptionPlanDto>;
-  updatePlan(planId: string, actorUserId: string, rawInput: unknown): Promise<SubscriptionPlanDto>;
-  publishPlan(planId: string, actorUserId: string): Promise<SubscriptionPlanDto>;
-  archivePlan(planId: string, actorUserId: string): Promise<SubscriptionPlanDto>;
+  createPlan(
+    actorUserId: string,
+    rawInput: unknown,
+    actorRoleKey?: string,
+  ): Promise<SubscriptionPlanDto>;
+  updatePlan(
+    planId: string,
+    actorUserId: string,
+    rawInput: unknown,
+    actorRoleKey?: string,
+  ): Promise<SubscriptionPlanDto>;
+  publishPlan(
+    planId: string,
+    actorUserId: string,
+    actorRoleKey?: string,
+  ): Promise<SubscriptionPlanDto>;
+  archivePlan(
+    planId: string,
+    actorUserId: string,
+    actorRoleKey?: string,
+  ): Promise<SubscriptionPlanDto>;
   listSubscriptions(rawQuery: unknown): Promise<{
     items: OwnerSubscriptionDto[];
     pagination: ReturnType<typeof createPaginationMeta>;
@@ -70,6 +101,7 @@ export interface AdminService {
     ownerUserId: string,
     actorUserId: string,
     rawInput: unknown,
+    actorRoleKey?: string,
   ): Promise<OwnerSubscriptionDto>;
   listActivity(rawQuery: unknown): Promise<AdminActivityResponse>;
 }
@@ -89,6 +121,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
   const userActions = createAdminUsersActions({
     adminRepos: deps.adminRepos,
     authRepos: deps.authRepos,
+    ...(deps.platformRbacRepos ? { platformRbacRepos: deps.platformRbacRepos } : {}),
     envSuperAdminEmails: deps.envSuperAdminEmails ?? [],
     now,
   });
@@ -146,12 +179,27 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
       };
     },
 
-    async updateShopStatus(shopId, actorUserId, rawInput) {
+    async updateShopStatus(shopId, actorUserId, rawInput, actorAccess) {
       const input = parseWithSchema(AdminUpdateShopStatusSchema, rawInput);
+      if (
+        input.ownerActive !== undefined &&
+        actorAccess &&
+        !hasPlatformPermission(actorAccess, 'platform.owners.manage_status')
+      ) {
+        throw createForbiddenError('Shop owner suspension permission required');
+      }
       const current = await deps.adminRepos.findShopWithOwner(shopId);
       if (!current) throw createNotFoundError('Shop not found');
       if (current.ownerUserId === actorUserId && input.ownerActive === false) {
         throw createConflictError('Cannot deactivate your own Super Admin account');
+      }
+      if (input.ownerActive !== undefined) {
+        await assertNotPlatformAdminAccount(
+          deps.platformRbacRepos,
+          current.ownerUserId,
+          deps.isSuperAdminEmail,
+          'Platform RBAC accounts cannot be suspended via shop controls',
+        );
       }
       const currentTime = now();
       const updated = await deps.adminRepos.updateShopAndOwnerStatus({
@@ -166,13 +214,14 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
       ]);
       const sub = subsByOwner.get(updated.ownerUserId);
       if (!sub) throw createNotFoundError('Owner subscription not found');
-      await recordSuperAdminAudit(
+      await recordPlatformAudit(
         deps.authRepos,
         actorUserId,
         'ADMIN_SHOP_STATUS_UPDATED',
         'SHOP',
         updated.shopId,
         updated.shopId,
+        actorAccess?.roleKey ?? 'SUPER_ADMIN',
       );
       return toAdminShopRow(updated, sub, currentTime.getTime());
     },
@@ -188,17 +237,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         ...(query.search ? { search: query.search } : {}),
       });
       return {
-        items: items.map((item) => ({
-          id: item.id,
-          action: item.action,
-          targetType: item.targetType,
-          targetId: item.targetId,
-          actorEmail: item.actorEmail,
-          summary: item.targetId
-            ? `${item.action} (${item.targetType}:${item.targetId})`
-            : item.action,
-          createdAt: item.createdAt.toISOString(),
-        })),
+        items: items.map(toAdminActivityItem),
         pagination: createPaginationMeta(query.page, query.limit, total),
       };
     },

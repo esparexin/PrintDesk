@@ -46,6 +46,7 @@ export function createAdminBillingActions(deps: AdminBillingActionsDeps) {
       paymentId: string,
       actorUserId: string,
       rawInput: unknown,
+      actorRoleKey = 'SUPER_ADMIN',
     ): Promise<BillingPaymentDto> {
       const input = parseWithSchema(AdminOfflinePaymentDecisionSchema, rawInput);
       const payment = await deps.paymentRepos.findById(paymentId);
@@ -65,7 +66,8 @@ export function createAdminBillingActions(deps: AdminBillingActionsDeps) {
           payment,
           verifiedAt,
           verifiedByUserId: actorUserId,
-          actorRole: 'SUPER_ADMIN',
+          actorRole: actorRoleKey,
+          actorScope: 'PLATFORM',
           auditAction: 'ADMIN_OFFLINE_PAYMENT_APPROVED',
         });
         return toBillingPaymentDto(result.payment);
@@ -85,7 +87,8 @@ export function createAdminBillingActions(deps: AdminBillingActionsDeps) {
       }
       await recordBillingAudit(deps.authRepos, {
         actorUserId,
-        actorRole: 'SUPER_ADMIN',
+        actorRole: actorRoleKey,
+        actorScope: 'PLATFORM',
         action: 'ADMIN_OFFLINE_PAYMENT_REJECTED',
         targetType: 'BILLING_PAYMENT',
         targetId: rejected.id,

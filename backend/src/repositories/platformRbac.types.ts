@@ -30,10 +30,10 @@ export interface CreatePlatformRoleRecordInput {
 }
 
 export interface UpdatePlatformRoleRecordPatch {
-  name?: string;
-  description?: string;
-  permissions?: PlatformPermission[];
-  isActive?: boolean;
+  name?: string | undefined;
+  description?: string | undefined;
+  permissions?: PlatformPermission[] | undefined;
+  isActive?: boolean | undefined;
   actorUserId: string;
 }
 

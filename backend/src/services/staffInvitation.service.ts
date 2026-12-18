@@ -15,15 +15,20 @@ import {
 } from '@printdesk/server-core';
 import type {
   AuthRepositories,
+  PlatformRbacRepository,
   ShopRepositories,
   StaffInvitationRepositories,
-} from '../repositories/interfaces.js';
+} from '../repositories/index.js';
 import {
+  assertInviteTargetEligible,
+  assertNotPlatformAdminAccount,
+  buildAcceptInvitationResponse,
   hashInviteToken,
   loadOwnedPendingInvite,
   requireActiveShopUser,
   requireOwnedShop,
   requireShopCapability,
+  resolveAcceptInvitationShop,
   toInvitationDto,
 } from './shopAuthz.js';
 import { assertOwnerCanAddStaff, type SubscriptionGateRepo } from './subscriptionGate.js';
@@ -43,6 +48,8 @@ export interface StaffInvitationServiceDeps {
   invitationRepos: StaffInvitationRepositories;
   subscriptionRepos?: SubscriptionGateRepo;
   legalAgreementService?: LegalAgreementService;
+  platformRbacRepos?: Pick<PlatformRbacRepository, 'hasAnyPlatformAccess'>;
+  isSuperAdminEmail?: (email: string) => boolean;
   authRepos: Pick<
     AuthRepositories,
     'findUserById' | 'findUserByEmail' | 'updateSessionActiveShop' | 'recordAudit'
@@ -85,17 +92,17 @@ export function createStaffInvitationService(
   const auditInvite = (shopId: string, actorUserId: string, action: string, targetId: string) =>
     deps.authRepos.recordAudit({ shopId, actorUserId, action, targetType: 'INVITATION', targetId });
 
-  async function listPendingDtos(email: string, currentTime: Date) {
-    const rows = await deps.invitationRepos.listPendingByEmail(email, currentTime);
-    return { items: rows.map((r) => toInvitationDto(r, currentTime)) };
-  }
+  const toInviteList = (
+    rows: Awaited<ReturnType<typeof deps.invitationRepos.listByShop>>,
+    t: Date,
+  ) => ({
+    items: rows.map((r) => toInvitationDto(r, t)),
+  });
 
-  async function listShopInviteDtos(shopId: string, currentTime: Date) {
-    const rows = await deps.invitationRepos.listByShop(shopId);
-    return { items: rows.map((r) => toInvitationDto(r, currentTime)) };
-  }
-
-  const loadInvite = (userId: string, lookup: { token?: string; invitationId?: string }) =>
+  const loadInvite = (
+    userId: string,
+    lookup: { token?: string | undefined; invitationId?: string | undefined },
+  ) =>
     loadOwnedPendingInvite(deps.authRepos, deps.invitationRepos, deps.tokenSecret, userId, lookup);
 
   return {
@@ -110,13 +117,14 @@ export function createStaffInvitationService(
       }
       const currentTime = now();
 
-      const existingUser = await deps.authRepos.findUserByEmail(input.email);
-      if (existingUser) {
-        const member = await deps.shopRepos.findMembership(shopId, existingUser.id);
-        if (member?.isActive) {
-          throw createConflictError('User is already an active member of this shop');
-        }
-      }
+      await assertInviteTargetEligible({
+        authRepos: deps.authRepos,
+        shopRepos: deps.shopRepos,
+        platformRbacRepos: deps.platformRbacRepos,
+        isSuperAdminEmail: deps.isSuperAdminEmail,
+        shopId,
+        email: input.email,
+      });
       if (
         (await deps.invitationRepos.countPendingByShop(shopId, currentTime)) >=
         STAFF_INVITATION_POLICY.maxPendingPerShop
@@ -162,7 +170,7 @@ export function createStaffInvitationService(
 
     async listShopInvitations(shopId, actorUserId) {
       await requireShopCapability(deps.shopRepos, shopId, actorUserId, 'canManageStaff');
-      return listShopInviteDtos(shopId, now());
+      return toInviteList(await deps.invitationRepos.listByShop(shopId), now());
     },
 
     async revokeInvitation(shopId, actorUserId, invitationId) {
@@ -174,31 +182,31 @@ export function createStaffInvitationService(
         throw createConflictError('Invitation is no longer pending');
       }
       await auditInvite(shopId, actorUserId, 'SHOP_INVITATION_REVOKED', invitationId);
-      return listShopInviteDtos(shopId, currentTime);
+      return toInviteList(await deps.invitationRepos.listByShop(shopId), currentTime);
     },
 
     async listMyInvitations(userId) {
       const user = await requireActiveShopUser(deps.authRepos, userId);
-      return listPendingDtos(user.email, now());
+      const t = now();
+      return toInviteList(await deps.invitationRepos.listPendingByEmail(user.email, t), t);
     },
 
     async acceptInvitation(userId, sessionId, rawInput) {
+      await assertNotPlatformAdminAccount(
+        deps.platformRbacRepos,
+        userId,
+        deps.isSuperAdminEmail,
+        'Internal platform administrators cannot join print shops as staff',
+      );
       const input = parseWithSchema(AcceptStaffInvitationSchema, rawInput);
-      const { user, inv } = await loadInvite(userId, {
-        ...(input.token ? { token: input.token } : {}),
-        ...(input.invitationId ? { invitationId: input.invitationId } : {}),
-      });
+      const { user, inv } = await loadInvite(userId, input);
       const currentTime = now();
-      if (inv.expiresAt.getTime() <= currentTime.getTime()) {
-        throw createConflictError('Invitation has expired; ask the shop owner for a new invite');
-      }
-      const shop = await deps.shopRepos.findShopById(inv.shopId);
-      if (!shop || shop.archivedAt || !shop.isActive) {
-        throw createConflictError('Shop is inactive or archived');
-      }
-
-      const existing = await deps.shopRepos.findMembership(shop.id, user.id);
-      const finalRole = existing?.isActive && existing.role === 'OWNER' ? 'OWNER' : inv.role;
+      const { shop, existing, finalRole } = await resolveAcceptInvitationShop(
+        deps.shopRepos,
+        inv,
+        user.id,
+        currentTime,
+      );
       if (existing?.role !== 'OWNER' && !canInviteOrPromoteRole(finalRole)) {
         throw createConflictError('Additional OWNER invitations can no longer be accepted in V1');
       }
@@ -222,16 +230,7 @@ export function createStaffInvitationService(
       });
       await deps.authRepos.updateSessionActiveShop(sessionId, shop.id);
       await auditInvite(shop.id, user.id, 'SHOP_INVITATION_ACCEPTED', inv.id);
-      return {
-        membership: {
-          shopId: shop.id,
-          shopName: shop.name,
-          shopSlug: shop.slug,
-          role: finalRole,
-          shopActive: shop.isActive,
-        },
-        activeShopId: shop.id,
-      };
+      return buildAcceptInvitationResponse(shop, finalRole);
     },
 
     async declineInvitation(userId, invitationId) {
@@ -241,7 +240,10 @@ export function createStaffInvitationService(
         throw createConflictError('Invitation is no longer pending');
       }
       await auditInvite(inv.shopId, user.id, 'SHOP_INVITATION_DECLINED', inv.id);
-      return listPendingDtos(user.email, currentTime);
+      return toInviteList(
+        await deps.invitationRepos.listPendingByEmail(user.email, currentTime),
+        currentTime,
+      );
     },
   };
 }

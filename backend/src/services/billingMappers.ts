@@ -63,6 +63,7 @@ export function recordBillingAudit(
   input: {
     actorUserId?: string | null;
     actorRole?: string | null;
+    actorScope?: 'PLATFORM' | 'SHOP' | 'SYSTEM' | null;
     action: string;
     targetType: 'BILLING_PAYMENT' | 'OWNER_SUBSCRIPTION';
     targetId: string;
@@ -71,6 +72,7 @@ export function recordBillingAudit(
   return authRepos.recordAudit({
     actorUserId: input.actorUserId ?? null,
     actorRole: input.actorRole ?? null,
+    actorScope: input.actorScope ?? null,
     action: input.action,
     targetType: input.targetType,
     targetId: input.targetId,
