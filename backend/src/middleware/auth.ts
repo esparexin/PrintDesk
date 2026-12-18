@@ -6,6 +6,7 @@ import type { AuthService, AuthServiceConfig, SessionContext } from '../services
 
 export {
   createRequireAdminCapabilityMiddleware,
+  createRequireAnyPlatformPermissionMiddleware,
   createRequirePlatformPermissionMiddleware,
   createRequireShopCapabilityMiddleware,
   createRequireShopMembershipMiddleware,

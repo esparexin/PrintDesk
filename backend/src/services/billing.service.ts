@@ -63,6 +63,7 @@ export interface BillingService {
     paymentId: string,
     actorUserId: string,
     rawInput: unknown,
+    actorRoleKey?: string,
   ): Promise<BillingPaymentDto>;
   listAdminInvoices(rawQuery: unknown): Promise<BillingInvoiceListResponse>;
   getAdminConfig(): AdminBillingConfigDto;

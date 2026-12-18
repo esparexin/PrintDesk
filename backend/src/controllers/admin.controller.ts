@@ -51,12 +51,13 @@ export function createAdminController(adminService: AdminService, billingService
     }),
 
     updateShopStatus: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
       const updated = await adminService.updateShopStatus(
         readRouteParam(req, 'shopId'),
         user.id,
         req.body,
+        context.platformAccess,
       );
       sendValidatedJson(res, 200, AdminShopRowDtoSchema, updated);
     }),
@@ -68,34 +69,47 @@ export function createAdminController(adminService: AdminService, billingService
     }),
 
     createPlan: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
-      const created = await adminService.createPlan(user.id, req.body);
+      const created = await adminService.createPlan(
+        user.id,
+        req.body,
+        context.platformAccess?.roleKey,
+      );
       sendValidatedJson(res, 201, SubscriptionPlanDtoSchema, created);
     }),
 
     updatePlan: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
       const updated = await adminService.updatePlan(
         readRouteParam(req, 'planId'),
         user.id,
         req.body,
+        context.platformAccess?.roleKey,
       );
       sendValidatedJson(res, 200, SubscriptionPlanDtoSchema, updated);
     }),
 
     publishPlan: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
-      const updated = await adminService.publishPlan(readRouteParam(req, 'planId'), user.id);
+      const updated = await adminService.publishPlan(
+        readRouteParam(req, 'planId'),
+        user.id,
+        context.platformAccess?.roleKey,
+      );
       sendValidatedJson(res, 200, SubscriptionPlanDtoSchema, updated);
     }),
 
     archivePlan: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
-      const updated = await adminService.archivePlan(readRouteParam(req, 'planId'), user.id);
+      const updated = await adminService.archivePlan(
+        readRouteParam(req, 'planId'),
+        user.id,
+        context.platformAccess?.roleKey,
+      );
       sendValidatedJson(res, 200, SubscriptionPlanDtoSchema, updated);
     }),
 
@@ -106,12 +120,13 @@ export function createAdminController(adminService: AdminService, billingService
     }),
 
     updateOwnerSubscription: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
       const updated = await adminService.updateOwnerSubscription(
         readRouteParam(req, 'ownerUserId'),
         user.id,
         req.body,
+        context.platformAccess?.roleKey,
       );
       sendValidatedJson(res, 200, OwnerSubscriptionDtoSchema, updated);
     }),
@@ -129,12 +144,13 @@ export function createAdminController(adminService: AdminService, billingService
     }),
 
     decideOfflinePayment: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
       const updated = await requireBilling().decideOfflinePayment(
         readRouteParam(req, 'paymentId'),
         user.id,
         req.body,
+        context.platformAccess?.roleKey,
       );
       sendValidatedJson(res, 200, BillingPaymentDtoSchema, updated);
     }),

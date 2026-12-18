@@ -4,7 +4,6 @@ import { AdminListQuerySchema, SubscriptionStatusSchema } from './adminSubscript
 import { createPaginatedResponseSchema } from './api.js';
 import { EmailSchema } from './auth.js';
 import {
-  hasAnyPlatformPermission,
   hasPlatformPermission,
   PlatformPermissionSchema,
   PlatformRoleIdentityFields,
@@ -22,58 +21,6 @@ export const PLATFORM_RBAC_ROUTES = {
   platformStaffRole: '/api/v1/admin/platform-staff/:staffId/role',
   platformStaffRemove: '/api/v1/admin/platform-staff/:staffId',
 } as const;
-
-export const PLATFORM_CONSOLE_TAB_KEYS = [
-  'overview',
-  'shops',
-  'owners',
-  'platform-team',
-  'roles',
-  'plans',
-  'payments',
-  'profile',
-  'activity',
-] as const;
-export const PlatformConsoleTabKeySchema = z.enum(PLATFORM_CONSOLE_TAB_KEYS);
-export type PlatformConsoleTabKey = z.infer<typeof PlatformConsoleTabKeySchema>;
-
-export interface PlatformConsoleTabDefinition {
-  readonly key: PlatformConsoleTabKey;
-  readonly label: string;
-  readonly requiredAnyPermissions?: readonly PlatformPermission[];
-}
-
-export const PLATFORM_CONSOLE_TAB_DEFINITIONS: readonly PlatformConsoleTabDefinition[] = [
-  { key: 'overview', label: 'Overview', requiredAnyPermissions: ['platform.dashboard.view'] },
-  { key: 'shops', label: 'Shops', requiredAnyPermissions: ['platform.shops.view'] },
-  { key: 'owners', label: 'Shop Owners', requiredAnyPermissions: ['platform.owners.view'] },
-  {
-    key: 'platform-team',
-    label: 'Platform Team',
-    requiredAnyPermissions: ['platform.staff.view'],
-  },
-  { key: 'roles', label: 'Roles & Permissions', requiredAnyPermissions: ['platform.roles.view'] },
-  {
-    key: 'plans',
-    label: 'Plans',
-    requiredAnyPermissions: ['platform.plans.view', 'platform.subscriptions.view'],
-  },
-  { key: 'payments', label: 'Payments', requiredAnyPermissions: ['platform.billing.view'] },
-  { key: 'profile', label: 'Profile' },
-  { key: 'activity', label: 'Activity', requiredAnyPermissions: ['platform.activity.view'] },
-] as const;
-
-/** Returns ordered /admin console tabs authorized by the resolved platform access permissions. */
-export function getVisiblePlatformConsoleTabs(
-  access: PlatformAccessDto | null | undefined,
-): readonly PlatformConsoleTabDefinition[] {
-  if (!access || access.permissions.length === 0) return [];
-  return PLATFORM_CONSOLE_TAB_DEFINITIONS.filter((tab) =>
-    tab.requiredAnyPermissions
-      ? hasAnyPlatformPermission(access, tab.requiredAnyPermissions)
-      : true,
-  );
-}
 
 export const PlatformRoleKeySchema = z
   .string()
@@ -222,6 +169,16 @@ export const AdminUpdateOwnerStatusSchema = z.object({
   isActive: z.boolean(),
 });
 export type AdminUpdateOwnerStatusInput = z.infer<typeof AdminUpdateOwnerStatusSchema>;
+
+export const DeletePlatformRoleResponseSchema = z.object({
+  deleted: z.literal(true),
+  roleId: z.string().min(1),
+});
+
+export const RemovePlatformStaffResponseSchema = z.object({
+  removed: z.literal(true),
+  staffId: z.string().min(1),
+});
 
 export const LEGACY_ADMIN_CAPABILITY_TO_PERMISSION: Record<AdminCapability, PlatformPermission> = {
   canViewDashboard: 'platform.dashboard.view',

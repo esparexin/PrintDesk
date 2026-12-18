@@ -19,6 +19,8 @@ import type { LegalAgreementService } from './services/legalAgreement.service.js
 import type { OperatorOrderService } from './services/operatorOrder.service.js';
 import type { OrderEventsBroker } from './services/orderEventsBroker.js';
 import type { OrderService } from './services/order.service.js';
+import type { PlatformOwnersService } from './services/platformOwners.service.js';
+import type { PlatformRbacService } from './services/platformRbac.service.js';
 import type { SavedLayoutService } from './services/savedLayout.service.js';
 import type { ShopService } from './services/shop.service.js';
 import type { SiteLegalService } from './services/siteLegal.service.js';
@@ -31,6 +33,8 @@ export interface CreateAppOptions {
   authService?: AuthService;
   accountService?: AccountService | undefined;
   adminService?: AdminService | undefined;
+  platformRbacService?: PlatformRbacService | undefined;
+  platformOwnersService?: PlatformOwnersService | undefined;
   billingService?: BillingService | undefined;
   siteLegalService?: SiteLegalService | undefined;
   legalAgreementService?: LegalAgreementService | undefined;
@@ -78,7 +82,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
     app.use(createAuthRouter(options.authService, options.accountService));
   }
   if (options.authService && options.adminService) {
-    app.use(createAdminRouter(options.authService, options.adminService, options.billingService));
+    app.use(
+      createAdminRouter(
+        options.authService,
+        options.adminService,
+        options.billingService,
+        options.platformRbacService,
+        options.platformOwnersService,
+      ),
+    );
   }
   if (options.authService && options.billingService) {
     app.use(createBillingRouter(options.authService, options.billingService));

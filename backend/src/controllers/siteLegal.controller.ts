@@ -20,9 +20,13 @@ export function createSiteLegalController(siteLegalService: SiteLegalService) {
     }),
 
     updateAdmin: asyncHandler(async (req: Request, res: Response) => {
-      const { user } = getAuthenticatedState(res);
+      const { user, context } = getAuthenticatedState(res);
       applyPrivateNoStoreHeaders(res);
-      const updated = await siteLegalService.updateAdminSettings(user.id, req.body);
+      const updated = await siteLegalService.updateAdminSettings(
+        user.id,
+        req.body,
+        context.platformAccess?.roleKey,
+      );
       sendValidatedJson(res, 200, AdminSiteLegalDtoSchema, updated);
     }),
   };

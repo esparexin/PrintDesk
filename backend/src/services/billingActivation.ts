@@ -27,6 +27,7 @@ export interface ActivateBillingPaymentInput {
   verifiedAt: Date;
   verifiedByUserId?: string | null;
   actorRole?: string | null;
+  actorScope?: 'PLATFORM' | 'SHOP' | 'SYSTEM' | null;
   auditAction: string;
 }
 
@@ -131,6 +132,7 @@ export async function activateBillingPayment(
   await recordBillingAudit(deps.authRepos, {
     actorUserId: input.verifiedByUserId ?? marked.ownerUserId,
     actorRole: input.actorRole ?? null,
+    actorScope: input.actorScope ?? null,
     action: input.auditAction,
     targetType: 'OWNER_SUBSCRIPTION',
     targetId: marked.ownerUserId,

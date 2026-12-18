@@ -15,11 +15,13 @@ import {
 } from '@printdesk/server-core';
 import type { AdminRepository, AdminUserAggregate } from '../repositories/admin.repo.js';
 import type { AuthRepositories } from '../repositories/interfaces.js';
-import { recordSuperAdminAudit, toAdminUserRow } from './adminMappers.js';
+import type { PlatformRbacRepository } from '../repositories/platformRbac.types.js';
+import { recordPlatformAudit, toAdminUserRow } from './adminMappers.js';
 
 export interface AdminUsersActionsDeps {
   adminRepos: AdminRepository;
   authRepos: Pick<AuthRepositories, 'recordAudit'>;
+  platformRbacRepos?: Pick<PlatformRbacRepository, 'hasActiveShopMembership'>;
   envSuperAdminEmails: readonly string[];
   now: () => Date;
 }
@@ -87,7 +89,7 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
         now: deps.now(),
       });
       if (!updated) throw createNotFoundError('User not found');
-      await recordSuperAdminAudit(
+      await recordPlatformAudit(
         deps.authRepos,
         actorUserId,
         'ADMIN_USER_STATUS_UPDATED',
@@ -118,6 +120,15 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
       if (!current.isActive && input.adminRole !== null) {
         throw createConflictError('Reactivate the user account before assigning an admin role');
       }
+      if (
+        input.adminRole !== null &&
+        deps.platformRbacRepos &&
+        (await deps.platformRbacRepos.hasActiveShopMembership(current.id))
+      ) {
+        throw createConflictError(
+          'Shop owners and shop operators cannot be assigned internal platform roles.',
+        );
+      }
       if (current.adminRole === 'SUPER_ADMIN' && input.adminRole !== 'SUPER_ADMIN') {
         const remaining = await deps.adminRepos.countActiveSuperAdmins(
           normalizedEnvEmails,
@@ -133,7 +144,7 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
         adminRole: input.adminRole,
       });
       if (!updated) throw createNotFoundError('User not found');
-      await recordSuperAdminAudit(
+      await recordPlatformAudit(
         deps.authRepos,
         actorUserId,
         'ADMIN_USER_ROLE_UPDATED',

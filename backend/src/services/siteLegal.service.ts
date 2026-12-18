@@ -20,7 +20,11 @@ export interface SiteLegalServiceDeps {
 export interface SiteLegalService {
   getPublicSettings(): Promise<PublicSiteLegalDto>;
   getAdminSettings(): Promise<AdminSiteLegalDto>;
-  updateAdminSettings(actorUserId: string, rawInput: unknown): Promise<AdminSiteLegalDto>;
+  updateAdminSettings(
+    actorUserId: string,
+    rawInput: unknown,
+    actorRoleKey?: string,
+  ): Promise<AdminSiteLegalDto>;
 }
 
 const EMPTY_FIELDS: SiteLegalSettingsFields = {
@@ -100,7 +104,7 @@ export function createSiteLegalService(deps: SiteLegalServiceDeps): SiteLegalSer
       return toAdminDto(await deps.siteLegalRepos.findDefault());
     },
 
-    async updateAdminSettings(actorUserId, rawInput) {
+    async updateAdminSettings(actorUserId, rawInput, actorRoleKey = 'SUPER_ADMIN') {
       const input = parseWithSchema(UpdateSiteLegalSettingsSchema, rawInput);
       const updated = await deps.siteLegalRepos.upsertDefault({
         ...input,
@@ -109,7 +113,8 @@ export function createSiteLegalService(deps: SiteLegalServiceDeps): SiteLegalSer
       });
       await deps.authRepos.recordAudit({
         actorUserId,
-        actorRole: 'SUPER_ADMIN',
+        actorRole: actorRoleKey,
+        actorScope: 'PLATFORM',
         action: input.published ? 'ADMIN_SITE_LEGAL_PUBLISHED' : 'ADMIN_SITE_LEGAL_SAVED',
         targetType: 'SITE_LEGAL_SETTINGS',
         targetId: 'default',

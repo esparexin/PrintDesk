@@ -1,6 +1,5 @@
 import {
   resolveEffectiveOwnerSubscriptionStatus,
-  type AdminRole,
   type AdminShopRowDto,
   type AdminUserRowDto,
   type OwnerSubscriptionDto,
@@ -123,21 +122,88 @@ export async function ensureOwnerSubsByIds(
   return byOwner;
 }
 
-export function recordSuperAdminAudit(
+export function recordPlatformAudit(
   authRepos: Pick<AuthRepositories, 'recordAudit'>,
   actorUserId: string,
   action: string,
   targetType: string,
   targetId: string,
   shopId?: string | null,
-  actorRole: AdminRole = 'SUPER_ADMIN',
+  actorRole = 'SUPER_ADMIN',
 ): Promise<void> {
   return authRepos.recordAudit({
     actorUserId,
     actorRole,
+    actorScope: 'PLATFORM',
     action,
     targetType,
     targetId,
     ...(shopId !== undefined ? { shopId } : {}),
   });
+}
+
+export function toAdminActivityItem(item: {
+  id: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  actorEmail: string | null;
+  createdAt: Date;
+}) {
+  return {
+    id: item.id,
+    action: item.action,
+    targetType: item.targetType,
+    targetId: item.targetId,
+    actorEmail: item.actorEmail,
+    summary: item.targetId ? `${item.action} (${item.targetType}:${item.targetId})` : item.action,
+    createdAt: item.createdAt.toISOString(),
+  };
+}
+
+export function applyOwnerSubscriptionDates(input: {
+  extendDays?: number | undefined;
+  planId?: string | undefined;
+  requestedStatus?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | undefined;
+  current: OwnerSubscriptionRecord;
+  patch: {
+    status?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | undefined;
+    billingCycle?: 'TRIAL' | 'MONTHLY' | 'YEARLY' | undefined;
+    trialEndsAt?: Date | undefined;
+    currentPeriodStart?: Date | null | undefined;
+    currentPeriodEnd?: Date | null | undefined;
+  };
+  currentTime: Date;
+}): void {
+  const { extendDays, planId, requestedStatus, current, patch, currentTime } = input;
+  const nextStatus = patch.status ?? current.status;
+  if (extendDays !== undefined) {
+    const addMs = extendDays * DAY_MS;
+    if (nextStatus === 'TRIAL' || (nextStatus === 'EXPIRED' && !current.currentPeriodEnd)) {
+      patch.trialEndsAt = new Date(
+        Math.max(current.trialEndsAt.getTime(), currentTime.getTime()) + addMs,
+      );
+      patch.status = 'TRIAL';
+    } else {
+      const baseEnd = patch.currentPeriodEnd ?? current.currentPeriodEnd;
+      patch.currentPeriodStart =
+        patch.currentPeriodStart ?? current.currentPeriodStart ?? currentTime;
+      patch.currentPeriodEnd = new Date(
+        Math.max(baseEnd ? baseEnd.getTime() : 0, currentTime.getTime()) + addMs,
+      );
+      patch.status = 'ACTIVE';
+    }
+    return;
+  }
+  if (!planId && requestedStatus === 'ACTIVE') {
+    if (!current.currentPeriodEnd || current.currentPeriodEnd <= currentTime) {
+      const cycle = patch.billingCycle ?? current.billingCycle;
+      patch.currentPeriodStart = currentTime;
+      patch.currentPeriodEnd = new Date(
+        currentTime.getTime() + (cycle === 'YEARLY' ? 365 : 30) * DAY_MS,
+      );
+    }
+  } else if (!planId && requestedStatus === 'TRIAL' && current.trialEndsAt <= currentTime) {
+    patch.trialEndsAt = new Date(currentTime.getTime() + 30 * DAY_MS);
+  }
 }

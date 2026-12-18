@@ -2,8 +2,8 @@ import type { RequestHandler, Response } from 'express';
 import {
   canAdminPerform,
   canRolePerform,
+  hasAnyPlatformPermission,
   hasLegacyAdminCapability,
-  hasPlatformPermission,
   type AdminCapability,
   type AdminRole,
   type OperatorCapability,
@@ -79,10 +79,17 @@ export function resolveContextAdminRole(context: SessionContext): AdminRole | un
 export function createRequirePlatformPermissionMiddleware(
   permission: PlatformPermission,
 ): RequestHandler {
+  return createRequireAnyPlatformPermissionMiddleware([permission]);
+}
+
+/** Enforces at least one granular platform permission from resolved DB-backed platform access. */
+export function createRequireAnyPlatformPermissionMiddleware(
+  permissions: readonly PlatformPermission[],
+): RequestHandler {
   return (_req, res, next) => {
     try {
       const { context } = getAuthenticatedState(res);
-      if (!hasPlatformPermission(context.platformAccess, permission)) {
+      if (!hasAnyPlatformPermission(context.platformAccess, permissions)) {
         next(createForbiddenError('Admin permission required'));
         return;
       }
