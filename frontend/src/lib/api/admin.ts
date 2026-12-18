@@ -7,11 +7,6 @@ import {
   type AdminShopRowDto,
   type AdminUpdateOwnerSubscriptionInput,
   type AdminUpdateShopStatusInput,
-  type AdminUpdateUserRoleInput,
-  type AdminUpdateUserStatusInput,
-  type AdminUserListResponse,
-  type AdminUserRowDto,
-  type AdminUsersQuery,
   type CreateSubscriptionPlanInput,
   type OwnerSubscriptionDto,
   type PaginationMeta,
@@ -28,7 +23,11 @@ export interface OwnerSubscriptionListResponse {
 
 export function buildAdminListPath(
   base: string,
-  query?: Partial<AdminListQuery> & { status?: string | undefined; role?: string | undefined },
+  query?: Partial<AdminListQuery> & {
+    status?: string | undefined;
+    role?: string | undefined;
+    roleId?: string | undefined;
+  },
 ): string {
   const params = new URLSearchParams();
   if (query?.page) params.set('page', String(query.page));
@@ -36,6 +35,7 @@ export function buildAdminListPath(
   if (query?.search?.trim()) params.set('search', query.search.trim());
   if (query?.status && query.status !== 'ALL') params.set('status', query.status);
   if (query?.role && query.role !== 'ALL') params.set('role', query.role);
+  if (query?.roleId && query.roleId !== 'ALL') params.set('roleId', query.roleId);
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }
@@ -62,35 +62,6 @@ export function updateAdminShopStatus(
   input: AdminUpdateShopStatusInput,
 ): Promise<AdminShopRowDto> {
   return apiRequest<AdminShopRowDto>(interpolateRoutePath(ADMIN_ROUTES.shopStatus, { shopId }), {
-    method: 'PATCH',
-    body: input,
-  });
-}
-
-export function listAdminUsers(
-  query?: Partial<AdminUsersQuery>,
-  options?: { signal?: AbortSignal },
-): Promise<AdminUserListResponse> {
-  return apiRequest<AdminUserListResponse>(buildAdminListPath(ADMIN_ROUTES.users, query), {
-    signal: options?.signal,
-  });
-}
-
-export function updateAdminUserStatus(
-  userId: string,
-  input: AdminUpdateUserStatusInput,
-): Promise<AdminUserRowDto> {
-  return apiRequest<AdminUserRowDto>(interpolateRoutePath(ADMIN_ROUTES.userStatus, { userId }), {
-    method: 'PATCH',
-    body: input,
-  });
-}
-
-export function updateAdminUserRole(
-  userId: string,
-  input: AdminUpdateUserRoleInput,
-): Promise<AdminUserRowDto> {
-  return apiRequest<AdminUserRowDto>(interpolateRoutePath(ADMIN_ROUTES.userRole, { userId }), {
     method: 'PATCH',
     body: input,
   });

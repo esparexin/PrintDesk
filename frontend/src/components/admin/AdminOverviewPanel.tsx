@@ -1,8 +1,8 @@
 import {
-  canAdminPerform,
+  hasPlatformPermission,
   type AdminDashboardSummaryDto,
-  type AdminRole,
-  type AdminTabKey,
+  type PlatformAccessDto,
+  type PlatformConsoleTabKey,
 } from '@printdesk/contracts';
 import type { AdminPlansSubView } from '../../hooks/useAdminConsole';
 import { Button } from '../ui/Button';
@@ -10,8 +10,8 @@ import { Panel } from '../ui/Panel';
 
 export interface AdminOverviewPanelProps {
   summary: AdminDashboardSummaryDto | null;
-  adminRole?: AdminRole | undefined;
-  onNavigateTab: (tab: AdminTabKey) => void;
+  platformAccess: PlatformAccessDto | null;
+  onNavigateTab: (tab: PlatformConsoleTabKey) => void;
   onOpenPlans: (subView: AdminPlansSubView) => void;
 }
 
@@ -46,7 +46,7 @@ const STAT_CELLS = (summary: AdminDashboardSummaryDto) => [
  */
 export function AdminOverviewPanel({
   summary,
-  adminRole,
+  platformAccess,
   onNavigateTab,
   onOpenPlans,
 }: AdminOverviewPanelProps) {
@@ -65,22 +65,27 @@ export function AdminOverviewPanel({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canAdminPerform(adminRole, 'canManageShops') && (
+            {hasPlatformPermission(platformAccess, 'platform.shops.view') && (
               <Button variant="secondary" size="sm" onClick={() => onNavigateTab('shops')}>
                 Manage shops
               </Button>
             )}
-            {canAdminPerform(adminRole, 'canManageUsers') && (
-              <Button variant="secondary" size="sm" onClick={() => onNavigateTab('users')}>
-                Manage users
+            {hasPlatformPermission(platformAccess, 'platform.owners.view') && (
+              <Button variant="secondary" size="sm" onClick={() => onNavigateTab('owners')}>
+                Shop owners
               </Button>
             )}
-            {canAdminPerform(adminRole, 'canManagePlans') && (
+            {hasPlatformPermission(platformAccess, 'platform.staff.view') && (
+              <Button variant="secondary" size="sm" onClick={() => onNavigateTab('platform-team')}>
+                Platform team
+              </Button>
+            )}
+            {hasPlatformPermission(platformAccess, 'platform.plans.manage') && (
               <Button variant="secondary" size="sm" onClick={() => onOpenPlans('catalog')}>
                 Plan catalog
               </Button>
             )}
-            {canAdminPerform(adminRole, 'canManageSubscriptions') && (
+            {hasPlatformPermission(platformAccess, 'platform.subscriptions.manage') && (
               <Button variant="secondary" size="sm" onClick={() => onOpenPlans('subscriptions')}>
                 Owner subscriptions
               </Button>

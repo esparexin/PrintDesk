@@ -48,13 +48,11 @@ export function useAdminMutations(targets: AdminMutationTargets) {
       mutation.setNotice(successNotice);
     }, 'Unable to update shop status.');
 
-  const toggleShopStatus = (shop: AdminShopRowDto, field: 'isActive' | 'ownerActive') =>
+  const toggleShopStatus = (shop: AdminShopRowDto) =>
     updateShopStatus(
       shop.shopId,
-      field === 'isActive' ? { isActive: !shop.isActive } : { ownerActive: !shop.ownerActive },
-      field === 'isActive'
-        ? `Shop "${shop.shopName}" ${shop.isActive ? 'disabled' : 'enabled'}.`
-        : `Owner ${shop.ownerEmail} ${shop.ownerActive ? 'suspended' : 'reactivated'}.`,
+      { isActive: !shop.isActive },
+      `Shop "${shop.shopName}" ${shop.isActive ? 'disabled' : 'enabled'}.`,
     );
 
   const createPlan = (input: CreateSubscriptionPlanInput) =>

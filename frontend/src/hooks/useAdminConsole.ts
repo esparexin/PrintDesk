@@ -5,8 +5,8 @@ import type {
   AdminActivityItemDto,
   AdminDashboardSummaryDto,
   AdminShopRowDto,
-  AdminTabKey,
   OwnerSubscriptionDto,
+  PlatformConsoleTabKey,
   SubscriptionPlanDto,
 } from '@printdesk/contracts';
 import {
@@ -25,7 +25,7 @@ export type AdminPlansSubView = 'catalog' | 'subscriptions';
  * Coordinates Super Admin console tab state, debounced search/pagination, and cancellable API reads.
  */
 export function useAdminConsole(enabled: boolean) {
-  const [tab, setTab] = useState<AdminTabKey>('overview');
+  const [tab, setTab] = useState<PlatformConsoleTabKey>('overview');
   const [plansSubView, setPlansSubView] = useState<AdminPlansSubView>('catalog');
   const [dashboard, setDashboard] = useState<AdminDashboardSummaryDto | null>(null);
   const shopsList = usePagedSearchList<AdminShopRowDto>();
@@ -104,8 +104,15 @@ export function useAdminConsole(enabled: boolean) {
     ],
   );
 
+  const isSelfManagedTab =
+    tab === 'owners' ||
+    tab === 'platform-team' ||
+    tab === 'roles' ||
+    tab === 'payments' ||
+    tab === 'profile';
+
   useAbortableLoad({
-    enabled: enabled && tab !== 'users' && tab !== 'payments' && tab !== 'profile',
+    enabled: enabled && !isSelfManagedTab,
     fallbackError: 'Unable to load admin console data.',
     onError: setLoadError,
     onDone,
@@ -118,9 +125,7 @@ export function useAdminConsole(enabled: boolean) {
     (tab === 'plans' &&
       (plansSubView === 'catalog' ? plansLoaded : subsList.pagination !== null)) ||
     (tab === 'activity' && activityList.pagination !== null) ||
-    tab === 'users' ||
-    tab === 'payments' ||
-    tab === 'profile';
+    isSelfManagedTab;
 
   return {
     tab,

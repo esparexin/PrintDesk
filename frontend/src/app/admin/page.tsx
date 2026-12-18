@@ -1,6 +1,6 @@
 'use client';
 
-import { canAccessAdminConsole } from '@printdesk/contracts';
+import { canAccessPlatformConsole } from '@printdesk/contracts';
 import { AdminConsoleView } from '../../components/admin/AdminConsoleView';
 import { AppShell } from '../../components/ui/AppShell';
 import { Button, LinkButton } from '../../components/ui/Button';
@@ -8,20 +8,20 @@ import { Panel } from '../../components/ui/Panel';
 import { renderSessionPendingOrUnavailable } from '../../components/ui/RouteErrorFallback';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import { useAuthSession } from '../../hooks/useAuthSession';
-import { resolveSessionAdminRole } from '../../lib/adminUserFormatting';
+import { resolveSessionPlatformAccess } from '../../lib/adminUserFormatting';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 
 export default function AdminConsolePage() {
   const auth = useAuthSession();
   const pendingOrError = renderSessionPendingOrUnavailable(auth, {
-    loadingMessage: 'Checking Super Admin session...',
+    loadingMessage: 'Checking Platform Admin session...',
     defaultTitle: 'Admin service unavailable',
     loginHref: AUTH_NAV_ROUTES.adminLogin,
   });
   if (pendingOrError) return pendingOrError;
 
   const user = auth.session?.authenticated ? auth.session.user : null;
-  const hasAdminAccess = canAccessAdminConsole(resolveSessionAdminRole(auth.session));
+  const hasAdminAccess = canAccessPlatformConsole(resolveSessionPlatformAccess(auth.session));
   if (!auth.session || !user || !hasAdminAccess) {
     return (
       <AppShell
@@ -53,7 +53,7 @@ export default function AdminConsolePage() {
               </>
             ) : (
               <LinkButton href={AUTH_NAV_ROUTES.adminLogin} variant="primary">
-                Go to Super Admin sign in
+                Go to Platform Admin sign in
               </LinkButton>
             )}
           </div>

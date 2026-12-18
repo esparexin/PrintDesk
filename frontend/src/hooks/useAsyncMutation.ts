@@ -90,3 +90,24 @@ export function useAbortableLoad(options: {
     return () => controller.abort();
   }, [enabled, fallbackError, onError, onDone, load]);
 }
+
+/** Coordinates loading/error state on top of useAbortableLoad for /admin data views. */
+export function useManagedLoad(
+  enabled: boolean,
+  fallbackError: string,
+  fetcher: (signal: AbortSignal) => Promise<void>,
+) {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const onDone = useCallback(() => setLoading(false), []);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      setLoading(true);
+      setLoadError(null);
+      await fetcher(signal);
+    },
+    [fetcher],
+  );
+  useAbortableLoad({ enabled, fallbackError, onError: setLoadError, onDone, load });
+  return { loading, loadError };
+}
