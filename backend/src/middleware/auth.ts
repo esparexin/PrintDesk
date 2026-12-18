@@ -5,7 +5,6 @@ import type { SessionRecord } from '../repositories/interfaces.js';
 import type { AuthService, AuthServiceConfig, SessionContext } from '../services/auth.service.js';
 
 export {
-  createRequireAdminCapabilityMiddleware,
   createRequireAnyPlatformPermissionMiddleware,
   createRequirePlatformPermissionMiddleware,
   createRequireShopCapabilityMiddleware,

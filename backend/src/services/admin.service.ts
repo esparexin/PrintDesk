@@ -26,7 +26,6 @@ import {
 } from '@printdesk/server-core';
 import type { AdminRepository } from '../repositories/admin.repo.js';
 import type { AuthRepositories } from '../repositories/interfaces.js';
-import type { PlatformRbacRepository } from '../repositories/platformRbac.types.js';
 import {
   ensureOwnerSubsByIds,
   recordPlatformAudit,
@@ -34,7 +33,7 @@ import {
   toAdminShopRow,
 } from './adminMappers.js';
 import { createAdminPlanAndSubscriptionActions } from './adminSubscriptionActions.js';
-import { createAdminUsersActions } from './adminUsersActions.js';
+import { createAdminUsersActions, type AdminUsersRbacDeps } from './adminUsersActions.js';
 import { assertNotPlatformAdminAccount } from './shopAuthz.js';
 
 export interface AdminServiceDeps {
@@ -42,10 +41,7 @@ export interface AdminServiceDeps {
   planRepos: SubscriptionPlanRepository;
   subscriptionRepos: OwnerSubscriptionRepository;
   authRepos: Pick<AuthRepositories, 'findUserById' | 'recordAudit'>;
-  platformRbacRepos?: Pick<
-    PlatformRbacRepository,
-    'hasAnyPlatformAccess' | 'hasActiveShopMembership'
-  >;
+  platformRbacRepos?: AdminUsersRbacDeps;
   envSuperAdminEmails?: readonly string[];
   isSuperAdminEmail?: (email: string) => boolean;
   now?: () => Date;
@@ -66,12 +62,14 @@ export interface AdminService {
     actorUserId: string,
     rawInput: unknown,
     actorRole?: AdminRole,
+    actorAccess?: PlatformAccessDto,
   ): Promise<AdminUserRowDto>;
   updateUserAdminRole(
     userId: string,
     actorUserId: string,
     rawInput: unknown,
     actorRole?: AdminRole,
+    actorAccess?: PlatformAccessDto,
   ): Promise<AdminUserRowDto>;
   listPlans(): Promise<SubscriptionPlanListResponse>;
   createPlan(

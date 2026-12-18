@@ -3,7 +3,6 @@ import { ADMIN_ROUTES, BILLING_ROUTES } from '@printdesk/contracts';
 import { createAdminController } from '../controllers/admin.controller.js';
 import { createAdminUsersController } from '../controllers/adminUsers.controller.js';
 import {
-  createRequireAdminCapabilityMiddleware,
   createRequireAuthMiddleware,
   createRequireCsrfMiddleware,
   createRequirePlatformPermissionMiddleware,
@@ -31,8 +30,6 @@ export function createAdminRouter(
   const requireAuth = createRequireAuthMiddleware(authService);
   const requireCsrf = createRequireCsrfMiddleware(authService);
   const perm = createRequirePlatformPermissionMiddleware;
-  const requireUsers = createRequireAdminCapabilityMiddleware('canManageUsers');
-  const requireAdminRoles = createRequireAdminCapabilityMiddleware('canManageAdminRoles');
 
   router.get(
     ADMIN_ROUTES.dashboard,
@@ -49,18 +46,24 @@ export function createAdminRouter(
     controller.updateShopStatus,
   );
 
-  router.get(ADMIN_ROUTES.users, requireAuth, requireUsers, usersController.listUsers);
+  router.get(
+    ADMIN_ROUTES.users,
+    requireAuth,
+    perm('platform.owners.view'),
+    usersController.listUsers,
+  );
   router.patch(
     ADMIN_ROUTES.userStatus,
     requireAuth,
-    requireUsers,
+    perm('platform.owners.manage_status'),
     requireCsrf,
     usersController.updateUserStatus,
   );
   router.patch(
     ADMIN_ROUTES.userRole,
     requireAuth,
-    requireAdminRoles,
+    perm('platform.roles.manage'),
+    perm('platform.staff.manage'),
     requireCsrf,
     usersController.updateUserAdminRole,
   );

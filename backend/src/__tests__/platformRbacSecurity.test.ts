@@ -1,4 +1,5 @@
 import {
+  ADMIN_ROUTES,
   AUTH_ROUTES,
   PLATFORM_RBAC_ROUTES,
   type AuthSessionResponse,
@@ -13,11 +14,16 @@ import { invokeApp } from './httpHelper.js';
 
 const FOUNDER = 'founder@palnadu.dev';
 
+async function setupFounderHarness() {
+  const h = createTestHarness({ superAdminEmails: [FOUNDER] });
+  const founder = await signInTestUser(h.app, h.sentOtps, FOUNDER);
+  const hdrs = { cookie: founder.cookie, 'x-csrf-token': founder.csrfToken };
+  return { h, founder, hdrs };
+}
+
 describe('Platform RBAC role CRUD, staff onboarding, session invalidation, and privilege guards', () => {
   it('supports custom role CRUD, staff onboarding, session invalidation, and privilege-escalation guards', async () => {
-    const h = createTestHarness({ superAdminEmails: [FOUNDER] });
-    const founder = await signInTestUser(h.app, h.sentOtps, FOUNDER);
-    const hdrs = { cookie: founder.cookie, 'x-csrf-token': founder.csrfToken };
+    const { h, founder, hdrs } = await setupFounderHarness();
 
     const mgrRoleRes = await invokeApp(h.app, 'POST', PLATFORM_RBAC_ROUTES.platformRoles, {
       headers: hdrs,
@@ -136,5 +142,105 @@ describe('Platform RBAC role CRUD, staff onboarding, session invalidation, and p
       ).status,
     ).toBe(200);
     expect((await delRole(teamLeadRole.id)).status).toBe(200);
+  });
+
+  it('blocks privilege escalation and cross-boundary suspension through retained legacy user endpoints', async () => {
+    const { h, founder, hdrs } = await setupFounderHarness();
+
+    const viewOwnersRole = (
+      await invokeApp(h.app, 'POST', PLATFORM_RBAC_ROUTES.platformRoles, {
+        headers: hdrs,
+        body: {
+          key: 'OWNER_VIEWER',
+          name: 'Owner Viewer',
+          permissions: ['platform.dashboard.view', 'platform.owners.view'],
+        },
+      })
+    ).json<PlatformRoleDto>();
+
+    const roleDesignerRole = (
+      await invokeApp(h.app, 'POST', PLATFORM_RBAC_ROUTES.platformRoles, {
+        headers: hdrs,
+        body: {
+          key: 'ROLE_DESIGNER',
+          name: 'Role Designer',
+          permissions: ['platform.dashboard.view', 'platform.roles.view', 'platform.roles.manage'],
+        },
+      })
+    ).json<PlatformRoleDto>();
+
+    const supportRole = (
+      await invokeApp(h.app, 'GET', PLATFORM_RBAC_ROUTES.platformRoles, {
+        headers: { cookie: founder.cookie },
+      })
+    )
+      .json<PlatformRoleListResponse>()
+      .items.find((r) => r.key === 'SUPPORT_ADMIN')!;
+
+    await invokeApp(h.app, 'POST', PLATFORM_RBAC_ROUTES.platformStaff, {
+      headers: hdrs,
+      body: { email: 'viewer@palnadu.dev', roleId: viewOwnersRole.id },
+    });
+    await invokeApp(h.app, 'POST', PLATFORM_RBAC_ROUTES.platformStaff, {
+      headers: hdrs,
+      body: { email: 'designer@palnadu.dev', roleId: roleDesignerRole.id },
+    });
+    const supportStaff = (
+      await invokeApp(h.app, 'POST', PLATFORM_RBAC_ROUTES.platformStaff, {
+        headers: hdrs,
+        body: { email: 'support-staff@palnadu.dev', roleId: supportRole.id },
+      })
+    ).json<PlatformStaffDto>();
+
+    const viewer = await signInTestUser(h.app, h.sentOtps, 'viewer@palnadu.dev');
+    const designer = await signInTestUser(h.app, h.sentOtps, 'designer@palnadu.dev');
+    const support = await signInTestUser(h.app, h.sentOtps, 'support-staff@palnadu.dev');
+    const bystander = await signInTestUser(h.app, h.sentOtps, 'lone@user.test');
+
+    // Read-only owner viewer cannot call legacy user status endpoint
+    expect(
+      (
+        await invokeApp(
+          h.app,
+          'PATCH',
+          ADMIN_ROUTES.userStatus.replace(':userId', bystander.session.user!.id),
+          {
+            headers: { cookie: viewer.cookie, 'x-csrf-token': viewer.csrfToken },
+            body: { isActive: false },
+          },
+        )
+      ).status,
+    ).toBe(403);
+
+    // Role designer without platform.staff.manage cannot escalate via legacy userRole endpoint
+    expect(
+      (
+        await invokeApp(
+          h.app,
+          'PATCH',
+          ADMIN_ROUTES.userRole.replace(':userId', bystander.session.user!.id),
+          {
+            headers: { cookie: designer.cookie, 'x-csrf-token': designer.csrfToken },
+            body: { adminRole: 'SUPER_ADMIN' },
+          },
+        )
+      ).status,
+    ).toBe(403);
+
+    // Support admin cannot suspend a custom-role platform staff account via legacy userStatus endpoint
+    expect(
+      (
+        await invokeApp(
+          h.app,
+          'PATCH',
+          ADMIN_ROUTES.userStatus.replace(':userId', viewer.session.user!.id),
+          {
+            headers: { cookie: support.cookie, 'x-csrf-token': support.csrfToken },
+            body: { isActive: false },
+          },
+        )
+      ).status,
+    ).toBe(403);
+    expect(supportStaff.userId).toBe(support.session.user!.id);
   });
 });

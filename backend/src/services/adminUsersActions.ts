@@ -2,10 +2,13 @@ import {
   AdminUpdateUserRoleSchema,
   AdminUpdateUserStatusSchema,
   AdminUsersQuerySchema,
+  SYSTEM_PLATFORM_ROLE_PRESETS,
   createPaginationMeta,
+  hasPlatformPermission,
   type AdminRole,
   type AdminUserListResponse,
   type AdminUserRowDto,
+  type PlatformAccessDto,
 } from '@printdesk/contracts';
 import {
   createConflictError,
@@ -17,11 +20,24 @@ import type { AdminRepository, AdminUserAggregate } from '../repositories/admin.
 import type { AuthRepositories } from '../repositories/interfaces.js';
 import type { PlatformRbacRepository } from '../repositories/platformRbac.types.js';
 import { recordPlatformAudit, toAdminUserRow } from './adminMappers.js';
+import { assertNoPrivilegeEscalation } from './platformRolesActions.js';
+
+export type AdminUsersRbacDeps = Pick<
+  PlatformRbacRepository,
+  | 'hasAnyPlatformAccess'
+  | 'hasActiveShopMembership'
+  | 'findStaffByUserId'
+  | 'findRoleById'
+  | 'findRoleByKey'
+  | 'updateStaffRole'
+  | 'removeStaffAccess'
+  | 'countActiveSuperAdmins'
+>;
 
 export interface AdminUsersActionsDeps {
   adminRepos: AdminRepository;
   authRepos: Pick<AuthRepositories, 'recordAudit'>;
-  platformRbacRepos?: Pick<PlatformRbacRepository, 'hasActiveShopMembership'>;
+  platformRbacRepos?: AdminUsersRbacDeps;
   envSuperAdminEmails: readonly string[];
   now: () => Date;
 }
@@ -35,6 +51,16 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
   const isEnvSuperAdmin = (email: string) => envSet.has(email.trim().toLowerCase());
   const resolveEffectiveRole = (user: AdminUserAggregate): AdminRole | undefined =>
     isEnvSuperAdmin(user.email) ? 'SUPER_ADMIN' : user.adminRole;
+
+  async function countRemainingSuperAdmins(excludeUserId: string): Promise<number> {
+    const legacy = await deps.adminRepos.countActiveSuperAdmins(normalizedEnvEmails, excludeUserId);
+    if (!deps.platformRbacRepos) return legacy;
+    const rbac = await deps.platformRbacRepos.countActiveSuperAdmins(
+      normalizedEnvEmails,
+      excludeUserId,
+    );
+    return Math.max(legacy, rbac);
+  }
 
   return {
     async listUsers(rawQuery: unknown): Promise<AdminUserListResponse> {
@@ -58,13 +84,23 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
       actorUserId: string,
       rawInput: unknown,
       actorRole: AdminRole = 'SUPER_ADMIN',
+      actorAccess?: PlatformAccessDto,
     ): Promise<AdminUserRowDto> {
       const input = parseWithSchema(AdminUpdateUserStatusSchema, rawInput);
       const current = await deps.adminRepos.findUserForAdmin(targetUserId);
       if (!current) throw createNotFoundError('User not found');
 
       const effectiveTargetRole = resolveEffectiveRole(current);
-      if (effectiveTargetRole && actorRole !== 'SUPER_ADMIN') {
+      const targetStaff = deps.platformRbacRepos
+        ? await deps.platformRbacRepos.findStaffByUserId(current.id, normalizedEnvEmails)
+        : null;
+      const targetIsPlatformUser = Boolean(effectiveTargetRole || targetStaff);
+      const isActorSuperAdmin = actorAccess
+        ? actorAccess.roleKey === 'SUPER_ADMIN' &&
+          hasPlatformPermission(actorAccess, 'platform.staff.manage')
+        : actorRole === 'SUPER_ADMIN';
+
+      if (targetIsPlatformUser && !isActorSuperAdmin) {
         throw createForbiddenError('Only a Super Admin can modify another admin account');
       }
       if (current.id === actorUserId && !input.isActive) {
@@ -73,14 +109,12 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
       if (isEnvSuperAdmin(current.email) && !input.isActive) {
         throw createConflictError('Cannot suspend an environment-configured Super Admin');
       }
-      if (!input.isActive && effectiveTargetRole === 'SUPER_ADMIN') {
-        const remaining = await deps.adminRepos.countActiveSuperAdmins(
-          normalizedEnvEmails,
-          current.id,
-        );
-        if (remaining < 1) {
-          throw createConflictError('Cannot suspend the last active Super Admin');
-        }
+      if (
+        !input.isActive &&
+        (effectiveTargetRole === 'SUPER_ADMIN' || targetStaff?.roleKey === 'SUPER_ADMIN') &&
+        (await countRemainingSuperAdmins(current.id)) < 1
+      ) {
+        throw createConflictError('Cannot suspend the last active Super Admin');
       }
 
       const updated = await deps.adminRepos.updateUserStatus({
@@ -96,7 +130,7 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
         'USER',
         updated.id,
         null,
-        actorRole,
+        actorAccess?.roleKey ?? actorRole,
       );
       return toAdminUserRow(updated, isEnvSuperAdmin(updated.email));
     },
@@ -106,6 +140,7 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
       actorUserId: string,
       rawInput: unknown,
       actorRole: AdminRole = 'SUPER_ADMIN',
+      actorAccess?: PlatformAccessDto,
     ): Promise<AdminUserRowDto> {
       const input = parseWithSchema(AdminUpdateUserRoleSchema, rawInput);
       const current = await deps.adminRepos.findUserForAdmin(targetUserId);
@@ -117,6 +152,29 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
       if (isEnvSuperAdmin(current.email)) {
         throw createConflictError('Environment-configured Super Admins cannot be reassigned here');
       }
+
+      const targetStaff = deps.platformRbacRepos
+        ? await deps.platformRbacRepos.findStaffByUserId(current.id, normalizedEnvEmails)
+        : null;
+      const targetRoleRecord =
+        targetStaff?.roleId && deps.platformRbacRepos
+          ? await deps.platformRbacRepos.findRoleById(targetStaff.roleId)
+          : null;
+      const existingPermissions = targetRoleRecord
+        ? targetRoleRecord.permissions
+        : current.adminRole
+          ? SYSTEM_PLATFORM_ROLE_PRESETS[current.adminRole].permissions
+          : [];
+      const nextPermissions = input.adminRole
+        ? SYSTEM_PLATFORM_ROLE_PRESETS[input.adminRole].permissions
+        : [];
+      if (actorAccess) {
+        assertNoPrivilegeEscalation(actorAccess, existingPermissions, 'modify');
+        assertNoPrivilegeEscalation(actorAccess, nextPermissions, 'grant');
+      } else if (actorRole !== 'SUPER_ADMIN') {
+        throw createForbiddenError('Admin permission required');
+      }
+
       if (!current.isActive && input.adminRole !== null) {
         throw createConflictError('Reactivate the user account before assigning an admin role');
       }
@@ -129,13 +187,26 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
           'Shop owners and shop operators cannot be assigned internal platform roles.',
         );
       }
-      if (current.adminRole === 'SUPER_ADMIN' && input.adminRole !== 'SUPER_ADMIN') {
-        const remaining = await deps.adminRepos.countActiveSuperAdmins(
-          normalizedEnvEmails,
-          current.id,
-        );
-        if (remaining < 1) {
+      const wasSuperAdmin =
+        current.adminRole === 'SUPER_ADMIN' || targetStaff?.roleKey === 'SUPER_ADMIN';
+      if (wasSuperAdmin && input.adminRole !== 'SUPER_ADMIN') {
+        if ((await countRemainingSuperAdmins(current.id)) < 1) {
           throw createConflictError('Cannot demote the last active Super Admin');
+        }
+      }
+
+      if (targetStaff && deps.platformRbacRepos) {
+        if (input.adminRole === null) {
+          await deps.platformRbacRepos.removeStaffAccess(targetStaff.id, deps.now());
+        } else {
+          const nextRole = await deps.platformRbacRepos.findRoleByKey(input.adminRole);
+          if (nextRole) {
+            await deps.platformRbacRepos.updateStaffRole({
+              staffId: targetStaff.id,
+              roleId: nextRole.id,
+              assignedByUserId: actorUserId,
+            });
+          }
         }
       }
 
@@ -151,7 +222,7 @@ export function createAdminUsersActions(deps: AdminUsersActionsDeps) {
         'USER',
         updated.id,
         null,
-        actorRole,
+        actorAccess?.roleKey ?? actorRole,
       );
       return toAdminUserRow(updated, isEnvSuperAdmin(updated.email));
     },
