@@ -16,6 +16,7 @@ import {
 } from '../services/index.js';
 import { invokeApp } from './httpHelper.js';
 import { createInMemoryAdminRepo } from './inMemoryAdminRepo.js';
+import { createInMemoryPlatformRbacRepo } from './inMemoryPlatformRbacRepo.js';
 import { createInMemorySubscriptionPersistence } from './inMemorySubscriptionRepo.js';
 import { createInMemoryAuthStore } from './inMemoryAuthRepo.js';
 import {
@@ -49,6 +50,7 @@ function harnessAuthConfig(cookieOverrides?: CookieOverrides) {
 export function createHarnessAuthService(input: {
   repos: ReturnType<typeof createInMemoryAuthStore>['authRepos'];
   shopRepos: ReturnType<typeof createInMemoryShopRepo>;
+  platformRbacRepos?: ReturnType<typeof createInMemoryPlatformRbacRepo>;
   sentOtps: Array<{ email: string; code: string }>;
   getNowMs: () => number;
   isSuperAdminEmail?: (email: string) => boolean;
@@ -57,6 +59,7 @@ export function createHarnessAuthService(input: {
   return createAuthService({
     repos: input.repos,
     shopRepos: input.shopRepos,
+    ...(input.platformRbacRepos ? { platformRbacRepos: input.platformRbacRepos } : {}),
     sendOtpEmail: async ({ email, code }) => void input.sentOtps.push({ email, code }),
     config: harnessAuthConfig(input.cookieOverrides),
     ...(input.isSuperAdminEmail ? { isSuperAdminEmail: input.isSuperAdminEmail } : {}),
@@ -82,6 +85,7 @@ export function createTestHarness(
   const activityRepos = createInMemoryActivityRepo(store);
   const subscriptionPersistence = createInMemorySubscriptionPersistence(store.nextId, now);
   const adminRepos = createInMemoryAdminRepo(store, shopRepos.getInternalState);
+  const platformRbacRepos = createInMemoryPlatformRbacRepo(store, shopRepos.getInternalState, now);
   const superAdminSet = new Set(
     (cookieOverrides?.superAdminEmails ?? []).map((email) => email.trim().toLowerCase()),
   );
@@ -96,28 +100,22 @@ export function createTestHarness(
 
   const stampRecord =
     <TInput, TRec extends { id: string; createdAt: Date }>(
-      createFn: (input: TInput) => Promise<TRec>,
-      findTarget: (id: string) => { createdAt: Date } | undefined,
+      fn: (input: TInput) => Promise<TRec>,
+      find: (id: string) => { createdAt: Date } | undefined,
     ) =>
     async (input: TInput) => {
-      const rec = await createFn(input);
-      const target = findTarget(rec.id);
-      const stamped = now();
-      if (target) target.createdAt = stamped;
-      rec.createdAt = stamped;
+      const rec = await fn(input);
+      const target = find(rec.id);
+      if (target) target.createdAt = now();
+      rec.createdAt = now();
       return rec;
     };
-  store.authRepos.createOtp = stampRecord(store.authRepos.createOtp.bind(store.authRepos), (id) =>
-    store.otps.find((item) => item.id === id),
+  const ar = store.authRepos;
+  ar.createOtp = stampRecord(ar.createOtp.bind(ar), (id) => store.otps.find((i) => i.id === id));
+  ar.createEmailChangeChallenge = stampRecord(ar.createEmailChangeChallenge.bind(ar), (id) =>
+    store.emailChanges.find((i) => i.id === id),
   );
-  store.authRepos.createEmailChangeChallenge = stampRecord(
-    store.authRepos.createEmailChangeChallenge.bind(store.authRepos),
-    (id) => store.emailChanges.find((item) => item.id === id),
-  );
-  store.authRepos.createSession = stampRecord(
-    store.authRepos.createSession.bind(store.authRepos),
-    (id) => store.sessions.get(id),
-  );
+  ar.createSession = stampRecord(ar.createSession.bind(ar), (id) => store.sessions.get(id));
 
   const config = harnessAuthConfig(normalizedCookies);
   const sendOtpEmail = async ({ email, code }: { email: string; code: string }) =>
@@ -126,6 +124,7 @@ export function createTestHarness(
   const authService = createHarnessAuthService({
     repos: store.authRepos,
     shopRepos,
+    platformRbacRepos,
     sentOtps,
     getNowMs: () => nowMs,
     isSuperAdminEmail,
@@ -135,6 +134,7 @@ export function createTestHarness(
   const accountService = createAccountService({
     repos: store.authRepos,
     shopRepos,
+    platformRbacRepos,
     sendOtpEmail,
     config,
     isSuperAdminEmail,
@@ -171,7 +171,6 @@ export function createTestHarness(
     envSuperAdminEmails: cookieOverrides?.superAdminEmails ?? [],
     now,
   });
-  const noop = () => undefined;
   const app = createApp({
     authService,
     accountService,
@@ -179,14 +178,16 @@ export function createTestHarness(
     shopService,
     invitationService,
     logger: {
-      debug: noop,
-      info: noop,
-      warn: noop,
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
       error: (_m, meta) => void loggedErrors.push(meta),
     },
   });
   return {
     app,
+    store,
+    platformRbacRepos,
     sentOtps,
     sentInvites,
     loggedErrors,

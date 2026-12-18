@@ -2,6 +2,7 @@ import { escapeMongoRegex } from '@printdesk/server-core';
 import { Types } from 'mongoose';
 import {
   MembershipModel,
+  SessionModel,
   ShopModel,
   UserModel,
   type ShopDocument,
@@ -10,6 +11,39 @@ import {
 import type { AdminShopAggregate } from './admin.repo.js';
 
 export const toObjectIds = (ids: string[]) => ids.map((id) => new Types.ObjectId(id));
+
+export async function setMongoUserActiveStatus(
+  userId: string,
+  isActive: boolean,
+  now: Date,
+): Promise<boolean> {
+  if (!Types.ObjectId.isValid(userId)) return false;
+  const userObjId = new Types.ObjectId(userId);
+  const res = await UserModel.updateOne(
+    { _id: userObjId, deletedAt: null },
+    { $set: { isActive } },
+  );
+  if (res.matchedCount === 0) return false;
+  if (!isActive) {
+    await SessionModel.updateMany(
+      { userId: userObjId, revokedAt: null },
+      { $set: { revokedAt: now } },
+    );
+  }
+  return true;
+}
+
+export async function countActiveUsersByOrClauses(
+  orClauses: Array<Record<string, unknown>>,
+  excludeUserId?: string,
+): Promise<number> {
+  if (orClauses.length === 0) return 0;
+  const filter: Record<string, unknown> = { isActive: true, deletedAt: null, $or: orClauses };
+  if (excludeUserId && Types.ObjectId.isValid(excludeUserId)) {
+    filter._id = { $ne: new Types.ObjectId(excludeUserId) };
+  }
+  return UserModel.countDocuments(filter);
+}
 
 export async function loadAdminUsersById(
   ids: string[],

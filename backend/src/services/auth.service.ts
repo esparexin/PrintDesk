@@ -4,6 +4,7 @@ import {
   type AuthSessionResponse,
   type AuthUserDto,
   type MembershipSummaryDto,
+  type PlatformAccessDto,
   type RequestOtpResponse,
 } from '@printdesk/contracts';
 import {
@@ -12,29 +13,24 @@ import {
   hashOpaqueToken,
   parseWithSchema,
 } from '@printdesk/server-core';
-import type {
-  AuthRepositories,
-  SessionRecord,
-  ShopRepositories,
-} from '../repositories/interfaces.js';
+import type { SessionRecord, ShopRepositories } from '../repositories/index.js';
 import {
+  buildAuthSessionPayload,
   deriveCsrfToken,
   issueAuthenticatedSession,
-  resolveEffectiveAdminRole,
+  issueSessionForServiceDeps,
+  resolvePlatformAccessForUser,
   type AuthServiceConfig,
+  type CommonSessionServiceDeps,
 } from './authSessionHelpers.js';
-import { issueEmailOtp, verifyAndConsumeOtp, type SendOtpEmailFn } from './otp.service.js';
+import { issueEmailOtp, verifyAndConsumeOtp } from './otp.service.js';
 
-export { issueAuthenticatedSession, type AuthServiceConfig, type SendOtpEmailFn };
+export { issueAuthenticatedSession, type AuthServiceConfig };
 
-export interface AuthServiceDeps {
-  repos: AuthRepositories;
+export type AuthServiceDeps = Omit<CommonSessionServiceDeps, 'shopRepos'> & {
   shopRepos: Pick<ShopRepositories, 'listMembershipsForUser' | 'findMembership'>;
-  sendOtpEmail: SendOtpEmailFn;
-  config: AuthServiceConfig;
-  isSuperAdminEmail?: (email: string) => boolean;
   now?: () => Date;
-}
+};
 
 export interface SessionContext {
   authenticated: boolean;
@@ -45,6 +41,7 @@ export interface SessionContext {
   csrfToken: string | null;
   isSuperAdmin?: boolean | undefined;
   adminRole?: AdminRole | undefined;
+  platformAccess?: PlatformAccessDto | undefined;
 }
 
 export interface AuthService {
@@ -84,20 +81,18 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       preloadedMemberships ?? (await deps.shopRepos.listMembershipsForUser(user.id));
     const hasActive = memberships.some((m) => m.shopId === session.activeShopId);
     const activeShopId = hasActive ? session.activeShopId : (memberships[0]?.shopId ?? null);
-    const effectiveAdminRole = resolveEffectiveAdminRole(
-      user.email,
-      dbAdminRole,
+    const platformAccess = await resolvePlatformAccessForUser({
+      user: { id: user.id, email: user.email, adminRole: dbAdminRole },
+      ...(deps.platformRbacRepos ? { platformRbacRepos: deps.platformRbacRepos } : {}),
       isSuperAdminEmail,
-    );
-    return {
-      authenticated: true,
+    });
+    return buildAuthSessionPayload({
       user,
       activeShopId,
       memberships,
       csrfToken: deriveCsrfToken(session.tokenHash, deps.config.sessionSecret),
-      isSuperAdmin: effectiveAdminRole === 'SUPER_ADMIN',
-      ...(effectiveAdminRole ? { adminRole: effectiveAdminRole } : {}),
-    };
+      platformAccess,
+    });
   }
 
   return {
@@ -115,14 +110,11 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         throw createForbiddenError('User account is disabled');
       }
 
-      const { session, sessionToken, response } = await issueAuthenticatedSession({
-        repos: deps.repos,
-        shopRepos: deps.shopRepos,
-        config: deps.config,
-        now: currentTime,
+      const { session, sessionToken, response } = await issueSessionForServiceDeps(
+        { ...deps, isSuperAdminEmail },
         user,
-        isSuperAdminEmail,
-      });
+        currentTime,
+      );
 
       await deps.repos.recordAudit({
         shopId: response.activeShopId,

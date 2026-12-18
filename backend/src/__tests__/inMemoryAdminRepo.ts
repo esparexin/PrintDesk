@@ -188,6 +188,7 @@ export function createInMemoryAdminRepo(
       const audits: AdminAuditRecord[] = store.audits
         .filter(
           (a) =>
+            a.actorScope === 'PLATFORM' ||
             (a.actorRole ? adminRoleSet.has(a.actorRole) : false) ||
             a.targetType === 'SUBSCRIPTION_PLAN' ||
             a.targetType === 'OWNER_SUBSCRIPTION' ||

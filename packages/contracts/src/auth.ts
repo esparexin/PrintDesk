@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PlatformAccessDtoSchema } from './platformPermissions.js';
 
 export const USER_ROLES = ['OWNER', 'OPERATOR'] as const;
 export const UserRoleSchema = z.enum(USER_ROLES);
@@ -82,6 +83,7 @@ export const AuthSessionResponseSchema = z.object({
   user: AuthUserDtoSchema.nullable(),
   isSuperAdmin: z.boolean().optional(),
   adminRole: AdminRoleSchema.optional(),
+  platformAccess: PlatformAccessDtoSchema.optional(),
   activeShopId: z.string().min(1).nullable(),
   memberships: z.array(MembershipSummaryDtoSchema),
   csrfToken: z.string().min(1).nullable(),

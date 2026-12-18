@@ -14,23 +14,11 @@ import {
   parseWithSchema,
   verifyHmacHash,
 } from '@printdesk/server-core';
-import type {
-  AuthRepositories,
-  SessionRecord,
-  ShopRepositories,
-} from '../repositories/interfaces.js';
-import {
-  issueAuthenticatedSession,
-  type AuthServiceConfig,
-  type SendOtpEmailFn,
-} from './auth.service.js';
+import type { SessionRecord } from '../repositories/index.js';
+import type { issueAuthenticatedSession } from './auth.service.js';
+import { issueSessionForServiceDeps, type CommonSessionServiceDeps } from './authSessionHelpers.js';
 
-export interface EmailChangeDeps {
-  repos: AuthRepositories;
-  shopRepos: Pick<ShopRepositories, 'listMembershipsForUser'>;
-  sendOtpEmail: SendOtpEmailFn;
-  config: AuthServiceConfig;
-  isSuperAdminEmail?: (email: string) => boolean;
+export type EmailChangeDeps = CommonSessionServiceDeps & {
   now: () => Date;
   audit: (
     actorUserId: string,
@@ -39,7 +27,7 @@ export interface EmailChangeDeps {
     targetId: string,
     shopId?: string | null,
   ) => Promise<void>;
-}
+};
 
 function emailChangeOtpPayload(
   kind: 'current' | 'new',
@@ -195,15 +183,12 @@ export function createEmailChangeActions(deps: EmailChangeDeps) {
 
       let issued: Awaited<ReturnType<typeof issueAuthenticatedSession>>;
       try {
-        issued = await issueAuthenticatedSession({
-          repos: deps.repos,
-          shopRepos: deps.shopRepos,
-          config: deps.config,
-          now: currentTime,
-          user: updatedUser,
-          preferredShopId: session.activeShopId,
-          ...(deps.isSuperAdminEmail ? { isSuperAdminEmail: deps.isSuperAdminEmail } : {}),
-        });
+        issued = await issueSessionForServiceDeps(
+          deps,
+          updatedUser,
+          currentTime,
+          session.activeShopId,
+        );
       } catch (err) {
         // Best-effort compensating rollback of non-transactional email update; sessions remain revoked fail-closed.
         try {

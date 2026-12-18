@@ -96,6 +96,7 @@ const ADMIN_AUDIT_ACTIONS = [
 ];
 const ADMIN_AUDIT_FILTER = {
   $or: [
+    { actorScope: 'PLATFORM' },
     { actorRole: { $in: [...ADMIN_ROLES] } },
     { targetType: { $in: ADMIN_AUDIT_TARGET_TYPES } },
     { action: { $in: ADMIN_AUDIT_ACTIONS } },

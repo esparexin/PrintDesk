@@ -15,22 +15,13 @@ import {
   createValidationError,
   parseWithSchema,
 } from '@printdesk/server-core';
-import type {
-  AuthRepositories,
-  SessionRecord,
-  ShopRepositories,
-} from '../repositories/interfaces.js';
-import type { AuthServiceConfig, SendOtpEmailFn } from './auth.service.js';
+import type { SessionRecord } from '../repositories/index.js';
+import type { CommonSessionServiceDeps } from './authSessionHelpers.js';
 import { createEmailChangeActions } from './emailChange.service.js';
 
-export interface AccountServiceDeps {
-  repos: AuthRepositories;
-  shopRepos: Pick<ShopRepositories, 'listMembershipsForUser'>;
-  sendOtpEmail: SendOtpEmailFn;
-  config: AuthServiceConfig;
-  isSuperAdminEmail?: (email: string) => boolean;
+export type AccountServiceDeps = CommonSessionServiceDeps & {
   now?: () => Date;
-}
+};
 
 export interface AccountService {
   updateProfile(userId: string, rawInput: unknown): Promise<AuthUserDto>;
@@ -72,6 +63,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   const emailChange = createEmailChangeActions({
     repos: deps.repos,
     shopRepos: deps.shopRepos,
+    ...(deps.platformRbacRepos ? { platformRbacRepos: deps.platformRbacRepos } : {}),
     sendOtpEmail: deps.sendOtpEmail,
     config: deps.config,
     ...(deps.isSuperAdminEmail ? { isSuperAdminEmail: deps.isSuperAdminEmail } : {}),
