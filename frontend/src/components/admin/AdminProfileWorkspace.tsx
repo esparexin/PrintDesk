@@ -2,7 +2,11 @@
 
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
-import { canAdminPerform, type AdminRole, type AuthUserDto } from '@printdesk/contracts';
+import {
+  hasPlatformPermission,
+  type AuthUserDto,
+  type PlatformAccessDto,
+} from '@printdesk/contracts';
 import { AccountSettingsPanel } from '../auth/AccountSettingsPanel';
 import { LoadingState } from '../ui/LoadingState';
 import { TabList } from '../ui/TabList';
@@ -21,13 +25,13 @@ const PROFILE_HELP: Record<ProfileSubView, string> = {
 
 export interface AdminProfileWorkspaceProps {
   user: AuthUserDto;
-  adminRole?: AdminRole | undefined;
+  platformAccess: PlatformAccessDto | null;
 }
 
 /** Platform Admin Profile tab combining personal account settings and authorized Contact & Legal pages. */
-export function AdminProfileWorkspace({ user, adminRole }: AdminProfileWorkspaceProps) {
+export function AdminProfileWorkspace({ user, platformAccess }: AdminProfileWorkspaceProps) {
   const [subView, setSubView] = useState<ProfileSubView>('account');
-  const canManageLegal = canAdminPerform(adminRole, 'canManageSiteLegal');
+  const canManageLegal = hasPlatformPermission(platformAccess, 'platform.legal.manage');
   const activeView: ProfileSubView = canManageLegal ? subView : 'account';
 
   return (

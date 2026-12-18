@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { BillingPaymentDto, SubscriptionPlanDto } from '@printdesk/contracts';
 import { AdminRejectPaymentDialog } from '../components/admin/AdminRejectPaymentDialog';
-import { AdminUserRoleDialog } from '../components/admin/AdminUserRoleDialog';
+import { AdminPlatformStaffDialog } from '../components/admin/AdminPlatformStaffDialog';
 import { BillingOfflinePaymentForm } from '../components/billing/BillingOfflinePaymentForm';
 import { ShopDangerZone } from '../components/shop/ShopDangerZone';
 import { ShopOnboardingForm } from '../components/shop/ShopOnboardingForm';
@@ -108,7 +108,7 @@ describe('form fieldErrors, noValidate, and modal error rendering', () => {
     expect(onboardingHtml).toContain('Choose another slug');
   });
 
-  it('renders modal errors inside AdminRejectPaymentDialog, AdminUserRoleDialog, and ShopDangerZone', () => {
+  it('renders modal errors inside AdminRejectPaymentDialog, AdminPlatformStaffDialog, and ShopDangerZone', () => {
     const rejectHtml = renderToStaticMarkup(
       createElement(AdminRejectPaymentDialog, {
         payment: PAYMENT,
@@ -122,20 +122,26 @@ describe('form fieldErrors, noValidate, and modal error rendering', () => {
     expect(rejectHtml).toContain('Only pending payments can be rejected');
 
     const roleHtml = renderToStaticMarkup(
-      createElement(AdminUserRoleDialog, {
-        user: {
-          id: 'u_1',
-          email: 'staff@shop.test',
-          name: null,
-          isActive: true,
+      createElement(AdminPlatformStaffDialog, {
+        staff: {
+          id: 'ps_1',
+          userId: 'u_1',
+          email: 'staff@palnadu.dev',
+          name: 'Ops Staff',
+          userActive: true,
+          accessActive: true,
+          roleId: 'role_support',
+          roleKey: 'SUPPORT_ADMIN',
+          roleName: 'Support Admin',
+          isSystemRole: true,
           isEnvSuperAdmin: false,
-          memberships: [],
           createdAt: '2026-12-12T00:00:00.000Z',
           updatedAt: '2026-12-12T00:00:00.000Z',
         },
+        roleOptions: [{ value: 'role_support', label: 'Support Admin (System)' }],
         busy: false,
         error: 'Cannot demote last super admin',
-        onConfirm: noopAsync,
+        onSubmit: noopAsync,
         onClose: () => undefined,
       }),
     );

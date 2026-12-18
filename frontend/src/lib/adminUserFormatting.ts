@@ -1,93 +1,167 @@
 import {
-  ADMIN_ROLES,
-  ADMIN_ROLE_LABELS,
-  canAdminPerform,
-  type AdminRole,
-  type AdminUserRoleFilter,
-  type AdminUserRowDto,
-  type AdminUserStatusFilter,
+  buildSystemPlatformAccess,
+  hasPlatformPermission,
+  type AdminOwnerRowDto,
   type AuthSessionResponse,
+  type PaginationMeta,
+  type PlatformAccessDto,
+  type PlatformPermission,
+  type PlatformRoleDto,
+  type PlatformStaffDto,
+  type PlatformStaffStatusFilter,
 } from '@printdesk/contracts';
 import type { RowActionItem } from '../components/ui/RowActions';
 import type { SelectOption } from '../components/ui/SelectField';
 import type { BadgeTone } from '../components/ui/StatusBadge';
 
-/** Resolves the effective platform admin role from a session response. */
-export function resolveSessionAdminRole(
+/** Resolves effective Platform RBAC access from an authenticated session payload. */
+export function resolveSessionPlatformAccess(
   session: AuthSessionResponse | null | undefined,
-): AdminRole | undefined {
-  if (!session?.authenticated) return undefined;
-  if (session.adminRole) return session.adminRole;
-  return session.isSuperAdmin ? 'SUPER_ADMIN' : undefined;
+): PlatformAccessDto | null {
+  if (!session?.authenticated) return null;
+  if (session.platformAccess) return session.platformAccess;
+  const legacyRole = session.adminRole ?? (session.isSuperAdmin ? 'SUPER_ADMIN' : undefined);
+  return legacyRole
+    ? buildSystemPlatformAccess(legacyRole, {
+        isEnvSuperAdmin: Boolean(session.isSuperAdmin && !session.adminRole),
+      })
+    : null;
 }
 
-/** Formats a platform admin role for compact UI display. */
-export function getAdminRoleLabel(role: AdminRole): string {
-  return ADMIN_ROLE_LABELS[role] ?? role;
-}
-
-/** Maps a platform admin role to its semantic badge tone. */
-export function getAdminRoleTone(role: AdminRole): BadgeTone {
-  if (role === 'SUPER_ADMIN') return 'accent';
-  if (role === 'AUDITOR') return 'neutral';
+/** Maps a platform role key to its semantic badge tone. */
+export function getPlatformRoleTone(roleKey: string): BadgeTone {
+  if (roleKey === 'SUPER_ADMIN') return 'accent';
+  if (roleKey === 'AUDITOR') return 'neutral';
   return 'info';
 }
 
-export const ADMIN_USER_STATUS_OPTIONS: readonly SelectOption[] = [
+export const PLATFORM_STATUS_FILTER_OPTIONS: readonly SelectOption[] = [
   { value: 'ALL', label: 'All statuses' },
   { value: 'ACTIVE', label: 'Active' },
   { value: 'SUSPENDED', label: 'Suspended' },
-] satisfies ReadonlyArray<{ value: AdminUserStatusFilter; label: string }>;
+] satisfies ReadonlyArray<{ value: PlatformStaffStatusFilter; label: string }>;
 
-export const ADMIN_USER_ROLE_FILTER_OPTIONS: readonly SelectOption[] = [
-  { value: 'ALL', label: 'All roles' },
-  { value: 'ADMIN_ONLY', label: 'Platform admins' },
-  { value: 'OWNER', label: 'Shop owners' },
-  { value: 'OPERATOR', label: 'Shop operators' },
-  { value: 'NO_SHOP', label: 'Unassigned users' },
-] satisfies ReadonlyArray<{ value: AdminUserRoleFilter; label: string }>;
-
-export const ADMIN_ROLE_ASSIGN_OPTIONS: readonly SelectOption[] = [
-  { value: '', label: 'No platform admin role' },
-  ...ADMIN_ROLES.map((role) => ({ value: role, label: ADMIN_ROLE_LABELS[role] })),
-];
-
-/** Builds capability-aware row actions for the /admin RBAC Users table. */
-export function buildAdminUserActionItems(input: {
-  row: AdminUserRowDto;
-  actorUserId: string;
-  actorRole: AdminRole;
-  busy: boolean;
-  onSuspendOrReactivate: (row: AdminUserRowDto) => void;
-  onEditRole: (row: AdminUserRowDto) => void;
-}): RowActionItem[] {
-  const { row, actorUserId, actorRole, busy } = input;
-  const isSelf = row.id === actorUserId;
-  const canAssignRoles = canAdminPerform(actorRole, 'canManageAdminRoles');
-  const blockedAdminTarget = Boolean(row.adminRole) && !canAssignRoles;
-  const actions: RowActionItem[] = [
-    {
-      label: row.isActive ? 'Suspend' : 'Activate',
-      variant: row.isActive ? 'danger' : 'secondary',
-      disabled: busy || isSelf || row.isEnvSuperAdmin || blockedAdminTarget,
-      onClick: () => input.onSuspendOrReactivate(row),
-    },
-  ];
-  if (canAssignRoles) {
-    actions.push({
-      label: 'Set role',
-      variant: 'secondary',
-      disabled: busy || isSelf || row.isEnvSuperAdmin || !row.isActive,
-      onClick: () => input.onEditRole(row),
-    });
-  }
-  return actions;
+/** Builds shared AdminTableCard search + pagination props for paginated admin directories. */
+export function buildPagedTableProps(
+  vm: {
+    search: string;
+    setSearch: (value: string) => void;
+    pagination: PaginationMeta | null;
+    setPage: (page: number) => void;
+    busy: boolean;
+    loading: boolean;
+  },
+  label: string,
+  placeholder: string,
+) {
+  return {
+    search: { label, placeholder, value: vm.search, onChange: vm.setSearch },
+    pagination: vm.pagination,
+    onPageChange: vm.setPage,
+    busy: vm.busy || vm.loading,
+  };
 }
 
-/** Formats a user's shop memberships as a compact single-line summary. */
-export function formatUserMemberships(memberships: AdminUserRowDto['memberships']): string {
-  if (memberships.length === 0) return 'None';
-  return memberships
-    .map((m) => `${m.shopName} (${m.role}${m.isActive ? '' : ', inactive'})`)
+/** Checks whether the actor holds every permission included in a target platform role. */
+export function actorHoldsAllPermissions(
+  actorAccess: PlatformAccessDto | null | undefined,
+  permissions: readonly PlatformPermission[],
+): boolean {
+  if (!actorAccess) return false;
+  if (actorAccess.roleKey === 'SUPER_ADMIN') return true;
+  const granted = new Set(actorAccess.permissions);
+  return permissions.every((perm) => granted.has(perm));
+}
+
+/** Formats active role options that the current platform administrator is allowed to assign. */
+export function buildAssignableRoleOptions(
+  roles: readonly PlatformRoleDto[],
+  actorAccess: PlatformAccessDto | null | undefined,
+): SelectOption[] {
+  return roles
+    .filter((role) => role.isActive && actorHoldsAllPermissions(actorAccess, role.permissions))
+    .map((role) => ({
+      value: role.id,
+      label: role.isSystem ? `${role.name} (System)` : role.name,
+    }));
+}
+
+/** Formats a registered shop owner's shops and staff counts cleanly for summary display. */
+export function formatOwnerShopsSummary(shops: AdminOwnerRowDto['shops']): string {
+  if (shops.length === 0) return 'No shops created yet';
+  return shops
+    .map((shop) => {
+      const state = shop.archivedAt ? 'Archived' : shop.isActive ? 'Active' : 'Disabled';
+      return `${shop.shopName} (${state}, ${shop.staffCount} staff)`;
+    })
     .join(' · ');
+}
+
+/** Builds permission-aware actions for internal Platform Team members. */
+export function buildPlatformStaffActionItems(input: {
+  row: PlatformStaffDto;
+  actorUserId: string;
+  actorAccess: PlatformAccessDto | null | undefined;
+  busy: boolean;
+  onToggleStatus: (row: PlatformStaffDto) => void;
+  onChangeRole: (row: PlatformStaffDto) => void;
+  onRemove: (row: PlatformStaffDto) => void;
+}): RowActionItem[] {
+  const { row, actorUserId, actorAccess, busy } = input;
+  if (!hasPlatformPermission(actorAccess, 'platform.staff.manage')) return [];
+  const isSelf = row.userId === actorUserId;
+  const protectedSuperAdmin =
+    row.roleKey === 'SUPER_ADMIN' && actorAccess?.roleKey !== 'SUPER_ADMIN';
+  const locked = busy || isSelf || row.isEnvSuperAdmin || protectedSuperAdmin;
+
+  return [
+    {
+      label: row.accessActive ? 'Suspend' : 'Activate',
+      variant: row.accessActive ? 'danger' : 'secondary',
+      disabled: locked,
+      onClick: () => input.onToggleStatus(row),
+    },
+    {
+      label: 'Change role',
+      variant: 'secondary',
+      disabled: locked || !row.accessActive || !row.userActive,
+      onClick: () => input.onChangeRole(row),
+    },
+    {
+      label: 'Remove',
+      variant: 'danger',
+      disabled: locked,
+      onClick: () => input.onRemove(row),
+    },
+  ];
+}
+
+/** Builds permission-aware actions for Platform Roles management. */
+export function buildPlatformRoleActionItems(input: {
+  row: PlatformRoleDto;
+  actorAccess: PlatformAccessDto | null | undefined;
+  busy: boolean;
+  onEdit: (row: PlatformRoleDto) => void;
+  onDelete: (row: PlatformRoleDto) => void;
+}): RowActionItem[] {
+  const { row, actorAccess, busy } = input;
+  if (!hasPlatformPermission(actorAccess, 'platform.roles.manage')) return [];
+  const isProtected = row.key === 'SUPER_ADMIN';
+  const items: RowActionItem[] = [
+    {
+      label: 'Edit',
+      variant: 'secondary',
+      disabled: busy || isProtected,
+      onClick: () => input.onEdit(row),
+    },
+  ];
+  if (!row.isSystem) {
+    items.push({
+      label: 'Delete',
+      variant: 'danger',
+      disabled: busy || row.assignedUserCount > 0,
+      onClick: () => input.onDelete(row),
+    });
+  }
+  return items;
 }

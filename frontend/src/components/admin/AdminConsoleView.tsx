@@ -1,17 +1,13 @@
 'use client';
 
 import {
-  getVisibleAdminTabs,
-  type AdminTabKey,
+  getVisiblePlatformConsoleTabs,
   type AuthSessionResponse,
+  type PlatformConsoleTabKey,
 } from '@printdesk/contracts';
 import { useAdminConsole } from '../../hooks/useAdminConsole';
 import { useAdminMutations } from '../../hooks/useAdminPlanMutations';
-import {
-  getAdminRoleLabel,
-  getAdminRoleTone,
-  resolveSessionAdminRole,
-} from '../../lib/adminUserFormatting';
+import { getPlatformRoleTone, resolveSessionPlatformAccess } from '../../lib/adminUserFormatting';
 import { AppShell } from '../ui/AppShell';
 import { Button } from '../ui/Button';
 import { SkeletonList } from '../ui/Skeleton';
@@ -26,13 +22,13 @@ export interface AdminConsoleViewProps {
 }
 
 /**
- * Top-level authenticated Platform Admin workspace orchestrating role-gated console tabs.
+ * Top-level authenticated Platform Admin workspace orchestrating permission-gated console tabs.
  */
 export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
-  const adminRole = resolveSessionAdminRole(session);
-  const visibleTabs: readonly TabOption<AdminTabKey>[] = getVisibleAdminTabs(adminRole).map(
-    (item) => ({ value: item.key, label: item.label }),
-  );
+  const platformAccess = resolveSessionPlatformAccess(session);
+  const visibleTabs: readonly TabOption<PlatformConsoleTabKey>[] = getVisiblePlatformConsoleTabs(
+    platformAccess,
+  ).map((item) => ({ value: item.key, label: item.label }));
   const admin = useAdminConsole(true);
   const mutations = useAdminMutations({
     setShops: admin.shopsList.setItems,
@@ -40,7 +36,9 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
     setSubscriptions: admin.subsList.setItems,
   });
 
-  const activeTab = visibleTabs.some((t) => t.value === admin.tab) ? admin.tab : 'overview';
+  const activeTab = visibleTabs.some((t) => t.value === admin.tab)
+    ? admin.tab
+    : (visibleTabs[0]?.value ?? 'overview');
   const bannerError = mutations.error ?? admin.loadError;
 
   return (
@@ -57,14 +55,14 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
               <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
                 Platform Admin Console
               </h1>
-              {adminRole && (
-                <StatusBadge tone={getAdminRoleTone(adminRole)}>
-                  {getAdminRoleLabel(adminRole)}
+              {platformAccess && (
+                <StatusBadge tone={getPlatformRoleTone(platformAccess.roleKey)}>
+                  {platformAccess.roleName}
                 </StatusBadge>
               )}
             </div>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Platform governance, shop oversight, RBAC users, dynamic plans, and audit logs.
+              Platform governance, shops, shop owners, internal platform team, roles, and billing.
             </p>
           </div>
           <Button
@@ -92,7 +90,7 @@ export function AdminConsoleView({ session, onLogout }: AdminConsoleViewProps) {
         ) : (
           <AdminTabPanels
             activeTab={activeTab}
-            adminRole={adminRole}
+            platformAccess={platformAccess}
             session={session}
             admin={admin}
             mutations={mutations}

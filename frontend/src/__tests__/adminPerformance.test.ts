@@ -64,10 +64,10 @@ describe('Phase 02 Admin Dashboard search stability and request deduplication', 
         pagination: { page: 1, limit: 15, total: 0, totalPages: 0 },
         search: 'sun',
         busy: true,
+        canManageStatus: true,
         onSearchChange: () => undefined,
         onPageChange: () => undefined,
         onToggleShop: async () => true,
-        onToggleOwner: async () => true,
       }),
     );
     expect(html).toContain('type="search"');

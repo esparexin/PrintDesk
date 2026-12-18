@@ -18,6 +18,22 @@ export function useDebouncedValue<T>(value: T, delayMs = DEFAULT_SEARCH_DEBOUNCE
   return debounced;
 }
 
+/** Coordinates a filter value that resets pagination to page 1 on change. */
+export function useResettableFilter<T>(
+  initial: T,
+  setPage: (page: number) => void,
+): [T, (next: T) => void] {
+  const [value, setValue] = useState<T>(initial);
+  const setFilter = useCallback(
+    (next: T) => {
+      setValue(next);
+      setPage(1);
+    },
+    [setPage],
+  );
+  return [value, setFilter];
+}
+
 /** Coordinates paginated items, page reset on search change, and debounced query state. */
 export function usePagedSearchList<T>() {
   const [items, setItems] = useState<T[]>([]);

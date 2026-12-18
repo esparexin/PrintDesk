@@ -1,11 +1,11 @@
 'use client';
 
-import { canAccessAdminConsole } from '@printdesk/contracts';
+import { canAccessPlatformConsole } from '@printdesk/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { useOtpLogin } from '../../hooks/useOtpLogin';
-import { resolveSessionAdminRole } from '../../lib/adminUserFormatting';
+import { resolveSessionPlatformAccess } from '../../lib/adminUserFormatting';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { AppShell } from '../ui/AppShell';
 import { Button, LinkButton } from '../ui/Button';
@@ -34,9 +34,9 @@ export function OtpAuthScreen({
 }: OtpAuthScreenProps) {
   const router = useRouter();
   const { session, loading, error: sessionError, logout } = useAuthSession();
-  const hasAdminAccess = canAccessAdminConsole(resolveSessionAdminRole(session));
+  const hasAdminAccess = canAccessPlatformConsole(resolveSessionPlatformAccess(session));
   const otp = useOtpLogin((nextSession) => {
-    if (!requireSuperAdmin || canAccessAdminConsole(resolveSessionAdminRole(nextSession))) {
+    if (!requireSuperAdmin || canAccessPlatformConsole(resolveSessionPlatformAccess(nextSession))) {
       router.push(redirectTo);
     }
   });
@@ -63,11 +63,11 @@ export function OtpAuthScreen({
       ) : unauthorizedAdminSession ? (
         <Panel className="mx-auto flex w-full max-w-md flex-col gap-4">
           <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-            Super Admin access required
+            Platform Admin access required
           </h1>
           <StatusBanner
             tone="error"
-            message={`Signed in as ${session?.user?.email ?? 'this account'}, which does not have Super Admin permission.`}
+            message={`Signed in as ${session?.user?.email ?? 'this account'}, which does not have Platform Admin permission.`}
           />
           <div className="flex flex-wrap gap-2.5">
             <Button variant="primary" onClick={() => void logout()}>

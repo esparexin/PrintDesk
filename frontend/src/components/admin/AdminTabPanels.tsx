@@ -2,7 +2,12 @@
 
 import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
-import type { AdminRole, AdminTabKey, AuthSessionResponse } from '@printdesk/contracts';
+import {
+  hasPlatformPermission,
+  type AuthSessionResponse,
+  type PlatformAccessDto,
+  type PlatformConsoleTabKey,
+} from '@printdesk/contracts';
 import type { useAdminConsole } from '../../hooks/useAdminConsole';
 import type { useAdminMutations } from '../../hooks/useAdminPlanMutations';
 import { LoadingState } from '../ui/LoadingState';
@@ -11,8 +16,15 @@ import { AdminOverviewPanel } from './AdminOverviewPanel';
 const tabLoading = () => <LoadingState message="Loading Admin Console data..." />;
 const lazyTab = <P extends object>(loader: () => Promise<ComponentType<P>>) =>
   dynamic(loader, { loading: tabLoading });
+
 const LazyShops = lazyTab(() => import('./AdminShopsPanel').then((m) => m.AdminShopsPanel));
-const LazyUsers = lazyTab(() => import('./AdminUsersPanel').then((m) => m.AdminUsersPanel));
+const LazyOwners = lazyTab(() => import('./AdminOwnersPanel').then((m) => m.AdminOwnersPanel));
+const LazyPlatformTeam = lazyTab(() =>
+  import('./AdminPlatformTeamPanel').then((m) => m.AdminPlatformTeamPanel),
+);
+const LazyRoles = lazyTab(() =>
+  import('./AdminPlatformRolesPanel').then((m) => m.AdminPlatformRolesPanel),
+);
 const LazyPlans = lazyTab(() => import('./AdminPlansWorkspace').then((m) => m.AdminPlansWorkspace));
 const LazyBilling = lazyTab(() => import('./AdminBillingPanel').then((m) => m.AdminBillingPanel));
 const LazyProfile = lazyTab(() =>
@@ -23,8 +35,8 @@ const LazyActivity = lazyTab(() =>
 );
 
 export interface AdminTabPanelsProps {
-  activeTab: AdminTabKey;
-  adminRole?: AdminRole | undefined;
+  activeTab: PlatformConsoleTabKey;
+  platformAccess: PlatformAccessDto | null;
   session: AuthSessionResponse;
   admin: ReturnType<typeof useAdminConsole>;
   mutations: ReturnType<typeof useAdminMutations>;
@@ -33,7 +45,7 @@ export interface AdminTabPanelsProps {
 /** Lazy-loaded tab panel router for the /admin Platform Admin Console. */
 export function AdminTabPanels({
   activeTab,
-  adminRole,
+  platformAccess,
   session,
   admin,
   mutations,
@@ -43,7 +55,7 @@ export function AdminTabPanels({
       {activeTab === 'overview' && (
         <AdminOverviewPanel
           summary={admin.dashboard}
-          adminRole={adminRole}
+          platformAccess={platformAccess}
           onNavigateTab={admin.setTab}
           onOpenPlans={admin.openPlansTab}
         />
@@ -54,20 +66,24 @@ export function AdminTabPanels({
           pagination={admin.shopsList.pagination}
           search={admin.shopsList.search}
           busy={mutations.busy || admin.loading}
-          error={mutations.error}
-          onClearError={() => mutations.setError(null)}
+          canManageStatus={hasPlatformPermission(platformAccess, 'platform.shops.manage_status')}
           onSearchChange={admin.shopsList.setSearch}
           onPageChange={admin.shopsList.setPage}
-          onToggleShop={(s) => mutations.toggleShopStatus(s, 'isActive')}
-          onToggleOwner={(s) => mutations.toggleShopStatus(s, 'ownerActive')}
+          onToggleShop={mutations.toggleShopStatus}
         />
       )}
-      {activeTab === 'users' && session.user && adminRole && (
-        <LazyUsers
+      {activeTab === 'owners' && (
+        <LazyOwners platformAccess={platformAccess} reloadKey={admin.reloadNonce} />
+      )}
+      {activeTab === 'platform-team' && session.user && (
+        <LazyPlatformTeam
           actorUserId={session.user.id}
-          actorRole={adminRole}
+          actorAccess={platformAccess}
           reloadKey={admin.reloadNonce}
         />
+      )}
+      {activeTab === 'roles' && (
+        <LazyRoles actorAccess={platformAccess} reloadKey={admin.reloadNonce} />
       )}
       {activeTab === 'plans' && (
         <LazyPlans
@@ -84,7 +100,7 @@ export function AdminTabPanels({
       )}
       {activeTab === 'payments' && <LazyBilling />}
       {activeTab === 'profile' && session.user && (
-        <LazyProfile user={session.user} adminRole={adminRole} />
+        <LazyProfile user={session.user} platformAccess={platformAccess} />
       )}
       {activeTab === 'activity' && (
         <LazyActivity
