@@ -206,6 +206,7 @@ export function createMongoAuthRepositories(): AuthRepositories {
         shopId: toOptionalObjectId(input.shopId),
         actorUserId: toOptionalObjectId(input.actorUserId),
         actorRole: input.actorRole ?? null,
+        actorScope: input.actorScope ?? null,
         orderId: input.orderId ?? null,
         fileId: input.fileId ?? null,
         action: input.action,

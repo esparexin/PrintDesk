@@ -17,6 +17,7 @@ import {
   createMongoAdminRepository,
   createMongoAuthRepositories,
   createMongoInvitationRepositories,
+  createMongoPlatformRbacRepository,
   createMongoShopActivityRepository,
   createMongoShopRepositories,
 } from '../repositories/index.js';
@@ -43,6 +44,7 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
   const invitationRepos = createMongoInvitationRepositories();
   const activityRepos = createMongoShopActivityRepository();
   const adminRepos = createMongoAdminRepository();
+  const platformRbacRepos = createMongoPlatformRbacRepository();
   const billingPersistence = createMongoBillingPersistence();
   const siteLegalPersistence = createMongoSiteLegalPersistence();
   const razorpayClient = createRazorpayClient(parseRazorpayEnv(rawEnv));
@@ -72,6 +74,7 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
   const authService = createAuthService({
     repos: authRepos,
     shopRepos,
+    platformRbacRepos,
     sendOtpEmail,
     config: authEnv,
     isSuperAdminEmail: adminEnv.isSuperAdminEmail,
@@ -79,6 +82,7 @@ export function createProductionServices(env: BackendEnv, rawEnv?: NodeJS.Proces
   const accountService = createAccountService({
     repos: authRepos,
     shopRepos,
+    platformRbacRepos,
     sendOtpEmail,
     config: authEnv,
     isSuperAdminEmail: adminEnv.isSuperAdminEmail,

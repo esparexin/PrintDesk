@@ -98,6 +98,17 @@ export interface MembershipRecord {
   isActive: boolean;
 }
 
+export interface AuditLogInput {
+  shopId?: string | null;
+  actorUserId?: string | null;
+  actorRole?: string | null;
+  actorScope?: 'PLATFORM' | 'SHOP' | 'SYSTEM' | null;
+  orderId?: string | null;
+  fileId?: string | null;
+  action: string;
+  targetType: string;
+  targetId?: string | null;
+}
 export interface AuthRepositories {
   findOrCreateUserByEmail(email: string): Promise<UserRecord>;
   findUserById(userId: string): Promise<UserRecord | null>;
@@ -145,16 +156,7 @@ export interface AuthRepositories {
   revokeSessionByIdForUser(userId: string, sessionId: string, now: Date): Promise<boolean>;
   revokeOtherSessionsForUser(userId: string, keepSessionId: string, now: Date): Promise<number>;
   revokeAllSessionsForUser(userId: string, now: Date): Promise<void>;
-  recordAudit(input: {
-    shopId?: string | null;
-    actorUserId?: string | null;
-    actorRole?: string | null;
-    orderId?: string | null;
-    fileId?: string | null;
-    action: string;
-    targetType: string;
-    targetId?: string | null;
-  }): Promise<void>;
+  recordAudit(input: AuditLogInput): Promise<void>;
 }
 
 export interface ShopRepositories {

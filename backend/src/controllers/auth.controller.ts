@@ -68,6 +68,7 @@ export function createAuthController(authService: AuthService, accountService?: 
         csrfToken: context.csrfToken,
         isSuperAdmin: context.isSuperAdmin ?? false,
         ...(context.adminRole ? { adminRole: context.adminRole } : {}),
+        ...(context.platformAccess ? { platformAccess: context.platformAccess } : {}),
       });
     }),
 

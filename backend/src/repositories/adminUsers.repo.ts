@@ -8,13 +8,8 @@ import {
 } from '@printdesk/contracts';
 import { escapeMongoRegex } from '@printdesk/server-core';
 import { Types } from 'mongoose';
-import {
-  MembershipModel,
-  SessionModel,
-  ShopModel,
-  UserModel,
-  type UserDocument,
-} from '../models/index.js';
+import { MembershipModel, ShopModel, UserModel, type UserDocument } from '../models/index.js';
+import { countActiveUsersByOrClauses, setMongoUserActiveStatus } from './adminQueries.js';
 import { mapUserDocument } from './authMappers.js';
 
 export interface AdminUserAggregate {
@@ -185,11 +180,7 @@ export async function countMongoActiveSuperAdmins(
   const envEmails = envSuperAdminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean);
   const orClauses: Array<Record<string, unknown>> = [{ adminRole: 'SUPER_ADMIN' }];
   if (envEmails.length > 0) orClauses.push({ email: { $in: envEmails } });
-  const filter: Record<string, unknown> = { isActive: true, deletedAt: null, $or: orClauses };
-  if (excludeUserId && Types.ObjectId.isValid(excludeUserId)) {
-    filter._id = { $ne: new Types.ObjectId(excludeUserId) };
-  }
-  return UserModel.countDocuments(filter);
+  return countActiveUsersByOrClauses(orClauses, excludeUserId);
 }
 
 export async function updateMongoUserStatus(input: {
@@ -197,20 +188,8 @@ export async function updateMongoUserStatus(input: {
   isActive: boolean;
   now: Date;
 }): Promise<AdminUserAggregate | null> {
-  if (!Types.ObjectId.isValid(input.userId)) return null;
-  const userObjId = new Types.ObjectId(input.userId);
-  const res = await UserModel.updateOne(
-    { _id: userObjId, deletedAt: null },
-    { $set: { isActive: input.isActive } },
-  );
-  if (res.matchedCount === 0) return null;
-  if (!input.isActive) {
-    await SessionModel.updateMany(
-      { userId: userObjId, revokedAt: null },
-      { $set: { revokedAt: input.now } },
-    );
-  }
-  return findMongoAdminUser(input.userId);
+  const matched = await setMongoUserActiveStatus(input.userId, input.isActive, input.now);
+  return matched ? findMongoAdminUser(input.userId) : null;
 }
 
 export async function updateMongoUserAdminRole(input: {

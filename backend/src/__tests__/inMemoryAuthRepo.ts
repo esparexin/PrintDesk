@@ -1,5 +1,6 @@
 import { createConflictError } from '@printdesk/server-core';
 import type {
+  AuditLogInput,
   AuthRepositories,
   EmailChangeChallengeRecord,
   OtpRecord,
@@ -7,18 +8,11 @@ import type {
   UserRecord,
 } from '../repositories/interfaces.js';
 
-export interface InMemoryAuditEntry {
+export type InMemoryAuditEntry = AuditLogInput & {
   id: string;
-  action: string;
-  targetType: string;
   targetId: string | null;
-  shopId?: string | null;
-  actorUserId?: string | null;
-  actorRole?: string | null;
-  orderId?: string | null;
-  fileId?: string | null;
   createdAt: Date;
-}
+};
 
 export interface InMemoryAuthStore {
   authRepos: AuthRepositories;
@@ -218,18 +212,12 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
         .filter((s) => s.userId === userId && s.revokedAt === null && s.expiresAt > now)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     },
-
-    async revokeSessionByIdForUser(userId, sessionId, now) {
-      return revokeSessionsWhere((s) => s.id === sessionId && s.userId === userId, now) > 0;
-    },
-
-    async revokeOtherSessionsForUser(userId, keepSessionId, now) {
-      return revokeSessionsWhere((s) => s.userId === userId && s.id !== keepSessionId, now);
-    },
-
-    async revokeAllSessionsForUser(userId, now) {
-      revokeSessionsWhere((s) => s.userId === userId, now);
-    },
+    revokeSessionByIdForUser: async (userId, sessionId, now) =>
+      revokeSessionsWhere((s) => s.id === sessionId && s.userId === userId, now) > 0,
+    revokeOtherSessionsForUser: async (userId, keepSessionId, now) =>
+      revokeSessionsWhere((s) => s.userId === userId && s.id !== keepSessionId, now),
+    revokeAllSessionsForUser: async (userId, now) =>
+      void revokeSessionsWhere((s) => s.userId === userId, now),
 
     async recordAudit(input) {
       audits.push({
@@ -240,6 +228,7 @@ export function createInMemoryAuthStore(): InMemoryAuthStore {
         shopId: input.shopId,
         actorUserId: input.actorUserId,
         actorRole: input.actorRole ?? null,
+        actorScope: input.actorScope ?? null,
         orderId: input.orderId ?? null,
         fileId: input.fileId ?? null,
         createdAt: new Date(),
