@@ -3,7 +3,11 @@ import type {
   MembershipSummaryDto,
   ShopDetailDto,
 } from '@printdesk/contracts';
-import { getAuthSession } from './api/auth';
+import {
+  AUTH_BACKGROUND_SESSION_POLICY,
+  AUTH_REQUIRED_SESSION_POLICY,
+  getAuthSession,
+} from './api/auth';
 import {
   ApiClientError,
   classifyApiErrorKind,
@@ -39,24 +43,35 @@ const LOGGED_OUT_SESSION: AuthSessionResponse = {
   isSuperAdmin: false,
 };
 
-function createInitialSnapshot(): AuthSessionSnapshot {
-  const configured = isApiConfigured();
+function buildSnapshot(overrides: Partial<AuthSessionSnapshot>): AuthSessionSnapshot {
   return {
     session: null,
-    loading: configured,
-    error: configured ? null : SESSION_UNAVAILABLE_MESSAGE,
-    errorKind: configured ? null : 'service_unavailable',
+    loading: false,
+    error: null,
+    errorKind: null,
     errorDetail: null,
-    backendUnavailable: !configured,
+    backendUnavailable: false,
     initialized: false,
+    ...overrides,
   };
+}
+
+function createInitialSnapshot(): AuthSessionSnapshot {
+  if (isApiConfigured()) return buildSnapshot({ loading: true });
+  return buildSnapshot({
+    error: SESSION_UNAVAILABLE_MESSAGE,
+    errorKind: 'service_unavailable',
+    backendUnavailable: true,
+  });
 }
 
 let snapshot: AuthSessionSnapshot = createInitialSnapshot();
 let sessionEpoch = 0;
 let lastValidatedAt = 0;
+let lastAttemptedAt = 0;
 let inFlightFetch: Promise<AuthSessionResponse | null> | null = null;
 let inFlightController: AbortController | null = null;
+let inFlightIsBackground = false;
 const listeners = new Set<() => void>();
 
 function emitSnapshot(next: AuthSessionSnapshot): void {
@@ -67,8 +82,8 @@ function emitSnapshot(next: AuthSessionSnapshot): void {
 function resetInFlightSession(): void {
   sessionEpoch += 1;
   inFlightController?.abort();
-  inFlightController = null;
-  inFlightFetch = null;
+  inFlightController = inFlightFetch = null;
+  inFlightIsBackground = false;
 }
 
 function emitReadySnapshot(
@@ -77,15 +92,7 @@ function emitReadySnapshot(
   errorKind: UiErrorKind | null = null,
 ): void {
   setClientCsrfToken(session.csrfToken);
-  emitSnapshot({
-    session,
-    loading: false,
-    error,
-    errorKind,
-    errorDetail: null,
-    backendUnavailable: false,
-    initialized: true,
-  });
+  emitSnapshot(buildSnapshot({ session, error, errorKind, initialized: true }));
 }
 
 export function subscribeAuthSession(listener: () => void): () => void {
@@ -102,11 +109,9 @@ export function commitAuthSession(
   options?: { broadcast?: 'SIGNED_IN' | 'SHOP_SWITCHED' | false },
 ): void {
   resetInFlightSession();
-  lastValidatedAt = Date.now();
+  lastValidatedAt = lastAttemptedAt = Date.now();
   emitReadySnapshot(session);
-  if (options?.broadcast !== false) {
-    broadcastAuthSyncEvent(options?.broadcast ?? 'SIGNED_IN');
-  }
+  if (options?.broadcast !== false) broadcastAuthSyncEvent(options?.broadcast ?? 'SIGNED_IN');
 }
 
 export function clearAuthSessionState(
@@ -114,20 +119,28 @@ export function clearAuthSessionState(
   options?: { broadcast?: boolean; errorKind?: UiErrorKind | null },
 ): void {
   resetInFlightSession();
-  lastValidatedAt = 0;
+  lastValidatedAt = lastAttemptedAt = 0;
   emitReadySnapshot(LOGGED_OUT_SESSION, error, options?.errorKind ?? null);
   if (options?.broadcast !== false) broadcastAuthSyncEvent('SIGNED_OUT');
 }
 
 export function setAuthSessionError(error: string | null): void {
-  emitSnapshot({ ...snapshot, error });
+  emitSnapshot({ ...snapshot, error, ...(error === null ? { errorKind: null } : {}) });
 }
 
-export function revalidateAuthSessionIfStale(cooldownMs = AUTH_REVALIDATE_COOLDOWN_MS): void {
-  if (!snapshot.initialized || inFlightFetch) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-  if (Date.now() - lastValidatedAt < cooldownMs) return;
-  void ensureAuthSession({ force: true });
+export function revalidateAuthSessionIfStale(
+  cooldownMs = AUTH_REVALIDATE_COOLDOWN_MS,
+  options?: { background?: boolean },
+): void {
+  if (inFlightFetch || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  const canRecover = snapshot.backendUnavailable && Date.now() - lastAttemptedAt >= cooldownMs;
+  const canRefresh =
+    snapshot.initialized &&
+    Boolean(snapshot.session?.authenticated) &&
+    Date.now() - lastValidatedAt >= cooldownMs;
+  if (canRecover || canRefresh) {
+    void ensureAuthSession({ force: true, ...(options?.background ? { background: true } : {}) });
+  }
 }
 
 export function resolveAuthOrUiError(err: unknown, fallback: string): string | null {
@@ -161,32 +174,28 @@ export function updateShopSummaryInSession(updated: ShopDetailDto): void {
 
 function emitUnavailable(error: string, errorKind: UiErrorKind, errorDetail: unknown = null): null {
   setClientCsrfToken(null);
-  emitSnapshot({
-    session: null,
-    loading: false,
-    error,
-    errorKind,
-    errorDetail,
-    backendUnavailable: true,
-    initialized: false,
-  });
+  emitSnapshot(buildSnapshot({ error, errorKind, errorDetail, backendUnavailable: true }));
   return null;
 }
 
 export async function ensureAuthSession(options?: {
   force?: boolean;
+  background?: boolean;
 }): Promise<AuthSessionResponse | null> {
   const force = options?.force ?? false;
+  const background = options?.background ?? false;
   if (!isApiConfigured())
     return emitUnavailable(SESSION_UNAVAILABLE_MESSAGE, 'service_unavailable');
   if (!force && snapshot.initialized && !snapshot.backendUnavailable) return snapshot.session;
-  if (!force && inFlightFetch) return inFlightFetch;
-  if (force) resetInFlightSession();
+  if (!force && inFlightFetch && (!inFlightIsBackground || background)) return inFlightFetch;
+  if (force || (inFlightFetch && inFlightIsBackground && !background)) resetInFlightSession();
 
   const prevAuthenticated = Boolean(snapshot.session?.authenticated);
   const requestEpoch = sessionEpoch;
   const controller = new AbortController();
+  const policy = background ? AUTH_BACKGROUND_SESSION_POLICY : AUTH_REQUIRED_SESSION_POLICY;
   inFlightController = controller;
+  inFlightIsBackground = background;
   emitSnapshot({
     ...snapshot,
     loading: true,
@@ -196,14 +205,11 @@ export async function ensureAuthSession(options?: {
     backendUnavailable: false,
   });
 
-  const promise = (async (): Promise<AuthSessionResponse | null> => {
+  inFlightFetch = (async (): Promise<AuthSessionResponse | null> => {
     try {
-      const data = await getAuthSession({ signal: controller.signal, retryAttempts: 1 });
-      if (requestEpoch !== sessionEpoch) {
-        setClientCsrfToken(snapshot.session?.csrfToken ?? null);
-        return snapshot.session;
-      }
-      lastValidatedAt = Date.now();
+      const data = await getAuthSession({ signal: controller.signal, ...policy });
+      if (requestEpoch !== sessionEpoch) return snapshot.session;
+      lastValidatedAt = lastAttemptedAt = Date.now();
       const expired = prevAuthenticated && !data.authenticated;
       emitReadySnapshot(
         data,
@@ -212,10 +218,8 @@ export async function ensureAuthSession(options?: {
       );
       return data;
     } catch (err) {
-      if (isRequestAbortedError(err) || requestEpoch !== sessionEpoch) {
-        setClientCsrfToken(snapshot.session?.csrfToken ?? null);
-        return snapshot.session;
-      }
+      if (isRequestAbortedError(err) || requestEpoch !== sessionEpoch) return snapshot.session;
+      lastAttemptedAt = Date.now();
       return emitUnavailable(
         toUiErrorMessage(err, SESSION_UNAVAILABLE_MESSAGE),
         classifyApiErrorKind(err),
@@ -223,24 +227,21 @@ export async function ensureAuthSession(options?: {
       );
     } finally {
       if (inFlightController === controller) {
-        inFlightController = null;
-        inFlightFetch = null;
+        inFlightController = inFlightFetch = null;
+        inFlightIsBackground = false;
       }
     }
   })();
-
-  inFlightFetch = promise;
-  return promise;
+  return inFlightFetch;
 }
 
 export function updateAuthUserInSession(user: NonNullable<AuthSessionResponse['user']>): void {
-  if (!snapshot.session) return;
-  emitSnapshot({ ...snapshot, session: { ...snapshot.session, user } });
+  if (snapshot.session) emitSnapshot({ ...snapshot, session: { ...snapshot.session, user } });
 }
 
 export function resetAuthSessionStoreForTests(): void {
   resetInFlightSession();
-  lastValidatedAt = 0;
+  lastValidatedAt = lastAttemptedAt = 0;
   setClientCsrfToken(null);
   snapshot = createInitialSnapshot();
   for (const listener of listeners) listener();

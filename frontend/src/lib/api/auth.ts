@@ -9,6 +9,21 @@ import {
 } from '@printdesk/contracts';
 import { apiRequest, setClientCsrfToken } from '../apiClient';
 
+/** Fast single-shot probe for public auth pages where the login form renders immediately. */
+export const AUTH_BACKGROUND_SESSION_POLICY = {
+  timeoutMs: 8_000,
+  retryAttempts: 0,
+} as const;
+
+/** Protected routes (/dashboard, /admin) allow cold-start headroom plus one transient retry. */
+export const AUTH_REQUIRED_SESSION_POLICY = {
+  timeoutMs: 20_000,
+  retryAttempts: 1,
+} as const;
+
+/** Scoped timeout for OTP request/verify mutations so Render cold starts do not abort at 15s. */
+export const AUTH_MUTATION_TIMEOUT_MS = 25_000;
+
 export function requestOtp(
   input: RequestOtpInput,
   options?: { signal?: AbortSignal },
@@ -17,6 +32,7 @@ export function requestOtp(
     method: 'POST',
     body: input,
     signal: options?.signal,
+    timeoutMs: AUTH_MUTATION_TIMEOUT_MS,
   });
 }
 
@@ -28,21 +44,22 @@ export async function verifyOtp(
     method: 'POST',
     body: input,
     signal: options?.signal,
+    timeoutMs: AUTH_MUTATION_TIMEOUT_MS,
   });
   setClientCsrfToken(session.csrfToken);
   return session;
 }
 
-export async function getAuthSession(options?: {
+export function getAuthSession(options?: {
   signal?: AbortSignal;
   retryAttempts?: number;
+  timeoutMs?: number;
 }): Promise<AuthSessionResponse> {
-  const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.me, {
+  return apiRequest<AuthSessionResponse>(AUTH_ROUTES.me, {
     signal: options?.signal,
     retryAttempts: options?.retryAttempts,
+    timeoutMs: options?.timeoutMs,
   });
-  setClientCsrfToken(session.csrfToken);
-  return session;
 }
 
 export async function selectActiveShop(

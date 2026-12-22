@@ -16,6 +16,7 @@ import {
 
 export interface UseAuthSessionOptions {
   optional?: boolean;
+  background?: boolean;
 }
 
 /**
@@ -31,10 +32,11 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
   const actionBusyRef = useRef(false);
 
   const optional = options.optional ?? false;
+  const background = options.background ?? false;
 
   useEffect(() => {
     if (optional) return undefined;
-    void ensureAuthSession();
+    void ensureAuthSession({ background });
     return retainAuthSyncObserver({
       onRemoteEvent: (kind) => {
         if (kind === 'SIGNED_OUT') {
@@ -44,12 +46,12 @@ export function useAuthSession(options: UseAuthSessionOptions = {}) {
           });
           return;
         }
-        void ensureAuthSession({ force: true });
+        void ensureAuthSession({ force: true, background });
       },
-      onFocusOrVisible: () => revalidateAuthSessionIfStale(),
-      onOnline: () => revalidateAuthSessionIfStale(0),
+      onFocusOrVisible: () => revalidateAuthSessionIfStale(undefined, { background }),
+      onOnline: () => revalidateAuthSessionIfStale(0, { background }),
     });
-  }, [optional]);
+  }, [optional, background]);
 
   useEffect(
     () => () => {
