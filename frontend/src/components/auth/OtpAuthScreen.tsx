@@ -2,14 +2,13 @@
 
 import { canAccessPlatformConsole } from '@printdesk/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { useOtpLogin } from '../../hooks/useOtpLogin';
 import { resolveSessionPlatformAccess } from '../../lib/adminUserFormatting';
 import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { AppShell } from '../ui/AppShell';
 import { Button, LinkButton } from '../ui/Button';
-import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { StatusBanner } from '../ui/StatusBanner';
 import { LoginOtpForm } from './LoginOtpForm';
@@ -33,34 +32,48 @@ export function OtpAuthScreen({
   emailPlaceholder,
 }: OtpAuthScreenProps) {
   const router = useRouter();
-  const { session, loading, error: sessionError, logout } = useAuthSession();
+  const navigatedRef = useRef(false);
+  const { session, error: sessionError, errorKind, logout } = useAuthSession({ background: true });
   const hasAdminAccess = canAccessPlatformConsole(resolveSessionPlatformAccess(session));
   const otp = useOtpLogin((nextSession) => {
     if (!requireSuperAdmin || canAccessPlatformConsole(resolveSessionPlatformAccess(nextSession))) {
-      router.push(redirectTo);
+      navigatedRef.current = true;
+      router.replace(redirectTo);
     }
   });
 
   useEffect(() => {
-    if (!loading && session?.authenticated && (!requireSuperAdmin || hasAdminAccess)) {
+    if (!session?.authenticated) {
+      navigatedRef.current = false;
+      return;
+    }
+    if (
+      !navigatedRef.current &&
+      (!requireSuperAdmin || hasAdminAccess) &&
+      !otp.submitting &&
+      otp.step === 'email'
+    ) {
+      navigatedRef.current = true;
       router.replace(redirectTo);
     }
-  }, [loading, session, redirectTo, requireSuperAdmin, hasAdminAccess, router]);
+  }, [session, redirectTo, requireSuperAdmin, hasAdminAccess, otp.submitting, otp.step, router]);
 
   const unauthorizedAdminSession = Boolean(
-    !loading && requireSuperAdmin && session?.authenticated && !hasAdminAccess,
+    requireSuperAdmin && session?.authenticated && !hasAdminAccess,
   );
+  const visibleSessionError =
+    !otp.info &&
+    otp.step === 'email' &&
+    (errorKind === 'unauthorized' || errorKind === 'service_unavailable' || errorKind === 'network')
+      ? sessionError
+      : null;
 
   return (
     <AppShell
       userEmail={unauthorizedAdminSession ? (session?.user?.email ?? null) : null}
       onLogout={() => void logout()}
     >
-      {loading ? (
-        <div className="mx-auto w-full max-w-md">
-          <LoadingState message="Checking active session..." />
-        </div>
-      ) : unauthorizedAdminSession ? (
+      {unauthorizedAdminSession ? (
         <Panel className="mx-auto flex w-full max-w-md flex-col gap-4">
           <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
             Platform Admin access required
@@ -92,7 +105,7 @@ export function OtpAuthScreen({
           submitting={otp.submitting}
           emailError={otp.emailError}
           codeError={otp.codeError}
-          error={otp.error ?? sessionError}
+          error={otp.error ?? visibleSessionError}
           info={otp.info}
           onSendCode={otp.sendCode}
           onVerifyCode={otp.verifyCode}

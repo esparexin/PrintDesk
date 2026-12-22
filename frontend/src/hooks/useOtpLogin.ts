@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequestOtpSchema, VerifyOtpSchema, type AuthSessionResponse } from '@printdesk/contracts';
 import { requestOtp, verifyOtp } from '../lib/api/auth';
 import { toUiErrorMessage } from '../lib/apiClient';
-import { commitAuthSession } from '../lib/sessionStore';
+import { commitAuthSession, setAuthSessionError } from '../lib/sessionStore';
 import { validateWithSchema } from '../lib/validation';
 
 export type OtpActionOutcome = 'ok' | 'field_error' | 'api_error';
@@ -63,6 +63,7 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
     setSubmitting(true);
     setEmailError(null);
     setError(null);
+    setAuthSessionError(null);
     try {
       const response = await requestOtp(validated.data);
       setStep('code');
@@ -95,17 +96,22 @@ export function useOtpLogin(onAuthenticated: (session: AuthSessionResponse) => v
     setSubmitting(true);
     setCodeError(null);
     setError(null);
+    setAuthSessionError(null);
+    let succeeded = false;
     try {
       const session = await verifyOtp(validated.data);
       commitAuthSession(session);
       onAuthenticated(session);
+      succeeded = true;
       return 'ok';
     } catch (err) {
       setError(toUiErrorMessage(err, 'Verification failed.'));
       return 'api_error';
     } finally {
-      inFlightRef.current = false;
-      setSubmitting(false);
+      if (!succeeded) {
+        inFlightRef.current = false;
+        setSubmitting(false);
+      }
     }
   }, [email, code, onAuthenticated]);
 

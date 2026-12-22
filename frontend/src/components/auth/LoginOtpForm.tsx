@@ -76,10 +76,13 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
           <FormField
             ref={emailRef}
             id="operator-email"
+            name="email"
             label="Work email"
             type="email"
             inputMode="email"
             autoComplete="email"
+            spellCheck={false}
+            enterKeyHint="send"
             placeholder={props.emailPlaceholder ?? 'owner@printshop.in'}
             value={props.email}
             onChange={(e) => props.onEmailChange(e.target.value)}
@@ -99,10 +102,13 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
           <FormField
             ref={codeRef}
             id="operator-otp"
+            name="code"
             label="Verification code"
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
+            spellCheck={false}
+            enterKeyHint="done"
             pattern="\d{6}"
             maxLength={OTP_POLICY.length}
             hint={`Expires in ${OTP_POLICY.expiryMinutes} minutes. Maximum ${OTP_POLICY.maxAttempts} attempts.`}
