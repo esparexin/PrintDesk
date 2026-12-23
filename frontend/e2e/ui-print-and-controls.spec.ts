@@ -134,7 +134,7 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/dashboard');
     await page
-      .getByRole('button', { name: /PD-301/ })
+      .getByRole('button', { name: /PD-3001/ })
       .first()
       .click();
     await expect(page.getByRole('button', { name: 'Edit passport-photo.jpg' })).toBeVisible();

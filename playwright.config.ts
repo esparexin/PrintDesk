@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: {
     command:
       process.env.CI || process.env.PLAYWRIGHT_PROD === '1'
-        ? 'npm run start --workspace=@printdesk/frontend -- -p 3100 -H 127.0.0.1'
+        ? 'npm run build --workspace=@printdesk/frontend && npm run start --workspace=@printdesk/frontend -- -p 3100 -H 127.0.0.1'
         : 'npm run dev --workspace=@printdesk/frontend -- -p 3100 -H 127.0.0.1',
     url: 'http://127.0.0.1:3100',
     reuseExistingServer: !process.env.CI,

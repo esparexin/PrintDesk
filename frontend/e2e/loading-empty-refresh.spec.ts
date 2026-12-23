@@ -24,7 +24,7 @@ test.describe('Option D skeleton loaders, empty filter recovery, and refresh pre
           body: JSON.stringify({
             shopName: 'Demo Print Counter',
             shopSlug: 'demo-shop',
-            orderNumber: 'PD-401',
+            orderNumber: 'PD-4001',
             status: 'RECEIVED',
             downloadAuthorized: false,
             downloadConsentUpdatedAt: null,
@@ -38,12 +38,12 @@ test.describe('Option D skeleton loaders, empty filter recovery, and refresh pre
     );
 
     await page.goto('/track/preserve-tok');
-    await expect(page.getByRole('heading', { name: 'Order PD-401' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Order PD-4001' })).toBeVisible();
 
     failRefresh = true;
     await page.getByRole('button', { name: 'Refresh' }).click();
     await expect(page.getByText('Temporary refresh error.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Order PD-401' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Order PD-4001' })).toBeVisible();
   });
 
   test('renders filtered empty state in operator queue and clears filters cleanly', async ({
@@ -80,13 +80,13 @@ test.describe('Option D skeleton loaders, empty filter recovery, and refresh pre
     });
 
     await page.goto('/dashboard');
-    await expect(page.getByRole('button', { name: 'PD-301' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'PD-3001' })).toBeVisible();
 
     await page.getByPlaceholder('Search customer or PD-1001').fill('nonexistent-order-999');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.getByText('No matching print requests')).toBeVisible();
 
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(page.getByRole('button', { name: 'PD-301' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'PD-3001' })).toBeVisible();
   });
 });

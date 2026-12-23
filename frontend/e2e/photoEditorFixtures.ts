@@ -77,7 +77,7 @@ export async function setupEditor(page: Page, sourceWidth = 64, sourceHeight = 6
   const editBtn = page.getByRole('button', { name: 'Edit Selected (1)' });
   if (!(await editBtn.isVisible())) {
     await page
-      .getByRole('button', { name: /PD-301/ })
+      .getByRole('button', { name: /PD-3001/ })
       .first()
       .click();
   }
