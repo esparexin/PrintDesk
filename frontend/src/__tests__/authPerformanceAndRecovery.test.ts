@@ -204,4 +204,23 @@ describe('P0 auth performance, scoped policies, and session recovery', () => {
     expect(getAuthSessionSnapshot().session?.authenticated).toBe(false);
     expect(getClientCsrfToken()).toBeNull();
   });
+
+  it('shows calm retryable info notice on login during background outage instead of a blocking error alert', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('down', { status: 502 })),
+    );
+    await ensureAuthSession({ background: true });
+
+    const html = renderToStaticMarkup(
+      createElement(OtpAuthScreen, {
+        heading: 'Operator sign in',
+        subtitle: 'Enter your work email.',
+      }),
+    );
+    expect(html).toContain('Account service may still be starting up.');
+    expect(html).toContain('Retry');
+    expect(html).toContain('role="status"');
+    expect(html).not.toContain('role="alert"');
+  });
 });

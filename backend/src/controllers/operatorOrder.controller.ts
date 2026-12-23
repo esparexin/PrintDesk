@@ -22,7 +22,7 @@ import {
   sendValidatedJson,
 } from './http.js';
 
-const SSE_PING_INTERVAL_MS = 25_000;
+const SSE_PING_INTERVAL_MS = 15_000;
 
 function pipeOrderAssetStream(
   res: Response,
@@ -162,6 +162,7 @@ export function createOperatorOrderController(
 
     streamEvents: (req: Request, res: Response): void => {
       const shopId = readRouteParam(req, 'shopId');
+      res.socket?.setTimeout?.(0);
       res.status(200);
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store, no-cache, no-transform');

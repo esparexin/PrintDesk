@@ -44,11 +44,18 @@ export interface SessionContext {
   platformAccess?: PlatformAccessDto | undefined;
 }
 
+export interface ResolveSessionOptions {
+  includePlatformAccess?: boolean;
+}
+
 export interface AuthService {
   readonly config: AuthServiceConfig;
   requestOtp(rawInput: unknown): Promise<RequestOtpResponse>;
   verifyOtp(rawInput: unknown): Promise<{ sessionToken: string; response: AuthSessionResponse }>;
-  resolveSession(sessionToken: string | null): Promise<SessionContext>;
+  resolveSession(
+    sessionToken: string | null,
+    options?: ResolveSessionOptions,
+  ): Promise<SessionContext>;
   verifyCsrfToken(session: SessionRecord, headerToken: string | undefined): boolean;
   selectActiveShop(session: SessionRecord, rawInput: unknown): Promise<AuthSessionResponse>;
   logout(sessionToken: string | null, actorUserId: string | null): Promise<void>;
@@ -76,16 +83,19 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     user: AuthUserDto,
     dbAdminRole: AdminRole | undefined,
     preloadedMemberships?: Awaited<ReturnType<typeof deps.shopRepos.listMembershipsForUser>>,
+    includePlatformAccess = true,
   ): Promise<AuthSessionResponse> {
     const memberships =
       preloadedMemberships ?? (await deps.shopRepos.listMembershipsForUser(user.id));
     const hasActive = memberships.some((m) => m.shopId === session.activeShopId);
     const activeShopId = hasActive ? session.activeShopId : (memberships[0]?.shopId ?? null);
-    const platformAccess = await resolvePlatformAccessForUser({
-      user: { id: user.id, email: user.email, adminRole: dbAdminRole },
-      ...(deps.platformRbacRepos ? { platformRbacRepos: deps.platformRbacRepos } : {}),
-      isSuperAdminEmail,
-    });
+    const platformAccess = includePlatformAccess
+      ? await resolvePlatformAccessForUser({
+          user: { id: user.id, email: user.email, adminRole: dbAdminRole },
+          ...(deps.platformRbacRepos ? { platformRbacRepos: deps.platformRbacRepos } : {}),
+          isSuperAdminEmail,
+        })
+      : undefined;
     return buildAuthSessionPayload({
       user,
       activeShopId,
@@ -127,7 +137,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       return { sessionToken, response };
     },
 
-    async resolveSession(sessionToken) {
+    async resolveSession(sessionToken, options) {
       if (!sessionToken) return UNAUTHENTICATED_CONTEXT;
       const session = await deps.repos.findActiveSessionByTokenHash(
         hashOpaqueToken(sessionToken),
@@ -140,7 +150,13 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       ]);
       if (!user || !user.isActive) return UNAUTHENTICATED_CONTEXT;
       const authUser: AuthUserDto = { id: user.id, email: user.email, name: user.name };
-      const summary = await buildSessionResponse(session, authUser, user.adminRole, memberships);
+      const summary = await buildSessionResponse(
+        session,
+        authUser,
+        user.adminRole,
+        memberships,
+        options?.includePlatformAccess ?? true,
+      );
       return { ...summary, session };
     },
 

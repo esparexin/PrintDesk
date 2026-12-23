@@ -211,13 +211,31 @@ describe('HTTP recovery presentation, bounded retries, offline store, and auth s
     expect(getAuthSessionSnapshot().error).toBe('Expired');
 
     const seen: string[] = [];
+    const addedEvents: string[] = [];
+    vi.stubGlobal('window', {
+      addEventListener: (event: string) => addedEvents.push(event),
+      removeEventListener: vi.fn(),
+    });
     const detach = attachAuthSyncListeners({
       onRemoteEvent: (kind) => seen.push(kind),
       onFocusOrVisible: () => undefined,
       onOnline: () => undefined,
     });
     broadcastAuthSyncEvent('SIGNED_OUT');
+    expect(addedEvents).toEqual(['online']);
     expect(AUTH_ROUTES.me).toBe('/api/v1/auth/me');
     detach();
+
+    // Preserves active authenticated session and CSRF token when background revalidation hits 502
+    commitAuthSession(makeSyncSession(), { broadcast: false });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('down', { status: 502 })),
+    );
+    vi.setSystemTime(Date.now() + AUTH_REVALIDATE_COOLDOWN_MS + 1000);
+    revalidateAuthSessionIfStale(undefined, { background: true });
+    await vi.waitFor(() => expect(getAuthSessionSnapshot().backendUnavailable).toBe(true));
+    expect(getAuthSessionSnapshot().session?.authenticated).toBe(true);
+    expect(getAuthSessionSnapshot().error).toBeNull();
   });
 });

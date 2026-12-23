@@ -24,7 +24,9 @@ export function createShopRouter(
   const router = Router();
   const controller = createShopController(shopService, invitationService);
   const profileController = createShopProfileController(shopService);
-  const requireAuth = createRequireAuthMiddleware(authService);
+  const requireAuth = createRequireAuthMiddleware(authService, {
+    includePlatformAccess: false,
+  });
   const requireCsrf = createRequireCsrfMiddleware(authService);
   const requireMember = createRequireShopMembershipMiddleware();
   const requireProfileCap = createRequireShopCapabilityMiddleware('canManageShopProfile');

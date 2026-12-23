@@ -33,7 +33,14 @@ export function OtpAuthScreen({
 }: OtpAuthScreenProps) {
   const router = useRouter();
   const navigatedRef = useRef(false);
-  const { session, error: sessionError, errorKind, logout } = useAuthSession({ background: true });
+  const {
+    session,
+    loading: sessionLoading,
+    error: sessionError,
+    errorKind,
+    refreshSession,
+    logout,
+  } = useAuthSession({ background: true });
   const hasAdminAccess = canAccessPlatformConsole(resolveSessionPlatformAccess(session));
   const otp = useOtpLogin((nextSession) => {
     if (!requireSuperAdmin || canAccessPlatformConsole(resolveSessionPlatformAccess(nextSession))) {
@@ -62,11 +69,25 @@ export function OtpAuthScreen({
     requireSuperAdmin && session?.authenticated && !hasAdminAccess,
   );
   const visibleSessionError =
+    !otp.info && otp.step === 'email' && errorKind === 'unauthorized' ? sessionError : null;
+  const showWarmupNotice =
     !otp.info &&
+    !otp.error &&
     otp.step === 'email' &&
-    (errorKind === 'unauthorized' || errorKind === 'service_unavailable' || errorKind === 'network')
-      ? sessionError
-      : null;
+    (errorKind === 'service_unavailable' || errorKind === 'network' || errorKind === 'timeout');
+  const warmupInfo = showWarmupNotice
+    ? 'Account service may still be starting up. You can still request a code or retry.'
+    : null;
+  const warmupAction = showWarmupNotice ? (
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={sessionLoading}
+      onClick={() => void refreshSession()}
+    >
+      {sessionLoading ? 'Retrying...' : 'Retry'}
+    </Button>
+  ) : undefined;
 
   return (
     <AppShell
@@ -106,7 +127,8 @@ export function OtpAuthScreen({
           emailError={otp.emailError}
           codeError={otp.codeError}
           error={otp.error ?? visibleSessionError}
-          info={otp.info}
+          info={otp.info ?? warmupInfo}
+          infoAction={otp.info ? undefined : warmupAction}
           onSendCode={otp.sendCode}
           onVerifyCode={otp.verifyCode}
           onResend={otp.sendCode}

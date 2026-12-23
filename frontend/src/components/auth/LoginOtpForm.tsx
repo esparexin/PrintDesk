@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type FormEvent } from 'react';
+import { useRef, type FormEvent, type ReactNode } from 'react';
 import { OTP_POLICY } from '@printdesk/contracts';
 import type { OtpActionOutcome } from '../../hooks/useOtpLogin';
 import { Button } from '../ui/Button';
@@ -23,6 +23,7 @@ export interface LoginOtpFormProps {
   codeError: string | null;
   error: string | null;
   info: string | null;
+  infoAction?: ReactNode | undefined;
   onSendCode: () => Promise<OtpActionOutcome>;
   onVerifyCode: () => Promise<OtpActionOutcome>;
   onResend: () => Promise<OtpActionOutcome>;
@@ -64,7 +65,9 @@ export function LoginOtpForm(props: LoginOtpFormProps) {
 
       <div className="mt-4 flex flex-col gap-3">
         {props.error && <StatusBanner tone="error" message={props.error} />}
-        {props.info && !props.error && <StatusBanner tone="info" message={props.info} />}
+        {props.info && !props.error && (
+          <StatusBanner tone="info" message={props.info} action={props.infoAction} />
+        )}
       </div>
 
       {props.step === 'email' ? (

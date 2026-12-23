@@ -98,6 +98,13 @@ describe('Phase 04 backend hot-path query and S3 optimizations', () => {
     expect(ctx.authenticated).toBe(true);
     expect(trace.slice(0, 2)).toEqual(['user:start', 'memberships:start']);
 
+    vi.spyOn(store.authRepos, 'findActiveSessionByTokenHash').mockResolvedValueOnce(session);
+    const shopCtx = await authService.resolveSession('raw_token_1', {
+      includePlatformAccess: false,
+    });
+    expect(shopCtx.authenticated).toBe(true);
+    expect(shopCtx.platformAccess).toBeUndefined();
+
     const storedUser = store.users.get(user.id)!;
     storedUser.isActive = false;
     vi.spyOn(store.authRepos, 'findActiveSessionByTokenHash').mockResolvedValueOnce(session);
