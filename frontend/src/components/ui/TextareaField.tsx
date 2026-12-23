@@ -29,7 +29,7 @@ export function TextareaField({
           id={id}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
-          className={`w-full scroll-mt-6 scroll-mb-28 rounded-[var(--radius-md)] border bg-[var(--color-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface-subtle)] disabled:text-[var(--color-text-secondary)] sm:text-sm ${
+          className={`w-full resize-none scroll-mt-6 scroll-mb-28 rounded-[var(--radius-md)] border bg-[var(--color-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface-subtle)] disabled:text-[var(--color-text-secondary)] sm:text-sm ${
             error ? 'border-[var(--color-danger)]' : 'border-[var(--color-border-strong)]'
           } ${className}`}
           {...textareaProps}

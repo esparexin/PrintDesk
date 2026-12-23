@@ -5,12 +5,7 @@ import { Button } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
 import { StatusBadge } from '../ui/StatusBadge';
 
-export const DOWNLOAD_CONSENT_LABEL =
-  'Allow the shop owner and authorized staff to download my files.';
-export const DOWNLOAD_CONSENT_HELP_TEXT =
-  'Enable this option for online application filling, registrations or other services requiring downloaded documents.';
-export const DOWNLOAD_CONSENT_RETENTION_NOTICE =
-  "Downloaded copies may remain on the shop's device even after your files expire in PrintDesk.";
+export const DOWNLOAD_CONSENT_LABEL = 'Allow this shop to download my files';
 
 export interface DownloadConsentControlProps {
   mode: 'checkbox' | 'tracking';
@@ -36,29 +31,16 @@ export function DownloadConsentControl({
 }: DownloadConsentControlProps) {
   if (mode === 'checkbox') {
     return (
-      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3">
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] px-3 py-1">
         <CheckboxField
           id="download-authorized"
           name="downloadAuthorized"
           label={DOWNLOAD_CONSENT_LABEL}
           checked={authorized}
           disabled={disabled}
-          describedBy="download-consent-help download-consent-retention"
           onChange={onChange}
-          className="items-start"
+          className="w-full"
         />
-        <p
-          id="download-consent-help"
-          className="mt-1 pl-6 text-xs text-[var(--color-text-secondary)]"
-        >
-          {DOWNLOAD_CONSENT_HELP_TEXT}
-        </p>
-        <p
-          id="download-consent-retention"
-          className="mt-1 pl-6 text-xs text-[var(--color-text-secondary)]"
-        >
-          {DOWNLOAD_CONSENT_RETENTION_NOTICE}
-        </p>
       </div>
     );
   }
@@ -80,10 +62,6 @@ export function DownloadConsentControl({
         </StatusBadge>
       </div>
       <p className="font-medium text-[var(--color-text-primary)]">{DOWNLOAD_CONSENT_LABEL}</p>
-      <p className="text-xs text-[var(--color-text-secondary)]">{DOWNLOAD_CONSENT_HELP_TEXT}</p>
-      <p className="text-xs text-[var(--color-text-secondary)]">
-        {DOWNLOAD_CONSENT_RETENTION_NOTICE}
-      </p>
       {updatedAt && (
         <p className="text-xs text-[var(--color-text-secondary)]">
           Permission updated {formatLocalDateTime(updatedAt)}

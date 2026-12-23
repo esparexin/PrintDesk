@@ -91,7 +91,7 @@ function renderPanel(
 }
 
 describe('Customer download consent & operator Download visibility UI', () => {
-  it('renders unchecked upload consent with exact disclosures and accessible tracking toggle', () => {
+  it('renders unchecked simplified upload consent and accessible tracking toggle', () => {
     const uploadCheckboxHtml = renderToStaticMarkup(
       createElement(DownloadConsentControl, {
         mode: 'checkbox',
@@ -101,18 +101,9 @@ describe('Customer download consent & operator Download visibility UI', () => {
     );
     expect(uploadCheckboxHtml).toContain('type="checkbox"');
     expect(uploadCheckboxHtml).not.toContain('checked=""');
-    expect(uploadCheckboxHtml).toContain(
-      'Allow the shop owner and authorized staff to download my files.',
-    );
-    expect(uploadCheckboxHtml).toContain(
-      'Enable this option for online application filling, registrations or other services requiring downloaded documents.',
-    );
-    expect(uploadCheckboxHtml).toContain(
-      'Downloaded copies may remain on the shop&#x27;s device even after your files expire in PrintDesk.',
-    );
-    expect(uploadCheckboxHtml).toContain(
-      'aria-describedby="download-consent-help download-consent-retention"',
-    );
+    expect(uploadCheckboxHtml).toContain('Allow this shop to download my files');
+    expect(uploadCheckboxHtml).not.toContain('Enable this option for online application filling');
+    expect(uploadCheckboxHtml).not.toContain('Downloaded copies may remain');
 
     const trackingOrder: PublicOrderTrackingDto = {
       shopName: 'Lakshmi Prints',
