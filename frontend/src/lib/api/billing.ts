@@ -1,5 +1,12 @@
 import {
+  AdminBillingConfigDtoSchema,
   BILLING_ROUTES,
+  BillingInvoiceDtoSchema,
+  BillingInvoiceListResponseSchema,
+  BillingPaymentDtoSchema,
+  BillingPaymentListResponseSchema,
+  CreateRazorpayOrderResponseSchema,
+  OwnerBillingOverviewResponseSchema,
   type AdminBillingConfigDto,
   type AdminBillingListQuery,
   type AdminOfflinePaymentDecisionInput,
@@ -20,6 +27,7 @@ export function getBillingOverview(options?: {
   signal?: AbortSignal;
 }): Promise<OwnerBillingOverviewResponse> {
   return apiRequest<OwnerBillingOverviewResponse>(BILLING_ROUTES.overview, {
+    responseSchema: OwnerBillingOverviewResponseSchema,
     signal: options?.signal,
   });
 }
@@ -30,6 +38,7 @@ export function createRazorpayOrder(
   return apiRequest<CreateRazorpayOrderResponse>(BILLING_ROUTES.createRazorpayOrder, {
     method: 'POST',
     body: input,
+    responseSchema: CreateRazorpayOrderResponseSchema,
   });
 }
 
@@ -39,6 +48,7 @@ export function verifyRazorpayPayment(
   return apiRequest<BillingPaymentDto>(BILLING_ROUTES.verifyRazorpayPayment, {
     method: 'POST',
     body: input,
+    responseSchema: BillingPaymentDtoSchema,
   });
 }
 
@@ -46,6 +56,7 @@ export function submitOfflinePayment(input: SubmitOfflinePaymentInput): Promise<
   return apiRequest<BillingPaymentDto>(BILLING_ROUTES.submitOfflinePayment, {
     method: 'POST',
     body: input,
+    responseSchema: BillingPaymentDtoSchema,
   });
 }
 
@@ -55,7 +66,7 @@ export function getBillingInvoice(
 ): Promise<BillingInvoiceDto> {
   return apiRequest<BillingInvoiceDto>(
     interpolateRoutePath(BILLING_ROUTES.invoiceDetail, { invoiceId }),
-    { signal: options?.signal },
+    { responseSchema: BillingInvoiceDtoSchema, signal: options?.signal },
   );
 }
 
@@ -65,7 +76,7 @@ export function listAdminPayments(
 ): Promise<BillingPaymentListResponse> {
   return apiRequest<BillingPaymentListResponse>(
     buildAdminListPath(BILLING_ROUTES.adminPayments, query),
-    { signal: options?.signal },
+    { responseSchema: BillingPaymentListResponseSchema, signal: options?.signal },
   );
 }
 
@@ -75,7 +86,7 @@ export function decideAdminOfflinePayment(
 ): Promise<BillingPaymentDto> {
   return apiRequest<BillingPaymentDto>(
     interpolateRoutePath(BILLING_ROUTES.adminOfflineDecision, { paymentId }),
-    { method: 'POST', body: input },
+    { method: 'POST', body: input, responseSchema: BillingPaymentDtoSchema },
   );
 }
 
@@ -85,7 +96,7 @@ export function listAdminInvoices(
 ): Promise<BillingInvoiceListResponse> {
   return apiRequest<BillingInvoiceListResponse>(
     buildAdminListPath(BILLING_ROUTES.adminInvoices, query),
-    { signal: options?.signal },
+    { responseSchema: BillingInvoiceListResponseSchema, signal: options?.signal },
   );
 }
 
@@ -93,6 +104,7 @@ export function getAdminBillingConfig(options?: {
   signal?: AbortSignal;
 }): Promise<AdminBillingConfigDto> {
   return apiRequest<AdminBillingConfigDto>(BILLING_ROUTES.adminConfig, {
+    responseSchema: AdminBillingConfigDtoSchema,
     signal: options?.signal,
   });
 }

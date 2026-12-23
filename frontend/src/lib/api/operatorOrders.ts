@@ -1,5 +1,8 @@
 import {
   ORDER_ROUTES,
+  OperatorOrderDetailDtoSchema,
+  OperatorOrderListResponseSchema,
+  OperatorOrderSummaryDtoSchema,
   type OperatorOrderDetailDto,
   type OperatorOrderListQuery,
   type OperatorOrderListResponse,
@@ -23,6 +26,7 @@ export function listShopOrders(
 
   const path = `${interpolateRoutePath(ORDER_ROUTES.listOrders, { shopId })}?${params.toString()}`;
   return apiRequest<OperatorOrderListResponse>(path, {
+    responseSchema: OperatorOrderListResponseSchema,
     signal: options?.signal,
     dedupeContext: `shop:${shopId}`,
   });
@@ -36,6 +40,7 @@ export function getShopOrderDetail(
 ): Promise<OperatorOrderDetailDto> {
   const path = interpolateRoutePath(ORDER_ROUTES.orderDetail, { shopId, orderId });
   return apiRequest<OperatorOrderDetailDto>(path, {
+    responseSchema: OperatorOrderDetailDtoSchema,
     signal: options?.signal,
     dedupe: false,
   });
@@ -52,6 +57,7 @@ export function updateShopOrderStatus(
   return apiRequest<OperatorOrderSummaryDto>(path, {
     method: 'PATCH',
     body: { status },
+    responseSchema: OperatorOrderSummaryDtoSchema,
     signal: options?.signal,
   });
 }

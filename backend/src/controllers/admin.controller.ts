@@ -8,8 +8,8 @@ import {
   BillingInvoiceListResponseSchema,
   BillingPaymentDtoSchema,
   BillingPaymentListResponseSchema,
-  createPaginatedResponseSchema,
   OwnerSubscriptionDtoSchema,
+  OwnerSubscriptionListResponseSchema,
   SubscriptionPlanDtoSchema,
   SubscriptionPlanListResponseSchema,
 } from '@printdesk/contracts';
@@ -23,8 +23,6 @@ import {
   readRouteParam,
   sendValidatedJson,
 } from './http.js';
-
-const OwnerSubscriptionListSchema = createPaginatedResponseSchema(OwnerSubscriptionDtoSchema);
 
 /**
  * Express request handlers for Super Admin dashboard, shops, plans, subscriptions, and activity.
@@ -116,7 +114,7 @@ export function createAdminController(adminService: AdminService, billingService
     listSubscriptions: asyncHandler(async (req: Request, res: Response) => {
       applyPrivateNoStoreHeaders(res);
       const payload = await adminService.listSubscriptions(req.query);
-      sendValidatedJson(res, 200, OwnerSubscriptionListSchema, payload);
+      sendValidatedJson(res, 200, OwnerSubscriptionListResponseSchema, payload);
     }),
 
     updateOwnerSubscription: asyncHandler(async (req: Request, res: Response) => {

@@ -1,5 +1,13 @@
 import {
   ADMIN_ROUTES,
+  AdminActivityResponseSchema,
+  AdminDashboardSummaryDtoSchema,
+  AdminShopListResponseSchema,
+  AdminShopRowDtoSchema,
+  OwnerSubscriptionDtoSchema,
+  OwnerSubscriptionListResponseSchema,
+  SubscriptionPlanDtoSchema,
+  SubscriptionPlanListResponseSchema,
   type AdminActivityResponse,
   type AdminDashboardSummaryDto,
   type AdminListQuery,
@@ -9,17 +17,14 @@ import {
   type AdminUpdateShopStatusInput,
   type CreateSubscriptionPlanInput,
   type OwnerSubscriptionDto,
-  type PaginationMeta,
+  type OwnerSubscriptionListResponse,
   type SubscriptionPlanDto,
   type SubscriptionPlanListResponse,
   type UpdateSubscriptionPlanInput,
 } from '@printdesk/contracts';
 import { apiRequest, interpolateRoutePath } from '../apiClient';
 
-export interface OwnerSubscriptionListResponse {
-  items: OwnerSubscriptionDto[];
-  pagination: PaginationMeta;
-}
+export type { OwnerSubscriptionListResponse };
 
 export function buildAdminListPath(
   base: string,
@@ -44,6 +49,7 @@ export function getAdminDashboard(options?: {
   signal?: AbortSignal;
 }): Promise<AdminDashboardSummaryDto> {
   return apiRequest<AdminDashboardSummaryDto>(ADMIN_ROUTES.dashboard, {
+    responseSchema: AdminDashboardSummaryDtoSchema,
     signal: options?.signal,
   });
 }
@@ -53,6 +59,7 @@ export function listAdminShops(
   options?: { signal?: AbortSignal },
 ): Promise<AdminShopListResponse> {
   return apiRequest<AdminShopListResponse>(buildAdminListPath(ADMIN_ROUTES.shops, query), {
+    responseSchema: AdminShopListResponseSchema,
     signal: options?.signal,
   });
 }
@@ -64,6 +71,7 @@ export function updateAdminShopStatus(
   return apiRequest<AdminShopRowDto>(interpolateRoutePath(ADMIN_ROUTES.shopStatus, { shopId }), {
     method: 'PATCH',
     body: input,
+    responseSchema: AdminShopRowDtoSchema,
   });
 }
 
@@ -71,12 +79,17 @@ export function listAdminPlans(options?: {
   signal?: AbortSignal;
 }): Promise<SubscriptionPlanListResponse> {
   return apiRequest<SubscriptionPlanListResponse>(ADMIN_ROUTES.plans, {
+    responseSchema: SubscriptionPlanListResponseSchema,
     signal: options?.signal,
   });
 }
 
 export function createAdminPlan(input: CreateSubscriptionPlanInput): Promise<SubscriptionPlanDto> {
-  return apiRequest<SubscriptionPlanDto>(ADMIN_ROUTES.plans, { method: 'POST', body: input });
+  return apiRequest<SubscriptionPlanDto>(ADMIN_ROUTES.plans, {
+    method: 'POST',
+    body: input,
+    responseSchema: SubscriptionPlanDtoSchema,
+  });
 }
 
 export function updateAdminPlan(
@@ -86,20 +99,21 @@ export function updateAdminPlan(
   return apiRequest<SubscriptionPlanDto>(interpolateRoutePath(ADMIN_ROUTES.planById, { planId }), {
     method: 'PATCH',
     body: input,
+    responseSchema: SubscriptionPlanDtoSchema,
   });
 }
 
 export function publishAdminPlan(planId: string): Promise<SubscriptionPlanDto> {
   return apiRequest<SubscriptionPlanDto>(
     interpolateRoutePath(ADMIN_ROUTES.publishPlan, { planId }),
-    { method: 'POST' },
+    { method: 'POST', responseSchema: SubscriptionPlanDtoSchema },
   );
 }
 
 export function archiveAdminPlan(planId: string): Promise<SubscriptionPlanDto> {
   return apiRequest<SubscriptionPlanDto>(
     interpolateRoutePath(ADMIN_ROUTES.archivePlan, { planId }),
-    { method: 'POST' },
+    { method: 'POST', responseSchema: SubscriptionPlanDtoSchema },
   );
 }
 
@@ -109,7 +123,7 @@ export function listAdminSubscriptions(
 ): Promise<OwnerSubscriptionListResponse> {
   return apiRequest<OwnerSubscriptionListResponse>(
     buildAdminListPath(ADMIN_ROUTES.subscriptions, query),
-    { signal: options?.signal },
+    { responseSchema: OwnerSubscriptionListResponseSchema, signal: options?.signal },
   );
 }
 
@@ -119,7 +133,7 @@ export function updateAdminOwnerSubscription(
 ): Promise<OwnerSubscriptionDto> {
   return apiRequest<OwnerSubscriptionDto>(
     interpolateRoutePath(ADMIN_ROUTES.ownerSubscription, { ownerUserId }),
-    { method: 'PATCH', body: input },
+    { method: 'PATCH', body: input, responseSchema: OwnerSubscriptionDtoSchema },
   );
 }
 
@@ -128,6 +142,7 @@ export function listAdminActivity(
   options?: { signal?: AbortSignal },
 ): Promise<AdminActivityResponse> {
   return apiRequest<AdminActivityResponse>(buildAdminListPath(ADMIN_ROUTES.activity, query), {
+    responseSchema: AdminActivityResponseSchema,
     signal: options?.signal,
   });
 }

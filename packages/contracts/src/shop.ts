@@ -117,6 +117,7 @@ export const ShopMemberDtoSchema = z.object({
   joinedAt: z.iso.datetime(),
 });
 export type ShopMemberDto = z.infer<typeof ShopMemberDtoSchema>;
+export const ShopMemberListSchema = ShopMemberDtoSchema.array();
 
 export const ShopSubscriptionSummaryDtoSchema = z.object({
   planName: z.string().min(1),

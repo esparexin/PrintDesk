@@ -2,11 +2,11 @@ import type { Request, Response } from 'express';
 import {
   AcceptInvitationResponseSchema,
   DeleteShopResponseSchema,
-  MembershipSummaryDtoSchema,
+  MembershipListSchema,
   PublicShopDtoSchema,
   ShopActivityResponseSchema,
   ShopDetailDtoSchema,
-  ShopMemberDtoSchema,
+  ShopMemberListSchema,
   StaffInvitationDtoSchema,
   StaffInvitationListResponseSchema,
 } from '@printdesk/contracts';
@@ -19,9 +19,6 @@ import {
   readRouteParam,
   sendValidatedJson,
 } from './http.js';
-
-const MembershipListSchema = MembershipSummaryDtoSchema.array();
-const ShopMemberListSchema = ShopMemberDtoSchema.array();
 
 /**
  * Creates Express controllers for shop lifecycle, invitations, memberships, activity, and public lookup.

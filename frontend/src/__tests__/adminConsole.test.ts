@@ -38,19 +38,50 @@ describe('Phase 10.4C frontend Super Admin formatting, SEO, and API client', () 
   });
 
   it('calls centralized ADMIN_ROUTES with query params and CSRF headers on mutations', async () => {
-    const fetchSpy = vi.fn(
-      async (_url: RequestInfo | URL, _init?: RequestInit) =>
-        new Response(
-          JSON.stringify({
-            items: [],
-            pagination: { page: 1, limit: 15, total: 0, totalPages: 0 },
-          }),
-          {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          },
-        ),
-    );
+    const now = '2026-12-12T00:00:00.000Z';
+    const fetchSpy = vi.fn(async (url: RequestInfo | URL, _init?: RequestInit) => {
+      const s = String(url);
+      const body = s.includes('/plans')
+        ? {
+            id: 'plan_1',
+            code: 'starter-inr',
+            name: 'Starter Plan',
+            description: 'Monthly plan',
+            status: 'DRAFT',
+            currency: 'INR',
+            monthlyPriceMinor: 29900,
+            yearlyPriceMinor: 299000,
+            maxShopsPerOwner: 1,
+            maxStaffPerOwner: 2,
+            publishedAt: null,
+            archivedAt: null,
+            createdAt: now,
+            updatedAt: now,
+          }
+        : s.includes('/status')
+          ? {
+              shopId: 'shop_123',
+              shopName: 'Palnadu Print',
+              shopSlug: 'palnadu-print',
+              isActive: false,
+              archivedAt: null,
+              ownerUserId: 'usr_1',
+              ownerEmail: 'owner@palnadu.dev',
+              ownerName: null,
+              ownerActive: true,
+              staffCount: 1,
+              subscriptionStatus: 'TRIAL',
+              trialEndsAt: now,
+              currentPeriodEnd: null,
+              maxStaffPerOwner: 2,
+              createdAt: now,
+            }
+          : { items: [], pagination: { page: 1, limit: 15, total: 0, totalPages: 0 } };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
     setClientCsrfToken('csrf_admin_test_token');

@@ -1,5 +1,14 @@
 import {
+  AcceptInvitationResponseSchema,
+  DeleteShopResponseSchema,
+  InitShopLogoUploadResponseSchema,
+  PublicShopDtoSchema,
   SHOP_ROUTES,
+  ShopActivityResponseSchema,
+  ShopDetailDtoSchema,
+  ShopMemberListSchema,
+  StaffInvitationDtoSchema,
+  StaffInvitationListResponseSchema,
   type AcceptInvitationResponse,
   type AcceptStaffInvitationInput,
   type ActivityFilterCategory,
@@ -23,7 +32,11 @@ import { apiRequest, interpolateRoutePath } from '../apiClient';
 import { uploadGrantBlob } from './orders';
 
 export function createShop(input: CreateShopInput): Promise<ShopDetailDto> {
-  return apiRequest<ShopDetailDto>(SHOP_ROUTES.create, { method: 'POST', body: input });
+  return apiRequest<ShopDetailDto>(SHOP_ROUTES.create, {
+    method: 'POST',
+    body: input,
+    responseSchema: ShopDetailDtoSchema,
+  });
 }
 
 export function getShopDetail(
@@ -31,6 +44,7 @@ export function getShopDetail(
   options?: { signal?: AbortSignal },
 ): Promise<ShopDetailDto> {
   return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.detail, { shopId }), {
+    responseSchema: ShopDetailDtoSchema,
     signal: options?.signal,
     dedupeContext: shopId,
   });
@@ -40,6 +54,7 @@ export function updateShop(shopId: string, input: UpdateShopInput): Promise<Shop
   return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.update, { shopId }), {
     method: 'PATCH',
     body: input,
+    responseSchema: ShopDetailDtoSchema,
   });
 }
 
@@ -47,6 +62,7 @@ export function deleteShop(shopId: string, input: DeleteShopInput): Promise<Dele
   return apiRequest<DeleteShopResponse>(interpolateRoutePath(SHOP_ROUTES.delete, { shopId }), {
     method: 'DELETE',
     body: input,
+    responseSchema: DeleteShopResponseSchema,
   });
 }
 
@@ -57,6 +73,7 @@ export function updateShopProfile(
   return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.profile, { shopId }), {
     method: 'PATCH',
     body: input,
+    responseSchema: ShopDetailDtoSchema,
   });
 }
 
@@ -66,7 +83,7 @@ export function initShopLogoUpload(
 ): Promise<InitShopLogoUploadResponse> {
   return apiRequest<InitShopLogoUploadResponse>(
     interpolateRoutePath(SHOP_ROUTES.logoUploadInit, { shopId }),
-    { method: 'POST', body: input },
+    { method: 'POST', body: input, responseSchema: InitShopLogoUploadResponseSchema },
   );
 }
 
@@ -74,12 +91,14 @@ export function commitShopLogo(shopId: string, input: CommitShopLogoInput): Prom
   return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.logoCommit, { shopId }), {
     method: 'POST',
     body: input,
+    responseSchema: ShopDetailDtoSchema,
   });
 }
 
 export function deleteShopLogo(shopId: string): Promise<ShopDetailDto> {
   return apiRequest<ShopDetailDto>(interpolateRoutePath(SHOP_ROUTES.logoDelete, { shopId }), {
     method: 'DELETE',
+    responseSchema: ShopDetailDtoSchema,
   });
 }
 
@@ -107,13 +126,14 @@ export function addShopMember(shopId: string, input: AddShopMemberInput): Promis
   return apiRequest<ShopMemberDto[]>(interpolateRoutePath(SHOP_ROUTES.members, { shopId }), {
     method: 'POST',
     body: input,
+    responseSchema: ShopMemberListSchema,
   });
 }
 
 export function removeShopMember(shopId: string, memberId: string): Promise<ShopMemberDto[]> {
   return apiRequest<ShopMemberDto[]>(
     interpolateRoutePath(SHOP_ROUTES.member, { shopId, memberId }),
-    { method: 'DELETE' },
+    { method: 'DELETE', responseSchema: ShopMemberListSchema },
   );
 }
 
@@ -123,7 +143,7 @@ export function listShopInvitations(
 ): Promise<StaffInvitationListResponse> {
   return apiRequest<StaffInvitationListResponse>(
     interpolateRoutePath(SHOP_ROUTES.invitations, { shopId }),
-    { signal: options?.signal, dedupe: false },
+    { responseSchema: StaffInvitationListResponseSchema, signal: options?.signal, dedupe: false },
   );
 }
 
@@ -134,6 +154,7 @@ export function createShopInvitation(
   return apiRequest<StaffInvitationDto>(interpolateRoutePath(SHOP_ROUTES.invitations, { shopId }), {
     method: 'POST',
     body: input,
+    responseSchema: StaffInvitationDtoSchema,
   });
 }
 
@@ -143,7 +164,7 @@ export function revokeShopInvitation(
 ): Promise<StaffInvitationListResponse> {
   return apiRequest<StaffInvitationListResponse>(
     interpolateRoutePath(SHOP_ROUTES.invitation, { shopId, invitationId }),
-    { method: 'DELETE' },
+    { method: 'DELETE', responseSchema: StaffInvitationListResponseSchema },
   );
 }
 
@@ -151,6 +172,7 @@ export function listMyInvitations(options?: {
   signal?: AbortSignal;
 }): Promise<StaffInvitationListResponse> {
   return apiRequest<StaffInvitationListResponse>(SHOP_ROUTES.myInvitations, {
+    responseSchema: StaffInvitationListResponseSchema,
     signal: options?.signal,
     dedupe: false,
   });
@@ -162,13 +184,14 @@ export function acceptStaffInvitation(
   return apiRequest<AcceptInvitationResponse>(SHOP_ROUTES.acceptInvitation, {
     method: 'POST',
     body: input,
+    responseSchema: AcceptInvitationResponseSchema,
   });
 }
 
 export function declineStaffInvitation(invitationId: string): Promise<StaffInvitationListResponse> {
   return apiRequest<StaffInvitationListResponse>(
     interpolateRoutePath(SHOP_ROUTES.declineInvitation, { invitationId }),
-    { method: 'POST', body: {} },
+    { method: 'POST', body: {}, responseSchema: StaffInvitationListResponseSchema },
   );
 }
 
@@ -198,6 +221,7 @@ export function listShopActivity(
   const qs = params.toString();
   const base = interpolateRoutePath(SHOP_ROUTES.activity, { shopId });
   return apiRequest<ShopActivityResponse>(qs ? `${base}?${qs}` : base, {
+    responseSchema: ShopActivityResponseSchema,
     signal: options?.signal,
     dedupe: false,
   });
@@ -208,6 +232,7 @@ export function getPublicShop(
   options?: { signal?: AbortSignal; retryAttempts?: number },
 ): Promise<PublicShopDto> {
   return apiRequest<PublicShopDto>(interpolateRoutePath(SHOP_ROUTES.publicBySlug, { shopSlug }), {
+    responseSchema: PublicShopDtoSchema,
     signal: options?.signal,
     dedupeContext: `public-shop:${shopSlug}`,
     retryAttempts: options?.retryAttempts ?? 1,

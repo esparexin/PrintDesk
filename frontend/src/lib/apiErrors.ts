@@ -198,17 +198,19 @@ export function getUnavailableSessionTitle(
 function parseRetryAfterSeconds(headerValue: string | null): number | undefined {
   if (!headerValue) return undefined;
   const trimmed = headerValue.trim();
-  if (/^\d+$/.test(trimmed)) {
-    const parsed = Number.parseInt(trimmed, 10);
-    return parsed > 0 ? parsed : undefined;
-  }
+  if (/^\d+$/.test(trimmed)) return Number.parseInt(trimmed, 10) || undefined;
   const timestamp = Date.parse(trimmed);
   if (Number.isNaN(timestamp)) return undefined;
   const diffSec = Math.ceil((timestamp - Date.now()) / 1000);
   return diffSec > 0 ? diffSec : undefined;
 }
 
-export async function parseApiResponse<T>(response: Response): Promise<T> {
+export type ResponseSchema<T> = { parse(input: unknown): T };
+
+export async function parseApiResponse<T>(
+  response: Response,
+  responseSchema?: ResponseSchema<T>,
+): Promise<T> {
   const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get('retry-after'));
   let parsedBody: unknown;
   try {
@@ -227,17 +229,22 @@ export async function parseApiResponse<T>(response: Response): Promise<T> {
       });
     }
     const mapped = HTTP_ERROR_STATUS_MAP[response.status];
-    if (mapped) {
-      throw new ApiClientError(response.status, mapped.code, mapped.defaultMessage, {
-        retryAfterSeconds,
-      });
-    }
+    const fallbackMsg = HTTP_ERROR_STATUS_MAP[500]?.defaultMessage ?? 'Request failed.';
     throw new ApiClientError(
       response.status,
-      'INTERNAL_ERROR',
-      HTTP_ERROR_STATUS_MAP[500]?.defaultMessage ?? 'Request failed. Please try again.',
+      mapped?.code ?? 'INTERNAL_ERROR',
+      mapped?.defaultMessage ?? fallbackMsg,
       { retryAfterSeconds },
     );
   }
-  return parsedBody as T;
+  if (!responseSchema) return parsedBody as T;
+  try {
+    return responseSchema.parse(parsedBody);
+  } catch {
+    throw new ApiClientError(
+      response.status || 500,
+      'INTERNAL_ERROR',
+      'Unexpected server response format. Please try again.',
+    );
+  }
 }

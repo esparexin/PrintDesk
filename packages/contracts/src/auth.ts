@@ -77,6 +77,7 @@ export const MembershipSummaryDtoSchema = z.object({
   role: UserRoleSchema,
 });
 export type MembershipSummaryDto = z.infer<typeof MembershipSummaryDtoSchema>;
+export const MembershipListSchema = MembershipSummaryDtoSchema.array();
 
 export const AuthSessionResponseSchema = z.object({
   authenticated: z.boolean(),

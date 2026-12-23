@@ -117,6 +117,11 @@ export const OwnerSubscriptionDtoSchema = z.object({
 });
 export type OwnerSubscriptionDto = z.infer<typeof OwnerSubscriptionDtoSchema>;
 
+export const OwnerSubscriptionListResponseSchema = createPaginatedResponseSchema(
+  OwnerSubscriptionDtoSchema,
+);
+export type OwnerSubscriptionListResponse = z.infer<typeof OwnerSubscriptionListResponseSchema>;
+
 export const AdminDashboardSummaryDtoSchema = z.object({
   totalOwners: z.number().int().nonnegative(),
   totalShops: z.number().int().nonnegative(),
@@ -201,13 +206,15 @@ function toMs(value: Date | string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+type SubscriptionWindowInput = {
+  status: OwnerSubscriptionStatus;
+  trialEndsAt: Date | string | null;
+  currentPeriodEnd: Date | string | null;
+};
+
 /** Resolves effective owner subscription status considering trial and paid period expiry timestamps. */
 export function resolveEffectiveOwnerSubscriptionStatus(
-  sub: {
-    status: OwnerSubscriptionStatus;
-    trialEndsAt: Date | string | null;
-    currentPeriodEnd: Date | string | null;
-  },
+  sub: SubscriptionWindowInput,
   nowMs: number = Date.now(),
 ): OwnerSubscriptionStatus {
   if (sub.status === 'EXPIRED') return 'EXPIRED';
@@ -221,11 +228,7 @@ export function resolveEffectiveOwnerSubscriptionStatus(
 
 /** Returns true when an owner's subscription allows accepting new customer upload orders. */
 export function isOwnerSubscriptionAcceptingOrders(
-  sub: {
-    status: OwnerSubscriptionStatus;
-    trialEndsAt: Date | string | null;
-    currentPeriodEnd: Date | string | null;
-  },
+  sub: SubscriptionWindowInput,
   nowMs: number = Date.now(),
 ): boolean {
   return resolveEffectiveOwnerSubscriptionStatus(sub, nowMs) !== 'EXPIRED';

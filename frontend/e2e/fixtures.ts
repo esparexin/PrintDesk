@@ -101,8 +101,11 @@ export async function mockAppApiRoutes(
           {
             id: 'f_1',
             originalFilename: 'passport-photo.jpg',
+            extension: 'jpg',
+            mimeType: 'image/jpeg',
             sizeBytes: 142_000,
             scanStatus: 'CLEAN',
+            failureReason: null,
           },
         ],
       });
