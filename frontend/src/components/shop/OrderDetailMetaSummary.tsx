@@ -35,13 +35,10 @@ export function OrderDetailMetaSummary({
             {order.orderNumber}
           </h2>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="shrink-0">
           <StatusBadge tone={fmt.ORDER_STATUS_BADGE_TONE[order.status]}>
             {fmt.ORDER_STATUS_INFO[order.status].label}
           </StatusBadge>
-          {order.downloadAuthorized && !expired && (
-            <StatusBadge tone="success">Downloads enabled</StatusBadge>
-          )}
         </div>
       </div>
 

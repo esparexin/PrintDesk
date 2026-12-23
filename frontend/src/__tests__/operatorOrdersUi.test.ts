@@ -211,6 +211,8 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
     expect(activeDetailHtml).toContain('Start Preparing');
     expect(activeDetailHtml).toContain('Print Selected (1)');
     expect(activeDetailHtml).toContain('lg:sticky lg:bottom-0');
+    expect(activeDetailHtml).not.toContain('lg:overflow-y-auto');
+    expect(activeDetailHtml).not.toContain('Downloads enabled');
     expect(activeDetailHtml).toContain('Clear selection');
     expect(activeDetailHtml).not.toContain('/files/f1/stream');
     expect(activeDetailHtml).toContain('>Open<');
