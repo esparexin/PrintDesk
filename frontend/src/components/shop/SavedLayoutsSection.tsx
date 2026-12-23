@@ -49,7 +49,7 @@ export function SavedLayoutsSection({
             >
               <div>
                 <p className="font-medium text-[var(--color-text-primary)]">{layout.name}</p>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--color-text-secondary)]">
+                <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--text-micro)] text-[var(--color-text-secondary)]">
                   <span>
                     {layout.itemsCount} photo(s) · {layout.pageCount} page(s)
                   </span>

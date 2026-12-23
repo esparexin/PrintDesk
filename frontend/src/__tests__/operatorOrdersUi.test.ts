@@ -186,6 +186,7 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
     );
     expect(queueHtml).toContain('PD-1001');
     expect(queueHtml).toContain('Kalyan Rao');
+    expect(queueHtml).toContain('aria-pressed="true"');
 
     const renderDetail = (selectedFileIds: string[], nowMs: number) =>
       renderToStaticMarkup(
@@ -209,6 +210,7 @@ describe('Phase 07 operator queue, detail rendering, SSE reconciliation, and API
     const activeDetailHtml = renderDetail(['f1'], nowActive);
     expect(activeDetailHtml).toContain('Start Preparing');
     expect(activeDetailHtml).toContain('Print Selected (1)');
+    expect(activeDetailHtml).toContain('lg:sticky lg:bottom-0');
     expect(activeDetailHtml).toContain('Clear selection');
     expect(activeDetailHtml).not.toContain('/files/f1/stream');
     expect(activeDetailHtml).toContain('>Open<');

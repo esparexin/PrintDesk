@@ -76,7 +76,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
   return (
     <Panel
       panelRef={props.panelRef}
-      className="flex flex-col gap-3.5 sm:p-5 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"
+      className="flex flex-col gap-3.5 sm:p-5 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto lg:overscroll-contain"
     >
       <OrderDetailMetaSummary
         order={order}
@@ -118,7 +118,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
       />
       {props.printError && <StatusBanner tone="error" message={props.printError} />}
       {(canPrint || canEdit) && (
-        <StickyActionFooter summary={footerSummary}>
+        <StickyActionFooter summary={footerSummary} desktopSticky>
           {canPrint && (
             <Button
               variant="primary"

@@ -63,7 +63,7 @@ export function StickyActionFooter({
   }, []);
 
   const desktopClasses = desktopSticky
-    ? 'lg:sticky lg:bottom-0 lg:z-[var(--z-sticky-footer)] lg:-mx-5 lg:border-t lg:border-[var(--color-border-subtle)] lg:bg-[var(--color-surface)]/95 lg:px-5 lg:py-3 lg:backdrop-blur-sm'
+    ? 'lg:sticky lg:bottom-0 lg:z-[var(--z-sticky-footer)] lg:-mx-5 lg:-mb-5 lg:rounded-b-[var(--radius-lg)] lg:border-t lg:border-[var(--color-border-subtle)] lg:bg-[var(--color-surface)]/95 lg:px-5 lg:py-3 lg:backdrop-blur-sm'
     : '';
   const stickyClasses = keyboardOpen
     ? `static border-t border-[var(--color-border-subtle)] pt-3 ${desktopClasses}`

@@ -86,7 +86,7 @@ export function OrderDetailFileList({
                 />
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[11px] font-semibold text-[var(--color-text-secondary)]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[length:var(--text-micro)] font-semibold text-[var(--color-text-secondary)]"
                 >
                   {file.extension.toUpperCase()}
                 </span>

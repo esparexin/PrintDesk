@@ -108,6 +108,7 @@ export function OrderQueueList({
             <li key={item.id}>
               <button
                 type="button"
+                aria-pressed={selected}
                 onClick={() => onSelectOrder(item.id)}
                 className={`flex min-h-11 w-full cursor-pointer flex-col gap-1.5 px-4 py-3 text-left transition-colors ${
                   selected
@@ -137,7 +138,6 @@ export function OrderQueueList({
           );
         })}
       </ul>
-
       <PaginationBar
         page={pagination.page}
         totalPages={pagination.totalPages}
