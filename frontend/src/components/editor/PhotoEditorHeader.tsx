@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { formatRemainingCountdown } from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { FormField } from '../ui/FormField';
 import { StatusBadge } from '../ui/StatusBadge';
 
 export interface PhotoEditorHeaderProps {
@@ -30,13 +31,14 @@ export interface PhotoEditorHeaderProps {
 /** Compact sticky editor header with retention timer, layout naming, comparison, and save/print actions. */
 export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const nameInputId = useId();
   const remainingMs = Date.parse(props.expiresAt) - props.nowMs;
   const expiryTone = props.expired ? 'danger' : remainingMs <= 3600_000 ? 'warning' : 'neutral';
 
   return (
     <header
       data-editor-sticky-header="true"
-      className="sticky top-0 z-30 -mx-3 -mt-3 flex flex-col gap-2 rounded-t-[var(--radius-lg)] border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-3 py-2 backdrop-blur-sm sm:-mx-4 sm:-mt-4 sm:px-4 lg:flex-row lg:items-center lg:justify-between"
+      className="sticky top-0 z-[var(--z-sticky-header)] -mx-3 -mt-3 flex shrink-0 flex-col gap-2 rounded-t-[var(--radius-lg)] border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-3 py-2 backdrop-blur-sm sm:-mx-4 sm:-mt-4 sm:px-4 md:static lg:flex-row lg:items-center lg:justify-between"
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">
@@ -49,15 +51,20 @@ export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
           </StatusBadge>
           {props.hasUnsavedChanges && <StatusBadge tone="warning">Unsaved edits</StatusBadge>}
         </div>
-        <input
-          type="text"
-          aria-label="Layout name"
-          placeholder="Sheet name"
-          disabled={props.locked}
-          value={props.layoutName}
-          onChange={(e) => props.onNameChange(e.target.value)}
-          className="min-h-11 w-full max-w-xs rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-2.5 text-base font-semibold text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] sm:min-h-9 sm:max-w-[220px] sm:text-sm"
-        />
+        <div className="w-full max-w-xs sm:max-w-[220px]">
+          <FormField
+            id={nameInputId}
+            label="Layout name"
+            labelHidden
+            fieldSize="compact"
+            type="text"
+            placeholder="Sheet name"
+            disabled={props.locked}
+            value={props.layoutName}
+            onChange={(e) => props.onNameChange(e.target.value)}
+            className="font-semibold"
+          />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <Button

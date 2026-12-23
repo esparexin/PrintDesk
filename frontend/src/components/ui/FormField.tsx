@@ -51,10 +51,16 @@ export interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
   label: string;
   labelHidden?: boolean | undefined;
+  fieldSize?: 'md' | 'compact' | undefined;
   hint?: string | undefined;
   error?: string | null | undefined;
   ref?: Ref<HTMLInputElement> | undefined;
 }
+
+const INPUT_SIZE_CLASSES = {
+  md: 'min-h-11 px-3 py-2 text-base sm:text-sm',
+  compact: 'min-h-11 px-2.5 py-1 text-base sm:min-h-8 sm:text-sm',
+} as const;
 
 /**
  * Accessible form input primitive with 16px mobile font sizing, hint, and error associations.
@@ -63,6 +69,7 @@ export function FormField({
   id,
   label,
   labelHidden = false,
+  fieldSize = 'md',
   hint,
   error,
   ref,
@@ -77,7 +84,7 @@ export function FormField({
           id={id}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
-          className={`min-h-11 w-full scroll-mt-6 scroll-mb-28 rounded-[var(--radius-md)] border bg-[var(--color-surface)] px-3 py-2 text-base text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface-subtle)] disabled:text-[var(--color-text-secondary)] sm:text-sm ${
+          className={`w-full scroll-mt-6 scroll-mb-28 rounded-[var(--radius-md)] border bg-[var(--color-surface)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface-subtle)] disabled:text-[var(--color-text-secondary)] ${INPUT_SIZE_CLASSES[fieldSize]} ${
             error ? 'border-[var(--color-danger)]' : 'border-[var(--color-border-strong)]'
           } ${className}`}
           {...inputProps}

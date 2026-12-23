@@ -74,10 +74,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
   const footerSummary = `${order.orderNumber} · ${fmt.ORDER_STATUS_INFO[order.status].label}`;
 
   return (
-    <Panel
-      panelRef={props.panelRef}
-      className="flex flex-col gap-3.5 sm:p-5 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"
-    >
+    <Panel panelRef={props.panelRef} className="flex flex-col gap-3.5 sm:p-5">
       <OrderDetailMetaSummary
         order={order}
         expired={summary.expired}
@@ -118,7 +115,7 @@ export function OrderDetailPanel(props: OrderDetailPanelProps) {
       />
       {props.printError && <StatusBanner tone="error" message={props.printError} />}
       {(canPrint || canEdit) && (
-        <StickyActionFooter summary={footerSummary}>
+        <StickyActionFooter summary={footerSummary} desktopSticky>
           {canPrint && (
             <Button
               variant="primary"

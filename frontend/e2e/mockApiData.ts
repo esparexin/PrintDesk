@@ -6,7 +6,7 @@ export function buildFixtureOrderData(
   const orderSummary = {
     id: 'ord_1',
     shopId: 'shop_1',
-    orderNumber: 'PD-301',
+    orderNumber: 'PD-3001',
     customerName: 'Ananya Sharma',
     status: 'RECEIVED',
     downloadAuthorized: true,

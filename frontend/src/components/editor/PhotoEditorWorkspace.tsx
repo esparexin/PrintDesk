@@ -63,7 +63,7 @@ export function PhotoEditorWorkspace({
     : vm.statusNotice;
 
   return (
-    <Panel className="flex flex-col gap-3 p-3 sm:p-4">
+    <Panel className="flex flex-col gap-3 p-3 sm:p-4 md:max-h-[calc(100dvh-5.5rem)]">
       <PhotoEditorHeader
         orderNumber={order.orderNumber}
         customerName={order.customerName}
@@ -84,39 +84,41 @@ export function PhotoEditorWorkspace({
         onSaveAsNew={() => void vm.saveAndClose(true)}
         onClose={onClose}
       />
-      {notice && <StatusBanner tone={notice.tone} message={notice.message} />}
-      <EditorAiFeedback ai={ai} locked={locked} />
-      {vm.loadingAssets ? (
-        <LoadingState message="Loading secure customer photos…" />
-      ) : (
-        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[210px_minmax(0,1fr)_316px] xl:grid-cols-[232px_minmax(0,1fr)_340px]">
-          <PhotoEditorSourceRail
-            files={cleanImages}
-            printInstructions={order.printInstructions}
-            expired={locked || cropping}
-            onAddFile={vm.addFileToSheet}
-          />
-          <PhotoEditorCanvasStage
-            editor={vm.editor}
-            orderFiles={order.files}
-            pool={vm.pool}
-            workerPool={vm.workerPool}
-            assetVersion={vm.assetVersion}
-            disabled={locked}
-            brushMode={ai.brushMode}
-            brushRadiusNorm={ai.brushRadiusNorm}
-            onCommitBrushStroke={ai.appendBrushStroke}
-            onExitBrush={() => ai.setBrushMode('off')}
-            onRenderError={(msg) => vm.setNotice('error', msg)}
-          />
-          <PhotoEditorInspector
-            editor={vm.editor}
-            ai={ai}
-            activeAsset={activeAsset}
-            locked={locked}
-          />
-        </div>
-      )}
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
+        {notice && <StatusBanner tone={notice.tone} message={notice.message} />}
+        <EditorAiFeedback ai={ai} locked={locked} />
+        {vm.loadingAssets ? (
+          <LoadingState message="Loading secure customer photos…" />
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[210px_minmax(0,1fr)_316px] xl:grid-cols-[232px_minmax(0,1fr)_340px]">
+            <PhotoEditorSourceRail
+              files={cleanImages}
+              printInstructions={order.printInstructions}
+              expired={locked || cropping}
+              onAddFile={vm.addFileToSheet}
+            />
+            <PhotoEditorCanvasStage
+              editor={vm.editor}
+              orderFiles={order.files}
+              pool={vm.pool}
+              workerPool={vm.workerPool}
+              assetVersion={vm.assetVersion}
+              disabled={locked}
+              brushMode={ai.brushMode}
+              brushRadiusNorm={ai.brushRadiusNorm}
+              onCommitBrushStroke={ai.appendBrushStroke}
+              onExitBrush={() => ai.setBrushMode('off')}
+              onRenderError={(msg) => vm.setNotice('error', msg)}
+            />
+            <PhotoEditorInspector
+              editor={vm.editor}
+              ai={ai}
+              activeAsset={activeAsset}
+              locked={locked}
+            />
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }

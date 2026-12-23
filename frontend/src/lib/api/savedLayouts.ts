@@ -1,5 +1,8 @@
 import {
   LAYOUT_ROUTES,
+  SavedLayoutDetailDtoSchema,
+  SavedLayoutListResponseSchema,
+  SavedLayoutSummaryDtoSchema,
   type CreateSavedLayoutInput,
   type SavedLayoutDetailDto,
   type SavedLayoutListResponse,
@@ -16,7 +19,11 @@ export function listOrderSavedLayouts(
 ): Promise<SavedLayoutListResponse> {
   return apiRequest<SavedLayoutListResponse>(
     interpolateRoutePath(LAYOUT_ROUTES.listLayouts, { shopId, orderId }),
-    { signal, dedupeContext: `shop:${shopId}:order:${orderId}` },
+    {
+      responseSchema: SavedLayoutListResponseSchema,
+      signal,
+      dedupeContext: `shop:${shopId}:order:${orderId}`,
+    },
   );
 }
 
@@ -28,7 +35,7 @@ export function getOrderSavedLayout(
 ): Promise<SavedLayoutDetailDto> {
   return apiRequest<SavedLayoutDetailDto>(
     interpolateRoutePath(LAYOUT_ROUTES.getLayout, { shopId, orderId, layoutId }),
-    { signal, dedupe: false },
+    { responseSchema: SavedLayoutDetailDtoSchema, signal, dedupe: false },
   );
 }
 
@@ -39,7 +46,7 @@ export function createOrderSavedLayout(
 ): Promise<SavedLayoutDetailDto> {
   return apiRequest<SavedLayoutDetailDto>(
     interpolateRoutePath(LAYOUT_ROUTES.createLayout, { shopId, orderId }),
-    { method: 'POST', body: input },
+    { method: 'POST', body: input, responseSchema: SavedLayoutDetailDtoSchema },
   );
 }
 
@@ -51,7 +58,7 @@ export function updateOrderSavedLayout(
 ): Promise<SavedLayoutDetailDto> {
   return apiRequest<SavedLayoutDetailDto>(
     interpolateRoutePath(LAYOUT_ROUTES.updateLayout, { shopId, orderId, layoutId }),
-    { method: 'PATCH', body: input },
+    { method: 'PATCH', body: input, responseSchema: SavedLayoutDetailDtoSchema },
   );
 }
 
@@ -63,7 +70,7 @@ export function updateOrderSavedLayoutStatus(
 ): Promise<SavedLayoutSummaryDto> {
   return apiRequest<SavedLayoutSummaryDto>(
     interpolateRoutePath(LAYOUT_ROUTES.updateLayoutStatus, { shopId, orderId, layoutId }),
-    { method: 'PATCH', body: input },
+    { method: 'PATCH', body: input, responseSchema: SavedLayoutSummaryDtoSchema },
   );
 }
 

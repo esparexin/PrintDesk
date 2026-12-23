@@ -29,7 +29,7 @@ describe('PR 5 static UI token and primitive governance checks', () => {
       [
         'export function BadWidget() {',
         '  return (',
-        '    <div className="flex hidden text-[var(--color-missing)]">',
+        '    <div className="flex hidden !px-2 text-[var(--color-missing)]">',
         '      <span style={{ color: "#123456" }}>x</span>',
         '      <button type="button">Raw</button>',
         '      <input type="text" />',
@@ -39,12 +39,19 @@ describe('PR 5 static UI token and primitive governance checks', () => {
       ].join('\n'),
     );
 
-    const errors = collectUiGovernanceErrors(root, [badComp]);
+    const apiDir = path.join(root, 'frontend/src/lib/api');
+    fs.mkdirSync(apiDir, { recursive: true });
+    const badApi = path.join(apiDir, 'badApi.ts');
+    fs.writeFileSync(badApi, 'export const getBad = () => apiRequest<unknown>("/api/v1/x");\n');
+
+    const errors = collectUiGovernanceErrors(root, [badComp, badApi]);
     expect(errors.some((e) => e.includes('--color-missing'))).toBe(true);
     expect(errors.some((e) => e.includes('#123456'))).toBe(true);
     expect(errors.some((e) => e.includes('Raw <button>'))).toBe(true);
     expect(errors.some((e) => e.includes('Raw form element'))).toBe(true);
     expect(errors.some((e) => e.includes('Conflicting display utilities'))).toBe(true);
+    expect(errors.some((e) => e.includes('!important Tailwind override'))).toBe(true);
+    expect(errors.some((e) => e.includes('without responseSchema'))).toBe(true);
   });
 
   it('passes cleanly on real repository UI files', () => {

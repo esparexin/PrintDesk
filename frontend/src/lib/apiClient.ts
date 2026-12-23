@@ -6,6 +6,7 @@ import {
   isRetryableTransientError,
   parseApiResponse,
   toUiErrorMessage,
+  type ResponseSchema,
   type UiErrorKind,
 } from './apiErrors';
 import { getPublicFrontendEnv } from './env';
@@ -52,9 +53,10 @@ function getFetchImplId(fetchFn: typeof fetch): number {
   return id;
 }
 
-export interface ApiRequestOptions {
+export interface ApiRequestOptions<T = unknown> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | undefined;
   body?: unknown;
+  responseSchema?: ResponseSchema<T> | undefined;
   fetchImpl?: typeof fetch | undefined;
   signal?: AbortSignal | undefined;
   timeoutMs?: number | undefined;
@@ -140,16 +142,22 @@ async function executeRawRequest<T>(
   url: string,
   requestInit: RequestInit,
   fetchFn: typeof fetch,
-  signal: AbortSignal | undefined,
-  timeoutMs: number,
-  retryAttempts = 0,
+  opts: {
+    signal: AbortSignal | undefined;
+    timeoutMs: number;
+    retryAttempts?: number;
+    responseSchema?: ResponseSchema<T> | undefined;
+  },
 ): Promise<T> {
   return runWithTransientRetry(
     async () =>
-      parseApiResponse<T>(await executeRawFetch(url, requestInit, fetchFn, signal, timeoutMs)),
+      parseApiResponse<T>(
+        await executeRawFetch(url, requestInit, fetchFn, opts.signal, opts.timeoutMs),
+        opts.responseSchema,
+      ),
     {
-      retryAttempts,
-      signal,
+      retryAttempts: opts.retryAttempts ?? 0,
+      signal: opts.signal,
       shouldRetry: isRetryableTransientError,
       getRetryAfterSeconds: (err) =>
         err instanceof ApiClientError ? err.retryAfterSeconds : undefined,
@@ -182,7 +190,7 @@ export async function apiFetchBlob(
 }
 
 /** Executes a credentialed JSON request with timeout, cancellation, and safe in-flight GET dedupe. */
-export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: ApiRequestOptions<T> = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const fetchFn = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
@@ -196,14 +204,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       options.signal,
       () => new ApiClientError(0, 'ABORTED', 'Request cancelled'),
       (sharedSignal) =>
-        executeRawRequest<T>(
-          url,
-          { method: 'GET', credentials: 'include', headers: {} },
-          fetchFn,
-          sharedSignal,
+        executeRawRequest<T>(url, { method: 'GET', credentials: 'include', headers: {} }, fetchFn, {
+          signal: sharedSignal,
           timeoutMs,
-          getRetryAttempts,
-        ),
+          retryAttempts: getRetryAttempts,
+          responseSchema: options.responseSchema,
+        }),
     );
   }
 
@@ -212,14 +218,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (activeCsrfToken) headers[SESSION_POLICY.csrfHeaderName] = activeCsrfToken;
   const requestInit: RequestInit = { method, credentials: 'include', headers };
   if (options.body !== undefined) requestInit.body = JSON.stringify(options.body);
-  return executeRawRequest<T>(
-    url,
-    requestInit,
-    fetchFn,
-    options.signal,
+  return executeRawRequest<T>(url, requestInit, fetchFn, {
+    signal: options.signal,
     timeoutMs,
-    getRetryAttempts,
-  );
+    retryAttempts: getRetryAttempts,
+    responseSchema: options.responseSchema,
+  });
 }
 
 /** Fetches a same-origin static text asset within the calling worker task’s deadline. */

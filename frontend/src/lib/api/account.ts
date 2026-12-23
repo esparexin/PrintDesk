@@ -1,5 +1,11 @@
 import {
   AUTH_ROUTES,
+  AuthSessionResponseSchema,
+  AuthUserDtoSchema,
+  DeleteAccountResponseSchema,
+  RequestEmailChangeResponseSchema,
+  RevokeSessionsResponseSchema,
+  SessionListResponseSchema,
   type AuthSessionResponse,
   type AuthUserDto,
   type ConfirmEmailChangeInput,
@@ -20,6 +26,7 @@ export async function updateAccountProfile(
   return apiRequest<AuthUserDto>(AUTH_ROUTES.profile, {
     method: 'PATCH',
     body: input,
+    responseSchema: AuthUserDtoSchema,
     signal: options?.signal,
   });
 }
@@ -31,6 +38,7 @@ export async function requestEmailChange(
   return apiRequest<RequestEmailChangeResponse>(AUTH_ROUTES.requestEmailChange, {
     method: 'POST',
     body: input,
+    responseSchema: RequestEmailChangeResponseSchema,
     signal: options?.signal,
   });
 }
@@ -42,6 +50,7 @@ export async function confirmEmailChange(
   const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.confirmEmailChange, {
     method: 'POST',
     body: input,
+    responseSchema: AuthSessionResponseSchema,
     signal: options?.signal,
   });
   setClientCsrfToken(session.csrfToken);
@@ -53,6 +62,7 @@ export async function listActiveSessions(options?: {
 }): Promise<SessionListResponse> {
   return apiRequest<SessionListResponse>(AUTH_ROUTES.sessions, {
     method: 'GET',
+    responseSchema: SessionListResponseSchema,
     dedupe: false,
     signal: options?.signal,
   });
@@ -66,6 +76,7 @@ export async function revokeUserSession(
     AUTH_ROUTES.sessionById.replace(':sessionId', encodeURIComponent(sessionId)),
     {
       method: 'DELETE',
+      responseSchema: RevokeSessionsResponseSchema,
       signal: options?.signal,
     },
   );
@@ -77,6 +88,7 @@ export async function revokeOtherUserSessions(options?: {
   return apiRequest<RevokeSessionsResponse>(AUTH_ROUTES.revokeOtherSessions, {
     method: 'POST',
     body: {},
+    responseSchema: RevokeSessionsResponseSchema,
     signal: options?.signal,
   });
 }
@@ -88,6 +100,7 @@ export async function deleteUserAccount(
   return apiRequest<DeleteAccountResponse>(AUTH_ROUTES.deleteAccount, {
     method: 'DELETE',
     body: input,
+    responseSchema: DeleteAccountResponseSchema,
     signal: options?.signal,
   });
 }

@@ -64,7 +64,7 @@ export function ProtectedDocumentPreviewDialog({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose();
       }}
-      className="m-auto w-[min(100%-2rem,56rem)] max-h-[88dvh] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4 text-[var(--color-text-primary)] shadow-[var(--shadow-md)] sm:p-5"
+      className="m-auto w-[min(100%-2rem,56rem)] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4 text-[var(--color-text-primary)] shadow-[var(--shadow-md)] sm:p-5"
     >
       {file && (
         <div className="flex flex-col gap-3">
@@ -136,7 +136,7 @@ export function ProtectedDocumentPreviewDialog({
             )}
           </div>
           {canPreview && !expired && !cleanedUp && !errorMsg && (
-            <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
+            <p className="text-[length:var(--text-micro)] leading-relaxed text-[var(--color-text-secondary)]">
               Confidential customer file for print fulfillment only. Browsers cannot block
               screenshots, screen recording, external cameras, native viewer controls on all
               engines, or virtual PDF printers; unauthorized copying or retention is prohibited.

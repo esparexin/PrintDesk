@@ -99,7 +99,7 @@ export function OperatorOrdersWorkspace({
               />
             </div>
             <div
-              className={`lg:sticky lg:top-3 lg:col-span-6 ${view.showingMobileDetail ? 'block' : 'hidden lg:block'}`}
+              className={`lg:col-span-6 ${view.showingMobileDetail ? 'block' : 'hidden lg:block'}`}
             >
               <OrderDetailPanel
                 order={activeOrder}

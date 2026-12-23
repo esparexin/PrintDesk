@@ -58,7 +58,7 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
     await captureShot(page, 'pr5-storefront-mobile-375.png');
 
     await page.goto('/track/demo-track-token');
-    await expect(page.getByRole('heading', { name: 'Order PD-301' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Order PD-3001' })).toBeVisible();
     await expectNoOverflowAndCleanA11y(page, 'tracking 375px');
     await captureShot(page, 'pr5-tracking-mobile-375.png');
 
@@ -78,7 +78,7 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
       await page.setViewportSize({ width, height: 820 });
       await page.goto('/dashboard');
       await expect(page.getByRole('combobox', { name: 'Active shop workspace' })).toBeVisible();
-      await expect(page.getByText('PD-301').locator('visible=true').first()).toBeVisible();
+      await expect(page.getByText('PD-3001').locator('visible=true').first()).toBeVisible();
       await expectNoOverflowAndCleanA11y(page, `dashboard ${width}px`);
     }
 

@@ -17,37 +17,70 @@ import {
   buildPlatformStaffActionItems,
   resolveSessionPlatformAccess,
 } from '../lib/adminUserFormatting';
-import {
-  createPlatformRole,
-  deletePlatformRole,
-  listAdminOwners,
-  listPlatformRoles,
-  listPlatformStaff,
-  onboardPlatformStaff,
-  removePlatformStaff,
-  updateAdminOwnerStatus,
-  updatePlatformRole,
-  updatePlatformStaffRole,
-  updatePlatformStaffStatus,
-} from '../lib/api/platformRbac';
+import * as rbacApi from '../lib/api/platformRbac';
 import { setClientCsrfToken } from '../lib/apiClient';
 
 describe('Platform RBAC Admin UI separation and API client', () => {
   it('routes Shop Owners, Platform Team, and Platform Roles through centralized PLATFORM_RBAC_ROUTES with CSRF', async () => {
-    const fetchSpy = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
-      Response.json({ items: [], pagination: { page: 1, limit: 15, total: 0, totalPages: 0 } }),
-    );
+    const ts = { createdAt: '2026-12-12T00:00:00.000Z', updatedAt: '2026-12-12T00:00:00.000Z' };
+    const roleDto = {
+      ...ts,
+      id: 'role_1',
+      key: 'OPS_MANAGER',
+      name: 'Ops Manager',
+      description: 'Shops oversight',
+      permissions: ['platform.dashboard.view', 'platform.shops.view'],
+      isSystem: false,
+      isActive: true,
+      assignedUserCount: 0,
+    };
+    const staffDto = {
+      ...ts,
+      id: 'ps_1',
+      userId: 'usr_2',
+      email: 'ops@palnadu.dev',
+      name: null,
+      userActive: true,
+      accessActive: true,
+      roleId: 'role_1',
+      roleKey: 'OPS_MANAGER',
+      roleName: 'Ops Manager',
+      isSystemRole: false,
+      isEnvSuperAdmin: false,
+    };
+    const ownerDto = {
+      ...ts,
+      ownerUserId: 'owner_1',
+      email: 'owner@xerox.test',
+      name: null,
+      isActive: false,
+      shops: [],
+      subscriptionStatus: null,
+      planName: null,
+    };
+    const emptyList = { items: [], pagination: { page: 1, limit: 15, total: 0, totalPages: 0 } };
+    const fetchSpy = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const s = String(url);
+      if (s.includes('/owners/') && s.endsWith('/status')) return Response.json(ownerDto);
+      if (s.includes('/platform-roles/') && init?.method === 'DELETE')
+        return Response.json({ deleted: true, roleId: 'role_1' });
+      if (s.includes('/platform-roles') && init?.method !== 'GET') return Response.json(roleDto);
+      if (s.includes('/platform-staff/') && init?.method === 'DELETE')
+        return Response.json({ removed: true, staffId: 'ps_1' });
+      if (s.includes('/platform-staff') && init?.method !== 'GET') return Response.json(staffDto);
+      return Response.json(emptyList);
+    });
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
     setClientCsrfToken('csrf_rbac_test');
 
     try {
-      await listAdminOwners({ page: 1, limit: 15, status: 'SUSPENDED', search: 'xerox' });
+      await rbacApi.listAdminOwners({ page: 1, limit: 15, status: 'SUSPENDED', search: 'xerox' });
       expect(String(fetchSpy.mock.calls[0]![0])).toContain(
         `${PLATFORM_RBAC_ROUTES.owners}?page=1&limit=15&search=xerox&status=SUSPENDED`,
       );
 
-      await updateAdminOwnerStatus('owner_1', { isActive: false });
+      await rbacApi.updateAdminOwnerStatus('owner_1', { isActive: false });
       expect(String(fetchSpy.mock.calls[1]![0])).toContain('/api/v1/admin/owners/owner_1/status');
       expect(
         (fetchSpy.mock.calls[1]![1]?.headers as Record<string, string>)[
@@ -55,22 +88,22 @@ describe('Platform RBAC Admin UI separation and API client', () => {
         ],
       ).toBe('csrf_rbac_test');
 
-      await listPlatformRoles();
+      await rbacApi.listPlatformRoles();
       expect(String(fetchSpy.mock.calls[2]![0])).toContain(PLATFORM_RBAC_ROUTES.platformRoles);
 
-      await createPlatformRole({
+      await rbacApi.createPlatformRole({
         key: 'OPS_MANAGER',
         name: 'Ops Manager',
         description: 'Shops oversight',
         permissions: ['platform.dashboard.view', 'platform.shops.view'],
       });
-      await updatePlatformRole('role_1', { name: 'Operations Manager' });
-      await deletePlatformRole('role_1');
-      await listPlatformStaff({ page: 1, limit: 15, roleId: 'role_1', status: 'ACTIVE' });
-      await onboardPlatformStaff({ email: 'ops@palnadu.dev', roleId: 'role_1' });
-      await updatePlatformStaffStatus('ps_1', { accessActive: false });
-      await updatePlatformStaffRole('ps_1', { roleId: 'role_2' });
-      await removePlatformStaff('ps_1');
+      await rbacApi.updatePlatformRole('role_1', { name: 'Operations Manager' });
+      await rbacApi.deletePlatformRole('role_1');
+      await rbacApi.listPlatformStaff({ page: 1, limit: 15, roleId: 'role_1', status: 'ACTIVE' });
+      await rbacApi.onboardPlatformStaff({ email: 'ops@palnadu.dev', roleId: 'role_1' });
+      await rbacApi.updatePlatformStaffStatus('ps_1', { accessActive: false });
+      await rbacApi.updatePlatformStaffRole('ps_1', { roleId: 'role_2' });
+      await rbacApi.removePlatformStaff('ps_1');
 
       expect(String(fetchSpy.mock.calls[6]![0])).toContain(
         `${PLATFORM_RBAC_ROUTES.platformStaff}?page=1&limit=15&status=ACTIVE&roleId=role_1`,
@@ -105,12 +138,12 @@ describe('Platform RBAC Admin UI separation and API client', () => {
       'profile',
       'activity',
     ]);
-    expect(getVisiblePlatformConsoleTabs(billingAdmin).map((t) => t.key)).not.toContain('owners');
-    expect(getVisiblePlatformConsoleTabs(billingAdmin).map((t) => t.key)).not.toContain(
-      'platform-team',
-    );
-    expect(getVisiblePlatformConsoleTabs(supportAdmin).map((t) => t.key)).toContain('owners');
-    expect(getVisiblePlatformConsoleTabs(supportAdmin).map((t) => t.key)).not.toContain('roles');
+    const billingTabs = getVisiblePlatformConsoleTabs(billingAdmin).map((t) => t.key);
+    expect(billingTabs).not.toContain('owners');
+    expect(billingTabs).not.toContain('platform-team');
+    const supportTabs = getVisiblePlatformConsoleTabs(supportAdmin).map((t) => t.key);
+    expect(supportTabs).toContain('owners');
+    expect(supportTabs).not.toContain('roles');
   });
 
   it('keeps AdminShopsPanel scoped to shop status without owner suspension or RBAC role controls', () => {
@@ -131,6 +164,8 @@ describe('Platform RBAC Admin UI separation and API client', () => {
       currentPeriodEnd: null,
       createdAt: '2026-12-12T00:00:00.000Z',
     };
+    const noop = () => undefined;
+    const noopAsync = async () => true;
     const html = renderToStaticMarkup(
       createElement(AdminShopsPanel, {
         shops: [sampleShop],
@@ -138,9 +173,9 @@ describe('Platform RBAC Admin UI separation and API client', () => {
         search: '',
         busy: false,
         canManageStatus: true,
-        onSearchChange: () => undefined,
-        onPageChange: () => undefined,
-        onToggleShop: async () => true,
+        onSearchChange: noop,
+        onPageChange: noop,
+        onToggleShop: noopAsync,
       }),
     );
     expect(html).toContain('Disable shop');
@@ -149,20 +184,18 @@ describe('Platform RBAC Admin UI separation and API client', () => {
   });
 
   it('renders separate Shop Owners, Platform Team, Roles panels and disables ungranted permissions in Role Dialog', () => {
+    const noop = () => undefined;
+    const noopAsync = async () => true;
     const supportAccess = buildSystemPlatformAccess('SUPPORT_ADMIN');
+    const superAccess = buildSystemPlatformAccess('SUPER_ADMIN');
     const ownersHtml = renderToStaticMarkup(
       createElement(AdminOwnersPanel, { platformAccess: supportAccess }),
     );
     const teamHtml = renderToStaticMarkup(
-      createElement(AdminPlatformTeamPanel, {
-        actorUserId: 'u_admin',
-        actorAccess: buildSystemPlatformAccess('SUPER_ADMIN'),
-      }),
+      createElement(AdminPlatformTeamPanel, { actorUserId: 'u_admin', actorAccess: superAccess }),
     );
     const rolesHtml = renderToStaticMarkup(
-      createElement(AdminPlatformRolesPanel, {
-        actorAccess: buildSystemPlatformAccess('SUPER_ADMIN'),
-      }),
+      createElement(AdminPlatformRolesPanel, { actorAccess: superAccess }),
     );
     const dialogHtml = renderToStaticMarkup(
       createElement(AdminPlatformRoleDialog, {
@@ -170,9 +203,9 @@ describe('Platform RBAC Admin UI separation and API client', () => {
         role: null,
         actorAccess: supportAccess,
         busy: false,
-        onCreate: async () => true,
-        onUpdate: async () => true,
-        onClose: () => undefined,
+        onCreate: noopAsync,
+        onUpdate: noopAsync,
+        onClose: noop,
       }),
     );
 
@@ -201,9 +234,9 @@ describe('Platform RBAC Admin UI separation and API client', () => {
       actorUserId: 'u_admin',
       actorAccess: supportAccess,
       busy: false,
-      onToggleStatus: () => undefined,
-      onChangeRole: () => undefined,
-      onRemove: () => undefined,
+      onToggleStatus: noop,
+      onChangeRole: noop,
+      onRemove: noop,
     });
     expect(actions).toEqual([]);
   });

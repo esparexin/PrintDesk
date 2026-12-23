@@ -75,7 +75,7 @@ describe('frontend centralized request lifecycle and session store', () => {
         JSON.stringify({
           id: url.slice(-6),
           name: 'Shop',
-          slug: 's',
+          slug: 'shop-slug',
           isActive: true,
           archivedAt: null,
           myRole: 'OWNER',

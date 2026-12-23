@@ -234,7 +234,7 @@ describe('PR 3 operator dashboard selection, SSE sync, and UI rendering', () => 
     );
     expect(detailHtml).toContain('Print Selected (2)');
     expect(detailHtml).toContain('Edit Selected (1)');
-    expect(detailHtml).toContain('Downloads enabled');
+    expect(detailHtml).not.toContain('Downloads enabled');
     expect(detailHtml).toContain('2 copies, A4, double-sided');
   });
 });

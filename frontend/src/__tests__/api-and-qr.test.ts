@@ -63,6 +63,24 @@ describe('frontend api client and local QR generation', () => {
     expect(getClientCsrfToken()).toBeNull();
   });
 
+  it('rejects malformed 2xx payloads against shared runtime schemas with sanitized error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ name: 'Demo', slug: 'INVALID SLUG' }), { status: 200 }),
+      ),
+    );
+
+    const err = await getPublicShop('demo').catch((reason: unknown) => reason);
+    expect(err).toBeInstanceOf(ApiClientError);
+    expect(err).toMatchObject({
+      statusCode: 200,
+      code: 'INTERNAL_ERROR',
+      message: 'Unexpected server response format. Please try again.',
+    });
+  });
+
   it('generates PNG data URLs and SVG markup locally without calling external services', async () => {
     const targetUrl = buildPublicShopUrl('https://printdesk.example', 'sunrise-print');
     const dataUrl = await generateShopQrDataUrl(targetUrl);

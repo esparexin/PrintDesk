@@ -37,7 +37,7 @@ export function AppShell({
     contentWidth === 'wide' ? 'px-3 py-2 sm:px-5 sm:py-3' : 'px-4 py-6 sm:px-6 sm:py-8';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--color-canvas)]">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

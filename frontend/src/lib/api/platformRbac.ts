@@ -1,5 +1,13 @@
 import {
+  AdminOwnerListResponseSchema,
+  AdminOwnerRowDtoSchema,
+  DeletePlatformRoleResponseSchema,
   PLATFORM_RBAC_ROUTES,
+  PlatformRoleDtoSchema,
+  PlatformRoleListResponseSchema,
+  PlatformStaffDtoSchema,
+  PlatformStaffListResponseSchema,
+  RemovePlatformStaffResponseSchema,
   type AdminOwnerListResponse,
   type AdminOwnerRowDto,
   type AdminOwnersQuery,
@@ -25,6 +33,7 @@ export function listAdminOwners(
   return apiRequest<AdminOwnerListResponse>(
     buildAdminListPath(PLATFORM_RBAC_ROUTES.owners, query),
     {
+      responseSchema: AdminOwnerListResponseSchema,
       signal: options?.signal,
     },
   );
@@ -36,7 +45,7 @@ export function updateAdminOwnerStatus(
 ): Promise<AdminOwnerRowDto> {
   return apiRequest<AdminOwnerRowDto>(
     interpolateRoutePath(PLATFORM_RBAC_ROUTES.ownerStatus, { ownerUserId }),
-    { method: 'PATCH', body: input },
+    { method: 'PATCH', body: input, responseSchema: AdminOwnerRowDtoSchema },
   );
 }
 
@@ -44,6 +53,7 @@ export function listPlatformRoles(options?: {
   signal?: AbortSignal;
 }): Promise<PlatformRoleListResponse> {
   return apiRequest<PlatformRoleListResponse>(PLATFORM_RBAC_ROUTES.platformRoles, {
+    responseSchema: PlatformRoleListResponseSchema,
     signal: options?.signal,
   });
 }
@@ -52,6 +62,7 @@ export function createPlatformRole(input: CreatePlatformRoleInput): Promise<Plat
   return apiRequest<PlatformRoleDto>(PLATFORM_RBAC_ROUTES.platformRoles, {
     method: 'POST',
     body: input,
+    responseSchema: PlatformRoleDtoSchema,
   });
 }
 
@@ -61,14 +72,14 @@ export function updatePlatformRole(
 ): Promise<PlatformRoleDto> {
   return apiRequest<PlatformRoleDto>(
     interpolateRoutePath(PLATFORM_RBAC_ROUTES.platformRoleById, { roleId }),
-    { method: 'PATCH', body: input },
+    { method: 'PATCH', body: input, responseSchema: PlatformRoleDtoSchema },
   );
 }
 
 export function deletePlatformRole(roleId: string): Promise<{ deleted: true; roleId: string }> {
   return apiRequest<{ deleted: true; roleId: string }>(
     interpolateRoutePath(PLATFORM_RBAC_ROUTES.platformRoleById, { roleId }),
-    { method: 'DELETE' },
+    { method: 'DELETE', responseSchema: DeletePlatformRoleResponseSchema },
   );
 }
 
@@ -78,7 +89,7 @@ export function listPlatformStaff(
 ): Promise<PlatformStaffListResponse> {
   return apiRequest<PlatformStaffListResponse>(
     buildAdminListPath(PLATFORM_RBAC_ROUTES.platformStaff, query),
-    { signal: options?.signal },
+    { responseSchema: PlatformStaffListResponseSchema, signal: options?.signal },
   );
 }
 
@@ -86,6 +97,7 @@ export function onboardPlatformStaff(input: OnboardPlatformStaffInput): Promise<
   return apiRequest<PlatformStaffDto>(PLATFORM_RBAC_ROUTES.platformStaff, {
     method: 'POST',
     body: input,
+    responseSchema: PlatformStaffDtoSchema,
   });
 }
 
@@ -95,7 +107,7 @@ export function updatePlatformStaffStatus(
 ): Promise<PlatformStaffDto> {
   return apiRequest<PlatformStaffDto>(
     interpolateRoutePath(PLATFORM_RBAC_ROUTES.platformStaffStatus, { staffId }),
-    { method: 'PATCH', body: input },
+    { method: 'PATCH', body: input, responseSchema: PlatformStaffDtoSchema },
   );
 }
 
@@ -105,13 +117,13 @@ export function updatePlatformStaffRole(
 ): Promise<PlatformStaffDto> {
   return apiRequest<PlatformStaffDto>(
     interpolateRoutePath(PLATFORM_RBAC_ROUTES.platformStaffRole, { staffId }),
-    { method: 'PATCH', body: input },
+    { method: 'PATCH', body: input, responseSchema: PlatformStaffDtoSchema },
   );
 }
 
 export function removePlatformStaff(staffId: string): Promise<{ removed: true; staffId: string }> {
   return apiRequest<{ removed: true; staffId: string }>(
     interpolateRoutePath(PLATFORM_RBAC_ROUTES.platformStaffRemove, { staffId }),
-    { method: 'DELETE' },
+    { method: 'DELETE', responseSchema: RemovePlatformStaffResponseSchema },
   );
 }

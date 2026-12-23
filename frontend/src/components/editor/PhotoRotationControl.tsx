@@ -76,6 +76,7 @@ export function PhotoRotationControl({
                 id={numberId}
                 label="Rotate angle (degrees)"
                 labelHidden
+                fieldSize="compact"
                 type="number"
                 aria-label="Rotate angle (degrees)"
                 aria-invalid={invalid ? true : undefined}
@@ -110,7 +111,7 @@ export function PhotoRotationControl({
                     e.currentTarget.blur();
                   }
                 }}
-                className="!px-2 !py-1 text-right tabular-nums sm:!min-h-7"
+                className="text-right tabular-nums"
               />
             </div>
             <span aria-hidden="true" className="text-[var(--color-text-primary)]">
@@ -120,7 +121,11 @@ export function PhotoRotationControl({
         }
       />
       {invalid && (
-        <p id={errorId} role="alert" className="text-[11px] font-medium text-[var(--color-danger)]">
+        <p
+          id={errorId}
+          role="alert"
+          className="text-[length:var(--text-micro)] font-medium text-[var(--color-danger)]"
+        >
           Enter -180° to 180°.
         </p>
       )}

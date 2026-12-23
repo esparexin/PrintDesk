@@ -1,5 +1,8 @@
 import {
   AUTH_ROUTES,
+  AuthSessionResponseSchema,
+  LogoutResponseSchema,
+  RequestOtpResponseSchema,
   type AuthSessionResponse,
   type LogoutResponse,
   type RequestOtpInput,
@@ -31,6 +34,7 @@ export function requestOtp(
   return apiRequest<RequestOtpResponse>(AUTH_ROUTES.requestOtp, {
     method: 'POST',
     body: input,
+    responseSchema: RequestOtpResponseSchema,
     signal: options?.signal,
     timeoutMs: AUTH_MUTATION_TIMEOUT_MS,
   });
@@ -43,6 +47,7 @@ export async function verifyOtp(
   const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.verifyOtp, {
     method: 'POST',
     body: input,
+    responseSchema: AuthSessionResponseSchema,
     signal: options?.signal,
     timeoutMs: AUTH_MUTATION_TIMEOUT_MS,
   });
@@ -56,6 +61,7 @@ export function getAuthSession(options?: {
   timeoutMs?: number;
 }): Promise<AuthSessionResponse> {
   return apiRequest<AuthSessionResponse>(AUTH_ROUTES.me, {
+    responseSchema: AuthSessionResponseSchema,
     signal: options?.signal,
     retryAttempts: options?.retryAttempts,
     timeoutMs: options?.timeoutMs,
@@ -69,6 +75,7 @@ export async function selectActiveShop(
   const session = await apiRequest<AuthSessionResponse>(AUTH_ROUTES.selectShop, {
     method: 'POST',
     body: input,
+    responseSchema: AuthSessionResponseSchema,
     signal: options?.signal,
   });
   setClientCsrfToken(session.csrfToken);
@@ -79,6 +86,7 @@ export async function logoutSession(): Promise<void> {
   await apiRequest<LogoutResponse>(AUTH_ROUTES.logout, {
     method: 'POST',
     body: {},
+    responseSchema: LogoutResponseSchema,
   });
   setClientCsrfToken(null);
 }

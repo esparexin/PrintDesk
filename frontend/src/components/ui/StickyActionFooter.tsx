@@ -7,6 +7,7 @@ export interface StickyActionFooterProps {
   header?: ReactNode | undefined;
   summary?: string | undefined;
   liveAnnouncement?: string | undefined;
+  desktopSticky?: boolean | undefined;
   className?: string | undefined;
 }
 
@@ -41,6 +42,7 @@ export function StickyActionFooter({
   header,
   summary,
   liveAnnouncement,
+  desktopSticky = false,
   className = '',
 }: StickyActionFooterProps) {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -60,9 +62,12 @@ export function StickyActionFooter({
     };
   }, []);
 
+  const desktopClasses = desktopSticky
+    ? 'lg:sticky lg:bottom-0 lg:z-[var(--z-sticky-footer)] lg:-mx-5 lg:-mb-5 lg:rounded-b-[var(--radius-lg)] lg:border-t lg:border-[var(--color-border-subtle)] lg:bg-[var(--color-surface)]/95 lg:px-5 lg:py-3 lg:backdrop-blur-sm'
+    : '';
   const stickyClasses = keyboardOpen
-    ? 'static border-t border-[var(--color-border-subtle)] pt-3'
-    : 'sticky bottom-0 z-20 -mx-5 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none';
+    ? `static border-t border-[var(--color-border-subtle)] pt-3 ${desktopClasses}`
+    : `sticky bottom-0 z-[var(--z-sticky-footer)] -mx-5 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none ${desktopClasses}`;
 
   return (
     <div

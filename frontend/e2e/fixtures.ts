@@ -88,7 +88,7 @@ export async function mockAppApiRoutes(
     }
     if (pathname === ORDER_ROUTES.trackOrder.replace(':trackingToken', 'demo-track-token')) {
       return json({
-        orderNumber: 'PD-301',
+        orderNumber: 'PD-3001',
         shopName: 'Sunrise Print',
         shopSlug: 'sunrise-print',
         status: 'IN_PROGRESS',
@@ -101,8 +101,11 @@ export async function mockAppApiRoutes(
           {
             id: 'f_1',
             originalFilename: 'passport-photo.jpg',
+            extension: 'jpg',
+            mimeType: 'image/jpeg',
             sizeBytes: 142_000,
             scanStatus: 'CLEAN',
+            failureReason: null,
           },
         ],
       });

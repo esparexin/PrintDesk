@@ -1,5 +1,8 @@
 import {
+  CreateOrderResponseSchema,
+  InitUploadSessionResponseSchema,
   ORDER_ROUTES,
+  PublicOrderTrackingDtoSchema,
   type CreateOrderInput,
   type CreateOrderResponse,
   type InitUploadGrantDto,
@@ -42,7 +45,12 @@ export function initCustomerUploadSession(
 ): Promise<InitUploadSessionResponse> {
   return apiRequest<InitUploadSessionResponse>(
     interpolateRoutePath(ORDER_ROUTES.initUpload, { shopSlug }),
-    { method: 'POST', body: input, signal: options?.signal },
+    {
+      method: 'POST',
+      body: input,
+      responseSchema: InitUploadSessionResponseSchema,
+      signal: options?.signal,
+    },
   );
 }
 
@@ -56,7 +64,12 @@ export function createCustomerOrder(
 ): Promise<CreateOrderResponse> {
   return apiRequest<CreateOrderResponse>(
     interpolateRoutePath(ORDER_ROUTES.createOrder, { shopSlug }),
-    { method: 'POST', body: input, signal: options?.signal },
+    {
+      method: 'POST',
+      body: input,
+      responseSchema: CreateOrderResponseSchema,
+      signal: options?.signal,
+    },
   );
 }
 
@@ -70,7 +83,12 @@ export function updateOrderDownloadConsent(
 ): Promise<PublicOrderTrackingDto> {
   return apiRequest<PublicOrderTrackingDto>(
     interpolateRoutePath(ORDER_ROUTES.updateTrackingDownloadConsent, { trackingToken }),
-    { method: 'PATCH', body: input, signal: options?.signal },
+    {
+      method: 'PATCH',
+      body: input,
+      responseSchema: PublicOrderTrackingDtoSchema,
+      signal: options?.signal,
+    },
   );
 }
 
@@ -83,7 +101,12 @@ export function getTrackedOrder(
 ): Promise<PublicOrderTrackingDto> {
   return apiRequest<PublicOrderTrackingDto>(
     interpolateRoutePath(ORDER_ROUTES.trackOrder, { trackingToken }),
-    { signal: options?.signal, dedupe: false, retryAttempts: options?.retryAttempts ?? 1 },
+    {
+      responseSchema: PublicOrderTrackingDtoSchema,
+      signal: options?.signal,
+      dedupe: false,
+      retryAttempts: options?.retryAttempts ?? 1,
+    },
   );
 }
 
@@ -96,7 +119,11 @@ export function deleteTrackedOrderFiles(
 ): Promise<PublicOrderTrackingDto> {
   return apiRequest<PublicOrderTrackingDto>(
     interpolateRoutePath(ORDER_ROUTES.deleteTrackingOrderFiles, { trackingToken }),
-    { method: 'DELETE', signal: options?.signal },
+    {
+      method: 'DELETE',
+      responseSchema: PublicOrderTrackingDtoSchema,
+      signal: options?.signal,
+    },
   );
 }
 

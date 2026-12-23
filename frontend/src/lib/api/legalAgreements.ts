@@ -1,5 +1,6 @@
 import {
   LEGAL_AGREEMENT_ROUTES,
+  LegalAgreementStatusResponseSchema,
   type AcceptLegalAgreementsInput,
   type LegalAgreementStatusQuery,
   type LegalAgreementStatusResponse,
@@ -17,6 +18,7 @@ export function getLegalAgreementStatus(
   const qs = params.toString();
   const path = qs ? `${LEGAL_AGREEMENT_ROUTES.status}?${qs}` : LEGAL_AGREEMENT_ROUTES.status;
   return apiRequest<LegalAgreementStatusResponse>(path, {
+    responseSchema: LegalAgreementStatusResponseSchema,
     signal: options?.signal,
     dedupe: true,
     dedupeContext: path,
@@ -30,5 +32,6 @@ export function acceptLegalAgreements(
   return apiRequest<LegalAgreementStatusResponse>(LEGAL_AGREEMENT_ROUTES.accept, {
     method: 'POST',
     body: input,
+    responseSchema: LegalAgreementStatusResponseSchema,
   });
 }
