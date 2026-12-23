@@ -72,7 +72,9 @@ export function createOrderRouter(
   router.delete(ORDER_ROUTES.deleteTrackingOrderFiles, trackLimiter, controller.deleteOrderFiles);
 
   if (options.authService && options.operatorOrderService) {
-    const requireAuth = createRequireAuthMiddleware(options.authService);
+    const requireAuth = createRequireAuthMiddleware(options.authService, {
+      includePlatformAccess: false,
+    });
     const requireCsrf = createRequireCsrfMiddleware(options.authService);
     const requireMember = createRequireShopCapabilityMiddleware('canOperateOrders');
     const requireAgreements = createRequireShopAgreementsMiddleware(options.legalAgreementService);

@@ -47,6 +47,68 @@ export interface BackendServerDeps {
   orderEventsBroker?: OrderEventsBroker;
 }
 
+const MONGO_INITIAL_RETRY_BASE_MS = 5_000;
+const MONGO_INITIAL_RETRY_MAX_MS = 30_000;
+
+interface MongoStartupLoop {
+  stop: () => void;
+}
+
+/**
+ * Connects to MongoDB asynchronously so HTTP health and CORS-aware 503 responses remain live during transient DB outages.
+ */
+function startMongoStartupLoop(
+  mongoLifecycle: MongoLifecycle,
+  config: {
+    uri: string;
+    dbName: string;
+    nodeEnv: 'development' | 'test' | 'production';
+    logger: Logger;
+  },
+): MongoStartupLoop {
+  let stopped = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let attempt = 0;
+
+  const connectAttempt = (): void => {
+    if (stopped) return;
+    void mongoLifecycle
+      .connect({
+        uri: config.uri,
+        dbName: config.dbName,
+        nodeEnv: config.nodeEnv,
+        logger: config.logger,
+      })
+      .catch((error: unknown) => {
+        if (stopped) return;
+        attempt += 1;
+        const delayMs = Math.min(MONGO_INITIAL_RETRY_BASE_MS * attempt, MONGO_INITIAL_RETRY_MAX_MS);
+        config.logger.error('MongoDB startup connection failed; retrying in background', {
+          attempt,
+          retryInMs: delayMs,
+          error,
+        });
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          connectAttempt();
+        }, delayMs);
+        retryTimer.unref();
+      });
+  };
+
+  connectAttempt();
+
+  return {
+    stop() {
+      stopped = true;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    },
+  };
+}
+
 /**
  * Executes the predictable backend startup sequence and registers graceful shutdown hooks.
  */
@@ -78,13 +140,6 @@ export async function startBackendServer(
         }
       : createProductionServices(env, rawEnv);
 
-  await mongoLifecycle.connect({
-    uri: env.mongoUri,
-    dbName: env.mongoDbName,
-    nodeEnv: env.nodeEnv,
-    logger,
-  });
-
   const app = createApp({
     allowedOrigins: env.frontendOrigins,
     trustProxy: env.trustProxy,
@@ -103,11 +158,19 @@ export async function startBackendServer(
     httpServer.once('error', reject);
   });
 
+  const mongoStartup = startMongoStartupLoop(mongoLifecycle, {
+    uri: env.mongoUri,
+    dbName: env.mongoDbName,
+    nodeEnv: env.nodeEnv,
+    logger,
+  });
+
   const shutdown = createShutdownHandler({
     service: 'backend',
     logger,
     registerSignals,
     onShutdown: async () => {
+      mongoStartup.stop();
       services.orderEventsBroker?.closeAll();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());

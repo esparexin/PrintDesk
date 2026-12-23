@@ -2,7 +2,12 @@ import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import { SESSION_POLICY, type AuthUserDto } from '@printdesk/contracts';
 import { createForbiddenError, createUnauthorizedError } from '@printdesk/server-core';
 import type { SessionRecord } from '../repositories/interfaces.js';
-import type { AuthService, AuthServiceConfig, SessionContext } from '../services/auth.service.js';
+import type {
+  AuthService,
+  AuthServiceConfig,
+  ResolveSessionOptions,
+  SessionContext,
+} from '../services/auth.service.js';
 
 export {
   createRequireAnyPlatformPermissionMiddleware,
@@ -79,11 +84,14 @@ export function getAuthenticatedState(res: Response): ResolvedAuth {
 /**
  * Enforces an active verified server-managed session.
  */
-export function createRequireAuthMiddleware(authService: AuthService): RequestHandler {
+export function createRequireAuthMiddleware(
+  authService: AuthService,
+  options?: ResolveSessionOptions,
+): RequestHandler {
   return async (req, res, next) => {
     try {
       const token = readSessionCookie(req);
-      const context = await authService.resolveSession(token);
+      const context = await authService.resolveSession(token, options);
       if (!context.authenticated || !context.session || !context.user) {
         return next(createUnauthorizedError('Authentication required'));
       }

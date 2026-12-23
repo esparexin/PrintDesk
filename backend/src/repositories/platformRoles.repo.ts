@@ -52,6 +52,7 @@ function toAccessDto(role: PlatformRoleDocument): PlatformAccessDto {
 
 export function createMongoPlatformRolesHelper() {
   let systemSeeded = false;
+  let cachedSuperAdminRoleId: string | null = null;
 
   async function ensureSystemRoles(): Promise<void> {
     if (systemSeeded) return;
@@ -74,11 +75,14 @@ export function createMongoPlatformRolesHelper() {
       input: ResolvePlatformAccessInput,
     ): Promise<PlatformAccessDto | undefined> {
       if (input.isSuperAdminEmail?.(input.email)) {
-        const superRole = await PlatformRoleModel.findOne({ key: 'SUPER_ADMIN' })
-          .select('_id')
-          .lean<{ _id: Types.ObjectId } | null>();
+        if (!cachedSuperAdminRoleId) {
+          const superRole = await PlatformRoleModel.findOne({ key: 'SUPER_ADMIN' })
+            .select('_id')
+            .lean<{ _id: Types.ObjectId } | null>();
+          if (superRole) cachedSuperAdminRoleId = superRole._id.toString();
+        }
         return buildSystemPlatformAccess('SUPER_ADMIN', {
-          roleId: superRole?._id.toString() ?? null,
+          roleId: cachedSuperAdminRoleId,
           isEnvSuperAdmin: true,
         });
       }

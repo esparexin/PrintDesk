@@ -12,7 +12,9 @@ export function createLegalAgreementRouter(
 ): Router {
   const router = Router();
   const controller = createLegalAgreementController(legalAgreementService);
-  const requireAuth = createRequireAuthMiddleware(authService);
+  const requireAuth = createRequireAuthMiddleware(authService, {
+    includePlatformAccess: false,
+  });
   const requireCsrf = createRequireCsrfMiddleware(authService);
 
   router.get(LEGAL_AGREEMENT_ROUTES.status, requireAuth, controller.getStatus);

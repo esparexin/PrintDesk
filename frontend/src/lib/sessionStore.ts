@@ -22,7 +22,8 @@ import { broadcastAuthSyncEvent } from './authSync';
 export const SESSION_UNAVAILABLE_MESSAGE =
   'Account service is temporarily unavailable. Please try again shortly.';
 export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please sign in again.';
-export const AUTH_REVALIDATE_COOLDOWN_MS = 30_000;
+export const AUTH_REVALIDATE_COOLDOWN_MS = 300_000;
+const AUTH_RECOVERY_COOLDOWN_MS = 30_000;
 
 export interface AuthSessionSnapshot {
   session: AuthSessionResponse | null;
@@ -133,7 +134,8 @@ export function revalidateAuthSessionIfStale(
   options?: { background?: boolean },
 ): void {
   if (inFlightFetch || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
-  const canRecover = snapshot.backendUnavailable && Date.now() - lastAttemptedAt >= cooldownMs;
+  const recoverMs = Math.min(cooldownMs, AUTH_RECOVERY_COOLDOWN_MS);
+  const canRecover = snapshot.backendUnavailable && Date.now() - lastAttemptedAt >= recoverMs;
   const canRefresh =
     snapshot.initialized &&
     Boolean(snapshot.session?.authenticated) &&
@@ -173,8 +175,10 @@ export function updateShopSummaryInSession(updated: ShopDetailDto): void {
 }
 
 function emitUnavailable(error: string, errorKind: UiErrorKind, errorDetail: unknown = null): null {
-  setClientCsrfToken(null);
-  emitSnapshot(buildSnapshot({ error, errorKind, errorDetail, backendUnavailable: true }));
+  const active = snapshot.session?.authenticated ? snapshot.session : null;
+  if (!active) setClientCsrfToken(null);
+  const base = { session: active, error: active ? null : error, errorKind, errorDetail };
+  emitSnapshot(buildSnapshot({ ...base, backendUnavailable: true, initialized: Boolean(active) }));
   return null;
 }
 
@@ -196,14 +200,9 @@ export async function ensureAuthSession(options?: {
   const policy = background ? AUTH_BACKGROUND_SESSION_POLICY : AUTH_REQUIRED_SESSION_POLICY;
   inFlightController = controller;
   inFlightIsBackground = background;
-  emitSnapshot({
-    ...snapshot,
-    loading: true,
-    error: null,
-    errorKind: null,
-    errorDetail: null,
-    backendUnavailable: false,
-  });
+  emitSnapshot(
+    buildSnapshot({ session: snapshot.session, loading: true, initialized: snapshot.initialized }),
+  );
 
   inFlightFetch = (async (): Promise<AuthSessionResponse | null> => {
     try {

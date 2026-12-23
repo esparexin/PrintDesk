@@ -7,6 +7,22 @@ import {
 } from '../index.js';
 import { invokeApp } from './httpHelper.js';
 
+function makeBackendTestEnv(port: string) {
+  return {
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'error',
+    BACKEND_PORT: port,
+    FRONTEND_ORIGIN: 'https://shop.printdesk.example',
+    MONGODB_URI: 'mongodb://127.0.0.1:27017',
+    MONGODB_DB_NAME: 'printdesk_backend_test',
+    SESSION_SECRET: 'test_session_secret_at_least_32_characters_long',
+    MSG91_AUTH_KEY: 'test-msg91-key',
+    MSG91_EMAIL_TEMPLATE_ID: 'otp-template',
+    MSG91_SENDER_EMAIL: 'noreply@printdesk.example',
+    MSG91_EMAIL_DOMAIN: 'printdesk.example',
+  };
+}
+
 describe('backend infrastructure', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -59,23 +75,10 @@ describe('backend infrastructure', () => {
     const connectSpy = vi.fn().mockResolvedValue(undefined);
     const disconnectSpy = vi.fn().mockResolvedValue(undefined);
 
-    const running = await startBackendServer(
-      {
-        NODE_ENV: 'test',
-        LOG_LEVEL: 'error',
-        BACKEND_PORT: '45991',
-        FRONTEND_ORIGIN: 'https://shop.printdesk.example',
-        MONGODB_URI: 'mongodb://127.0.0.1:27017',
-        MONGODB_DB_NAME: 'printdesk_backend_test',
-        SESSION_SECRET: 'test_session_secret_at_least_32_characters_long',
-        MSG91_AUTH_KEY: 'test-msg91-key',
-        MSG91_EMAIL_TEMPLATE_ID: 'otp-template',
-        MSG91_SENDER_EMAIL: 'noreply@printdesk.example',
-        MSG91_EMAIL_DOMAIN: 'printdesk.example',
-      },
-      false,
-      { connect: connectSpy, disconnect: disconnectSpy },
-    );
+    const running = await startBackendServer(makeBackendTestEnv('45991'), false, {
+      connect: connectSpy,
+      disconnect: disconnectSpy,
+    });
 
     expect(running.server.listening).toBe(true);
     expect(running.server.keepAliveTimeout).toBe(65_000);
@@ -85,6 +88,38 @@ describe('backend infrastructure', () => {
     await running.shutdown('SIGTERM');
     expect(running.server.listening).toBe(false);
     expect(disconnectSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts HTTP server immediately and retries MongoDB in background when initial connect fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let dbReady = false;
+    const connectSpy = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Atlas unreachable'))
+      .mockImplementationOnce(async () => {
+        dbReady = true;
+        return {} as never;
+      });
+    const disconnectSpy = vi.fn().mockResolvedValue(undefined);
+
+    const running = await startBackendServer(makeBackendTestEnv('45992'), false, {
+      connect: connectSpy,
+      disconnect: disconnectSpy,
+      isReady: () => dbReady,
+    });
+
+    expect(running.server.listening).toBe(true);
+    expect(dbReady).toBe(false);
+    expect(connectSpy).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(connectSpy).toHaveBeenCalledTimes(2);
+    expect(dbReady).toBe(true);
+
+    await running.shutdown('SIGTERM');
+    expect(running.server.listening).toBe(false);
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it('fails closed with CORS-preserving 503 on API routes when database dependency is not ready', async () => {

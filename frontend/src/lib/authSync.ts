@@ -76,7 +76,6 @@ export function attachAuthSyncListeners(handlers: AuthSyncHandlers): () => void 
     }
   };
   if (typeof window !== 'undefined') {
-    window.addEventListener('focus', handlers.onFocusOrVisible);
     window.addEventListener('online', handlers.onOnline);
   }
   if (typeof document !== 'undefined') {
@@ -86,7 +85,6 @@ export function attachAuthSyncListeners(handlers: AuthSyncHandlers): () => void 
   return () => {
     ch?.removeEventListener('message', onMessage);
     if (typeof window !== 'undefined') {
-      window.removeEventListener('focus', handlers.onFocusOrVisible);
       window.removeEventListener('online', handlers.onOnline);
     }
     if (typeof document !== 'undefined') {

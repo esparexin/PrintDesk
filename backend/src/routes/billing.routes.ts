@@ -13,7 +13,9 @@ export function createBillingRouter(
 ): Router {
   const router = Router();
   const controller = createBillingController(billingService);
-  const requireAuth = createRequireAuthMiddleware(authService);
+  const requireAuth = createRequireAuthMiddleware(authService, {
+    includePlatformAccess: false,
+  });
   const requireCsrf = createRequireCsrfMiddleware(authService);
   const billingMutationLimiter = createRateLimiter({
     keyPrefix: 'billing-write',
