@@ -19,11 +19,11 @@ const RAW_BUTTON_ALLOW = new Set([
 const RAW_FIELD_ALLOW = new Set([
   'frontend/src/components/storefront/FileDropzone.tsx',
   'frontend/src/components/editor/PhotoEditorBackgroundPanel.tsx',
-  'frontend/src/components/editor/PhotoEditorHeader.tsx',
   'frontend/src/components/editor/PhotoEditorSheetPanel.tsx',
   'frontend/src/components/editor/PhysicalDimensionInputs.tsx',
   'frontend/src/components/editor/SheetAutoArrangeBar.tsx',
 ]);
+const NO_BODY_API_ALLOW = new Set(['frontend/src/lib/api/savedLayouts.ts']);
 const DISPLAY_CLASSES = new Set([
   'block',
   'inline-block',
@@ -70,6 +70,16 @@ export function collectUiGovernanceErrors(rootDir, frontendFiles) {
 
   for (const fullPath of frontendFiles) {
     const rel = path.relative(rootDir, fullPath).split(path.sep).join('/');
+    if (/^frontend\/src\/lib\/api\/[^/]+\.ts$/.test(rel)) {
+      const content = fs.readFileSync(fullPath, 'utf8');
+      const calls = content.match(/\bapiRequest\s*</g)?.length ?? 0;
+      const schemas = content.match(/\bresponseSchema\s*:/g)?.length ?? 0;
+      const allowedVoid = NO_BODY_API_ALLOW.has(rel) ? 1 : 0;
+      if (calls > schemas + allowedVoid) {
+        errors.push(`Unvalidated apiRequest() without responseSchema in ${rel}`);
+      }
+      continue;
+    }
     if (!/^frontend\/src\/(?:app|components)\//.test(rel)) continue;
     if (!/\.(?:tsx|ts|css)$/.test(rel)) continue;
 
@@ -96,7 +106,11 @@ export function collectUiGovernanceErrors(rootDir, frontendFiles) {
       }
     }
     for (const m of content.matchAll(/className="([^"]+)"/g)) {
-      checkClassConflicts(m[1].trim().split(/\s+/), rel, errors);
+      const tokens = m[1].trim().split(/\s+/);
+      if (tokens.some((tok) => /(?:^|:)![a-z]/.test(tok))) {
+        errors.push(`Arbitrary !important Tailwind override prohibited in ${rel}`);
+      }
+      checkClassConflicts(tokens, rel, errors);
     }
   }
   return errors;
