@@ -60,7 +60,7 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--color-border-subtle)] text-[13px]">
+        <tbody className="divide-y divide-[var(--color-border-subtle)] text-[length:var(--text-compact)]">
           {rows.map((row) => {
             const key = getRowKey(row);
             const selected = selectedKey === key;
@@ -69,6 +69,7 @@ export function DataTable<T>({
               <tr
                 key={key}
                 tabIndex={clickable ? 0 : undefined}
+                aria-selected={clickable ? selected : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={
                   onRowClick

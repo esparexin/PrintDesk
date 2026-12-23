@@ -30,7 +30,7 @@ export function buttonClasses(
   if (variant === 'canvas') {
     return `absolute touch-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${extraClass}`;
   }
-  return `inline-flex cursor-pointer items-center justify-center rounded-[var(--radius-md)] border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${extraClass}`;
+  return `inline-flex cursor-pointer items-center justify-center rounded-[var(--radius-md)] border font-medium transition-[background-color,border-color,color,transform] duration-100 motion-safe:active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${extraClass}`;
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
