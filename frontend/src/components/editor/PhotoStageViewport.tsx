@@ -48,7 +48,7 @@ export function PhotoStageViewport(props: PhotoStageViewportProps) {
         }
         editor.selectPlacements('none');
       }}
-      className="max-h-[70dvh] w-full overflow-auto px-4 py-8"
+      className="max-h-[70dvh] w-full overflow-auto overscroll-contain px-4 py-8"
     >
       <div
         ref={surfaceRef}

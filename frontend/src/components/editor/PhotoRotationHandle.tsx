@@ -25,15 +25,12 @@ export function PhotoRotationHandle({
   const [dragging, setDragging] = useState(false);
 
   return (
-    <div
-      className="pointer-events-none absolute -top-8 left-1/2 flex -translate-x-1/2 flex-col items-center"
-      style={{ zIndex: 30 }}
-    >
+    <div className="pointer-events-none absolute -top-8 left-1/2 z-[var(--z-sticky-header)] flex -translate-x-1/2 flex-col items-center">
       {dragging && (
         <span
           role="status"
           aria-live="polite"
-          className="absolute -top-7 whitespace-nowrap rounded-[var(--radius-sm)] bg-[var(--color-text-primary)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white shadow-sm"
+          className="absolute -top-7 whitespace-nowrap rounded-[var(--radius-sm)] bg-[var(--color-text-primary)] px-1.5 py-0.5 text-[length:var(--text-micro)] font-medium tabular-nums text-[var(--color-text-inverse)] shadow-sm"
         >
           {item.transform.rotationDeg}°
         </span>
@@ -80,7 +77,7 @@ export function PhotoRotationHandle({
         }}
         className="pointer-events-auto flex h-11 w-11 touch-none items-center justify-center rounded-full cursor-grab active:cursor-grabbing sm:h-7 sm:w-7"
       >
-        <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-[var(--color-accent)] bg-white text-[9px] font-bold text-[var(--color-accent)] shadow-sm">
+        <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-[var(--color-accent)] bg-[var(--color-surface)] text-[length:var(--text-micro)] font-bold text-[var(--color-accent)] shadow-sm">
           ↻
         </span>
       </Button>
