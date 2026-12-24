@@ -14,7 +14,6 @@ export interface FeatureCategory {
 export interface BenefitGroup {
   role: string;
   summary: string;
-  points: readonly string[];
 }
 
 export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
@@ -158,35 +157,13 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
 
 export const BENEFIT_GROUPS: readonly BenefitGroup[] = [
   {
-    role: 'Print shop owners',
-    summary: 'Keep every counter organized without mixing personal chat apps on shop PCs.',
-    points: [
-      'Manage multiple branches, staff permissions, and counter QR links from one place.',
-      'Keep printed QR posters permanent even if your shop display name changes later.',
-    ],
+    role: 'At the shop counter',
+    summary:
+      'Replace personal chat apps and USB drives with one clean print queue. Print original PDFs directly through your counter printer, or arrange passport and photo sheets in exact sizes.',
   },
   {
-    role: 'Shop operators & photocopy centers',
-    summary: 'Handle customer PDFs and walk-in print requests from a single browser workspace.',
-    points: [
-      'Print original PDFs straight through your familiar system print dialog with duplex and range support.',
-      'Spend less time renaming files or scrolling through personal phone messages.',
-    ],
-  },
-  {
-    role: 'Photo studios',
-    summary: 'Prepare passport sheets and custom photo prints without heavy desktop tools.',
-    points: [
-      'Nine-point crop, perspective fix, background replacement, and passport alignment tools.',
-      'Automatic sheet arrangement with cutting guides and accurate physical-size printing.',
-    ],
-  },
-  {
-    role: 'Customers',
-    summary: 'Share documents cleanly at the print counter with zero app installs or sign-ups.',
-    points: [
-      'Scan the counter QR code to confirm the right shop right in your mobile browser.',
-      'Customer-selected expiry timers keep uploaded files temporary after printing.',
-    ],
+    role: 'For walk-in customers',
+    summary:
+      'Customers scan your QR poster, pick PDFs or photos from their phone, and send print notes in seconds—no app download, no login, and automatic file removal after expiry.',
   },
 ] as const;

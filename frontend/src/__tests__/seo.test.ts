@@ -148,5 +148,11 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
       expect(h1Matches).toHaveLength(1);
       expect(html).not.toMatch(/PDF merge|PDF split|editable PDF|Live now/i);
     }
+
+    const homeHtml = renderToStaticMarkup(createElement(HomePage));
+    expect(homeHtml).toContain('Why print shops switch to PrintDesk');
+    expect(homeHtml).not.toMatch(
+      /Shop setup|Counter workflow|Core architecture|Built-in protection/,
+    );
   });
 });

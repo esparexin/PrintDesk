@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { PUBLIC_ROUTE_REGISTRY } from '../../lib/seo/routes';
 import { HOME_FAQ_ENTRIES } from '../../lib/site/faq';
-import { BENEFIT_GROUPS, FEATURE_CATEGORIES } from '../../lib/site/featuresData';
+import { BENEFIT_GROUPS } from '../../lib/site/featuresData';
 import { PRIVACY_CONTROLS, WORKFLOW_STEPS } from '../../lib/site/workflowData';
 import { FaqAccordion } from './FaqAccordion';
 import { FinalCtaSection } from './FinalCtaSection';
@@ -9,17 +9,16 @@ import { HomeBenefitsSection } from './HomeBenefitsSection';
 import { HomeHeroSection } from './HomeHeroSection';
 import { PrivacySection } from './PrivacySection';
 import { WorkflowStepsSection } from './WorkflowStepsSection';
-import { FeatureShowcaseVisuals } from './illustrations/FeatureShowcaseVisuals';
 
 /**
- * Composes concise homepage sections linking cleanly to full dedicated SEO pages.
+ * Composes focused editorial homepage sections without generic SaaS cards, pills, or label clutter.
  */
 export function HomeLandingSections() {
   return (
     <>
       <HomeHeroSection />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-9 px-4 py-8 sm:gap-12 sm:px-6 sm:py-12">
-        <section className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 sm:gap-12 sm:px-6 sm:py-12">
+        <section className="flex flex-col gap-3">
           <div className="max-w-3xl">
             <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
               What is PrintDesk?
@@ -30,20 +29,6 @@ export function HomeLandingSections() {
               printing, photo sheet editing, and automatic expiry in one workspace.
             </p>
           </div>
-
-          <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURE_CATEGORIES.map((category) => (
-              <div key={category.id} className="border-t border-[var(--color-border-subtle)] pt-3">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
-                  {category.title}
-                </h3>
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                  {category.summary}
-                </p>
-              </div>
-            ))}
-          </div>
-
           <div>
             <Link
               href={PUBLIC_ROUTE_REGISTRY.features.path}
@@ -67,14 +52,13 @@ export function HomeLandingSections() {
             </Link>
           </div>
           <WorkflowStepsSection steps={WORKFLOW_STEPS} compact />
-          <FeatureShowcaseVisuals />
         </section>
 
-        <section className="flex flex-col gap-4">
+        <section className="flex flex-col gap-5">
           <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-            Built for counters and customers
+            Why print shops switch to PrintDesk
           </h2>
-          <HomeBenefitsSection groups={BENEFIT_GROUPS} compact />
+          <HomeBenefitsSection groups={BENEFIT_GROUPS} />
         </section>
 
         <section className="flex flex-col gap-4">

@@ -7,7 +7,7 @@ export interface WorkflowStepsSectionProps {
 }
 
 /**
- * Displays the 5-step QR-to-print lifecycle while clearly marking core versus upcoming steps.
+ * Editorial numbered workflow list linking counter QR scanning to browser printing and cleanup.
  */
 export function WorkflowStepsSection({
   steps,
@@ -19,31 +19,24 @@ export function WorkflowStepsSection({
       {steps.map((step) => (
         <li
           key={step.number}
-          className={`grid grid-cols-1 gap-1.5 px-4 sm:grid-cols-[2.5rem_1fr_auto] sm:items-start sm:gap-4 sm:px-6 ${
-            compact ? 'py-3' : 'py-5'
+          className={`grid grid-cols-[2.25rem_1fr] items-start gap-3 px-4 sm:gap-4 sm:px-6 ${
+            compact ? 'py-3.5' : 'py-5'
           }`}
         >
-          <span className="tabular-nums text-sm font-semibold text-[var(--color-accent)]">
+          <span className="tabular-nums pt-0.5 text-sm font-semibold text-[var(--color-accent)]">
             0{step.number}
           </span>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-base font-semibold text-[var(--color-text-primary)]">
               {step.title}
             </h3>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{step.description}</p>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+              {step.description}
+            </p>
             {showDetails && (
               <p className="mt-1.5 text-xs text-[var(--color-text-secondary)]">{step.detail}</p>
             )}
           </div>
-          <span
-            className={`text-xs font-medium sm:text-right ${
-              step.statusLabel === 'Shop setup'
-                ? 'text-[var(--color-accent)]'
-                : 'text-[var(--color-text-secondary)]'
-            }`}
-          >
-            {step.statusLabel}
-          </span>
         </li>
       ))}
     </ol>
