@@ -55,16 +55,20 @@ export function DownloadConsentControl({
           id="tracking-download-consent-heading"
           className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"
         >
-          File download permission
+          Shop file downloads
         </h2>
         <StatusBadge tone={authorized ? 'success' : 'neutral'}>
-          {authorized ? 'Download permission active' : 'Preview and print only'}
+          {authorized ? 'Allowed' : 'Print only'}
         </StatusBadge>
       </div>
-      <p className="font-medium text-[var(--color-text-primary)]">{DOWNLOAD_CONSENT_LABEL}</p>
+      <p className="font-medium text-[var(--color-text-primary)]">
+        {authorized
+          ? 'This shop can download your files.'
+          : 'Print only — file downloads are turned off.'}
+      </p>
       {updatedAt && (
         <p className="text-xs text-[var(--color-text-secondary)]">
-          Permission updated {formatLocalDateTime(updatedAt)}
+          Updated {formatLocalDateTime(updatedAt)}
         </p>
       )}
       {errorMessage && (
@@ -77,12 +81,9 @@ export function DownloadConsentControl({
             variant="secondary"
             disabled={disabled}
             onClick={() => onChange(!authorized)}
+            className="w-full sm:w-auto"
           >
-            {disabled
-              ? 'Saving permission…'
-              : authorized
-                ? 'Revoke download permission'
-                : 'Allow file downloads'}
+            {disabled ? 'Saving…' : authorized ? 'Turn off downloads' : 'Allow downloads'}
           </Button>
         </div>
       )}

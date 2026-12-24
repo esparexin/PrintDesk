@@ -136,7 +136,9 @@ describe('Customer download consent & operator Download visibility UI', () => {
         onToggleDownloadConsent: () => undefined,
       }),
     );
-    expect(trackingActiveHtml).toContain('Revoke download permission');
+    expect(trackingActiveHtml).toContain('Turn off downloads');
+    expect(trackingActiveHtml).toContain('This shop can download your files.');
+    expect(trackingActiveHtml).not.toContain('Allow the shop owner and authorized staff');
 
     const trackingExpiredHtml = renderToStaticMarkup(
       createElement(OrderTrackingView, {
@@ -147,7 +149,7 @@ describe('Customer download consent & operator Download visibility UI', () => {
         onToggleDownloadConsent: () => undefined,
       }),
     );
-    expect(trackingExpiredHtml).not.toContain('Allow file downloads');
+    expect(trackingExpiredHtml).not.toContain('Allow downloads');
   });
 
   it('strictly shows Download only when authorized, completely hiding otherwise and preserving Open preview', () => {

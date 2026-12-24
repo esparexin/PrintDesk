@@ -36,56 +36,56 @@ export interface OrderTrackingViewProps {
 export function OrderTrackingView(props: OrderTrackingViewProps) {
   const { order, nowMs, refreshing, consentBusy = false, consentError = null } = props;
   const { deleteBusy = false, deleteError = null, onRefresh, onToggleDownloadConsent } = props;
-  const { onDeleteFilesNow } = props;
-  const statusInfo = ORDER_STATUS_INFO[order.status];
   const currentStepIdx = ORDER_STATUSES.indexOf(order.status);
   const countdown = formatRemainingCountdown(order.expiresAt, nowMs);
   const isExpired = countdown === 'Expired';
-  const hasPendingScan = order.files.some((file) => file.scanStatus === 'PENDING_SCAN');
+  const statusMessage = describeTrackingStatusBanner(
+    order.expiresAt,
+    countdown,
+    isExpired,
+    order.files.some((file) => file.scanStatus === 'PENDING_SCAN'),
+  );
 
   return (
-    <Panel className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-4">
-        <div>
-          <p className="text-xs font-medium text-[var(--color-text-secondary)]">{order.shopName}</p>
-          <h1 className="tabular-nums text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
-            Order {order.orderNumber}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{statusInfo.summary}</p>
+    <Panel className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1 border-b border-[var(--color-border-subtle)] pb-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-[var(--color-text-secondary)]">
+              {order.shopName}
+            </p>
+            <h1 className="tabular-nums text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
+              Order {order.orderNumber}
+            </h1>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={refreshing}
+            onClick={onRefresh}
+            className="shrink-0"
+          >
+            {refreshing ? 'Refreshing...' : 'Refresh'}
+          </Button>
         </div>
-        <Button variant="secondary" disabled={refreshing} onClick={onRefresh}>
-          {refreshing ? 'Refreshing...' : 'Refresh'}
-        </Button>
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          {ORDER_STATUS_INFO[order.status].summary}
+        </p>
       </div>
-
       <nav aria-label="Order pickup progress">
         <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {ORDER_STATUSES.map((step, index) => {
-            const done = index < currentStepIdx;
-            const current = index === currentStepIdx;
-            return (
-              <li
-                key={step}
-                aria-current={current ? 'step' : undefined}
-                className={`rounded-[var(--radius-md)] border px-3 py-2 text-xs ${getTrackingStepClassName(done, current)}`}
-              >
-                {ORDER_STATUS_INFO[step].label}
-              </li>
-            );
-          })}
+          {ORDER_STATUSES.map((step, index) => (
+            <li
+              key={step}
+              aria-current={index === currentStepIdx ? 'step' : undefined}
+              className={`rounded-[var(--radius-md)] border px-3 py-2 text-xs ${getTrackingStepClassName(index < currentStepIdx, index === currentStepIdx)}`}
+            >
+              {ORDER_STATUS_INFO[step].label}
+            </li>
+          ))}
         </ol>
       </nav>
-
-      <StatusBanner
-        tone={isExpired ? 'info' : 'success'}
-        message={describeTrackingStatusBanner(
-          order.expiresAt,
-          countdown,
-          isExpired,
-          hasPendingScan,
-        )}
-      />
-
+      <StatusBanner tone={isExpired ? 'info' : 'success'} message={statusMessage} />
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className="text-xs text-[var(--color-text-secondary)]">Submitted</dt>
@@ -100,7 +100,6 @@ export function OrderTrackingView(props: OrderTrackingViewProps) {
           </dd>
         </div>
       </dl>
-
       {order.files.length > 0 && (
         <ul className="divide-y divide-[var(--color-border-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
           {order.files.map((file) => (
@@ -118,7 +117,6 @@ export function OrderTrackingView(props: OrderTrackingViewProps) {
           ))}
         </ul>
       )}
-
       {onToggleDownloadConsent && (
         <DownloadConsentControl
           mode="tracking"
@@ -130,16 +128,19 @@ export function OrderTrackingView(props: OrderTrackingViewProps) {
           onChange={onToggleDownloadConsent}
         />
       )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <LinkButton href={`/s/${encodeURIComponent(order.shopSlug)}`} variant="secondary">
-          Send another request
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <LinkButton
+          href={`/s/${encodeURIComponent(order.shopSlug)}`}
+          variant="secondary"
+          className="w-full sm:w-auto"
+        >
+          Send more files
         </LinkButton>
-        {!isExpired && onDeleteFilesNow && (
+        {!isExpired && props.onDeleteFilesNow && (
           <TrackingDeleteFilesAction
             busy={deleteBusy}
             errorMessage={deleteError}
-            onDeleteFiles={onDeleteFilesNow}
+            onDeleteFiles={props.onDeleteFilesNow}
           />
         )}
       </div>

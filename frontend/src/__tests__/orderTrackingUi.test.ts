@@ -111,7 +111,7 @@ describe('Phase 06E private tracking fetch hygiene, sticky CTA footer, and UI ac
     );
     expect(validatedHtml).toContain('Validated · ready');
     expect(validatedHtml).not.toContain('Security check in progress');
-    expect(validatedHtml).toContain('Delete uploaded files now');
+    expect(validatedHtml).toContain('Delete my files');
 
     const expiredTrackHtml = renderToStaticMarkup(
       createElement(OrderTrackingView, {
@@ -122,7 +122,7 @@ describe('Phase 06E private tracking fetch hygiene, sticky CTA footer, and UI ac
         onDeleteFilesNow: () => undefined,
       }),
     );
-    expect(expiredTrackHtml).not.toContain('Delete uploaded files now');
+    expect(expiredTrackHtml).not.toContain('Delete my files');
 
     const errHtml = renderToStaticMarkup(
       createElement(ErrorStatePanel, {

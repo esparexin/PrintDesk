@@ -71,6 +71,9 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
 
     await page.goto('/track/demo-track-token');
     await expect(page.getByRole('heading', { name: 'Order PD-3001' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Turn off downloads' })).toBeVisible();
+    await expect(page.getByText(/Allow the shop owner and authorized staff/i)).toHaveCount(0);
+    await expectMobileInputAndTouchCompliance(page);
     await expectNoOverflowAndCleanA11y(page, 'tracking 375px');
     await captureShot(page, 'pr5-tracking-mobile-375.png');
 
