@@ -130,7 +130,7 @@ async function executeRawFetch(
     throw new ApiClientError(
       0,
       'NETWORK_ERROR',
-      'Unable to connect to the PrintDesk service right now. Please check your connection and try again.',
+      'Check your internet connection or wait a moment while we reconnect.',
     );
   } finally {
     if (timeoutHandle !== null) globalThis.clearTimeout(timeoutHandle);

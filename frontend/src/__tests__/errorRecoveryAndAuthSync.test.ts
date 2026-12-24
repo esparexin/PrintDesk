@@ -111,6 +111,8 @@ describe('HTTP recovery presentation, bounded retries, offline store, and auth s
     expect(fallbackHtml).not.toContain('mongodb://secret-host');
     expect(fallbackHtml).toContain('dig_123');
     expect(fallbackHtml).toContain('Try again');
+    expect(fallbackHtml).toContain('Retrying automatically in 30s');
+    expect(unauthHtml).not.toContain('Retrying automatically in 30s');
   });
 
   it('retries only eligible transient GET failures up to bounded limit and supports abort', async () => {
