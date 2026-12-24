@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
-type ActionButtonVariant = 'primary' | 'secondary' | 'danger';
+type ActionButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 export type ButtonVariant = ActionButtonVariant | 'canvas';
 export type ButtonSize = 'md' | 'sm';
 
@@ -12,6 +12,8 @@ const VARIANT_CLASSES: Record<ActionButtonVariant, string> = {
     'bg-[var(--color-surface)] text-[var(--color-text-primary)] border-[var(--color-border-strong)] hover:bg-[var(--color-surface-subtle)]',
   danger:
     'bg-[var(--color-danger-bg)] text-[var(--color-danger)] border-[var(--color-danger-border)] hover:opacity-90',
+  ghost:
+    'bg-transparent text-[var(--color-text-secondary)] border-transparent hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-primary)]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

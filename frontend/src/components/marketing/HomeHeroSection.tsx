@@ -1,27 +1,24 @@
-import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { PUBLIC_ROUTE_REGISTRY } from '../../lib/seo/routes';
+import { AUTH_NAV_ROUTES } from '../../lib/site/navigation';
 import { LinkButton } from '../ui/Button';
-import { HeroWorkflowVisual } from './illustrations/HeroWorkflowVisual';
+import { HeroWorkflowSlider } from './HeroWorkflowSlider';
 
 /**
- * Editorial two-column hero introducing PrintDesk without generic SaaS box clutter.
+ * Compact editorial hero introducing PrintDesk with a swipeable QR-to-counter workflow showcase.
  */
 export function HomeHeroSection() {
   return (
-    <section className="border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-6 px-4 py-7 sm:px-6 sm:py-10 lg:grid-cols-12 lg:gap-10 lg:py-14">
+    <section className="border-b border-[var(--color-border-subtle)] bg-[var(--color-canvas)]">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-6 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-6">
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-5xl">
-            Scan. Share. Print.
+          <h1 className="text-3xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">
+            Scan. Send. Print.
           </h1>
-          <p className="mt-3 text-lg font-medium text-[var(--color-accent)] sm:text-xl">
-            Printing made simple.
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-[var(--color-text-secondary)] sm:text-base">
+            Customers scan your counter QR and upload PDFs or photos right from their phone—no
+            WhatsApp number sharing, private auto-expiring files, organized print queue.
           </p>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--color-text-secondary)]">
-            A simpler way for local print shops to receive documents, prepare photos and manage
-            printing from one workspace.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-wrap gap-2.5">
             <LinkButton href={AUTH_NAV_ROUTES.register} variant="primary">
               Register Your Shop Free
             </LinkButton>
@@ -31,8 +28,8 @@ export function HomeHeroSection() {
           </div>
         </div>
 
-        <div className="lg:col-span-6">
-          <HeroWorkflowVisual />
+        <div className="min-w-0 lg:col-span-6">
+          <HeroWorkflowSlider />
         </div>
       </div>
     </section>
