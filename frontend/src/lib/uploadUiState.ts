@@ -1,7 +1,6 @@
 import type { CreateOrderResponse } from '@printdesk/contracts';
 import { ApiClientError, classifyApiErrorKind, toUiErrorMessage } from './apiClient';
 import type { UploadTransferProgress } from './api/orders';
-import { formatFileSize } from './orderFormatting';
 import type { SubmitCustomerOrderResult } from './submitCustomerOrder';
 import type { CustomerOrderPhase, UploadQueueItem } from './uploadQueueState';
 
@@ -122,9 +121,9 @@ export function computeOverallTransferProgress(
 
 const PHASE_META: Partial<Record<CustomerOrderPhase, { cta: string; announcement?: string }>> = {
   validating: { cta: 'Checking files…', announcement: 'Checking selected files.' },
-  initializing: { cta: 'Checking files…', announcement: 'Checking selected files.' },
+  initializing: { cta: 'Preparing upload…', announcement: 'Preparing upload.' },
   creating_order: { cta: 'Sending request…', announcement: 'Sending print request to shop.' },
-  cancelled: { cta: 'Send to Print Shop', announcement: 'Upload cancelled.' },
+  cancelled: { cta: 'Submit', announcement: 'Upload cancelled.' },
   error: { cta: 'Try Again' },
 };
 
@@ -142,7 +141,7 @@ export function getCustomerUploadCtaLabel(
       ? 'Retry 1 Failed File'
       : `Retry ${summary.failedFiles} Failed Files`;
   }
-  return PHASE_META[phase]?.cta ?? 'Send to Print Shop';
+  return PHASE_META[phase]?.cta ?? 'Submit';
 }
 
 export function getPhaseAnnouncement(
@@ -151,11 +150,6 @@ export function getPhaseAnnouncement(
 ): string | undefined {
   if (phase === 'uploading') return `Uploading ${summary.totalFiles} file(s).`;
   return PHASE_META[phase]?.announcement;
-}
-
-export function formatFooterSelectionSummary(summary: OverallTransferSummary): string | undefined {
-  if (summary.totalFiles <= 0) return undefined;
-  return `${summary.totalFiles} ${summary.totalFiles === 1 ? 'file' : 'files'} · ${formatFileSize(summary.totalBytes)}`;
 }
 
 const BUSY_PHASES: ReadonlySet<CustomerOrderPhase> = new Set([
@@ -201,8 +195,7 @@ export function mapSubmissionResultToFeedback(
     return {
       ...INITIAL_UPLOAD_FEEDBACK,
       phase: 'cancelled',
-      bannerMessage:
-        'Upload cancelled. Completed files stay ready — tap Send to Print Shop to resume.',
+      bannerMessage: 'Upload cancelled. Completed files stay ready — tap Submit to resume.',
     };
   }
   if (result.outcome === 'validation_error') {
@@ -226,19 +219,19 @@ export function mapSubmissionResultToFeedback(
 }
 
 export function focusFormFieldByError(
-  form: HTMLFormElement | null,
+  container: HTMLElement | null,
   field: string | undefined,
 ): void {
-  if (!form) return;
+  if (!container) return;
   const selector =
     field === 'customerName'
       ? '[name="customerName"]'
       : field === 'printInstructions'
         ? '[name="printInstructions"]'
-        : '#customer-file-trigger';
+        : '#dialog-add-files-trigger, #customer-file-trigger';
   const target =
-    form.querySelector<HTMLElement>(selector) ??
-    form.querySelector<HTMLElement>('#customer-file-trigger');
+    container.querySelector<HTMLElement>(selector) ??
+    container.querySelector<HTMLElement>('#dialog-add-files-trigger, #customer-file-trigger');
   target?.focus();
   target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
 }

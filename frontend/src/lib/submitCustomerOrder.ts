@@ -7,6 +7,7 @@ import {
 } from './api/orders';
 import { ApiClientError, isRequestAbortedError } from './apiClient';
 import { validateCustomerOrderForm } from './orderFormatting';
+import { STOREFRONT_UPLOAD_CONCURRENCY, uploadPendingQueueItems } from './uploadBatchRunner';
 import {
   buildCustomerOrderFingerprint,
   createClientRequestKey,
@@ -20,11 +21,10 @@ import {
 import {
   classifyUploadFailure,
   formatFailureMessage,
-  toQueueProgressPatch,
   type UploadFailureKind,
 } from './uploadUiState';
 
-export const STOREFRONT_UPLOAD_CONCURRENCY = 2;
+export { STOREFRONT_UPLOAD_CONCURRENCY };
 
 export interface SubmitCustomerOrderParams {
   shopSlug: string;
@@ -99,14 +99,15 @@ export async function executeCustomerOrderSubmission(
 
   const uploadFn = params.transport ?? uploadFileToPresignedUrl;
   const fingerprint = buildCustomerOrderFingerprint({ ...params, downloadAuthorized });
-
   let session = isReusableUploadSession(params.activeSession, fingerprint)
     ? params.activeSession
     : null;
   let commitStarted = false;
 
   try {
+    let resettingStaleUploads = false;
     if (!session) {
+      resettingStaleUploads = params.items.some((item) => item.status === 'uploaded');
       params.onPhaseChange('initializing');
       const initIdempotencyKey = createClientRequestKey('init');
       const initRes = await initCustomerUploadSession(
@@ -122,102 +123,36 @@ export async function executeCustomerOrderSubmission(
         commitIdempotencyKey: createClientRequestKey('ord'),
         grantsByClientId: Object.fromEntries(initRes.grants.map((g) => [g.clientFileId, g])),
       };
+      if (resettingStaleUploads) {
+        params.items
+          .filter((item) => item.status === 'uploaded')
+          .forEach((item) =>
+            params.onFileUpdate(item.clientFileId, {
+              status: 'ready',
+              uploadedBytes: 0,
+              progressPercent: 0,
+            }),
+          );
+      }
       params.onSessionReady(session);
     }
 
-    const activeSession = session;
-    const pendingItems = params.items.filter((item) => item.status !== 'uploaded');
+    const pendingItems = resettingStaleUploads
+      ? [...params.items]
+      : params.items.filter((item) => item.status !== 'uploaded');
     if (pendingItems.length > 0) {
       params.onPhaseChange('uploading');
-      let failedCount = 0;
-      let lastFailureKind: UploadFailureKind = 'network';
-      let lastFailureMessage: string | null = null;
-      let grantExpired = false;
-      let nextIndex = 0;
-      let aborted = false;
-
-      const patchStatus = (
-        id: string,
-        status: 'ready' | 'uploading' | 'failed',
-        msg: string | null,
-      ) =>
-        params.onFileUpdate(id, {
-          status,
-          uploadedBytes: 0,
-          progressPercent: 0,
-          errorMessage: msg,
-        });
-
-      const runUploadWorker = async () => {
-        while (!aborted) {
-          if (params.signal.aborted) {
-            aborted = true;
-            return;
-          }
-          const item = pendingItems[nextIndex++];
-          if (!item) return;
-          const grant = activeSession.grantsByClientId[item.clientFileId];
-          if (!grant) {
-            failedCount += 1;
-            grantExpired = true;
-            patchStatus(
-              item.clientFileId,
-              'failed',
-              'Upload authorization expired. Retry to request a fresh link.',
-            );
-            continue;
-          }
-          let lastPercentSent: number | null | undefined = 0;
-          patchStatus(item.clientFileId, 'uploading', null);
-          try {
-            await uploadFn({
-              grant,
-              file: item.file,
-              signal: params.signal,
-              onProgress: (update) => {
-                const patch = toQueueProgressPatch(item.sizeBytes, update);
-                if (patch.progressPercent === lastPercentSent) return;
-                lastPercentSent = patch.progressPercent;
-                params.onFileUpdate(item.clientFileId, patch);
-              },
-            });
-            params.onFileUpdate(item.clientFileId, {
-              status: 'uploaded',
-              uploadedBytes: item.sizeBytes,
-              progressPercent: 100,
-              errorMessage: null,
-            });
-          } catch (err) {
-            if (isRequestAbortedError(err) || params.signal.aborted) {
-              patchStatus(item.clientFileId, 'ready', null);
-              aborted = true;
-              return;
-            }
-            failedCount += 1;
-            lastFailureKind = classifyUploadFailure(err);
-            if (lastFailureKind === 'expired') grantExpired = true;
-            lastFailureMessage = formatFailureMessage(err, 'Upload failed. Please retry.');
-            patchStatus(item.clientFileId, 'failed', lastFailureMessage);
-          }
-        }
-      };
-
-      const workerCount = Math.min(STOREFRONT_UPLOAD_CONCURRENCY, pendingItems.length);
-      await Promise.all(Array.from({ length: workerCount }, () => runUploadWorker()));
-      if (aborted || params.signal.aborted) return { outcome: 'aborted' };
-
-      if (grantExpired) params.onSessionExpired?.();
-      if (failedCount > 0) {
-        const noUploadedFiles = params.items.length - failedCount === 0;
-        const fallbackErr = 'Files could not be uploaded. Check your connection and retry.';
-        return {
-          outcome: noUploadedFiles ? 'error' : 'partial_failure',
-          failureKind: lastFailureKind,
-          message: noUploadedFiles
-            ? (lastFailureMessage ?? fallbackErr)
-            : `${failedCount} file(s) failed to upload. Already uploaded files stay saved — retry remaining files below.`,
-        };
-      }
+      const batch = await uploadPendingQueueItems(
+        pendingItems,
+        params.items.length,
+        session,
+        uploadFn,
+        params.signal,
+        params.onFileUpdate,
+      );
+      if (batch.aborted) return { outcome: 'aborted' };
+      if (batch.grantExpired) params.onSessionExpired?.();
+      if (batch.failedError) return batch.failedError;
     }
 
     commitStarted = true;
@@ -232,8 +167,9 @@ export async function executeCustomerOrderSubmission(
     if (isRequestAbortedError(err) || params.signal.aborted) return { outcome: 'aborted' };
     const failureKind = classifyUploadFailure(err);
     const statusCode = err instanceof ApiClientError ? err.statusCode : null;
-    if (shouldResetUploadSession(statusCode, failureKind, commitStarted))
+    if (shouldResetUploadSession(statusCode, failureKind, commitStarted)) {
       params.onSessionExpired?.();
+    }
     const message = formatFailureMessage(
       err,
       'Unable to send print request right now. Please try again.',

@@ -8,6 +8,7 @@ import { ProfileMenu } from './ProfileMenu';
 
 export interface AppShellProps {
   title?: string;
+  storefrontShopName?: string | undefined;
   userEmail?: string | null;
   headerActions?: ReactNode;
   onOpenAccount?: () => void;
@@ -18,11 +19,46 @@ export interface AppShellProps {
   children?: ReactNode;
 }
 
+export function StorefrontBrandTitle({
+  shopName,
+  headingId,
+}: {
+  shopName: string;
+  headingId?: string | undefined;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <Image
+        src={BRANDING_ASSETS.markSvg}
+        alt={BRANDING_METRICS.mark.alt}
+        width={BRANDING_METRICS.mark.width}
+        height={BRANDING_METRICS.mark.height}
+        unoptimized
+        priority
+        className="h-7 w-7 shrink-0"
+      />
+      {headingId ? (
+        <h1
+          id={headingId}
+          className="truncate text-base font-semibold tracking-tight text-[var(--color-text-primary)]"
+        >
+          {shopName}
+        </h1>
+      ) : (
+        <span className="truncate text-base font-semibold tracking-tight text-[var(--color-text-primary)]">
+          {shopName}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /**
  * Shared Studio workspace shell preserving single-row responsive header, 44px touch targets, and footer attribution.
  */
 export function AppShell({
   title = 'PrintDesk',
+  storefrontShopName,
   userEmail,
   headerActions,
   onOpenAccount,
@@ -45,20 +81,26 @@ export function AppShell({
         <div
           className={`mx-auto flex w-full ${maxWidthClass} items-center justify-between gap-2 px-3 py-1 sm:px-5`}
         >
-          <Link
-            href="/"
-            className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-md)] px-1"
-          >
-            <Image
-              src={BRANDING_ASSETS.headerSvg}
-              alt={title}
-              width={BRANDING_METRICS.header.width}
-              height={BRANDING_METRICS.header.height}
-              unoptimized
-              priority
-              className="h-6 w-auto sm:h-7"
-            />
-          </Link>
+          {storefrontShopName ? (
+            <div className="flex min-h-11 min-w-0 items-center px-1">
+              <StorefrontBrandTitle shopName={storefrontShopName} />
+            </div>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-md)] px-1"
+            >
+              <Image
+                src={BRANDING_ASSETS.headerSvg}
+                alt={title}
+                width={BRANDING_METRICS.header.width}
+                height={BRANDING_METRICS.header.height}
+                unoptimized
+                priority
+                className="h-6 w-auto sm:h-7"
+              />
+            </Link>
+          )}
 
           <div className="flex min-w-0 items-center gap-2">
             {headerActions}

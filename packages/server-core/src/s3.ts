@@ -14,7 +14,11 @@ import {
   createValidationError,
 } from './errors.js';
 import { createS3BrandingAdapter } from './s3Branding.js';
-import { deleteOrderAssetVersionAware, deleteOrderPrefixVersionAware } from './s3Deletion.js';
+import {
+  deleteOrderAssetVersionAware,
+  deleteOrderPrefixVersionAware,
+  deleteSingleStagingObject,
+} from './s3Deletion.js';
 import {
   createS3Client,
   inspectOrderAssetHead,
@@ -159,18 +163,13 @@ export function createS3StorageAdapter(env: S3Env, options: S3AdapterOptions = {
           TaggingDirective: 'REPLACE',
         }),
       );
-      let stagingDeleted = false;
-      try {
-        const deleted = await deleteOrderAssetVersionAware(
-          client,
-          env.bucketName,
-          rootPrefix,
-          stagingKey,
-        );
-        stagingDeleted = deleted.verifiedEmpty;
-      } catch {
-        stagingDeleted = false;
-      }
+      const stagingDeleted = await deleteSingleStagingObject(
+        client,
+        env.bucketName,
+        rootPrefix,
+        stagingKey,
+        head.VersionId ?? input.expectedVersionId,
+      );
       return { key: targetKey, stagingDeleted };
     } catch (error) {
       if (matchesProviderError(error, 412, 'PreconditionFailed')) {

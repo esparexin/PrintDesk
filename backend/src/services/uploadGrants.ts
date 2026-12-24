@@ -74,38 +74,40 @@ export async function issuePresignedUploadGrants(
     1,
     Math.floor((session.expiresAt.getTime() - now.getTime()) / 1000),
   );
-  const ttlSeconds = Math.min(
-    FILE_UPLOAD_POLICY.defaultPresignedUploadTtlSeconds,
-    remainingSeconds,
-  );
-  const grants: InitUploadGrantDto[] = [];
+  const totalBytes = session.expectedFiles.reduce((sum, f) => sum + f.declaredSizeBytes, 0);
+  const desiredTtl =
+    totalBytes > 10 * 1024 * 1024
+      ? FILE_UPLOAD_POLICY.maxPresignedUploadTtlSeconds
+      : FILE_UPLOAD_POLICY.defaultPresignedUploadTtlSeconds;
+  const ttlSeconds = Math.min(desiredTtl, remainingSeconds);
 
-  for (const expected of session.expectedFiles) {
-    const stagingOrderId = extractTemporaryUploadOrderId(
-      storage.rootPrefix,
-      shopId,
-      expected.stagingKey,
-      expected.uploadId,
-    );
-    if (!stagingOrderId) {
-      throw createConflictError('Corrupted upload session staging reference');
-    }
-    const presigned = await storage.createPresignedUpload({
-      shopId,
-      orderId: stagingOrderId,
-      uploadId: expected.uploadId,
-      contentType: expected.mimeType,
-      contentLengthBytes: expected.declaredSizeBytes,
-      ttlSeconds,
-      now,
-    });
-    grants.push({
-      clientFileId: expected.clientFileId,
-      uploadId: expected.uploadId,
-      uploadUrl: presigned.uploadUrl,
-      expiresInSeconds: presigned.expiresInSeconds,
-      requiredHeaders: presigned.requiredHeaders,
-    });
-  }
-  return grants;
+  return Promise.all(
+    session.expectedFiles.map(async (expected) => {
+      const stagingOrderId = extractTemporaryUploadOrderId(
+        storage.rootPrefix,
+        shopId,
+        expected.stagingKey,
+        expected.uploadId,
+      );
+      if (!stagingOrderId) {
+        throw createConflictError('Corrupted upload session staging reference');
+      }
+      const presigned = await storage.createPresignedUpload({
+        shopId,
+        orderId: stagingOrderId,
+        uploadId: expected.uploadId,
+        contentType: expected.mimeType,
+        contentLengthBytes: expected.declaredSizeBytes,
+        ttlSeconds,
+        now,
+      });
+      return {
+        clientFileId: expected.clientFileId,
+        uploadId: expected.uploadId,
+        uploadUrl: presigned.uploadUrl,
+        expiresInSeconds: presigned.expiresInSeconds,
+        requiredHeaders: presigned.requiredHeaders,
+      };
+    }),
+  );
 }

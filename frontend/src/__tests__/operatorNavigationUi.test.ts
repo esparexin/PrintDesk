@@ -1,9 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { AuthSessionResponse, PublicShopDto, ShopDetailDto } from '@printdesk/contracts';
+import type { AuthSessionResponse, ShopDetailDto } from '@printdesk/contracts';
 import { OperatorSectionContent } from '../components/shop/OperatorSectionContent';
-import { ShopStorefrontHeader } from '../components/shop/ShopStorefrontHeader';
 import { ShopSubscriptionBanner } from '../components/shop/ShopSubscriptionBanner';
 import { ShopWorkspaceView } from '../components/shop/ShopWorkspaceView';
 import { AppShell } from '../components/ui/AppShell';
@@ -230,20 +229,5 @@ describe('Phase 02 horizontal top navigation and centralized header menus', () =
     expect(profileHtml).toContain('Shop Logo');
     expect(profileHtml).toContain('Business Identity &amp; Address');
     expect(profileHtml).toContain('Save shop profile');
-
-    const publicShop: PublicShopDto = {
-      name: 'Sunrise Print',
-      slug: 'sunrise',
-      isActive: true,
-      acceptingOrders: true,
-      logo: { assetId: 'a1', mimeType: 'image/png', updatedAt: '2026-12-10T00:00:00.000Z' },
-      contactPhone: '+91 9876543210',
-      address: { city: 'Guntur', state: 'AP', pinCode: '522001' },
-    };
-    const storefrontHtml = renderToStaticMarkup(
-      createElement(ShopStorefrontHeader, { shop: publicShop }),
-    );
-    expect(storefrontHtml).toContain('/api/v1/public/shops/sunrise/logo?v=a1');
-    expect(storefrontHtml).toContain('Guntur, AP, 522001');
   });
 });

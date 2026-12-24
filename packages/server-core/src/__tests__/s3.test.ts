@@ -1,5 +1,6 @@
 import {
   CopyObjectCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -159,6 +160,12 @@ describe('server-core private S3 upload, scan promotion, and streaming', () => {
       TaggingDirective: 'REPLACE',
     });
     expect(copyCmd.input.CopySource).toContain('?versionId=ver-1');
+    const delCmd = sent.find((c) => c instanceof DeleteObjectCommand) as DeleteObjectCommand;
+    expect(delCmd.input).toMatchObject({
+      Bucket: 'printdesk-private-test',
+      Key: 'printdesk/development/staging/shops/shop_1/orders/ord_1/up_1',
+      VersionId: 'ver-1',
+    });
 
     const stream = await adapter.openAuthenticatedAssetStream({
       key: promoted.key,

@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ORDER_ROUTES, type PublicOrderTrackingDto } from '@printdesk/contracts';
 import { CustomerUploadForm } from '../components/storefront/CustomerUploadForm';
-import { OrderConfirmationView } from '../components/storefront/OrderConfirmationView';
 import { OrderTrackingView } from '../components/storefront/OrderTrackingView';
+import { UploadSuccessView } from '../components/storefront/UploadSuccessView';
+import { AppShell } from '../components/ui/AppShell';
 import { ErrorStatePanel } from '../components/ui/ErrorStatePanel';
 import { getTrackedOrder } from '../lib/api/orders';
 import { formatRemainingCountdown } from '../lib/orderFormatting';
@@ -55,35 +56,55 @@ describe('Phase 06E private tracking fetch hygiene, sticky CTA footer, and UI ac
     expect(formatRemainingCountdown('2026-12-13T10:00:00.000Z', nowMs)).toBe('13h 30m remaining');
     expect(formatRemainingCountdown('2026-12-12T10:00:00.000Z', nowMs)).toBe('Expired');
 
+    const shellHtml = renderToStaticMarkup(
+      createElement(AppShell, { storefrontShopName: 'Lakshmi Prints', footerVariant: 'customer' }),
+    );
+    expect(shellHtml).toContain('/branding/mark.svg');
+    expect(shellHtml).toContain('Lakshmi Prints');
+    expect(shellHtml).not.toContain('/branding/header.svg');
+
     const formHtml = renderToStaticMarkup(
       createElement(CustomerUploadForm, {
         shop: { name: 'Lakshmi Prints', slug: 'lakshmi-prints', isActive: true },
       }),
     );
-    expect(formHtml).toContain('Send to Print Shop');
-    expect(formHtml).toContain('data-sticky-footer="true"');
+    expect(formHtml).toContain('Upload PDFs or photos');
+    expect(formHtml).toContain('Submit');
+    expect(formHtml).toContain('<dialog');
     expect(formHtml.match(/type="submit"/g)).toHaveLength(1);
-    expect(formHtml.match(/<h1\b/g)).toHaveLength(1);
+    expect(formHtml.match(/<h1\b/g)).toHaveLength(2);
 
-    const confirmHtml = renderToStaticMarkup(
-      createElement(OrderConfirmationView, {
+    const singleSuccessHtml = renderToStaticMarkup(
+      createElement(UploadSuccessView, {
         shopName: 'Lakshmi Prints',
-        order: {
-          orderNumber: 'PD-1009',
-          status: 'RECEIVED',
-          trackingToken: 't'.repeat(32),
-          trackingPath: `/track/${'t'.repeat(32)}`,
-          expiresAt: '2026-12-13T10:00:00.000Z',
-          filesCount: 1,
-        },
-        onSendMore: () => undefined,
+        filesCount: 1,
+        totalBytes: 3_355_443,
+        headingId: 'success-heading',
+        onDone: () => undefined,
       }),
     );
-    expect(confirmHtml).toContain('Files received by Lakshmi Prints');
-    expect(confirmHtml).toContain('PD-1009');
-    expect(confirmHtml).toContain('Remaining time');
-    expect(confirmHtml).toContain('Track My Request');
-    expect(confirmHtml.match(/Track My Request/g)).toHaveLength(1);
+    expect(formHtml).toContain('/branding/mark.svg');
+    expect(formHtml).toContain('Lakshmi Prints');
+    expect(singleSuccessHtml).toContain('Files sent successfully!');
+    expect(singleSuccessHtml).toContain('Your files have been securely sent to Lakshmi Prints.');
+    expect(singleSuccessHtml).toContain('1 file · 3.2 MB');
+    expect(singleSuccessHtml).toContain('Done');
+    expect(singleSuccessHtml).not.toContain('Track My Request');
+    expect(singleSuccessHtml).not.toContain('Request ID');
+    expect(singleSuccessHtml).not.toContain('Copy private link');
+    expect(singleSuccessHtml).not.toContain('Remaining time');
+    expect(singleSuccessHtml).not.toContain('Send more files');
+
+    const pluralSuccessHtml = renderToStaticMarkup(
+      createElement(UploadSuccessView, {
+        shopName: 'Lakshmi Prints',
+        filesCount: 3,
+        totalBytes: 5_242_880,
+        headingId: 'success-heading-2',
+        onDone: () => undefined,
+      }),
+    );
+    expect(pluralSuccessHtml).toContain('3 files · 5.0 MB');
 
     const trackingHtml = renderToStaticMarkup(
       createElement(OrderTrackingView, {

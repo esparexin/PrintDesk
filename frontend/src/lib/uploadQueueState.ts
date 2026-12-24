@@ -86,7 +86,7 @@ export function createUploadQueueItems(
 ): UploadQueueItem[] {
   return accepted.map(({ file, mimeType }) => {
     const canPreview =
-      canPreviewFileThumbnail(mimeType) && typeof URL.createObjectURL === 'function';
+      canPreviewFileThumbnail(mimeType, file.size) && typeof URL.createObjectURL === 'function';
     return {
       clientFileId: createClientRequestKey('cf'),
       file,
@@ -191,30 +191,37 @@ export function patchQueueItem(
 }
 
 /**
- * Checks leading file magic bytes in the browser before requesting upload grants so corrupt or disallowed files fail fast.
+ * Checks leading file magic bytes concurrently in the browser before requesting upload grants so corrupt or disallowed files fail fast.
  */
 export async function validateQueueItemsMagicHeaders(
   items: readonly UploadQueueItem[],
 ): Promise<string | null> {
-  for (const item of items) {
-    if (typeof item.file?.slice !== 'function') continue;
-    const slice = item.file.slice(0, 64);
-    if (typeof slice.arrayBuffer !== 'function') continue;
-    const bytes = new Uint8Array(await slice.arrayBuffer());
-    const disallowed = detectDisallowedFileSignature(bytes);
-    if (disallowed) return `"${item.originalFilename}": ${disallowed}.`;
-    if (item.isPdf) {
-      if (!verifyFileMagicHeader(bytes, 'pdf').valid) {
-        return `"${item.originalFilename}" does not appear to be a valid PDF file.`;
+  const results = await Promise.all(
+    items.map(async (item): Promise<string | null> => {
+      if (typeof item.file?.slice !== 'function') return null;
+      const slice = item.file.slice(0, 64);
+      if (typeof slice.arrayBuffer !== 'function') return null;
+      const bytes = new Uint8Array(await slice.arrayBuffer());
+      const disallowed = detectDisallowedFileSignature(bytes);
+      if (disallowed) return `"${item.originalFilename}": ${disallowed}.`;
+      if (item.isPdf) {
+        if (!verifyFileMagicHeader(bytes, 'pdf').valid) {
+          return `"${item.originalFilename}" does not appear to be a valid PDF file.`;
+        }
+        return null;
       }
-      continue;
-    }
-    const ext = extractSupportedFileExtension(item.originalFilename);
-    if (ext && !verifyFileMagicHeader(bytes, ext).valid && !detectImageExtensionFromBytes(bytes)) {
-      return `"${item.originalFilename}" does not appear to be a valid image file or is corrupted.`;
-    }
-  }
-  return null;
+      const ext = extractSupportedFileExtension(item.originalFilename);
+      if (
+        ext &&
+        !verifyFileMagicHeader(bytes, ext).valid &&
+        !detectImageExtensionFromBytes(bytes)
+      ) {
+        return `"${item.originalFilename}" does not appear to be a valid image file or is corrupted.`;
+      }
+      return null;
+    }),
+  );
+  return results.find((msg) => msg !== null) ?? null;
 }
 
 /**

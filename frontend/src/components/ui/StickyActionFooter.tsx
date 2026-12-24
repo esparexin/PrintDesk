@@ -18,17 +18,9 @@ function isSoftKeyboardActive(): boolean {
 }
 
 /**
- * Shared responsive transactional action bar: sticky safe-area footer on mobile, inline on desktop.
- * Automatically unsticks only when the viewport shrinks for a soft keyboard so CTA visibility persists across focus changes.
+ * Tracks whether a mobile soft keyboard is reducing the visual viewport height.
  */
-export function StickyActionFooter({
-  children,
-  header,
-  summary,
-  liveAnnouncement,
-  desktopSticky = false,
-  className = '',
-}: StickyActionFooterProps) {
+export function useSoftKeyboardOpen(): boolean {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
@@ -41,6 +33,23 @@ export function StickyActionFooter({
       window.visualViewport?.removeEventListener('resize', sync);
     };
   }, []);
+
+  return keyboardOpen;
+}
+
+/**
+ * Shared responsive transactional action bar: sticky safe-area footer on mobile, inline on desktop.
+ * Automatically unsticks only when the viewport shrinks for a soft keyboard so CTA visibility persists across focus changes.
+ */
+export function StickyActionFooter({
+  children,
+  header,
+  summary,
+  liveAnnouncement,
+  desktopSticky = false,
+  className = '',
+}: StickyActionFooterProps) {
+  const keyboardOpen = useSoftKeyboardOpen();
 
   const desktopClasses = desktopSticky
     ? 'lg:sticky lg:bottom-0 lg:z-[var(--z-sticky-footer)] lg:-mx-5 lg:-mb-5 lg:rounded-b-[var(--radius-lg)] lg:border-t lg:border-[var(--color-border-subtle)] lg:bg-[var(--color-surface)]/95 lg:px-5 lg:py-3 lg:backdrop-blur-sm'

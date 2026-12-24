@@ -108,9 +108,10 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       const shop = await requireActiveShopBySlug(rawShopSlug);
       const parsed = parseWithSchema(InitUploadSessionSchema, rawInput);
       const now = getNow();
-      await assertShopAcceptingNewOrders(deps, shop, now);
-
-      const activeSessions = await uploads.countActiveUploadSessionsForShop(shop.id, now);
+      const [, activeSessions] = await Promise.all([
+        assertShopAcceptingNewOrders(deps, shop, now),
+        uploads.countActiveUploadSessionsForShop(shop.id, now),
+      ]);
       if (activeSessions >= maxActiveSessions) {
         throw createRateLimitedError('Shop upload session quota exceeded');
       }

@@ -4,12 +4,10 @@ import { ORDER_STATUSES, type PublicOrderTrackingDto } from '@printdesk/contract
 import {
   FILE_SCAN_LABELS,
   ORDER_STATUS_INFO,
-  describeTrackingStatusBanner,
   formatLocalDateTime,
   formatRemainingCountdown,
-  getTrackingFileToneClass,
-  getTrackingStepClassName,
 } from '../../lib/orderFormatting';
+import * as trackUi from '../../lib/trackingUiState';
 import { Button, LinkButton } from '../ui/Button';
 import { FileMetaSummary } from '../ui/FileMetaSummary';
 import { Panel } from '../ui/Panel';
@@ -39,11 +37,11 @@ export function OrderTrackingView(props: OrderTrackingViewProps) {
   const currentStepIdx = ORDER_STATUSES.indexOf(order.status);
   const countdown = formatRemainingCountdown(order.expiresAt, nowMs);
   const isExpired = countdown === 'Expired';
-  const statusMessage = describeTrackingStatusBanner(
+  const statusMessage = trackUi.describeTrackingStatusBanner(
     order.expiresAt,
     countdown,
     isExpired,
-    order.files.some((file) => file.scanStatus === 'PENDING_SCAN'),
+    order.files.some((f) => f.scanStatus === 'PENDING_SCAN'),
   );
 
   return (
@@ -78,7 +76,7 @@ export function OrderTrackingView(props: OrderTrackingViewProps) {
             <li
               key={step}
               aria-current={index === currentStepIdx ? 'step' : undefined}
-              className={`rounded-[var(--radius-md)] border px-3 py-2 text-xs ${getTrackingStepClassName(index < currentStepIdx, index === currentStepIdx)}`}
+              className={`rounded-[var(--radius-md)] border px-3 py-2 text-xs ${trackUi.getTrackingStepClassName(index < currentStepIdx, index === currentStepIdx)}`}
             >
               {ORDER_STATUS_INFO[step].label}
             </li>
@@ -111,7 +109,7 @@ export function OrderTrackingView(props: OrderTrackingViewProps) {
                 filename={file.originalFilename}
                 sizeBytes={file.sizeBytes}
                 statusLabel={FILE_SCAN_LABELS[file.scanStatus]}
-                statusToneClassName={getTrackingFileToneClass(file.scanStatus)}
+                statusToneClassName={trackUi.getTrackingFileToneClass(file.scanStatus)}
               />
             </li>
           ))}

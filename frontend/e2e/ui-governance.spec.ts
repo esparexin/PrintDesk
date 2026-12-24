@@ -42,32 +42,56 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
     await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
   });
 
-  test('verifies storefront, order tracking, login, and mobile 16px/44px compliance', async ({
+  test('verifies storefront two-step dialog, order tracking, login, and mobile 16px/44px compliance', async ({
     page,
   }) => {
     await installPrintSpy(page);
     await mockAppApiRoutes(page);
+    await page.route('**/s3.invalid/**', (route) => route.fulfill({ status: 200 }));
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/s/demo-shop');
-    await expect(page.getByRole('heading', { name: 'Demo Print Counter' })).toBeVisible();
+    await expect(page.locator('header').getByText('Demo Print Counter')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Upload PDFs or photos' })).toBeVisible();
     await expectMobileInputAndTouchCompliance(page);
-    await expectNoOverflowAndCleanA11y(page, 'storefront 320px');
+    await expectNoOverflowAndCleanA11y(page, 'storefront step 1 320px');
 
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.locator('#print-instructions').focus();
-    const ctaBox = await page.getByRole('button', { name: 'Send to Print Shop' }).boundingBox();
+    await page.locator('#customer-name').fill('Kalyan');
+    await page.locator('#customer-file-input').setInputFiles({
+      name: 'doc.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n'),
+    });
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Name:')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Edit' }).click();
+    await dialog.locator('#dialog-customer-name').fill('Kalyan Rao');
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(dialog.getByText('Kalyan Rao')).toBeVisible();
+
+    await dialog.locator('#print-instructions').focus();
+    const ctaBox = await dialog.getByRole('button', { name: 'Submit' }).boundingBox();
     expect(ctaBox).not.toBeNull();
     expect(ctaBox!.y + ctaBox!.height).toBeLessThanOrEqual(667);
-    await expect(page.getByText('Allow this shop to download my files')).toBeVisible();
-    await expect(page.getByText(/Enable this option for online application filling/i)).toHaveCount(
-      0,
-    );
-    await expect(page.getByText(/Downloaded copies may remain/i)).toHaveCount(0);
+    await expect(dialog.getByText('Allow this shop to download my files')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Add more files' })).toBeVisible();
     await captureShot(page, 'pr5-storefront-se-focused-375x667.png');
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await expectNoOverflowAndCleanA11y(page, 'storefront 375px');
+    await expectMobileInputAndTouchCompliance(page);
+    await expectNoOverflowAndCleanA11y(page, 'storefront step 2 375px');
     await captureShot(page, 'pr5-storefront-mobile-375.png');
+
+    await dialog.getByRole('button', { name: 'Submit' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Files sent successfully!' })).toBeVisible();
+    await expect(
+      dialog.getByText('Your files have been securely sent to Demo Print Counter.'),
+    ).toBeVisible();
+    await expect(dialog.getByText('Track My Request')).toHaveCount(0);
+    await expectNoOverflowAndCleanA11y(page, 'storefront success 375px');
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(dialog).toHaveCount(0);
 
     await page.goto('/track/demo-track-token');
     await expect(page.getByRole('heading', { name: 'Order PD-3001' })).toBeVisible();
