@@ -1,0 +1,35 @@
+@media (prefers-reduced-motion: no-preference) {
+  .pd-success-pop {
+    animation: pd-success-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .pd-confetti-piece {
+    animation: pd-confetti-burst 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes pd-success-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pd-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.6) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--confetti-x, 0px), var(--confetti-y, -28px), 0) scale(1)
+      rotate(var(--confetti-r, 90deg));
+  }
+}

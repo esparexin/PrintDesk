@@ -52,8 +52,8 @@ export function useCustomerUploadOrder(shopSlug: string, transport?: PresignedUp
     [],
   );
 
-  const addFiles = useCallback((picked: readonly File[]) => {
-    if (inFlightRef.current || picked.length === 0) return;
+  const addFiles = useCallback((picked: readonly File[]): number => {
+    if (inFlightRef.current || picked.length === 0) return 0;
     const merged = q.mergeFilesIntoQueue(filesRef.current, picked);
     if (merged.addedCount > 0) {
       setFiles(merged.items);
@@ -68,6 +68,7 @@ export function useCustomerUploadOrder(shopSlug: string, transport?: PresignedUp
     } else {
       setUi((p) => ({ ...p, bannerMessage: merged.message }));
     }
+    return merged.addedCount;
   }, []);
 
   const removeFile = useCallback((clientFileId: string) => {

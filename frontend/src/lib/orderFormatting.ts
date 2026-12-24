@@ -6,7 +6,6 @@ import {
   SUPPORTED_UPLOAD_MIME_TYPES,
   TARGET_V1_FILE_EXTENSIONS,
   extractSupportedFileExtension,
-  isAssetReadyForAccess,
   isExtensionMatchingMimeType,
   isOrderFileEditable,
   type AssetScanStatus,
@@ -125,6 +124,9 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+export const formatUploadLimitSize = (bytes: number): string =>
+  formatFileSize(bytes).replace(/\.0 MB$/, ' MB');
+
 export function formatLocalDateTime(iso: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return 'Unavailable';
@@ -166,6 +168,9 @@ export function validateCandidateFileSelection(
   let count = existingCount;
   let totalBytes = existingTotalBytes;
 
+  const maxFileLabel = formatUploadLimitSize(FILE_UPLOAD_POLICY.maxFileSizeBytes);
+  const maxOrderLabel = formatUploadLimitSize(FILE_UPLOAD_POLICY.maxTotalOrderBytes);
+
   for (const file of pickedFiles) {
     if (count >= FILE_UPLOAD_POLICY.maxFilesPerOrder) {
       rejectedReasons.push(
@@ -183,11 +188,13 @@ export function validateCandidateFileSelection(
       continue;
     }
     if (file.size > FILE_UPLOAD_POLICY.maxFileSizeBytes) {
-      rejectedReasons.push(`"${file.name}" exceeds the 50 MB file limit.`);
+      rejectedReasons.push(`"${file.name}" exceeds the ${maxFileLabel} file limit.`);
       continue;
     }
     if (totalBytes + file.size > FILE_UPLOAD_POLICY.maxTotalOrderBytes) {
-      rejectedReasons.push(`Adding "${file.name}" would exceed the 150 MB combined order limit.`);
+      rejectedReasons.push(
+        `Adding "${file.name}" would exceed the ${maxOrderLabel} combined order limit.`,
+      );
       continue;
     }
     count += 1;
@@ -214,35 +221,4 @@ export function validateCustomerOrderForm(input: {
     input,
     'Please review your name and selected files before sending.',
   );
-}
-
-/** Formats concise retention/scan banner copy for the customer tracking page. */
-export function describeTrackingStatusBanner(
-  expiresAtIso: string,
-  countdown: string,
-  isExpired: boolean,
-  hasPendingScan: boolean,
-): string {
-  const formatted = formatLocalDateTime(expiresAtIso);
-  if (isExpired) return `Files expired on ${formatted} and are removed automatically.`;
-  if (hasPendingScan) {
-    return `Request received. Files are queued for security verification and auto-delete in ${countdown} (${formatted}).`;
-  }
-  return `Files auto-delete in ${countdown} (${formatted}).`;
-}
-
-export function getTrackingFileToneClass(scanStatus: AssetScanStatus): string | undefined {
-  if (scanStatus === 'INFECTED' || scanStatus === 'FAILED')
-    return 'font-medium text-[var(--color-danger)]';
-  return isAssetReadyForAccess(scanStatus) ? 'text-[var(--color-success)]' : undefined;
-}
-
-export function getTrackingStepClassName(done: boolean, current: boolean): string {
-  if (current) {
-    return 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)] font-semibold text-[var(--color-accent)]';
-  }
-  if (done) {
-    return 'border-[var(--color-success-border)] bg-[var(--color-success-bg)] font-medium text-[var(--color-success)]';
-  }
-  return 'border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] text-[var(--color-text-secondary)]';
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent, type DragEvent, type Ref } from 'react';
-import { ACCEPTED_UPLOAD_INPUT_ATTR } from '../../lib/orderFormatting';
+import { FILE_UPLOAD_POLICY } from '@printdesk/contracts';
+import { ACCEPTED_UPLOAD_INPUT_ATTR, formatUploadLimitSize } from '../../lib/orderFormatting';
 import { Button } from '../ui/Button';
 
 export interface FileDropzoneProps {
@@ -23,6 +24,8 @@ export function FileDropzone({
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
+  const policySummary = `Up to ${FILE_UPLOAD_POLICY.maxFilesPerOrder} files · ${formatUploadLimitSize(FILE_UPLOAD_POLICY.maxFileSizeBytes)} each · ${formatUploadLimitSize(FILE_UPLOAD_POLICY.maxTotalOrderBytes)} total`;
+
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const picked = event.target.files ? Array.from(event.target.files) : [];
     event.target.value = '';
@@ -39,9 +42,6 @@ export function FileDropzone({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-[var(--color-text-primary)]">
-        Documents &amp; photos <span aria-hidden="true">*</span>
-      </span>
       <div
         onDragOver={(event) => {
           event.preventDefault();
@@ -49,7 +49,7 @@ export function FileDropzone({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-start gap-2 rounded-[var(--radius-md)] border border-dashed p-3 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+        className={`flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed px-4 py-6 text-center transition-colors ${
           error
             ? 'border-[var(--color-danger)] bg-[var(--color-danger-bg)]'
             : dragging
@@ -70,25 +70,20 @@ export function FileDropzone({
           onChange={handleChange}
           className="sr-only"
         />
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-[var(--color-text-primary)]">
-            Choose PDFs or photos
-          </p>
-          <p id="file-upload-policy-hint" className="text-xs text-[var(--color-text-secondary)]">
-            Up to 20 files · 50 MB each · 150 MB total
-          </p>
-        </div>
         <Button
           {...(triggerRef ? { ref: triggerRef } : {})}
           id="customer-file-trigger"
-          variant="secondary"
+          variant="primary"
           disabled={disabled}
           aria-describedby="file-upload-policy-hint"
           onClick={() => inputRef.current?.click()}
-          className="w-full shrink-0 scroll-mt-6 scroll-mb-28 sm:w-auto"
+          className="w-full scroll-mt-6 scroll-mb-28 sm:w-auto sm:min-w-48"
         >
-          Select files
+          Upload PDFs or photos
         </Button>
+        <p id="file-upload-policy-hint" className="text-xs text-[var(--color-text-secondary)]">
+          {policySummary}
+        </p>
       </div>
       {error && (
         <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">

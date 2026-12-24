@@ -10,14 +10,13 @@ import { LoadingState } from '../ui/LoadingState';
 import { Panel } from '../ui/Panel';
 import { SkeletonCard } from '../ui/Skeleton';
 import { StatusBanner } from '../ui/StatusBanner';
-import { ShopStorefrontHeader } from '../shop/ShopStorefrontHeader';
 
 const loadUploadForm = () => import('./CustomerUploadForm');
 const CustomerUploadForm = dynamic(() => loadUploadForm().then((mod) => mod.CustomerUploadForm), {
   loading: () => <LoadingState message="Loading upload form..." />,
 });
 
-/** Client controller for public QR storefront loading, status gating, and lazy upload form hydration. */
+/** Client controller for public QR storefront loading, status gating, and two-step upload flow. */
 export function PublicShopClient() {
   const params = useParams<{ shopSlug: string }>();
   const shopSlug = typeof params.shopSlug === 'string' ? params.shopSlug : '';
@@ -29,7 +28,7 @@ export function PublicShopClient() {
   }, [shopSlug]);
 
   return (
-    <AppShell footerVariant="customer">
+    <AppShell storefrontShopName={shop?.name} footerVariant="customer">
       <div className="mx-auto w-full max-w-lg">
         {loading && !shop && <SkeletonCard label="Loading print shop counter..." rows={4} />}
         {!loading && error && !shop && (
@@ -55,12 +54,7 @@ export function PublicShopClient() {
             />
           </Panel>
         )}
-        {!loading && shop && !storePaused && (
-          <>
-            <ShopStorefrontHeader shop={shop} />
-            <CustomerUploadForm shop={shop} />
-          </>
-        )}
+        {!loading && shop && !storePaused && <CustomerUploadForm shop={shop} />}
       </div>
     </AppShell>
   );

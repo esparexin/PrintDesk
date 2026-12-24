@@ -86,6 +86,36 @@ export async function mockAppApiRoutes(
         archived: false,
       });
     }
+    if (pathname === ORDER_ROUTES.initUpload.replace(':shopSlug', 'demo-shop')) {
+      const parsed = req.postDataJSON() as {
+        files?: Array<{ clientFileId: string; mimeType: string }>;
+      };
+      const files = parsed?.files ?? [];
+      return json({
+        uploadSessionId: 'sess_e2e_1',
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        grants: files.map((file, idx) => ({
+          clientFileId: file.clientFileId,
+          uploadId: `up_e2e_${idx}`,
+          uploadUrl: `https://s3.invalid/upload/${file.clientFileId}`,
+          expiresInSeconds: 120,
+          requiredHeaders: { 'content-type': file.mimeType },
+        })),
+      });
+    }
+    if (pathname === ORDER_ROUTES.createOrder.replace(':shopSlug', 'demo-shop')) {
+      return json(
+        {
+          orderNumber: 'PD-3099',
+          status: 'RECEIVED',
+          trackingToken: 't'.repeat(40),
+          trackingPath: `/track/${'t'.repeat(40)}`,
+          expiresAt,
+          filesCount: 1,
+        },
+        201,
+      );
+    }
     if (pathname === ORDER_ROUTES.trackOrder.replace(':trackingToken', 'demo-track-token')) {
       return json({
         orderNumber: 'PD-3001',
