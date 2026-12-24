@@ -61,3 +61,19 @@ export async function generateShopQrMatrix(
     modules: new Uint8Array(qr.modules.data),
   };
 }
+
+/** Triggers a browser download for a data URL or object URL. */
+export function triggerQrDownload(href: string, filename: string): void {
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = filename;
+  anchor.click();
+}
+
+/** Generates and downloads a shop storefront QR SVG cleanly. */
+export async function downloadShopQrSvgFile(publicUrl: string, shopSlug: string): Promise<void> {
+  const svg = await generateShopQrSvg(publicUrl);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+  triggerQrDownload(url, `${shopSlug}-qr.svg`);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
