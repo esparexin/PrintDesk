@@ -9,6 +9,7 @@ export const BRANDING_ASSETS = {
   faviconPng: '/branding/icon-32.png',
   appleTouchIconPng: '/branding/icon-180.png',
   socialIconPng: '/branding/icon-512.png',
+  palnaduLogoPng: '/branding/palnadu-logo.png',
 } as const;
 
 export const BRANDING_METRICS = {
@@ -16,6 +17,7 @@ export const BRANDING_METRICS = {
   logo: { width: 529, height: 136, alt: 'PrintDesk — Share securely. Edit. Print.' },
   mark: { width: 96, height: 96, alt: 'PrintDesk' },
   social: { width: 512, height: 512, alt: 'PrintDesk brand mark' },
+  palnaduLogo: { width: 2000, height: 475, alt: 'Palnadu.dev' },
 } as const;
 
 export const BRANDING_ATTRIBUTION = {

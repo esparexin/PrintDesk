@@ -36,7 +36,7 @@ export function ShopManagementSection({
     return (
       <div className="flex flex-col gap-4">
         {pausedMsg && <StatusBanner tone="warning" message={pausedMsg} />}
-        <ShopQrCard shop={detail} />
+        <ShopQrCard key={detail.id} shop={detail} />
       </div>
     );
   }
