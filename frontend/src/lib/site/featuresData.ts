@@ -11,11 +11,6 @@ export interface FeatureCategory {
   items: readonly FeatureItem[];
 }
 
-export interface BenefitGroup {
-  role: string;
-  summary: string;
-}
-
 export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
   {
     id: 'shop-management',
@@ -152,18 +147,5 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
           'Delete uploaded originals, previews, and saved photo layouts once expiry passes.',
       },
     ],
-  },
-] as const;
-
-export const BENEFIT_GROUPS: readonly BenefitGroup[] = [
-  {
-    role: 'At the shop counter',
-    summary:
-      'Replace personal chat apps and USB drives with one clean print queue. Print original PDFs directly through your counter printer, or arrange passport and photo sheets in exact sizes.',
-  },
-  {
-    role: 'For walk-in customers',
-    summary:
-      'Customers scan your QR poster, pick PDFs or photos from their phone, and send print notes in seconds—no app download, no login, and automatic file removal after expiry.',
   },
 ] as const;
