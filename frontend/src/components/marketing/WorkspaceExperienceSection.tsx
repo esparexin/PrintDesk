@@ -14,6 +14,7 @@ import { WorkspacePreviewGraphic } from './WorkspacePreviewGraphic';
  */
 export function WorkspaceExperienceSection() {
   const [tab, setTab] = useState<WorkspaceTabKey>('qr');
+  const [hasInteracted, setHasInteracted] = useState(false);
   const active = WORKSPACE_PREVIEW_ITEMS[tab];
 
   return (
@@ -26,7 +27,10 @@ export function WorkspaceExperienceSection() {
           label="Workspace capabilities"
           items={WORKSPACE_TAB_OPTIONS}
           value={tab}
-          onChange={setTab}
+          onChange={(next) => {
+            setHasInteracted(true);
+            setTab(next);
+          }}
           variant="subtle"
           size="sm"
           scrollable
@@ -35,7 +39,7 @@ export function WorkspaceExperienceSection() {
 
       <div
         key={active.key}
-        className="pd-step-enter grid grid-cols-1 gap-5 md:grid-cols-12 md:items-center"
+        className={`${hasInteracted ? 'pd-step-enter ' : ''}grid grid-cols-1 gap-5 md:grid-cols-12 md:items-center`}
       >
         <div className="md:col-span-6">
           <h3 className="text-sm font-bold text-[var(--color-text-primary)]">{active.title}</h3>

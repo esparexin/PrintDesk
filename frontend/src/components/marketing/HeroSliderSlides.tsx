@@ -1,5 +1,6 @@
 import { DEFAULT_FILE_EXPIRY_HOURS, FILE_EXPIRY_HOURS_OPTIONS } from '@printdesk/contracts';
 import { HeroQrQueueSlide } from './HeroQrQueueSlide';
+import { PassportSheetGraphic } from './MarketingIllustrations';
 
 export const HERO_SLIDE_TITLES = [
   '1 / 4 · Scan QR to Queue',
@@ -66,23 +67,7 @@ export function HeroSliderSlides() {
               Freeform crop, background cleanup, and local face alignment.
             </div>
           </div>
-          <svg viewBox="0 0 64 52" className="h-14 w-16 shrink-0" aria-hidden="true">
-            <rect
-              x="2"
-              y="2"
-              width="60"
-              height="48"
-              rx="2"
-              fill="none"
-              stroke="var(--color-border-strong)"
-              strokeDasharray="3 2"
-            />
-            <path
-              d="M8 7h18v16H8zm22 0h18v16H30zM8 27h18v16H8zm22 0h18v16H30z"
-              fill="var(--color-accent-subtle)"
-              stroke="var(--color-accent)"
-            />
-          </svg>
+          <PassportSheetGraphic className="h-14 w-16 shrink-0" />
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[var(--color-border-subtle)] pt-2 text-[var(--color-text-primary)]">
           <span>4×6 in · 8 photos (35×45 mm)</span>

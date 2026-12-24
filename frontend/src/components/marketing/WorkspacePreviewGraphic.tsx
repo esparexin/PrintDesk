@@ -1,5 +1,6 @@
 import { DEFAULT_FILE_EXPIRY_HOURS } from '@printdesk/contracts';
 import type { WorkspaceTabKey } from '../../lib/site/homepageData';
+import { PassportSheetGraphic } from './MarketingIllustrations';
 
 /**
  * Frameless animated workspace preview slice rendered per selected capability tab.
@@ -109,23 +110,7 @@ export function WorkspacePreviewGraphic({ tab }: { tab: WorkspaceTabKey }) {
     case 'editor':
       return (
         <div className="flex items-center gap-4 border-l-2 border-[var(--color-accent)] py-1 pl-4 text-xs">
-          <svg viewBox="0 0 64 52" className="h-12 w-16 shrink-0" aria-hidden="true">
-            <rect
-              x="2"
-              y="2"
-              width="60"
-              height="48"
-              rx="2"
-              fill="none"
-              stroke="var(--color-border-strong)"
-              strokeDasharray="3 2"
-            />
-            <path
-              d="M8 7h18v16H8zm22 0h18v16H30zM8 27h18v16H8zm22 0h18v16H30z"
-              fill="var(--color-accent-subtle)"
-              stroke="var(--color-accent)"
-            />
-          </svg>
+          <PassportSheetGraphic className="h-12 w-16 shrink-0" />
           <div className="min-w-0 space-y-1">
             <div className="font-semibold text-[var(--color-text-primary)]">
               4×6 in Sheet (8 Passport Photos)

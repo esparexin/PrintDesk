@@ -11,6 +11,7 @@ import { WorkflowStagePreview } from './WorkflowStagePreview';
 export function InteractiveWorkflowSection() {
   const [stepId, setStepId] = useState<number>(1);
   const [autoPlay, setAutoPlay] = useState(true);
+  const [hasTransitioned, setHasTransitioned] = useState(false);
 
   useEffect(() => {
     const reduced =
@@ -18,6 +19,7 @@ export function InteractiveWorkflowSection() {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!autoPlay || reduced) return;
     const timer = window.setInterval(() => {
+      setHasTransitioned(true);
       setStepId((prev) => (prev % INTERACTIVE_WORKFLOW_STEPS.length) + 1);
     }, 2800);
     return () => window.clearInterval(timer);
@@ -59,6 +61,7 @@ export function InteractiveWorkflowSection() {
                 aria-current={isCurrent ? 'step' : undefined}
                 onClick={() => {
                   setAutoPlay(false);
+                  setHasTransitioned(true);
                   setStepId(step.id);
                 }}
                 className={`w-full justify-between rounded-none px-3.5 py-2.5 text-left text-xs ${
@@ -78,7 +81,7 @@ export function InteractiveWorkflowSection() {
 
         <div className="border-l-2 border-[var(--color-accent)] py-1 pl-4 lg:col-span-6">
           {active && (
-            <div key={active.id} className="pd-step-enter">
+            <div key={active.id} className={hasTransitioned ? 'pd-step-enter' : undefined}>
               <h3 className="text-sm font-bold text-[var(--color-text-primary)]">{active.title}</h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-text-secondary)]">
                 {active.description}

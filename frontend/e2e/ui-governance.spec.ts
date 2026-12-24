@@ -35,10 +35,20 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
     await captureShot(page, 'pr5-home-mobile-375.png');
+    await expect(page.locator('header').getByRole('link', { name: 'Register Free' })).toHaveCount(
+      0,
+    );
+    await page.getByRole('button', { name: '2 / 4 · Native PDF Print' }).click();
+    await expect(page.getByText('2 / 4 · Native PDF Print')).toBeVisible();
+    await expectNoOverflowAndCleanA11y(page, 'home slide 2 375px');
+
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
-    await expect(page.getByRole('dialog', { name: 'Mobile navigation' })).toBeVisible();
+    const mobileNav = page.getByRole('dialog', { name: 'Mobile navigation' });
+    await expect(mobileNav).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Register Free' })).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Login' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Mobile navigation' })).toHaveCount(0);
+    await expect(mobileNav).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
   });
 
