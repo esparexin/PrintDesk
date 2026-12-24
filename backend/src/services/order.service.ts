@@ -186,21 +186,19 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
           now,
           Boolean(deps.externalMalwareScanEnabled),
         );
-        await Promise.all([
-          cleanup.enqueueCleanupJobIdempotent({
-            shopId: shop.id,
-            orderId: createdOrder.order.id,
-            orderPrefix: buildOrderRootPrefix(storage.rootPrefix, shop.id, createdOrder.order.id),
-            runAt: createdOrder.order.expiresAt,
-          }),
-          uploads.finalizeUploadSessionCommit(
-            shop.id,
-            lockedSession.id,
-            createdOrder.order.id,
-            secret.cipherText,
-            now,
-          ),
-        ]);
+        await cleanup.enqueueCleanupJobIdempotent({
+          shopId: shop.id,
+          orderId: createdOrder.order.id,
+          orderPrefix: buildOrderRootPrefix(storage.rootPrefix, shop.id, createdOrder.order.id),
+          runAt: createdOrder.order.expiresAt,
+        });
+        await uploads.finalizeUploadSessionCommit(
+          shop.id,
+          lockedSession.id,
+          createdOrder.order.id,
+          secret.cipherText,
+          now,
+        );
 
         if (createdOrder.order.downloadAuthorized) {
           await recordOrderDownloadConsentAudit(
