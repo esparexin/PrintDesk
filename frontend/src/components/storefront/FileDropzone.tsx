@@ -49,7 +49,7 @@ export function FileDropzone({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-start gap-2.5 rounded-[var(--radius-md)] border border-dashed p-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+        className={`flex flex-col items-start gap-2 rounded-[var(--radius-md)] border border-dashed p-3 transition-colors sm:flex-row sm:items-center sm:justify-between ${
           error
             ? 'border-[var(--color-danger)] bg-[var(--color-danger-bg)]'
             : dragging

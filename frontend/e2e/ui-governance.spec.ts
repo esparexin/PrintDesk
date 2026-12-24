@@ -53,12 +53,27 @@ test.describe('PR 5 application-wide UI/UX, responsive & accessibility governanc
     await expectMobileInputAndTouchCompliance(page);
     await expectNoOverflowAndCleanA11y(page, 'storefront 320px');
 
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.locator('#print-instructions').focus();
+    const ctaBox = await page.getByRole('button', { name: 'Send to Print Shop' }).boundingBox();
+    expect(ctaBox).not.toBeNull();
+    expect(ctaBox!.y + ctaBox!.height).toBeLessThanOrEqual(667);
+    await expect(page.getByText('Allow this shop to download my files')).toBeVisible();
+    await expect(page.getByText(/Enable this option for online application filling/i)).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(/Downloaded copies may remain/i)).toHaveCount(0);
+    await captureShot(page, 'pr5-storefront-se-focused-375x667.png');
+
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoOverflowAndCleanA11y(page, 'storefront 375px');
     await captureShot(page, 'pr5-storefront-mobile-375.png');
 
     await page.goto('/track/demo-track-token');
     await expect(page.getByRole('heading', { name: 'Order PD-3001' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Turn off downloads' })).toBeVisible();
+    await expect(page.getByText(/Allow the shop owner and authorized staff/i)).toHaveCount(0);
+    await expectMobileInputAndTouchCompliance(page);
     await expectNoOverflowAndCleanA11y(page, 'tracking 375px');
     await captureShot(page, 'pr5-tracking-mobile-375.png');
 

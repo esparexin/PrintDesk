@@ -54,13 +54,13 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
   }
 
   return (
-    <Panel className="flex flex-col gap-4">
-      <div className="border-b border-[var(--color-border-subtle)] pb-3">
-        <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+    <Panel className="flex flex-col gap-3.5">
+      <div className="border-b border-[var(--color-border-subtle)] pb-2.5">
+        <h1 className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-xl">
           {shop.name}
         </h1>
-        <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
-          Share PDFs or photos to print. No account needed.
+        <p className="mt-0.5 text-xs text-[var(--color-text-secondary)] sm:text-sm">
+          Send PDFs or photos to print
         </p>
       </div>
       {!shop.isActive ? (
@@ -69,7 +69,7 @@ export function CustomerUploadForm({ shop, transport }: CustomerUploadFormProps)
           message="This storefront is currently paused by the shop owner. Please check with the counter."
         />
       ) : (
-        <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-3.5">
           <FormField
             id="customer-name"
             name="customerName"

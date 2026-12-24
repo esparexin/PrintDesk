@@ -19,20 +19,24 @@ export function TrackingDeleteFilesAction({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="danger" disabled={busy} onClick={() => setOpen(true)}>
-          {busy ? 'Deleting files…' : 'Delete uploaded files now'}
-        </Button>
-      </div>
+    <div className="flex w-full flex-col gap-1.5 sm:w-auto">
+      <Button
+        type="button"
+        variant="danger"
+        disabled={busy}
+        onClick={() => setOpen(true)}
+        className="w-full sm:w-auto"
+      >
+        {busy ? 'Deleting…' : 'Delete my files'}
+      </Button>
       {errorMessage && (
         <p className="text-xs font-medium text-[var(--color-danger)]">{errorMessage}</p>
       )}
       <ConfirmDialog
         open={open}
-        title="Delete uploaded files now?"
-        description="Print shops will immediately lose access to view, edit, download, or print these files, and copies already downloaded or printed on shop devices cannot be removed remotely."
-        confirmLabel="Delete files now"
+        title="Delete your files now?"
+        description="The print shop will no longer be able to view, edit, download, or print these files from PrintDesk."
+        confirmLabel="Delete files"
         confirmTone="danger"
         busy={busy}
         onConfirm={() => {

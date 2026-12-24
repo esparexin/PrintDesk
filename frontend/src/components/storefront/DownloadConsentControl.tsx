@@ -5,12 +5,7 @@ import { Button } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
 import { StatusBadge } from '../ui/StatusBadge';
 
-export const DOWNLOAD_CONSENT_LABEL =
-  'Allow the shop owner and authorized staff to download my files.';
-export const DOWNLOAD_CONSENT_HELP_TEXT =
-  'Enable this option for online application filling, registrations or other services requiring downloaded documents.';
-export const DOWNLOAD_CONSENT_RETENTION_NOTICE =
-  "Downloaded copies may remain on the shop's device even after your files expire in PrintDesk.";
+export const DOWNLOAD_CONSENT_LABEL = 'Allow this shop to download my files';
 
 export interface DownloadConsentControlProps {
   mode: 'checkbox' | 'tracking';
@@ -36,29 +31,16 @@ export function DownloadConsentControl({
 }: DownloadConsentControlProps) {
   if (mode === 'checkbox') {
     return (
-      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-3">
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] px-3 py-1">
         <CheckboxField
           id="download-authorized"
           name="downloadAuthorized"
           label={DOWNLOAD_CONSENT_LABEL}
           checked={authorized}
           disabled={disabled}
-          describedBy="download-consent-help download-consent-retention"
           onChange={onChange}
-          className="items-start"
+          className="w-full"
         />
-        <p
-          id="download-consent-help"
-          className="mt-1 pl-6 text-xs text-[var(--color-text-secondary)]"
-        >
-          {DOWNLOAD_CONSENT_HELP_TEXT}
-        </p>
-        <p
-          id="download-consent-retention"
-          className="mt-1 pl-6 text-xs text-[var(--color-text-secondary)]"
-        >
-          {DOWNLOAD_CONSENT_RETENTION_NOTICE}
-        </p>
       </div>
     );
   }
@@ -73,20 +55,20 @@ export function DownloadConsentControl({
           id="tracking-download-consent-heading"
           className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"
         >
-          File download permission
+          Shop file downloads
         </h2>
         <StatusBadge tone={authorized ? 'success' : 'neutral'}>
-          {authorized ? 'Download permission active' : 'Preview and print only'}
+          {authorized ? 'Allowed' : 'Print only'}
         </StatusBadge>
       </div>
-      <p className="font-medium text-[var(--color-text-primary)]">{DOWNLOAD_CONSENT_LABEL}</p>
-      <p className="text-xs text-[var(--color-text-secondary)]">{DOWNLOAD_CONSENT_HELP_TEXT}</p>
-      <p className="text-xs text-[var(--color-text-secondary)]">
-        {DOWNLOAD_CONSENT_RETENTION_NOTICE}
+      <p className="font-medium text-[var(--color-text-primary)]">
+        {authorized
+          ? 'This shop can download your files.'
+          : 'Print only — file downloads are turned off.'}
       </p>
       {updatedAt && (
         <p className="text-xs text-[var(--color-text-secondary)]">
-          Permission updated {formatLocalDateTime(updatedAt)}
+          Updated {formatLocalDateTime(updatedAt)}
         </p>
       )}
       {errorMessage && (
@@ -99,12 +81,9 @@ export function DownloadConsentControl({
             variant="secondary"
             disabled={disabled}
             onClick={() => onChange(!authorized)}
+            className="w-full sm:w-auto"
           >
-            {disabled
-              ? 'Saving permission…'
-              : authorized
-                ? 'Revoke download permission'
-                : 'Allow file downloads'}
+            {disabled ? 'Saving…' : authorized ? 'Turn off downloads' : 'Allow downloads'}
           </Button>
         </div>
       )}

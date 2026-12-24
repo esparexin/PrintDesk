@@ -11,31 +11,15 @@ export interface StickyActionFooterProps {
   className?: string | undefined;
 }
 
-const NON_KEYBOARD_INPUT_TYPES = new Set([
-  'button',
-  'checkbox',
-  'file',
-  'radio',
-  'reset',
-  'submit',
-]);
-
 function isSoftKeyboardActive(): boolean {
   if (typeof window === 'undefined') return false;
-  if (window.innerHeight < 520) return true;
-  if (window.visualViewport && window.visualViewport.height < window.innerHeight * 0.78)
-    return true;
-  const active = document.activeElement;
-  if (!active || window.innerWidth >= 640) return false;
-  if (active.tagName === 'TEXTAREA') return true;
-  return (
-    active.tagName === 'INPUT' && !NON_KEYBOARD_INPUT_TYPES.has((active as HTMLInputElement).type)
-  );
+  if (window.innerHeight < 480) return true;
+  return Boolean(window.visualViewport && window.visualViewport.height < window.innerHeight * 0.78);
 }
 
 /**
  * Shared responsive transactional action bar: sticky safe-area footer on mobile, inline on desktop.
- * Automatically unsticks when a mobile soft keyboard or text input is active so focused fields stay visible.
+ * Automatically unsticks only when the viewport shrinks for a soft keyboard so CTA visibility persists across focus changes.
  */
 export function StickyActionFooter({
   children,
@@ -51,13 +35,9 @@ export function StickyActionFooter({
     const sync = () => setKeyboardOpen(isSoftKeyboardActive());
     sync();
     window.addEventListener('resize', sync);
-    document.addEventListener('focusin', sync);
-    document.addEventListener('focusout', sync);
     window.visualViewport?.addEventListener('resize', sync);
     return () => {
       window.removeEventListener('resize', sync);
-      document.removeEventListener('focusin', sync);
-      document.removeEventListener('focusout', sync);
       window.visualViewport?.removeEventListener('resize', sync);
     };
   }, []);
@@ -66,8 +46,8 @@ export function StickyActionFooter({
     ? 'lg:sticky lg:bottom-0 lg:z-[var(--z-sticky-footer)] lg:-mx-5 lg:-mb-5 lg:rounded-b-[var(--radius-lg)] lg:border-t lg:border-[var(--color-border-subtle)] lg:bg-[var(--color-surface)]/95 lg:px-5 lg:py-3 lg:backdrop-blur-sm'
     : '';
   const stickyClasses = keyboardOpen
-    ? `static border-t border-[var(--color-border-subtle)] pt-3 ${desktopClasses}`
-    : `sticky bottom-0 z-[var(--z-sticky-footer)] -mx-5 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none ${desktopClasses}`;
+    ? `static -mx-5 -mb-5 rounded-b-[var(--radius-lg)] border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-5 pt-3 pb-4 sm:mx-0 sm:mb-0 sm:rounded-none sm:bg-transparent sm:px-0 sm:pb-0 ${desktopClasses}`
+    : `sticky bottom-0 z-[var(--z-sticky-footer)] -mx-5 -mb-5 rounded-b-[var(--radius-lg)] border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:static sm:mx-0 sm:mb-0 sm:rounded-none sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none ${desktopClasses}`;
 
   return (
     <div

@@ -34,7 +34,7 @@ export function AppShell({
 }: AppShellProps) {
   const maxWidthClass = contentWidth === 'wide' ? 'max-w-7xl' : 'max-w-6xl';
   const mainPaddingClass =
-    contentWidth === 'wide' ? 'px-3 py-2 sm:px-5 sm:py-3' : 'px-4 py-6 sm:px-6 sm:py-8';
+    contentWidth === 'wide' ? 'px-3 py-2 sm:px-5 sm:py-3' : 'px-3 py-3 sm:px-6 sm:py-6';
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-canvas)]">
