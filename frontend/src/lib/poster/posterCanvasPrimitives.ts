@@ -68,8 +68,9 @@ function drawIconSlash(ctx: CanvasRenderingContext2D, haloColor: string, slashCo
   ctx.stroke();
 }
 
-export function drawSlashedWhatsappIcon(
+export function drawSlashedHighlightIcon(
   ctx: CanvasRenderingContext2D,
+  kind: 'whatsapp' | 'phone',
   x: number,
   y: number,
   size: number,
@@ -78,32 +79,21 @@ export function drawSlashedWhatsappIcon(
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 24, size / 24);
-  ctx.fillStyle = theme.whatsappBubble;
-  ctx.fill(new Path2D(POSTER_WHATSAPP_BUBBLE_PATH));
-  drawIconSlash(ctx, theme.highlightBg, theme.slashColor);
-  ctx.restore();
-}
-
-export function drawSlashedPhoneIcon(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  theme: PosterThemeDefinition,
-): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(size / 24, size / 24);
-  ctx.beginPath();
-  ctx.roundRect(6.5, 2.5, 11, 19, 2.2);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = theme.primary;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(10, 18);
-  ctx.lineTo(14, 18);
-  ctx.lineCap = 'round';
-  ctx.stroke();
+  if (kind === 'whatsapp') {
+    ctx.fillStyle = theme.whatsappBubble;
+    ctx.fill(new Path2D(POSTER_WHATSAPP_BUBBLE_PATH));
+  } else {
+    ctx.beginPath();
+    ctx.roundRect(6.5, 2.5, 11, 19, 2.2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.primary;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(10, 18);
+    ctx.lineTo(14, 18);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
   drawIconSlash(ctx, theme.highlightBg, theme.slashColor);
   ctx.restore();
 }

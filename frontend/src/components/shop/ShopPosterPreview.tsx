@@ -120,7 +120,7 @@ export function ShopPosterPreview({ shopName, qrMatrix, theme, paper }: ShopPost
             className={
               theme.monochrome ? 'w-auto object-contain grayscale' : 'w-auto object-contain'
             }
-            style={{ height: '5.8cqw' }}
+            style={{ height: '7.2cqw' }}
           />
         </div>
       </div>

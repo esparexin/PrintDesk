@@ -191,27 +191,16 @@ describe('centralized Telugu shop QR poster config and encoders', () => {
 
     const controller = new AbortController();
     controller.abort();
-    await expect(
-      exportShopPoster({
-        shopName: 'Sunrise Print',
-        shopSlug: 'sunrise-print',
-        publicUrl: 'https://printdesk.palnadu.dev/s/sunrise-print',
-        themeId: 'blue-green',
-        paperSize: 'a4',
-        format: 'png',
-        signal: controller.signal,
-      }),
-    ).rejects.toThrow('Poster export cancelled.');
-    await expect(
-      generateShopPosterAsset({
-        shopName: 'Sunrise Print',
-        shopSlug: 'sunrise-print',
-        publicUrl: 'https://printdesk.palnadu.dev/s/sunrise-print',
-        themeId: 'blue-green',
-        paperSize: 'a4',
-        format: 'png',
-        signal: controller.signal,
-      }),
-    ).rejects.toThrow('Poster export cancelled.');
+    const abortedInput = {
+      shopName: 'Sunrise Print',
+      shopSlug: 'sunrise-print',
+      publicUrl: 'https://printdesk.palnadu.dev/s/sunrise-print',
+      themeId: 'blue-green' as const,
+      paperSize: 'a4' as const,
+      format: 'png' as const,
+      signal: controller.signal,
+    };
+    await expect(exportShopPoster(abortedInput)).rejects.toThrow('Poster export cancelled.');
+    await expect(generateShopPosterAsset(abortedInput)).rejects.toThrow('Poster export cancelled.');
   });
 });
