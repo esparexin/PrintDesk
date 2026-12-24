@@ -215,8 +215,8 @@ describe('frontend centralized request lifecycle and session store', () => {
     expect(html(HeaderAuthActions, false)).toContain('Login');
     expect(html(HeaderAuthActions, false)).toContain('Register Free');
     expect(html(HeaderAuthActions, true)).toContain('Open Dashboard');
-    expect(html(MobileNavDrawer, false)).toContain('Register Free');
-    expect(html(MobileNavDrawer, true)).toContain('Dashboard');
+    expect(html(MobileNavDrawer, false)).toContain('Open navigation menu');
+    expect(html(MobileNavDrawer, false)).not.toContain('Register Free');
     const marketingFetchSpy = vi.fn();
     vi.stubGlobal('fetch', marketingFetchSpy);
     expect(renderToStaticMarkup(createElement(MarketingHeaderActions))).toContain('Login');

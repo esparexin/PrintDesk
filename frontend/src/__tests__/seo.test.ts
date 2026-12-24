@@ -130,7 +130,7 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     const headerHtml = renderToStaticMarkup(createElement(MarketingHeader));
     const footerHtml = renderToStaticMarkup(createElement(MarketingFooter));
     expect(headerHtml).toContain('/branding/header.svg');
-    expect(headerHtml.match(/>Register Free</g)).toHaveLength(2);
+    expect(headerHtml.match(/>Register Free</g)).toHaveLength(1);
     expect(footerHtml).toContain('/branding/logo.svg');
     expect(footerHtml).toContain('Powered by');
     expect(footerHtml).toContain('href="https://palnadu.dev"');
@@ -141,6 +141,8 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
     expect(footerHtml).toContain('href="/legal"');
     expect(footerHtml).toContain('href="/privacy"');
     expect(footerHtml).toContain('href="/terms"');
+    expect(footerHtml).toContain('href="/login"');
+    expect(footerHtml).toContain('href="/register"');
 
     for (const PageComponent of [HomePage, FeaturesPage, HowItWorksPage, AboutPage, FaqPage]) {
       const html = renderToStaticMarkup(createElement(PageComponent));
@@ -148,5 +150,15 @@ describe('phase 04C centralized SEO, AEO, GEO & indexing rules', () => {
       expect(h1Matches).toHaveLength(1);
       expect(html).not.toMatch(/PDF merge|PDF split|editable PDF|Live now/i);
     }
+
+    const homeHtml = renderToStaticMarkup(createElement(HomePage));
+    expect(homeHtml).toContain('Scan. Send. Print.');
+    expect(homeHtml).toContain('Why print shops switch to PrintDesk');
+    expect(homeHtml).toContain('How an order moves from phone to printer');
+    expect(homeHtml).toContain('Traditional counter vs PrintDesk');
+    expect(homeHtml).toContain('Inside the workspace');
+    expect(homeHtml).not.toMatch(
+      /Shop setup|Counter workflow|Core architecture|Built-in protection|Estimate daily file-handling time saved/,
+    );
   });
 });

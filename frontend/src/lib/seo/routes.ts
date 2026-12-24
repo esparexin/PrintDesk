@@ -21,7 +21,7 @@ export const PUBLIC_ROUTE_REGISTRY: Record<PublicRouteKey, PublicRouteDefinition
     label: 'Home',
     title: 'PrintDesk — Browser-Based Printing Software for Local Print Shops',
     description:
-      'Scan. Share. Print. Manage shop QR counter links, staff access, customer file sharing, standard PDF printing, advanced photo editing, and browser printing.',
+      'Scan. Send. Print. Manage shop QR counter links, staff access, customer file sharing, standard PDF printing, advanced photo editing, and browser printing.',
     indexable: true,
   },
   features: {
