@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   DeleteObjectsCommand,
   ListObjectVersionsCommand,
   type ObjectIdentifier,
@@ -104,6 +105,28 @@ async function purgeAndVerifyTarget(
   }
 
   return { deletedCount: identifiers.length, verifiedEmpty: true };
+}
+
+export async function deleteSingleStagingObject(
+  client: S3Client,
+  bucketName: string,
+  rootPrefix: string,
+  key: string,
+  versionId?: string | null,
+): Promise<boolean> {
+  assertOrderStorageKey(rootPrefix, key, true);
+  try {
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        ...(versionId ? { VersionId: versionId } : {}),
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function deleteOrderAssetVersionAware(

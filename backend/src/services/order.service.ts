@@ -108,9 +108,10 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
       const shop = await requireActiveShopBySlug(rawShopSlug);
       const parsed = parseWithSchema(InitUploadSessionSchema, rawInput);
       const now = getNow();
-      await assertShopAcceptingNewOrders(deps, shop, now);
-
-      const activeSessions = await uploads.countActiveUploadSessionsForShop(shop.id, now);
+      const [, activeSessions] = await Promise.all([
+        assertShopAcceptingNewOrders(deps, shop, now),
+        uploads.countActiveUploadSessionsForShop(shop.id, now),
+      ]);
       if (activeSessions >= maxActiveSessions) {
         throw createRateLimitedError('Shop upload session quota exceeded');
       }
@@ -185,19 +186,21 @@ export function createOrderService(deps: OrderServiceDeps): OrderService {
           now,
           Boolean(deps.externalMalwareScanEnabled),
         );
-        await cleanup.enqueueCleanupJobIdempotent({
-          shopId: shop.id,
-          orderId: createdOrder.order.id,
-          orderPrefix: buildOrderRootPrefix(storage.rootPrefix, shop.id, createdOrder.order.id),
-          runAt: createdOrder.order.expiresAt,
-        });
-        await uploads.finalizeUploadSessionCommit(
-          shop.id,
-          lockedSession.id,
-          createdOrder.order.id,
-          secret.cipherText,
-          now,
-        );
+        await Promise.all([
+          cleanup.enqueueCleanupJobIdempotent({
+            shopId: shop.id,
+            orderId: createdOrder.order.id,
+            orderPrefix: buildOrderRootPrefix(storage.rootPrefix, shop.id, createdOrder.order.id),
+            runAt: createdOrder.order.expiresAt,
+          }),
+          uploads.finalizeUploadSessionCommit(
+            shop.id,
+            lockedSession.id,
+            createdOrder.order.id,
+            secret.cipherText,
+            now,
+          ),
+        ]);
 
         if (createdOrder.order.downloadAuthorized) {
           await recordOrderDownloadConsentAudit(
