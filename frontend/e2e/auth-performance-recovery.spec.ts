@@ -168,6 +168,7 @@ test.describe('P0 auth performance, non-blocking forms, and session recovery', (
       );
       await page.goto('/dashboard');
       await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+      await expect(page.getByText(/Retrying automatically in \d+s/)).toBeVisible();
 
       await page.goto('/login');
       await expect(page.getByRole('heading', { name: 'Operator sign in' })).toBeVisible({
