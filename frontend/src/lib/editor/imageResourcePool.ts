@@ -1,13 +1,12 @@
 import type { OperatorOrderFileDto } from '@printdesk/contracts';
-import {
+import type {
   computeAutoEnhanceAdjustments,
-  computeLaplacianBlurScore,
-  type NormalizedFaceDetection,
-  type SegmentationConfidenceMask,
+  NormalizedFaceDetection,
+  SegmentationConfidenceMask,
 } from '@printdesk/editor-core';
-import { computeWorkingImageDimensions } from '@printdesk/print-engine';
 import { fetchShopOrderFileBlob } from '../api/operatorOrders';
 import type { AiTaskOptions, AiTaskPhase } from './aiTaskState';
+import { buildLoadedEditorAsset, createThumbnailObjectUrl } from './editorImageDecode';
 
 interface MaskJob {
   promise: Promise<SegmentationConfidenceMask>;
@@ -30,33 +29,6 @@ export interface LoadedEditorSourceAsset {
   mattedCache?: { key: string; canvas: HTMLCanvasElement } | undefined;
 }
 
-async function decodeImageElement(objectUrl: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to decode customer image.'));
-    img.src = objectUrl;
-  });
-}
-
-function drawPreviewSurface(
-  source: CanvasImageSource,
-  naturalWidth: number,
-  naturalHeight: number,
-): HTMLCanvasElement {
-  const { width, height } = computeWorkingImageDimensions(naturalWidth, naturalHeight);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (ctx) {
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, width, height);
-  }
-  return canvas;
-}
-
 /**
  * Deduplicated, memory-bounded image asset cache sharing one decoded source across unlimited copies.
  * Disposes object URLs and canvas buffers explicitly on close or order expiry.
@@ -64,11 +36,51 @@ function drawPreviewSurface(
 export class EditorImageResourcePool {
   private readonly assets = new Map<string, LoadedEditorSourceAsset>();
   private readonly inFlight = new Map<string, Promise<LoadedEditorSourceAsset>>();
+  private readonly thumbnails = new Map<string, string>();
+  private readonly thumbInFlight = new Map<string, Promise<string | null>>();
   private readonly maskInFlight = new Map<string, MaskJob>();
   private aiDisposer: (() => void) | null = null;
 
   get(assetId: string): LoadedEditorSourceAsset | undefined {
     return this.assets.get(assetId);
+  }
+
+  getThumbnailUrl(assetId: string): string | undefined {
+    return this.assets.get(assetId)?.objectUrl ?? this.thumbnails.get(assetId);
+  }
+
+  async ensureThumbnail(
+    shopId: string,
+    orderId: string,
+    file: OperatorOrderFileDto,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    const existing = this.getThumbnailUrl(file.assetId);
+    if (existing) return existing;
+    const pending = this.thumbInFlight.get(file.assetId);
+    if (pending) return pending;
+
+    const job = (async () => {
+      try {
+        const { blob } = await fetchShopOrderFileBlob(shopId, orderId, file.id, { signal });
+        if (signal?.aborted) return null;
+        const thumbUrl = await createThumbnailObjectUrl(blob);
+        if (!thumbUrl) return null;
+        if (signal?.aborted) {
+          URL.revokeObjectURL(thumbUrl);
+          return null;
+        }
+        this.thumbnails.set(file.assetId, thumbUrl);
+        return thumbUrl;
+      } catch {
+        return null;
+      } finally {
+        this.thumbInFlight.delete(file.assetId);
+      }
+    })();
+
+    this.thumbInFlight.set(file.assetId, job);
+    return job;
   }
 
   async ensureAsset(
@@ -85,55 +97,18 @@ export class EditorImageResourcePool {
     const job = (async () => {
       const { blob } = await fetchShopOrderFileBlob(shopId, orderId, file.id, { signal });
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      const objectUrl = URL.createObjectURL(blob);
-      try {
-        let naturalWidth = 1;
-        let naturalHeight = 1;
-        let previewCanvas: HTMLCanvasElement;
-        if (typeof createImageBitmap === 'function') {
-          const bitmap = await createImageBitmap(blob);
-          try {
-            naturalWidth = bitmap.width;
-            naturalHeight = bitmap.height;
-            previewCanvas = drawPreviewSurface(bitmap, naturalWidth, naturalHeight);
-          } finally {
-            bitmap.close();
-          }
-        } else {
-          const img = await decodeImageElement(objectUrl);
-          naturalWidth = img.naturalWidth || 1;
-          naturalHeight = img.naturalHeight || 1;
-          previewCanvas = drawPreviewSurface(img, naturalWidth, naturalHeight);
-        }
-
-        const ctx = previewCanvas.getContext('2d', { willReadFrequently: true });
-        const imgData = ctx?.getImageData(0, 0, previewCanvas.width, previewCanvas.height);
-        const blurScore = imgData
-          ? computeLaplacianBlurScore(imgData.data, previewCanvas.width, previewCanvas.height)
-          : 100;
-        const suggestedAutoEnhance = imgData
-          ? computeAutoEnhanceAdjustments(imgData.data)
-          : computeAutoEnhanceAdjustments(new Uint8ClampedArray());
-
-        const record: LoadedEditorSourceAsset = {
-          file,
-          blob,
-          objectUrl,
-          naturalWidth,
-          naturalHeight,
-          previewCanvas,
-          blurScore,
-          suggestedAutoEnhance,
-        };
-        this.assets.set(file.assetId, record);
-        return record;
-      } catch (err) {
-        URL.revokeObjectURL(objectUrl);
-        throw err;
-      } finally {
-        this.inFlight.delete(file.assetId);
+      const record = await buildLoadedEditorAsset(file, blob);
+      if (signal?.aborted) {
+        URL.revokeObjectURL(record.objectUrl);
+        record.previewCanvas.width = 0;
+        record.previewCanvas.height = 0;
+        throw new DOMException('Aborted', 'AbortError');
       }
-    })();
+      this.assets.set(file.assetId, record);
+      return record;
+    })().finally(() => {
+      this.inFlight.delete(file.assetId);
+    });
 
     this.inFlight.set(file.assetId, job);
     return job;
@@ -219,6 +194,11 @@ export class EditorImageResourcePool {
     this.maskInFlight.forEach(({ controller }) => controller.abort());
     this.aiDisposer?.();
     this.aiDisposer = null;
+    for (const thumbUrl of this.thumbnails.values()) {
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(thumbUrl);
+      }
+    }
     for (const asset of this.assets.values()) {
       if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
         URL.revokeObjectURL(asset.objectUrl);
@@ -233,6 +213,8 @@ export class EditorImageResourcePool {
       asset.previewCanvas.width = 0;
       asset.previewCanvas.height = 0;
     }
+    this.thumbnails.clear();
+    this.thumbInFlight.clear();
     this.assets.clear();
     this.inFlight.clear();
     this.maskInFlight.clear();

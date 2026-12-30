@@ -14,9 +14,10 @@ import {
 } from '../lib/editor/editorDocHelpers';
 import { EditorImageResourcePool } from '../lib/editor/imageResourcePool';
 import { toOperatorErrorMessage } from '../lib/operatorOrderState';
+import { selectEditableOrderImages } from '../lib/orderFormatting';
 import { resolveAuthOrUiError } from '../lib/sessionStore';
 
-/** Manages bounded image pool, Web Worker lifecycle, AbortController preload, and disposal. */
+/** Manages bounded image pool, lazy rail thumbnails, Web Worker lifecycle, and disposal. */
 export function useEditorAssetLoader(input: {
   shopId: string;
   order: OperatorOrderDetailDto;
@@ -68,6 +69,20 @@ export function useEditorAssetLoader(input: {
         replaceDoc(snap);
         onLoadedNoticeClear();
         setAssetVersion((v) => v + 1);
+        const pendingThumbs = selectEditableOrderImages(mountSeed.orderFiles).filter(
+          (f) => !pool.getThumbnailUrl(f.assetId),
+        );
+        for (let i = 0; i < Math.min(2, pendingThumbs.length); i += 1) {
+          const worker = async () => {
+            while (!ctrl.signal.aborted) {
+              const nextFile = pendingThumbs.shift();
+              if (!nextFile) break;
+              const url = await pool.ensureThumbnail(shopId, order.id, nextFile, ctrl.signal);
+              if (url && !ctrl.signal.aborted) setAssetVersion((v) => v + 1);
+            }
+          };
+          void worker();
+        }
       })
       .catch((err) => {
         if (ctrl.signal.aborted || isRequestAbortedError(err)) return;

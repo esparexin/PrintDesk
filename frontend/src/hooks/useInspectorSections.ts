@@ -2,23 +2,20 @@
 
 import { useState } from 'react';
 import {
-  loadInspectorSections,
-  saveInspectorSections,
-  type InspectorSectionKey,
+  loadInspectorTab,
+  saveInspectorTab,
+  type InspectorTabKey,
 } from '../lib/editor/inspectorSections';
 
-/** Persists editor inspector section disclosure state for the current browser session. */
-export function useInspectorSections(onLeaveBackdrop?: () => void) {
-  const [sections, setSections] = useState(() => loadInspectorSections());
+/** Persists active contextual editor inspector tab for the current browser session. */
+export function useInspectorSections(onLeaveBackground?: () => void) {
+  const [activeTab, setActiveTab] = useState<InspectorTabKey>(() => loadInspectorTab());
 
-  const toggleSection = (key: InspectorSectionKey, open: boolean) => {
-    setSections((prev) => {
-      const next = { ...prev, [key]: open };
-      saveInspectorSections(next);
-      return next;
-    });
-    if (key !== 'backdrop' && open) onLeaveBackdrop?.();
+  const selectTab = (tab: InspectorTabKey) => {
+    setActiveTab(tab);
+    saveInspectorTab(tab);
+    if (tab !== 'background') onLeaveBackground?.();
   };
 
-  return { sections, toggleSection };
+  return { activeTab, selectTab };
 }
