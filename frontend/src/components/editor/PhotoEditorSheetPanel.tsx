@@ -18,7 +18,7 @@ export interface PhotoEditorSheetPanelProps {
   onUpdateCanvas: (patch: Partial<SheetCanvasSpec>) => void;
 }
 
-/** Minimal physical paper size selector, orientation toggle, and opt-in cutting guides toggle. */
+/** Compact paper size selector, orientation toggle, and cutting guides toggle for toolbar use. */
 export function PhotoEditorSheetPanel({
   canvasSpec,
   disabled,
@@ -27,36 +27,38 @@ export function PhotoEditorSheetPanel({
   const orientation = resolveSheetOrientation(canvasSpec);
 
   return (
-    <div className="flex flex-col gap-3 text-xs">
-      <SelectField
-        id="editor-sheet-preset"
-        label="Paper Sizes"
-        value={canvasSpec.presetId}
-        disabled={disabled}
-        onChange={(e) => {
-          const dims = resolveSheetPresetDimensions(e.target.value, orientation);
-          if (dims) onUpdateCanvas({ presetId: e.target.value, ...dims });
-        }}
-        options={STANDARD_SHEET_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
-      />
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <div className="w-40 sm:w-44">
+        <SelectField
+          id="editor-sheet-preset"
+          label="Paper Sizes"
+          labelHidden
+          aria-label="Paper Sizes"
+          value={canvasSpec.presetId}
+          disabled={disabled}
+          onChange={(e) => {
+            const dims = resolveSheetPresetDimensions(e.target.value, orientation);
+            if (dims) onUpdateCanvas({ presetId: e.target.value, ...dims });
+          }}
+          options={STANDARD_SHEET_PRESETS.map((p) => ({ value: p.id, label: p.label }))}
+          className="sm:min-h-9 sm:py-1"
+        />
+      </div>
 
-      <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-[var(--color-text-secondary)]">Orientation</span>
-        <div role="group" aria-label="Paper orientation" className="grid grid-cols-2 gap-1.5">
-          {SHEET_ORIENTATIONS.map((mode) => (
-            <Button
-              key={mode}
-              variant={orientation === mode ? 'primary' : 'secondary'}
-              size="sm"
-              aria-pressed={orientation === mode}
-              disabled={disabled}
-              onClick={() => onUpdateCanvas(applySheetOrientation(canvasSpec, mode))}
-              className="capitalize"
-            >
-              {mode}
-            </Button>
-          ))}
-        </div>
+      <div role="group" aria-label="Paper orientation" className="flex items-center gap-1">
+        {SHEET_ORIENTATIONS.map((mode) => (
+          <Button
+            key={mode}
+            variant={orientation === mode ? 'primary' : 'secondary'}
+            size="sm"
+            aria-pressed={orientation === mode}
+            disabled={disabled}
+            onClick={() => onUpdateCanvas(applySheetOrientation(canvasSpec, mode))}
+            className="capitalize"
+          >
+            {mode}
+          </Button>
+        ))}
       </div>
 
       <CheckboxField
@@ -64,7 +66,7 @@ export function PhotoEditorSheetPanel({
         checked={canvasSpec.showCuttingGuides}
         disabled={disabled}
         onChange={(showCuttingGuides) => onUpdateCanvas({ showCuttingGuides })}
-        className="text-xs"
+        className="text-xs whitespace-nowrap"
       />
     </div>
   );

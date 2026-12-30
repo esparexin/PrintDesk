@@ -157,9 +157,10 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
       files: [ORDER_FIXTURE.files[0]!],
       printInstructions: ORDER_FIXTURE.printInstructions,
       expired: false,
+      getThumbnailUrl: () => 'blob:thumb-1',
       onAddFile: noop,
     });
-    has(railHtml, 'studio-portrait.jpg', 'Passport 8 copies glossy paper', '+ Add');
+    has(railHtml, 'studio-portrait.jpg', 'Passport 8 copies glossy paper', '+ Add', 'blob:thumb-1');
 
     const pool = new EditorImageResourcePool();
     const workers = new AdjustmentWorkerPool();
@@ -218,8 +219,13 @@ describe('PR 4 photo editor and print workspace UI/UX rendering', () => {
     });
     expect(wsHtml).toContain('Save &amp; Print');
     expect(wsHtml).toContain('Save &amp; Close');
+    expect(wsHtml).toContain('data-editor-workspace="full-viewport"');
     expect(wsHtml).toContain('data-editor-sticky-header="true"');
+    expect(wsHtml).toContain('data-editor-sticky-toolbar="true"');
+    expect(wsHtml).toContain('Fit to Paper');
+    expect(wsHtml).toContain('Fit View');
     expect(wsHtml).not.toContain('data-sticky-footer="true"');
+    expect(wsHtml).not.toContain('data-brand-footer');
 
     const railWithoutInstructions = r(PhotoEditorSourceRail, {
       files: [ORDER_FIXTURE.files[0]!],

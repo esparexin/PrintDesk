@@ -168,3 +168,37 @@ export function buildSelectedPhotoMenuItems({
 
   return items;
 }
+
+export function buildSheetAlignMenuItems(
+  editor: ReturnType<typeof usePhotoEditorState>,
+  singleSelection: boolean,
+  pageItemCount: number,
+): ActionMenuItem[] {
+  return [
+    { id: 'align-left', label: 'Align left', onSelect: () => editor.alignSelected('left') },
+    {
+      id: 'align-cx',
+      label: 'Center horizontally',
+      onSelect: () => editor.alignSelected('center-x'),
+    },
+    { id: 'align-right', label: 'Align right', onSelect: () => editor.alignSelected('right') },
+    { id: 'align-top', label: 'Align top', onSelect: () => editor.alignSelected('top') },
+    {
+      id: 'align-cy',
+      label: 'Center vertically',
+      onSelect: () => editor.alignSelected('center-y'),
+    },
+    { id: 'align-bottom', label: 'Align bottom', onSelect: () => editor.alignSelected('bottom') },
+    {
+      id: 'align-center',
+      label: 'Center on paper',
+      onSelect: () => editor.alignSelected('center'),
+    },
+    ...(singleSelection && pageItemCount > 1
+      ? [
+          { id: 'front', label: 'Bring to front', onSelect: () => editor.reorderActive('front') },
+          { id: 'back', label: 'Send to back', onSelect: () => editor.reorderActive('back') },
+        ]
+      : []),
+  ];
+}

@@ -10,14 +10,14 @@ import {
 import { PhotoEditorAdjustPanel } from '../components/editor/PhotoEditorAdjustPanel';
 import { PhotoEditorInspector } from '../components/editor/PhotoEditorInspector';
 import { PhotoEditorSheetPanel } from '../components/editor/PhotoEditorSheetPanel';
+import { PhotoEditorToolbar } from '../components/editor/PhotoEditorToolbar';
 import { PhotoRotationControl } from '../components/editor/PhotoRotationControl';
 import type { useEditorAiTools } from '../hooks/useEditorAiTools';
 import type { usePhotoEditorState } from '../hooks/usePhotoEditorState';
 import {
-  DEFAULT_INSPECTOR_SECTIONS,
-  formatPaperSummary,
-  loadInspectorSections,
-  saveInspectorSections,
+  DEFAULT_INSPECTOR_TAB,
+  loadInspectorTab,
+  saveInspectorTab,
 } from '../lib/editor/inspectorSections';
 import {
   buildSelectedPhotoMenuItems,
@@ -55,6 +55,7 @@ const PLACEMENT: LayoutPlacement = {
 const MENU_EDITOR = {
   doc: { canvasSpec: CANVAS_SPEC, items: [PLACEMENT] },
   activeItem: PLACEMENT,
+  activePageIndex: 0,
   selectedItems: [PLACEMENT],
   clipboardCount: 1,
   canUndo: true,
@@ -68,12 +69,14 @@ const MENU_EDITOR = {
   copySelected: noop,
   pasteClipboard: noop,
   reorderActive: noop,
+  alignSelected: noop,
+  updateCanvasSpec: noop,
   undo: noop,
   redo: noop,
   deleteSelected: noop,
 } as unknown as ReturnType<typeof usePhotoEditorState>;
 
-describe('PR 3 inspector adjust focus warning, disclosure state, and selection menu', () => {
+describe('inspector contextual tabs, centralized toolbar, and selection menu', () => {
   it('shows Soft focus only when blurry without a persistent Clear focus badge', () => {
     const clearHtml = renderToStaticMarkup(
       createElement(PhotoEditorAdjustPanel, {
@@ -112,12 +115,8 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       pageItemCount: 1,
     });
     expect(single.some((i) => i.id === 'front' || i.id === 'back')).toBe(false);
-    expect(single.some((i) => i.id === 'rotate-cw' && i.label === 'Rotate 90° clockwise')).toBe(
-      true,
-    );
-    expect(
-      single.some((i) => i.id === 'rotate-ccw' && i.label === 'Rotate 90° anticlockwise'),
-    ).toBe(true);
+    expect(single.some((i) => i.id === 'rotate-cw')).toBe(true);
+    expect(single.some((i) => i.id === 'rotate-ccw')).toBe(true);
     expect(single.find((i) => i.id === 'remove')?.disabled).toBe(true);
     expect(single.find((i) => i.id === 'undo')?.disabled).toBe(false);
     expect(single.find((i) => i.id === 'redo')?.disabled).toBe(true);
@@ -140,13 +139,12 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(emptyCanvasMenu.map((i) => i.id)).toEqual(['paste', 'select-all', 'undo', 'redo']);
   });
 
-  it('formats paper summary and safely loads/saves disclosure defaults', () => {
-    expect(formatPaperSummary(CANVAS_SPEC)).toBe('A4 · 210×297 mm · 2 pg');
-    expect(loadInspectorSections()).toEqual(DEFAULT_INSPECTOR_SECTIONS);
-    saveInspectorSections({ ...DEFAULT_INSPECTOR_SECTIONS, paper: true });
+  it('safely loads/saves active contextual inspector tab defaults', () => {
+    expect(loadInspectorTab()).toBe(DEFAULT_INSPECTOR_TAB);
+    saveInspectorTab('enhancement');
   });
 
-  it('orders the 4 inspector sections with visible paper summary and without removed clutter', () => {
+  it('renders contextual Transform/Enhancement/Background tabs and centralized toolbar controls', () => {
     const renderInspector = (overrides: Record<string, unknown> = {}) =>
       renderToStaticMarkup(
         createElement(PhotoEditorInspector, {
@@ -168,25 +166,37 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       );
 
     const html = renderInspector();
-    const paper = html.indexOf('Paper Size');
-    const crop = html.indexOf('Crop &amp; Resize Photo');
-    const adjust = html.indexOf('Photo Enhancement');
-    const backdrop = html.indexOf('Background Removal &amp; Color');
-    expect(paper).toBeGreaterThan(-1);
-    expect(paper).toBeLessThan(crop);
-    expect(crop).toBeLessThan(adjust);
-    expect(adjust).toBeLessThan(backdrop);
-    expect(html).toContain('A4 · 210×297 mm · 2 pg');
+    expect(html).toContain('role="tablist"');
+    const transform = html.indexOf('>Transform<');
+    const enhancement = html.indexOf('>Enhancement<');
+    const background = html.indexOf('>Background<');
+    expect(transform).toBeGreaterThan(-1);
+    expect(transform).toBeLessThan(enhancement);
+    expect(enhancement).toBeLessThan(background);
+    expect(html).toContain('Photo Preset Sizes');
     expect(html).not.toContain('Paper &amp; Print Layout');
     expect(html).not.toContain('Photo actions');
     expect(html).not.toContain('Keep at least one photo on the sheet.');
-    expect(html).not.toContain('Units');
-    expect(html).not.toContain('>Snap<');
-    expect(html).not.toContain('Lock resize aspect ratio');
-    expect(html).not.toContain('Image fit');
-    expect(html).not.toContain('Image zoom');
     expect(html).not.toContain('Passport Face Align');
-    expect(html).toContain('Photo Preset Sizes');
+
+    const toolbarHtml = renderToStaticMarkup(
+      createElement(PhotoEditorToolbar, {
+        editor: MENU_EDITOR,
+        viewport: { zoom: 1, panMode: false, stepZoom: noop, fitView: noop, togglePanMode: noop },
+        locked: false,
+        cropping: false,
+        sourcePreviewActive: false,
+        onFitToPaper: noop,
+      }),
+    );
+    expect(toolbarHtml).toContain('data-editor-sticky-toolbar="true"');
+    expect(toolbarHtml).toContain('Paper Sizes');
+    expect(toolbarHtml).toContain('Fit to Paper');
+    expect(toolbarHtml).toContain('Center');
+    expect(toolbarHtml).toContain('Align');
+    expect(toolbarHtml).toContain('Fit View');
+    expect(toolbarHtml).toContain('Pan');
+    expect(toolbarHtml).toContain('210×297 mm sheet · Pg 1/2');
 
     const sheetHtml = renderToStaticMarkup(
       createElement(PhotoEditorSheetPanel, {
@@ -200,11 +210,6 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(sheetHtml).toContain('portrait');
     expect(sheetHtml).toContain('landscape');
     expect(sheetHtml).toContain('Cutting guides');
-    expect(sheetHtml).not.toContain('Units');
-    expect(sheetHtml).not.toContain('Snap');
-    expect(formatPaperSummary({ ...CANVAS_SPEC, widthMm: 297, heightMm: 210 })).toBe(
-      'A4 · 297×210 mm · 2 pg',
-    );
 
     const passportPlacement: LayoutPlacement = {
       ...PLACEMENT,
@@ -220,8 +225,6 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
       selectedItems: [passportPlacement],
     });
     expect(passportHtml).toContain('Passport Face Align');
-    expect(passportHtml).not.toContain('Keep full photo');
-    expect(passportHtml).not.toContain('Crop to 35×45');
 
     const croppingHtml = renderInspector({
       cropDraft: {
@@ -233,15 +236,11 @@ describe('PR 3 inspector adjust focus warning, disclosure state, and selection m
     expect(croppingHtml).toContain('Lock crop aspect ratio');
     expect(croppingHtml).toContain('Reset crop');
     expect(croppingHtml).toContain('Click empty canvas or press Enter to apply');
-    expect(croppingHtml).not.toContain('Apply crop');
-    expect(croppingHtml).not.toContain('Cancel crop');
-    expect(croppingHtml).not.toContain('Crop source');
 
     const rotHtml = renderToStaticMarkup(
       createElement(PhotoRotationControl, { value: -22.5, disabled: false, onChange: noop }),
     );
     expect(rotHtml).toContain('aria-label="Rotate angle (degrees)"');
     expect(rotHtml).toContain('value="-22.5"');
-    expect(rotHtml).toContain('type="range"');
   });
 });

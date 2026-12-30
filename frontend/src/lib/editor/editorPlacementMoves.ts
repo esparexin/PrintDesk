@@ -133,3 +133,43 @@ export function getSnapGuideStyle(axis: 'x' | 'y', posMm: number, canvasSpec: Sh
   const span = axis === 'x' ? canvasSpec.widthMm : canvasSpec.heightMm;
   return { [axis === 'x' ? 'left' : 'top']: `${(posMm / span) * 100}%` };
 }
+
+/** Computes auto-fitted canvas pixel dimensions and clamped pan bounds for a measured viewport. */
+export function computeViewportSurfaceMetrics(
+  canvasSpec: SheetCanvasSpec,
+  viewportSize: { width: number; height: number } | null,
+  zoom: number,
+  paddingPx = 24,
+) {
+  if (!viewportSize) {
+    return { surfaceStyle: getSheetSurfaceStyle(canvasSpec, zoom), maxPanX: 0, maxPanY: 0 };
+  }
+  const availW = Math.max(80, viewportSize.width - paddingPx);
+  const availH = Math.max(80, viewportSize.height - paddingPx);
+  const fitScale = Math.min(availW / canvasSpec.widthMm, availH / canvasSpec.heightMm);
+  const widthPx = Math.round(canvasSpec.widthMm * fitScale * zoom);
+  const heightPx = Math.round(canvasSpec.heightMm * fitScale * zoom);
+  return {
+    surfaceStyle: {
+      aspectRatio: `${canvasSpec.widthMm} / ${canvasSpec.heightMm}`,
+      width: `${widthPx}px`,
+      height: `${heightPx}px`,
+    },
+    maxPanX: widthPx > availW ? Math.round((widthPx - availW) / 2 + 40) : 0,
+    maxPanY: heightPx > availH ? Math.round((heightPx - availH) / 2 + 40) : 0,
+  };
+}
+
+/** Locks outer document scroll while full-viewport editor is mounted and returns a restorer. */
+export function lockEditorDocumentScroll(): () => void {
+  const html = document.documentElement;
+  const body = document.body;
+  const prevHtml = html.style.overflow;
+  const prevBody = body.style.overflow;
+  html.style.overflow = 'hidden';
+  body.style.overflow = 'hidden';
+  return () => {
+    html.style.overflow = prevHtml;
+    body.style.overflow = prevBody;
+  };
+}
