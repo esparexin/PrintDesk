@@ -163,13 +163,12 @@ test.describe('PR 2 Print reliability, unsupported tab gating, Save & Print, and
     await page.getByText('Advanced geometry').click();
     await expect(page.getByRole('slider', { name: 'Perspective tilt' })).toBeVisible();
 
-    await page.getByRole('button', { name: /Photo Enhancement/ }).click();
+    await page.getByRole('tab', { name: 'Enhancement' }).click();
     await expect(page.getByRole('slider', { name: 'Brightness' })).toBeVisible();
     await expect(page.getByRole('slider', { name: 'Exposure' })).not.toBeVisible();
     await page.getByText('Fine-tune color & noise').click();
     await expect(page.getByRole('slider', { name: 'Exposure' })).toBeVisible();
 
-    await page.getByRole('button', { name: /Paper Size/ }).click();
     await expect(page.getByLabel('Paper Sizes')).toBeVisible();
     await expect(page.getByLabel('Cutting guides')).not.toBeChecked();
     await expect(page.getByLabel('Units')).toHaveCount(0);
