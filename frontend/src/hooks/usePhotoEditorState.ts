@@ -100,6 +100,11 @@ export function usePhotoEditorState(initial: EditorDocumentSnapshot) {
       applyForSelected((p, ids) => actions.updateTransformInDoc(p, ids, patch), asGesture),
     rotateSelected90: (direction: 'cw' | 'ccw') =>
       applyForSelected((p, ids) => actions.rotateSelectedBy90InDoc(p, ids, direction)),
+    fitSelectedToPaper: (
+      getAssetSize: (id: string) => { naturalWidth: number; naturalHeight: number } | undefined,
+    ) => applyForSelected((p, ids) => actions.fitToPaperInDoc(p, ids, getAssetSize)),
+    alignSelected: (alignment: ec.SheetAlignmentAction) =>
+      applyForSelected((p, ids) => actions.alignSelectedInDoc(p, ids, alignment)),
     applyPhotoPreset: (
       pId: string,
       w: number | null,
