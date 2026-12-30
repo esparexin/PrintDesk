@@ -185,3 +185,48 @@ export function rotateSelectedBy90InDoc(
     return { ...item, transform: ec.clampImageTransform({ ...item.transform, rotationDeg: deg }) };
   });
 }
+
+export function fitToPaperInDoc(
+  doc: EditorDocumentSnapshot,
+  selectedIds: readonly string[],
+  getAssetSize: (assetId: string) => { naturalWidth: number; naturalHeight: number } | undefined,
+): EditorDocumentSnapshot {
+  return mapSelectedItemsInDoc(doc, selectedIds, (item) => {
+    const size = getAssetSize(item.assetId);
+    const nextRect = ec.computeFitToPaperPlacementRect({
+      currentRect: item,
+      naturalWidth: size?.naturalWidth,
+      naturalHeight: size?.naturalHeight,
+      crop: item.transform.crop,
+      rotationDeg: item.transform.rotationDeg,
+      canvasSpec: doc.canvasSpec,
+    });
+    return {
+      ...item,
+      ...nextRect,
+      imageFit: undefined,
+      resizeAspectLocked: true,
+      transform: {
+        ...item.transform,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        crop: {
+          ...item.transform.crop,
+          presetId: 'freeform',
+          aspectLocked: false,
+          targetAspectRatio: null,
+        },
+      },
+    };
+  });
+}
+
+export function alignSelectedInDoc(
+  doc: EditorDocumentSnapshot,
+  selectedIds: readonly string[],
+  alignment: ec.SheetAlignmentAction,
+): EditorDocumentSnapshot {
+  const items = ec.alignPlacementsToSheet(doc.items, selectedIds, doc.canvasSpec, alignment);
+  return items.every((item, idx) => item === doc.items[idx]) ? doc : { ...doc, items };
+}

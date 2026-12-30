@@ -20,11 +20,12 @@ test('cold WASM can take longer than the inference deadline, and backdrop change
   });
   await setupEditor(page);
   await expect(page.getByRole('button', { name: 'Passport Face Align' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Transform' }).click();
   await page.getByLabel('Photo Preset Sizes').selectOption('passport_35x45');
   await expect(page.getByRole('button', { name: 'Passport Face Align' })).toBeVisible();
   expect(assetPaths).toHaveLength(0);
 
-  await page.getByRole('button', { name: /Background Removal & Color/ }).click();
+  await page.getByRole('tab', { name: 'Background' }).click();
   const coldStart = performance.now();
   await page.getByRole('button', { name: 'transparent', exact: true }).click();
   await expect(page.getByText('Loading local photo tools…')).toBeVisible();
@@ -50,7 +51,7 @@ test('cancels a cold request and retries a failed model through the same backdro
   context,
 }) => {
   await setupEditor(page);
-  await page.getByRole('button', { name: /Background Removal & Color/ }).click();
+  await page.getByRole('tab', { name: 'Background' }).click();
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -78,6 +79,7 @@ test('cancels a cold request and retries a failed model through the same backdro
   await page.getByRole('button', { name: 'Refine edges' }).click();
   await expect(page.getByRole('button', { name: 'Sky Blue', exact: true })).toBeVisible();
 
+  await page.getByRole('tab', { name: 'Transform' }).click();
   await page.getByLabel('Photo Preset Sizes').selectOption('passport_35x45');
   await page.getByRole('button', { name: 'Passport Face Align', exact: true }).click();
   await expect(page.getByText('No face detected. Adjust the crop handles manually.')).toBeVisible();

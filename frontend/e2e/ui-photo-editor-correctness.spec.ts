@@ -1,46 +1,65 @@
 import { expect, test } from '@playwright/test';
 import { canvasSurface, dragBy, saveAndClose, setupEditor } from './photoEditorFixtures';
 
-test('changing paper size and canvas zoom preserves selected image dimensions and position', async ({
+test('changing paper size, Fit to Paper, alignment, pan, and canvas zoom preserves print accuracy', async ({
   page,
 }) => {
   const { getSaved } = await setupEditor(page, 96, 48);
   const canvas = page.locator(canvasSurface);
   const photos = canvas.locator('button[aria-pressed]');
-  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
-  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+  const expectDims = async (w: string, h: string) => {
+    await expect(page.getByLabel('Width (mm)')).toHaveValue(w);
+    await expect(page.getByLabel('Height (mm)')).toHaveValue(h);
+  };
+  await expectDims('88', '44');
 
-  await page.getByRole('button', { name: /Paper Size/ }).click();
   const paperSizes = page.getByLabel('Paper Sizes');
   await expect(paperSizes).toBeVisible();
   await paperSizes.selectOption('sheet_a5');
   await expect(page.getByText('148×210 mm sheet')).toBeVisible();
-  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
-  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+  await expectDims('88', '44');
 
   await paperSizes.selectOption('sheet_a3');
   await expect(page.getByText('297×420 mm sheet')).toBeVisible();
-  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
-  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+  await expectDims('88', '44');
 
-  // Paper orientation switches canvas dimensions without altering photo dimensions or rotation
+  // Paper orientation switches canvas dimensions without altering photo dimensions or rotation.
   await page.getByLabel('Rotate angle (degrees)').fill('-15');
   await page.getByRole('button', { name: 'landscape', exact: true }).click();
   await expect(page.getByText('420×297 mm sheet')).toBeVisible();
-  await expect(page.getByLabel('Width (mm)')).toHaveValue('88');
-  await expect(page.getByLabel('Height (mm)')).toHaveValue('44');
+  await expectDims('88', '44');
   await expect(page.getByRole('slider', { name: 'Rotate' })).toHaveValue('-15');
   await page.getByLabel('Rotate angle (degrees)').fill('0');
   await page.getByRole('button', { name: 'portrait', exact: true }).click();
   await expect(page.getByText('297×420 mm sheet')).toBeVisible();
 
+  // Fit View and Zoom change only display zoom & pan, never actual photo dimensions.
   const beforeZoom = (await canvas.boundingBox())!;
   await page.getByRole('button', { name: 'Zoom in canvas' }).click();
   await expect(page.getByRole('button', { name: /reset canvas zoom/i })).toHaveText('125%');
   const zoomed = (await canvas.boundingBox())!;
   expect(zoomed.width).toBeGreaterThan(beforeZoom.width + 20);
-  await page.getByRole('button', { name: /reset canvas zoom/i }).click();
+  await expectDims('88', '44');
+
+  // Pan mode drags zoomed canvas smoothly without scrollbars, and Fit View resets display zoom/pan.
+  await page.getByRole('button', { name: 'Pan', exact: true }).click();
+  await dragBy(page, canvas, 30, 20);
+  await page.getByRole('button', { name: 'Fit View' }).click();
   await expect(page.getByRole('button', { name: /reset canvas zoom/i })).toHaveText('100%');
+  await expect(page.getByRole('button', { name: 'Pan', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  // Fit to Paper scales actual photo dimensions to paper preserving 2:1 aspect without distortion.
+  await page.getByRole('button', { name: 'Fit to Paper' }).click();
+  await expectDims('297', '148.5');
+
+  // Undo restores previous photo dimensions; Center aligns on sheet.
+  await photos.first().focus();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`);
+  await expectDims('88', '44');
+  await page.getByRole('button', { name: 'Center', exact: true }).click();
 
   await photos.first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: /Duplicate/ }).click();
@@ -57,7 +76,7 @@ test('changing paper size and canvas zoom preserves selected image dimensions an
 test('brush strokes map to the visible source after rotating the photo', async ({ page }) => {
   const { getSaved } = await setupEditor(page, 96, 48);
   await page.getByRole('slider', { name: 'Rotate', exact: true }).press('ArrowRight');
-  await page.getByRole('button', { name: /Background Removal & Color/ }).click();
+  await page.getByRole('tab', { name: 'Background' }).click();
   await page.getByRole('button', { name: 'Remove Background', exact: true }).click();
   await page.getByRole('button', { name: 'Refine edges' }).click();
   await page.getByRole('button', { name: 'erase', exact: true }).click();

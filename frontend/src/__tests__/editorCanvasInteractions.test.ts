@@ -9,7 +9,12 @@ import type { usePhotoEditorState } from '../hooks/usePhotoEditorState';
 import { selectIdsInMarqueeRect } from '../lib/editor/canvasMarquee';
 import { DEFAULT_SHEET_CANVAS, type EditorDocumentSnapshot } from '../lib/editor/editorDocHelpers';
 import { handleEditorKeyDown } from '../lib/editor/editorShortcuts';
-import { moveItemsFromOriginsInDoc, moveSelectedByInDoc } from '../lib/editor/editorStateActions';
+import {
+  alignSelectedInDoc,
+  fitToPaperInDoc,
+  moveItemsFromOriginsInDoc,
+  moveSelectedByInDoc,
+} from '../lib/editor/editorStateActions';
 
 function makePlacement(id: string, xMm: number, yMm: number): LayoutPlacement {
   return {
@@ -134,5 +139,35 @@ describe('canvas marquee selection, group move, and keyboard shortcuts', () => {
     expect(editor.moveSelectedBy).toHaveBeenCalledWith(5, 0, true);
 
     vi.unstubAllGlobals();
+  });
+
+  it('updates actual placement mm dimensions on Fit to Paper and position on Align without cropping', () => {
+    const p1 = makePlacement('pl-1', 10, 15);
+    const doc: EditorDocumentSnapshot = {
+      canvasSpec: { ...DEFAULT_SHEET_CANVAS },
+      items: [p1],
+    };
+    const fitted = fitToPaperInDoc(doc, ['pl-1'], () => ({
+      naturalWidth: 1600,
+      naturalHeight: 800,
+    }));
+    expect(fitted.items[0]).toMatchObject({
+      xMm: 0,
+      yMm: 96,
+      widthMm: 210,
+      heightMm: 105,
+      resizeAspectLocked: true,
+    });
+    expect(fitted.items[0]?.transform.crop).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      presetId: 'freeform',
+      aspectLocked: false,
+    });
+
+    const centered = alignSelectedInDoc(doc, ['pl-1'], 'center');
+    expect(centered.items[0]).toMatchObject({ xMm: 90, yMm: 128.5, widthMm: 30, heightMm: 40 });
   });
 });

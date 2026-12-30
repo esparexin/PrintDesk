@@ -38,7 +38,7 @@ export function PhotoEditorHeader(props: PhotoEditorHeaderProps) {
   return (
     <header
       data-editor-sticky-header="true"
-      className="sticky top-0 z-[var(--z-sticky-header)] -mx-3 -mt-3 flex shrink-0 flex-col gap-2 rounded-t-[var(--radius-lg)] border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-3 py-2 backdrop-blur-sm sm:-mx-4 sm:-mt-4 sm:px-4 md:static lg:flex-row lg:items-center lg:justify-between"
+      className="sticky top-0 z-[var(--z-sticky-header)] flex shrink-0 flex-col gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-3 py-2 backdrop-blur-sm sm:px-4 lg:flex-row lg:items-center lg:justify-between"
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-secondary)]">

@@ -4,7 +4,7 @@ import { canvasSurface, photoPlacement, setupEditor } from './photoEditorFixture
 
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-test('supports inspector disclosure persistence, photo actions menu, context menu, and shortcuts', async ({
+test('supports full-viewport layout, contextual tabs, sticky toolbar, context menu, and shortcuts', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -12,36 +12,52 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   const canvas = page.locator(canvasSurface);
   const photos = canvas.locator('button[aria-pressed]');
 
-  // Visible paper summary while collapsed; removed UI elements are absent.
-  const paperToggle = page.getByRole('button', { name: /Paper Size/ });
-  await expect(paperToggle).toContainText('A4 · 210×297 mm · 1 pg');
-  await expect(paperToggle).toHaveAttribute('aria-expanded', 'false');
+  // Full-viewport workspace: no outer page scroll, no website footer, sticky header & toolbar.
+  await expect(page.locator('[data-editor-workspace="full-viewport"]')).toBeVisible();
+  await expect(page.locator('[data-editor-sticky-header="true"]')).toBeVisible();
+  await expect(page.locator('[data-editor-sticky-toolbar="true"]')).toBeVisible();
+  const scrollMetrics = await page.evaluate(() => ({
+    docScrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+    canvasParentOverflowY: getComputedStyle(
+      document.querySelector('[data-canvas-surface="true"]')!.parentElement!,
+    ).overflowY,
+  }));
+  expect(scrollMetrics.docScrollHeight).toBeLessThanOrEqual(scrollMetrics.innerHeight);
+  expect(scrollMetrics.canvasParentOverflowY).toBe('clip');
+
+  // Centralized toolbar exposes Paper Sizes, Fit to Paper, Center, Align, Zoom, Fit View, and Pan.
+  await expect(page.getByLabel('Paper Sizes')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fit to Paper' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Center', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Align', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fit View' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pan', exact: true })).toBeVisible();
   await expect(page.getByText('Keep at least one photo on the sheet.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Photo actions' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Redo' })).toHaveCount(0);
 
-  // Persistent Clear focus badge is removed; Flip H/V live inside Advanced geometry.
+  // Contextual tabs organize Transform, Enhancement, and Background; active tab persists in session.
+  const transformTab = page.getByRole('tab', { name: 'Transform' });
+  const enhancementTab = page.getByRole('tab', { name: 'Enhancement' });
+  const backgroundTab = page.getByRole('tab', { name: 'Background' });
+  await expect(transformTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('button', { name: 'Flip H' })).toHaveCount(0);
-  await page.getByRole('button', { name: /Photo Enhancement/ }).click();
+
+  await enhancementTab.click();
+  await expect(enhancementTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('slider', { name: 'Brightness' })).toBeVisible();
   await expect(page.getByText('Clear focus')).toHaveCount(0);
 
-  // Session disclosure state is remembered across reload.
-  await paperToggle.click();
-  await expect(paperToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByLabel('Paper Sizes')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Auto Arrange' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Fill Page' })).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Edit Selected (1)' }).click();
-  await expect(page.getByRole('button', { name: /Paper Size/ })).toHaveAttribute(
-    'aria-expanded',
+  await expect(page.getByRole('tab', { name: 'Enhancement' })).toHaveAttribute(
+    'aria-selected',
     'true',
   );
-  await expect(page.getByRole('button', { name: /Photo Enhancement/ })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
+  await page.getByRole('tab', { name: 'Transform' }).click();
+  await expect(backgroundTab).toBeVisible();
 
   // Stacking controls hidden for single photo in right-click context menu.
   await photoPlacement(page).click({ button: 'right' });
@@ -84,7 +100,7 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   await expect(photos.nth(0)).toHaveAttribute('aria-pressed', 'false');
   await expect(photos.nth(1)).toHaveAttribute('aria-pressed', 'false');
 
-  // Marquee drag-selection rectangle selects both photos, and dragging one moves the group
+  // Marquee drag-selection rectangle selects both photos, and dragging one moves the group.
   const sheetBox = (await canvas.boundingBox())!;
   await page.mouse.move(sheetBox.x + sheetBox.width - 10, sheetBox.y + sheetBox.height - 10);
   await page.mouse.down();
@@ -101,9 +117,7 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   await page.mouse.move(
     p1Before.x + p1Before.width / 2 + 25,
     p1Before.y + p1Before.height / 2 + 15,
-    {
-      steps: 6,
-    },
+    { steps: 6 },
   );
   await page.mouse.up();
   expect((await photos.nth(0).boundingBox())!.x).toBeGreaterThan(p0Before.x + 15);
@@ -142,20 +156,23 @@ test('supports inspector disclosure persistence, photo actions menu, context men
   expect(afterRotate.x + afterRotate.width / 2).toBeCloseTo(afterNudge.x + afterNudge.width / 2, 1);
   await expect(rotate).toHaveValue('1');
 
-  // Compact sticky header keeps save actions accessible; click-away applies crop and exits cleanly.
-  await expect(page.locator('[data-editor-sticky-header="true"]')).toBeVisible();
+  // Click-away applies crop and exits cleanly back to Transform controls.
   await page.getByRole('button', { name: 'Crop photo' }).click();
   await expect(page.getByText('Cropping photo in place')).toBeVisible();
-  await canvas.click({ position: { x: Math.round(sheetBox.width - 12), y: 40 } });
+  const cropBox = (await canvas.boundingBox())!;
+  await canvas.click({ position: { x: Math.round(cropBox.width - 12), y: 40 } });
   await expect(page.getByText('Cropping photo in place')).toHaveCount(0);
   await expect(page.getByText('210×297 mm sheet')).toBeVisible();
 });
 
-test('keeps simplified inspector accessible with 44px mobile targets across tablet and mobile', async ({
+test('keeps full-viewport editor accessible with 44px mobile targets across desktop, tablet, and mobile', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 820, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await setupEditor(page);
+  await expectNoOverflowAndCleanA11y(page, 'photo-editor desktop 1440px');
+
+  await page.setViewportSize({ width: 820, height: 900 });
   await expectNoOverflowAndCleanA11y(page, 'photo-editor tablet 820px');
 
   await page.setViewportSize({ width: 375, height: 812 });

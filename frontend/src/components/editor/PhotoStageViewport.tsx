@@ -8,20 +8,20 @@ import type {
   SheetCanvasSpec,
 } from '@printdesk/contracts';
 import type { SheetRectMm } from '@printdesk/editor-core';
+import type { useCanvasViewportPanZoom } from '../../hooks/useCanvasViewportPanZoom';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import { startCanvasMarqueeOrDeselect } from '../../lib/editor/canvasMarquee';
 import type { SheetSourcePreview } from '../../lib/editor/canvasRenderer';
-import * as st from '../../lib/editor/editorStateActions';
 import { PhotoStageOverlays } from './PhotoStageOverlays';
 
 export interface PhotoStageViewportProps {
   editor: ReturnType<typeof usePhotoEditorState>;
   orderFiles: readonly OperatorOrderFileDto[];
+  viewport: ReturnType<typeof useCanvasViewportPanZoom>;
   surfaceRef: React.RefObject<HTMLDivElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   canvasSpec: SheetCanvasSpec;
   pageItems: readonly LayoutPlacement[];
-  canvasZoom: number;
   imageAspect: number;
   sourcePreview: SheetSourcePreview | null;
   marqueeRect: SheetRectMm | null;
@@ -34,28 +34,64 @@ export interface PhotoStageViewportProps {
   onExitBrush?: (() => void) | undefined;
 }
 
-/** Scrollable zoomed paper viewport handling canvas surface marquee, deselect, and overlays. */
-export function PhotoStageViewport(props: PhotoStageViewportProps) {
-  const { editor, surfaceRef, canvasRef, canvasSpec, pageItems, sourcePreview, disabled } = props;
+/** Auto-fitted paper viewport supporting scrollbar-free pan, zoom, marquee, and overlays. */
+export function PhotoStageViewport({
+  editor,
+  orderFiles,
+  viewport,
+  surfaceRef,
+  canvasRef,
+  canvasSpec,
+  pageItems,
+  imageAspect,
+  sourcePreview,
+  marqueeRect,
+  brushMode,
+  brushRadiusNorm,
+  disabled,
+  onMarqueeChange,
+  onContextMenu,
+  onCommitBrushStroke,
+  onExitBrush,
+}: PhotoStageViewportProps) {
+  const { viewportRef, surfaceStyle, pan, isPanActive, isPanning, startPanDrag } = viewport;
+  const panActive = isPanActive && !sourcePreview;
+
+  const handleBackdropTap = () => {
+    if (disabled || sourcePreview) return;
+    if (editor.cropDraft) {
+      editor.finishCrop(true);
+      return;
+    }
+    editor.selectPlacements('none');
+  };
 
   return (
     <div
+      ref={viewportRef}
       onPointerDown={(ev) => {
-        if (ev.target !== ev.currentTarget || disabled || sourcePreview) return;
-        if (editor.cropDraft) {
-          editor.finishCrop(true);
+        if (panActive || ev.button === 1) {
+          ev.preventDefault();
+          startPanDrag(ev);
           return;
         }
-        editor.selectPlacements('none');
+        if (ev.target !== ev.currentTarget) return;
+        startPanDrag(ev, handleBackdropTap);
       }}
-      className="max-h-[70dvh] w-full overflow-auto overscroll-contain px-4 py-8"
+      className={`relative flex min-h-0 w-full flex-1 items-center justify-center overflow-clip p-3 overscroll-contain ${
+        isPanning ? 'cursor-grabbing' : panActive ? 'cursor-grab' : ''
+      }`}
     >
       <div
         ref={surfaceRef}
         data-canvas-surface="true"
-        style={st.getSheetSurfaceStyle(canvasSpec, props.canvasZoom)}
+        style={{
+          ...surfaceStyle,
+          transform:
+            pan.x !== 0 || pan.y !== 0 ? `translate3d(${pan.x}px, ${pan.y}px, 0)` : undefined,
+        }}
         onPointerDown={(ev) => {
-          if (disabled || sourcePreview) return;
+          if (panActive || ev.button === 1 || disabled || sourcePreview) return;
           if (editor.cropDraft) {
             editor.finishCrop(true);
             return;
@@ -66,32 +102,34 @@ export function PhotoStageViewport(props: PhotoStageViewportProps) {
             canvasSpec,
             pageItems,
             initialSelectedIds: editor.selectedIds,
-            onPreviewRect: props.onMarqueeChange,
+            onPreviewRect: onMarqueeChange,
             onSelectIds: (ids) => editor.selectPlacements(ids),
             onClearSelection: () => editor.selectPlacements('none'),
           });
         }}
         onContextMenu={(ev) => {
           ev.preventDefault();
-          if (!disabled && !sourcePreview) props.onContextMenu(ev.clientX, ev.clientY);
+          if (!disabled && !sourcePreview && !panActive) onContextMenu(ev.clientX, ev.clientY);
         }}
-        className="relative mx-auto touch-none select-none bg-[var(--color-surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--color-border-strong)]"
+        className="relative shrink-0 touch-none select-none bg-[var(--color-surface)] shadow-[var(--shadow-md)] ring-1 ring-[var(--color-border-strong)]"
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
-        <PhotoStageOverlays
-          editor={editor}
-          orderFiles={props.orderFiles}
-          surfaceRef={surfaceRef}
-          imageAspect={props.imageAspect}
-          sourcePreview={sourcePreview}
-          marqueeRect={props.marqueeRect}
-          brushMode={props.brushMode}
-          brushRadiusNorm={props.brushRadiusNorm}
-          disabled={disabled}
-          onContextMenu={props.onContextMenu}
-          onCommitBrushStroke={props.onCommitBrushStroke}
-          onExitBrush={props.onExitBrush}
-        />
+        <div className={panActive ? 'pointer-events-none' : undefined}>
+          <PhotoStageOverlays
+            editor={editor}
+            orderFiles={orderFiles}
+            surfaceRef={surfaceRef}
+            imageAspect={imageAspect}
+            sourcePreview={sourcePreview}
+            marqueeRect={marqueeRect}
+            brushMode={brushMode}
+            brushRadiusNorm={brushRadiusNorm}
+            disabled={disabled}
+            onContextMenu={onContextMenu}
+            onCommitBrushStroke={onCommitBrushStroke}
+            onExitBrush={onExitBrush}
+          />
+        </div>
       </div>
     </div>
   );

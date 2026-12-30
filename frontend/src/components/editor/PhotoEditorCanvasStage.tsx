@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { MaskBrushMode, MaskBrushStroke, OperatorOrderFileDto } from '@printdesk/contracts';
 import type { SheetRectMm } from '@printdesk/editor-core';
+import { useCanvasViewportPanZoom } from '../../hooks/useCanvasViewportPanZoom';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import { useSheetCanvasPreview } from '../../hooks/useSheetCanvasPreview';
 import type { AdjustmentWorkerPool } from '../../lib/editor/adjustmentWorkerClient';
@@ -10,7 +11,7 @@ import { resolveStageView } from '../../lib/editor/editorDocHelpers';
 import type { EditorImageResourcePool } from '../../lib/editor/imageResourcePool';
 import { buildSelectedPhotoMenuItems } from '../../lib/editor/selectedPhotoMenu';
 import { ActionMenu } from '../ui/ActionMenu';
-import { CanvasZoomControls } from './CanvasZoomControls';
+import { StageFallbackHeader } from './CanvasZoomControls';
 import { PhotoStageViewport } from './PhotoStageViewport';
 import { SheetPageTabs } from './SheetPageTabs';
 
@@ -21,6 +22,7 @@ export interface PhotoEditorCanvasStageProps {
   workerPool: AdjustmentWorkerPool;
   assetVersion: number;
   disabled: boolean;
+  viewport?: ReturnType<typeof useCanvasViewportPanZoom> | undefined;
   brushMode?: 'off' | MaskBrushMode;
   brushRadiusNorm?: number;
   onCommitBrushStroke?: (itemId: string, stroke: MaskBrushStroke) => void;
@@ -28,27 +30,25 @@ export interface PhotoEditorCanvasStageProps {
   onRenderError?: (message: string) => void;
 }
 
-/** Interactive multi-image sheet canvas with 9-point freeform crop handles, context menu, and pages. */
+/** Interactive multi-image sheet stage with auto-fitted paper canvas, pan/zoom, and overlays. */
 export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
   const { editor, orderFiles, pool, workerPool, assetVersion, disabled } = props;
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const [contextPoint, setContextPoint] = useState<{ x: number; y: number } | null>(null);
   const [marqueeRect, setMarqueeRect] = useState<SheetRectMm | null>(null);
-  const [canvasZoom, setCanvasZoom] = useState(1);
-  const stepZoom = (delta: number) =>
-    setCanvasZoom((z) => Math.min(2.5, Math.max(0.5, Number((z + delta).toFixed(2)))));
   const { canvasSpec, items } = editor.doc;
-  const { activePageIndex, beforeMode, activeItem } = editor;
+  const { activePageIndex, beforeMode, activeItem, cropDraft } = editor;
   const pageItems = items.filter((i) => i.pageIndex === activePageIndex);
   const asset = activeItem ? pool.get(activeItem.assetId) : undefined;
   const brushMode = props.brushMode ?? 'off';
+  const cropping = Boolean(cropDraft);
   const { imageAspect, sourcePreview, header } = useMemo(
     () =>
       resolveStageView(
         activeItem,
         asset,
         canvasSpec,
-        Boolean(editor.cropDraft),
+        cropping,
         brushMode,
         beforeMode || disabled,
         pageItems.length,
@@ -58,7 +58,7 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
       activeItem,
       asset,
       canvasSpec,
-      editor.cropDraft,
+      cropping,
       brushMode,
       beforeMode,
       disabled,
@@ -66,6 +66,11 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
       activePageIndex,
     ],
   );
+  const fallbackViewport = useCanvasViewportPanZoom({
+    canvasSpec,
+    sourcePreviewActive: Boolean(sourcePreview),
+  });
+  const viewport = props.viewport ?? fallbackViewport;
   const canvasRef = useSheetCanvasPreview(
     {
       pageIndex: activePageIndex,
@@ -76,37 +81,39 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
       dpi: 96,
       beforeMode,
       sourcePreview,
-      cropDraft: editor.cropDraft,
+      cropDraft,
     },
     assetVersion,
     props.onRenderError,
   );
+  const overlayPill =
+    props.viewport && (sourcePreview ? header.title : cropping ? header.subtitle : null);
 
   return (
-    <div className="flex min-w-0 flex-col items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-2.5 sm:p-3.5">
-      <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
-        <span className="font-medium tabular-nums text-[var(--color-text-primary)]">
-          {header.title}
+    <div className="relative flex h-[46dvh] min-h-[260px] min-w-0 flex-col items-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-1.5 sm:p-2 md:h-full md:min-h-0">
+      {!props.viewport && (
+        <StageFallbackHeader
+          title={header.title}
+          subtitle={header.subtitle}
+          showZoom={!sourcePreview}
+          zoom={viewport.zoom}
+          onStepZoom={viewport.stepZoom}
+          onResetZoom={viewport.fitView}
+        />
+      )}
+      {overlayPill && (
+        <span className="pointer-events-none absolute top-2 left-2 z-20 rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-2.5 py-0.5 text-xs font-medium text-[var(--color-accent)] shadow-[var(--shadow-sm)]">
+          {overlayPill}
         </span>
-        <div className="flex items-center gap-1">
-          {header.subtitle && <span className="mr-1 truncate tabular-nums">{header.subtitle}</span>}
-          {!sourcePreview && (
-            <CanvasZoomControls
-              zoom={canvasZoom}
-              onStep={stepZoom}
-              onReset={() => setCanvasZoom(1)}
-            />
-          )}
-        </div>
-      </div>
+      )}
       <PhotoStageViewport
         editor={editor}
         orderFiles={orderFiles}
+        viewport={viewport}
         surfaceRef={surfaceRef}
         canvasRef={canvasRef}
         canvasSpec={canvasSpec}
         pageItems={pageItems}
-        canvasZoom={canvasZoom}
         imageAspect={imageAspect}
         sourcePreview={sourcePreview}
         marqueeRect={marqueeRect}

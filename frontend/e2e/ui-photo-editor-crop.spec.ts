@@ -209,6 +209,9 @@ test('keeps sibling photos visible during rotated+flipped zoomed inline crop and
   await page.getByRole('button', { name: /Advanced geometry/ }).click();
   await page.getByRole('button', { name: 'Flip H' }).click();
   await page.getByRole('button', { name: 'Zoom in canvas' }).click();
+  await page.getByRole('button', { name: 'Pan', exact: true }).click();
+  await dragBy(page, page.locator(canvasSurface), 0, 150);
+  await page.getByRole('button', { name: 'Pan', exact: true }).click();
   const preCropWidth = Number(await page.getByLabel('Width (mm)', { exact: true }).inputValue());
   await page.getByRole('button', { name: 'Crop photo' }).click();
   await expect(

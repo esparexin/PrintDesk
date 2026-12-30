@@ -42,3 +42,31 @@ export function CanvasZoomControls({ zoom, onStep, onReset }: CanvasZoomControls
     </div>
   );
 }
+
+/** Fallback header rendered only when PhotoEditorCanvasStage is mounted standalone without a toolbar. */
+export function StageFallbackHeader(props: {
+  title: string;
+  subtitle: string | null;
+  showZoom: boolean;
+  zoom: number;
+  onStepZoom: (delta: number) => void;
+  onResetZoom: () => void;
+}) {
+  return (
+    <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 px-1.5 py-1 text-xs text-[var(--color-text-secondary)]">
+      <span className="font-medium tabular-nums text-[var(--color-text-primary)]">
+        {props.title}
+      </span>
+      <div className="flex items-center gap-1">
+        {props.subtitle && <span className="mr-1 truncate tabular-nums">{props.subtitle}</span>}
+        {props.showZoom && (
+          <CanvasZoomControls
+            zoom={props.zoom}
+            onStep={props.onStepZoom}
+            onReset={props.onResetZoom}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
