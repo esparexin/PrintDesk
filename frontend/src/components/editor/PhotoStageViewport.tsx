@@ -1,6 +1,5 @@
 'use client';
 
-import type { CSSProperties } from 'react';
 import type {
   LayoutPlacement,
   MaskBrushMode,
@@ -9,6 +8,7 @@ import type {
   SheetCanvasSpec,
 } from '@printdesk/contracts';
 import type { SheetRectMm } from '@printdesk/editor-core';
+import type { useCanvasViewportPanZoom } from '../../hooks/useCanvasViewportPanZoom';
 import type { usePhotoEditorState } from '../../hooks/usePhotoEditorState';
 import { startCanvasMarqueeOrDeselect } from '../../lib/editor/canvasMarquee';
 import type { SheetSourcePreview } from '../../lib/editor/canvasRenderer';
@@ -17,22 +17,17 @@ import { PhotoStageOverlays } from './PhotoStageOverlays';
 export interface PhotoStageViewportProps {
   editor: ReturnType<typeof usePhotoEditorState>;
   orderFiles: readonly OperatorOrderFileDto[];
-  viewportRef: React.RefObject<HTMLDivElement | null>;
+  viewport: ReturnType<typeof useCanvasViewportPanZoom>;
   surfaceRef: React.RefObject<HTMLDivElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   canvasSpec: SheetCanvasSpec;
   pageItems: readonly LayoutPlacement[];
-  surfaceStyle: CSSProperties;
-  pan: { x: number; y: number };
-  isPanActive: boolean;
-  isPanning: boolean;
   imageAspect: number;
   sourcePreview: SheetSourcePreview | null;
   marqueeRect: SheetRectMm | null;
   brushMode: 'off' | MaskBrushMode;
   brushRadiusNorm?: number | undefined;
   disabled: boolean;
-  onStartPanDrag: (ev: React.PointerEvent<HTMLElement>, onTapOutside?: () => void) => void;
   onMarqueeChange: (rect: SheetRectMm | null) => void;
   onContextMenu: (x: number, y: number) => void;
   onCommitBrushStroke?: ((itemId: string, stroke: MaskBrushStroke) => void) | undefined;
@@ -43,27 +38,23 @@ export interface PhotoStageViewportProps {
 export function PhotoStageViewport({
   editor,
   orderFiles,
-  viewportRef,
+  viewport,
   surfaceRef,
   canvasRef,
   canvasSpec,
   pageItems,
-  surfaceStyle,
-  pan,
-  isPanActive,
-  isPanning,
   imageAspect,
   sourcePreview,
   marqueeRect,
   brushMode,
   brushRadiusNorm,
   disabled,
-  onStartPanDrag,
   onMarqueeChange,
   onContextMenu,
   onCommitBrushStroke,
   onExitBrush,
 }: PhotoStageViewportProps) {
+  const { viewportRef, surfaceStyle, pan, isPanActive, isPanning, startPanDrag } = viewport;
   const panActive = isPanActive && !sourcePreview;
 
   const handleBackdropTap = () => {
@@ -81,13 +72,13 @@ export function PhotoStageViewport({
       onPointerDown={(ev) => {
         if (panActive || ev.button === 1) {
           ev.preventDefault();
-          onStartPanDrag(ev);
+          startPanDrag(ev);
           return;
         }
         if (ev.target !== ev.currentTarget) return;
-        onStartPanDrag(ev, handleBackdropTap);
+        startPanDrag(ev, handleBackdropTap);
       }}
-      className={`relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden p-3 overscroll-contain ${
+      className={`relative flex min-h-0 w-full flex-1 items-center justify-center overflow-clip p-3 overscroll-contain ${
         isPanning ? 'cursor-grabbing' : panActive ? 'cursor-grab' : ''
       }`}
     >

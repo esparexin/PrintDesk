@@ -12,13 +12,7 @@ import {
 } from './imageFit.js';
 
 export type SheetAlignmentAction =
-  | 'left'
-  | 'center-x'
-  | 'right'
-  | 'top'
-  | 'center-y'
-  | 'bottom'
-  | 'center';
+  'left' | 'center-x' | 'right' | 'top' | 'center-y' | 'bottom' | 'center';
 
 /**
  * Computes physical sheet dimensions that fit a photo onto the paper while preserving

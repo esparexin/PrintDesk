@@ -71,7 +71,7 @@ export function PhotoEditorWorkspace(props: PhotoEditorWorkspaceProps) {
     <section
       aria-label="Photo editor workspace"
       data-editor-workspace="full-viewport"
-      className="fixed inset-0 z-[var(--z-sticky-header)] flex h-dvh w-full flex-col overflow-hidden bg-[var(--color-canvas)]"
+      className="fixed inset-0 z-[var(--z-sticky-header)] flex h-dvh w-full flex-col overflow-clip bg-[var(--color-canvas)]"
     >
       <PhotoEditorHeader
         orderNumber={order.orderNumber}

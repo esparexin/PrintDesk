@@ -139,7 +139,7 @@ export function computeViewportSurfaceMetrics(
   canvasSpec: SheetCanvasSpec,
   viewportSize: { width: number; height: number } | null,
   zoom: number,
-  paddingPx = 24,
+  paddingPx = 56,
 ) {
   if (!viewportSize) {
     return { surfaceStyle: getSheetSurfaceStyle(canvasSpec, zoom), maxPanX: 0, maxPanY: 0 };
@@ -155,8 +155,8 @@ export function computeViewportSurfaceMetrics(
       width: `${widthPx}px`,
       height: `${heightPx}px`,
     },
-    maxPanX: widthPx > availW ? Math.round((widthPx - availW) / 2 + 40) : 0,
-    maxPanY: heightPx > availH ? Math.round((heightPx - availH) / 2 + 40) : 0,
+    maxPanX: widthPx > availW ? Math.round((widthPx - availW) / 2 + 80) : 0,
+    maxPanY: heightPx > availH ? Math.round((heightPx - availH) / 2 + 80) : 0,
   };
 }
 

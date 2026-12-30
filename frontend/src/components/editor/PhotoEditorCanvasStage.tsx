@@ -11,7 +11,7 @@ import { resolveStageView } from '../../lib/editor/editorDocHelpers';
 import type { EditorImageResourcePool } from '../../lib/editor/imageResourcePool';
 import { buildSelectedPhotoMenuItems } from '../../lib/editor/selectedPhotoMenu';
 import { ActionMenu } from '../ui/ActionMenu';
-import { CanvasZoomControls } from './CanvasZoomControls';
+import { StageFallbackHeader } from './CanvasZoomControls';
 import { PhotoStageViewport } from './PhotoStageViewport';
 import { SheetPageTabs } from './SheetPageTabs';
 
@@ -42,8 +42,6 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
   const asset = activeItem ? pool.get(activeItem.assetId) : undefined;
   const brushMode = props.brushMode ?? 'off';
   const cropping = Boolean(cropDraft);
-  const blocked = beforeMode || disabled;
-  const pageItemCount = pageItems.length;
   const { imageAspect, sourcePreview, header } = useMemo(
     () =>
       resolveStageView(
@@ -52,11 +50,21 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
         canvasSpec,
         cropping,
         brushMode,
-        blocked,
-        pageItemCount,
+        beforeMode || disabled,
+        pageItems.length,
         activePageIndex,
       ),
-    [activeItem, asset, canvasSpec, cropping, brushMode, blocked, pageItemCount, activePageIndex],
+    [
+      activeItem,
+      asset,
+      canvasSpec,
+      cropping,
+      brushMode,
+      beforeMode,
+      disabled,
+      pageItems.length,
+      activePageIndex,
+    ],
   );
   const fallbackViewport = useCanvasViewportPanZoom({
     canvasSpec,
@@ -78,50 +86,40 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
     assetVersion,
     props.onRenderError,
   );
-  const showInlineHeader = !props.viewport || Boolean(sourcePreview) || cropping;
+  const overlayPill =
+    props.viewport && (sourcePreview ? header.title : cropping ? header.subtitle : null);
 
   return (
-    <div className="flex h-[46dvh] min-h-[260px] min-w-0 flex-col items-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-1.5 sm:p-2 md:h-full md:min-h-0">
-      {showInlineHeader && (
-        <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 px-1.5 py-1 text-xs text-[var(--color-text-secondary)]">
-          <span className="font-medium tabular-nums text-[var(--color-text-primary)]">
-            {header.title}
-          </span>
-          <div className="flex items-center gap-1">
-            {header.subtitle && (
-              <span className="mr-1 truncate font-medium text-[var(--color-accent)] tabular-nums">
-                {header.subtitle}
-              </span>
-            )}
-            {!props.viewport && !sourcePreview && (
-              <CanvasZoomControls
-                zoom={viewport.zoom}
-                onStep={viewport.stepZoom}
-                onReset={viewport.fitView}
-              />
-            )}
-          </div>
-        </div>
+    <div className="relative flex h-[46dvh] min-h-[260px] min-w-0 flex-col items-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-1.5 sm:p-2 md:h-full md:min-h-0">
+      {!props.viewport && (
+        <StageFallbackHeader
+          title={header.title}
+          subtitle={header.subtitle}
+          showZoom={!sourcePreview}
+          zoom={viewport.zoom}
+          onStepZoom={viewport.stepZoom}
+          onResetZoom={viewport.fitView}
+        />
+      )}
+      {overlayPill && (
+        <span className="pointer-events-none absolute top-2 left-2 z-20 rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-surface)]/95 px-2.5 py-0.5 text-xs font-medium text-[var(--color-accent)] shadow-[var(--shadow-sm)]">
+          {overlayPill}
+        </span>
       )}
       <PhotoStageViewport
         editor={editor}
         orderFiles={orderFiles}
-        viewportRef={viewport.viewportRef}
+        viewport={viewport}
         surfaceRef={surfaceRef}
         canvasRef={canvasRef}
         canvasSpec={canvasSpec}
         pageItems={pageItems}
-        surfaceStyle={viewport.surfaceStyle}
-        pan={viewport.pan}
-        isPanActive={viewport.isPanActive}
-        isPanning={viewport.isPanning}
         imageAspect={imageAspect}
         sourcePreview={sourcePreview}
         marqueeRect={marqueeRect}
         brushMode={brushMode}
         brushRadiusNorm={props.brushRadiusNorm}
         disabled={disabled}
-        onStartPanDrag={viewport.startPanDrag}
         onMarqueeChange={setMarqueeRect}
         onContextMenu={(x, y) => setContextPoint({ x, y })}
         onCommitBrushStroke={props.onCommitBrushStroke}
@@ -132,16 +130,18 @@ export function PhotoEditorCanvasStage(props: PhotoEditorCanvasStageProps) {
         open={contextPoint !== null}
         anchorPoint={contextPoint}
         onOpenChange={(open) => !open && setContextPoint(null)}
-        items={buildSelectedPhotoMenuItems({ editor, locked: disabled, pageItemCount })}
+        items={buildSelectedPhotoMenuItems({
+          editor,
+          locked: disabled,
+          pageItemCount: pageItems.length,
+        })}
       />
       {!sourcePreview && (
-        <div className="shrink-0 pt-1">
-          <SheetPageTabs
-            pageCount={canvasSpec.pageCount}
-            activePageIndex={activePageIndex}
-            onSelectPage={editor.setActivePageIndex}
-          />
-        </div>
+        <SheetPageTabs
+          pageCount={canvasSpec.pageCount}
+          activePageIndex={activePageIndex}
+          onSelectPage={editor.setActivePageIndex}
+        />
       )}
     </div>
   );

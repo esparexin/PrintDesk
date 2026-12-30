@@ -52,7 +52,7 @@ export function PhotoEditorToolbar({
           disabled={sheetDisabled}
           onUpdateCanvas={editor.updateCanvasSpec}
         />
-        <span className="hidden text-xs font-medium tabular-nums text-[var(--color-text-secondary)] xl:inline">
+        <span className="text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">
           {canvasSpec.widthMm}×{canvasSpec.heightMm} mm sheet{pageSuffix}
         </span>
         <span

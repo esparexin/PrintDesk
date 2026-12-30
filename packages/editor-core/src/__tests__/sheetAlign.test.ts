@@ -6,7 +6,13 @@ import {
 } from '@printdesk/contracts';
 import { alignPlacementsToSheet, computeFitToPaperPlacementRect } from '../index.js';
 
-const makePlacement = (id: string, xMm: number, yMm: number, widthMm = 40, heightMm = 20): LayoutPlacement => ({
+const makePlacement = (
+  id: string,
+  xMm: number,
+  yMm: number,
+  widthMm = 40,
+  heightMm = 20,
+): LayoutPlacement => ({
   id,
   fileId: 'f1',
   assetId: 'a1',

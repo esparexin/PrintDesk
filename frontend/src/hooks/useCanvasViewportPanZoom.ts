@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SheetCanvasSpec } from '@printdesk/contracts';
 import { attachPointerDragListeners } from '../lib/editor/canvasPointerDrag';
 import { computeViewportSurfaceMetrics } from '../lib/editor/editorPlacementMoves';
@@ -14,7 +14,7 @@ export function useCanvasViewportPanZoom(input: {
   sourcePreviewActive: boolean;
 }) {
   const { canvasSpec, sourcePreviewActive } = input;
-  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -23,17 +23,16 @@ export function useCanvasViewportPanZoom(input: {
   const [isPanning, setIsPanning] = useState(false);
 
   useEffect(() => {
-    const el = viewportRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!viewportEl || typeof ResizeObserver === 'undefined') return;
     const update = () => {
-      const r = el.getBoundingClientRect();
+      const r = viewportEl.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) setViewportSize({ width: r.width, height: r.height });
     };
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(el);
+    ro.observe(viewportEl);
     return () => ro.disconnect();
-  }, []);
+  }, [viewportEl]);
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -73,8 +72,7 @@ export function useCanvasViewportPanZoom(input: {
   );
 
   useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
+    if (!viewportEl) return;
     const onWheel = (ev: WheelEvent) => {
       if (sourcePreviewActive) return;
       if (ev.ctrlKey || ev.metaKey) {
@@ -85,9 +83,9 @@ export function useCanvasViewportPanZoom(input: {
         panBy(-ev.deltaX, -ev.deltaY);
       }
     };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [metrics.maxPanX, metrics.maxPanY, panBy, sourcePreviewActive]);
+    viewportEl.addEventListener('wheel', onWheel, { passive: false });
+    return () => viewportEl.removeEventListener('wheel', onWheel);
+  }, [metrics.maxPanX, metrics.maxPanY, panBy, sourcePreviewActive, viewportEl]);
 
   const startPanDrag = (ev: React.PointerEvent<HTMLElement>, onTapOutside?: () => void) => {
     const { clientX: sx, clientY: sy } = ev;
@@ -116,7 +114,7 @@ export function useCanvasViewportPanZoom(input: {
   };
 
   return {
-    viewportRef,
+    viewportRef: setViewportEl,
     zoom,
     pan: clampedPan,
     panMode,
